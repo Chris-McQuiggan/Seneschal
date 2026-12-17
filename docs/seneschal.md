@@ -383,21 +383,21 @@ phoneme timings, comes with avatar performances in vx (section 7.2).
 Each module is a Python distribution exposing an entry point in the `seneschal.modules` group.
 Its manifest is a typed object (Pydantic) returned without starting the module:
 
-| Field       | Meaning                                                                                                                                                                 |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | Stable dotted ID, such as `skill.mealie`                                                                                                                                |
-| `version`   | The distribution's version                                                                                                                                              |
-| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                   |
-| `kinds`     | Kinds it provides                                                                                                                                                       |
-| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, and whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3) |
-| `outcomes`  | Outcome keys it may produce, with their fact schemas (section 6.1)                                                                                                      |
-| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                    |
-| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                |
-| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                 |
-| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                       |
-| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                            |
-| `resources` | Expected memory, shown in the admin panel                                                                                                                               |
-| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                       |
+| Field       | Meaning                                                                                                                                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Stable dotted ID, such as `skill.mealie`                                                                                                                                                                                                                   |
+| `version`   | The distribution's version                                                                                                                                                                                                                                 |
+| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                      |
+| `kinds`     | Kinds it provides                                                                                                                                                                                                                                          |
+| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), and whether it only reads (`read_only`), so the pack editor may run it for real facts |
+| `outcomes`  | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                   |
+| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                                                                                                       |
+| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                   |
+| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                                                                                                    |
+| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                                                                                                          |
+| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                                                                                                               |
+| `resources` | Expected memory, shown in the admin panel                                                                                                                                                                                                                  |
+| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                          |
 
 A manifest that fails validation, or needs a newer API, stops that module only. The admin panel
 shows why. A skill may also register tools at run time when its manifest says so (`skill.display`

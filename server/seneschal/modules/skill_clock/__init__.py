@@ -10,6 +10,7 @@ from whenever import Instant, TimeZoneNotFoundError
 from seneschal.api import (
     MODULE_API_VERSION,
     DateFact,
+    FactSpec,
     Health,
     InstantFact,
     Manifest,
@@ -17,6 +18,7 @@ from seneschal.api import (
     ModuleHost,
     NoSettings,
     Outcome,
+    OutcomeSpec,
     RequestContext,
     TextFact,
     ToolSpec,
@@ -40,11 +42,26 @@ class ClockSkill(Module[NoSettings]):
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
-                ToolSpec(id="clock.time", outcomes=("clock.time",)),
-                ToolSpec(id="clock.date", outcomes=("clock.date",)),
-                ToolSpec(id="clock.day_of_week", outcomes=("clock.day",)),
+                ToolSpec(id="clock.time", outcomes=("clock.time",), read_only=True),
+                ToolSpec(id="clock.date", outcomes=("clock.date",), read_only=True),
+                ToolSpec(id="clock.day_of_week", outcomes=("clock.day",), read_only=True),
             ),
-            outcomes=("clock.time", "clock.date", "clock.day", "clock.error.unknown_tool"),
+            outcomes=(
+                OutcomeSpec(
+                    key="clock.time",
+                    facts={
+                        "now": FactSpec(type="instant", description="The time now"),
+                        "zone": FactSpec(
+                            type="text",
+                            example=TextFact(value="Europe/London"),
+                            description="The time zone it is said in",
+                        ),
+                    },
+                ),
+                OutcomeSpec(key="clock.date", facts={"date": FactSpec(type="date")}),
+                OutcomeSpec(key="clock.day", facts={"date": FactSpec(type="date")}),
+                OutcomeSpec(key="clock.error.unknown_tool"),
+            ),
         )
 
     def health(self) -> Health:

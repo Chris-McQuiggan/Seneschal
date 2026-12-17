@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict
 from seneschal import __version__
 from seneschal.api import (
     MODULE_API_VERSION,
+    FactSpec,
     HaAccess,
     Health,
     HomeAssistantError,
@@ -22,6 +23,7 @@ from seneschal.api import (
     Module,
     ModuleHost,
     Outcome,
+    OutcomeSpec,
     RequestContext,
     TextFact,
     ToolSpec,
@@ -31,6 +33,13 @@ from seneschal.api import (
 CONVERSATION_IDLE_S = 300.0
 
 DEFAULT_DENY_LIST = ("lock", "alarm_control_panel", "cover", "valve")
+
+
+_HA_SPEECH = FactSpec(
+    type="text",
+    example=TextFact(value="Turned on the lights."),
+    description="Home Assistant's own reply",
+)
 
 
 class HomeAssistantSkillSettings(BaseModel):
@@ -133,16 +142,57 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                     id="ha.call_service",
                     arguments={"domain": "string", "action": "string", "target": "object"},
                 ),
-                ToolSpec(id="ha.state", arguments={"entity_id": "string"}),
+                ToolSpec(
+                    id="ha.state",
+                    arguments={"entity_id": "string"},
+                    outcomes=("ha.state", "ha.error.no_such_entity", "ha.unavailable"),
+                    read_only=True,  # get_states only reads
+                ),
             ),
             outcomes=(
-                "ha.done",
-                "ha.query_answer",
-                "ha.no_match",
-                "ha.error.*",
-                "ha.denied",
-                "ha.unavailable",
-                "ha.state",
+                OutcomeSpec(
+                    key="ha.done",
+                    facts={
+                        "ha_speech": _HA_SPEECH,
+                        "targets": FactSpec(
+                            type="list",
+                            optional=True,
+                            example=ListFact(items=("the kitchen light", "the hall light")),
+                            description="What Home Assistant changed",
+                        ),
+                        "failed": FactSpec(
+                            type="list",
+                            optional=True,
+                            example=ListFact(items=("the porch light",)),
+                            description="What it could not change",
+                        ),
+                    },
+                ),
+                OutcomeSpec(
+                    key="ha.query_answer",
+                    facts={
+                        "ha_speech": _HA_SPEECH.model_copy(
+                            update={"example": TextFact(value="The kitchen is 21 degrees.")}
+                        )
+                    },
+                ),
+                OutcomeSpec(key="ha.no_match", facts={"ha_speech": _HA_SPEECH}),
+                OutcomeSpec(
+                    key="ha.error.*",
+                    facts={"ha_speech": _HA_SPEECH.model_copy(update={"optional": True})},
+                    description="Any error Home Assistant reports, by its code",
+                ),
+                OutcomeSpec(key="ha.error.unknown_tool"),
+                OutcomeSpec(key="ha.error.no_such_entity"),
+                OutcomeSpec(key="ha.denied"),
+                OutcomeSpec(key="ha.unavailable"),
+                OutcomeSpec(
+                    key="ha.state",
+                    facts={
+                        "entity": FactSpec(type="text", example=TextFact(value="the front door")),
+                        "state": FactSpec(type="text", example=TextFact(value="closed")),
+                    },
+                ),
             ),
             secrets=("ha_token",),
             network=("{setting: url}",),

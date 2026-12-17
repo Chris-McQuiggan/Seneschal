@@ -11,7 +11,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, cast
 from urllib.parse import urlparse
 
 from aiohttp import web
@@ -19,16 +19,21 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.json_schema import models_json_schema
 
 from seneschal.api import (
+    Fact,
     HomeAssistantError,
     HomeAssistantUnavailable,
+    LinePreview,
+    Reference,
     Voice,
     VoiceCheck,
     VoiceOption,
 )
+from seneschal.core import markup
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.characters import Character, CharacterDraft, CharacterError
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
+from seneschal.core.packs import CatalogueEntry
 from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
 from seneschal.core.satellites import (
     AreaOut,
@@ -55,6 +60,7 @@ _OPEN = {
 }
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
+_LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
 _ID = "[a-z][a-z0-9_-]{0,31}"
 # The well-known URL for changing passwords, and the panel page it leads to (ADR-023 10).
 CHANGE_PASSWORD_URL = "/.well-known/change-password"
@@ -78,10 +84,17 @@ _STATUS = {
     "ha_unreachable": 502,
     "last_character": 409,
     "speech_unavailable": 503,
+    "invalid_pack": 422,
+    "invalid_locale": 422,
+    "packs_unavailable": 503,
+    "not_read_only": 409,
+    "sample_failed": 504,
 }
 HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        # Voice previews play the audio the core sent from a blob: URL the panel makes.
+        "media-src 'self' blob:; "
         "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     ),
     "X-Content-Type-Options": "nosniff",
@@ -224,6 +237,71 @@ class VoiceChecksOut(Model):
     checks: list[VoiceCheck]
 
 
+class PackOut(Model):
+    """A response pack's text, and the problems that would keep lines from loading."""
+
+    locale: str
+    text: str
+    problems: list[str]
+
+
+class PacksOut(Model):
+    """A character's packs, the outcomes a pack can word, and the locales Seneschal ships the
+    default character's lines in, to start a pack from."""
+
+    packs: list[PackOut]
+    outcomes: list[CatalogueEntry]
+    shipped: list[str]
+
+
+class PackIn(Model):
+    text: str = Field(max_length=1_000_000)
+
+
+class PackPreviewIn(Model):
+    key: str = Field(pattern=r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
+    text: str = Field(max_length=1_000_000)
+    #: Whether the sample facts include those an outcome may leave out.
+    optional: bool = True
+    #: Facts the administrator set: each replaces the sample, and null leaves the fact out.
+    facts: dict[Annotated[str, Field(pattern=r"^[a-z_][a-z0-9_]*$")], Fact | None] = Field(
+        default_factory=dict[str, Fact | None], max_length=100
+    )
+
+
+class LinePreviewOut(LinePreview):
+    #: The rendered line without its cues, as Home Assistant and TTS would get it.
+    spoken: str | None = None
+
+
+class PackPreviewOut(Model):
+    facts: dict[str, Fact]
+    lines: list[LinePreviewOut]
+    #: The household's time zone, in which the lines say instants and the panel shows them.
+    timezone: str
+    #: Every placeholder and condition name these facts and the request offer, and what each
+    #: gives.
+    references: list[Reference]
+
+
+class PackSampleIn(Model):
+    """A read-only tool to run for real facts, and its arguments."""
+
+    tool: str = Field(max_length=200)
+    arguments: dict[str, Annotated[str, Field(max_length=1000)]] = Field(
+        default_factory=dict[str, str], max_length=20
+    )
+
+
+class PackSampleOut(Model):
+    """What the tool really returned: its outcome key, which may not be the one asked about,
+    and its facts."""
+
+    key: str
+    severity: str
+    facts: dict[str, Fact]
+
+
 class PreviewIn(Model):
     text: str = Field(min_length=1, max_length=200)
     voice: Voice
@@ -311,6 +389,13 @@ class AdminApi:
         r.add_get(f"{PREFIX}/voices", self.get_voices)
         r.add_post(f"{PREFIX}/voices/preview", self.post_preview)
         r.add_post(f"{PREFIX}/characters/{{id:{_ID}}}/voice-check", self.post_voice_check)
+        r.add_get(f"{PREFIX}/characters/{{id:{_ID}}}/packs", self.get_packs)
+        pack = f"{PREFIX}/characters/{{id:{_ID}}}/packs/{{locale:{_LOCALE}}}"
+        r.add_put(pack, self.put_pack)
+        r.add_delete(pack, self.delete_pack)
+        r.add_post(f"{pack}/preview", self.post_pack_preview)
+        r.add_post(f"{pack}/sample", self.post_pack_sample)
+        r.add_get(f"{PREFIX}/shipped-packs/{{locale:{_LOCALE}}}", self.get_shipped_pack)
         r.add_get(f"{PREFIX}/ha-setup", self.get_ha_setup)
         r.add_post(f"{PREFIX}/ha-setup/start", self.post_ha_setup_start)
         r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
@@ -551,6 +636,71 @@ class AdminApi:
         checks = await self.core.check_voice(request.match_info["id"])
         return reply(VoiceChecksOut(checks=checks))
 
+    # Response packs.
+
+    async def get_packs(self, request: web.Request) -> web.Response:
+        core = self.core
+        packs = core.packs(request.match_info["id"])
+        try:
+            out = [
+                PackOut(locale=locale, text=text, problems=core.pack_problems(text))
+                for locale, text in packs.items()
+            ]
+        except CharacterError:  # no responder to check them: list them as they are
+            out = [PackOut(locale=locale, text=text, problems=[]) for locale, text in packs.items()]
+        shipped = sorted(core.characters.shipped_packs())
+        return reply(PacksOut(packs=out, outcomes=core.outcome_catalogue(), shipped=shipped))
+
+    async def put_pack(self, request: web.Request) -> web.Response:
+        data = await body(request, PackIn)
+        cid, locale = request.match_info["id"], request.match_info["locale"]
+        await self.core.save_pack(cid, locale, data.text, self._actor(request))
+        text = self.core.packs(cid)[locale]
+        return reply(PackOut(locale=locale, text=text, problems=[]))
+
+    async def delete_pack(self, request: web.Request) -> web.Response:
+        await self.core.delete_pack(
+            request.match_info["id"], request.match_info["locale"], self._actor(request)
+        )
+        return web.Response(status=204)
+
+    async def post_pack_preview(self, request: web.Request) -> web.Response:
+        data = await body(request, PackPreviewIn)
+        facts, lines, references = self.core.preview_pack(
+            request.match_info["id"],
+            request.match_info["locale"],
+            data.key,
+            data.text,
+            optional=data.optional,
+            facts=data.facts,
+        )
+        out = [
+            LinePreviewOut(
+                **line.model_dump(), spoken=markup.plain(line.text) if line.text else None
+            )
+            for line in lines
+        ]
+        timezone = self.core.conversation.timezone
+        return reply(
+            PackPreviewOut(facts=facts, lines=out, timezone=timezone, references=references)
+        )
+
+    async def post_pack_sample(self, request: web.Request) -> web.Response:
+        data = await body(request, PackSampleIn)
+        outcome = await self.core.sample_outcome(
+            request.match_info["id"], request.match_info["locale"], data.tool, data.arguments
+        )
+        return reply(
+            PackSampleOut(key=outcome.key, severity=outcome.severity, facts=dict(outcome.facts))
+        )
+
+    async def get_shipped_pack(self, request: web.Request) -> web.Response:
+        locale = request.match_info["locale"]
+        text = self.core.characters.shipped_packs().get(locale)
+        if text is None:
+            raise ApiError(404, "not_found", "Seneschal ships no pack in that language.")
+        return reply(PackOut(locale=locale, text=text, problems=[]))
+
     # Set up in Home Assistant.
 
     async def get_ha_setup(self, _request: web.Request) -> web.Response:
@@ -716,6 +866,12 @@ def json_schemas() -> dict[str, Any]:
         VoicesOut,
         VoiceChecksOut,
         PreviewIn,
+        PacksOut,
+        PackIn,
+        PackPreviewIn,
+        PackPreviewOut,
+        PackSampleIn,
+        PackSampleOut,
         HaSetupInfo,
         HaSetupStart,
         HaSetupRedirect,

@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator, Mapping, Sequence
-from typing import ClassVar, Protocol, runtime_checkable
+from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -219,6 +219,63 @@ class VoiceKeeper(Protocol):
 
 class SpeechUnavailable(Exception):
     """No upstream server could speak the text."""
+
+
+class LinePreview(BaseModel):
+    """One line of an outcome's lines in a pack, as the pack editor previews it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: The variant's place in the outcome's list, and the line's place in its `say` list.
+    group: int
+    line: int
+    source: str
+    #: The line rendered with the facts, as reply markup; None when it would not be used.
+    text: str | None = None
+    #: Why the line would not be used with these facts, or what is wrong with it.
+    reason: str | None = None
+    #: What looks wrong even when the line is used, such as a condition naming a fact the
+    #: outcome does not carry, with the likely name when there is one.
+    warnings: tuple[str, ...] = ()
+
+
+class Reference(BaseModel):
+    """A way a pack can use one of an outcome's facts, or the request's context, and what it
+    gives with the facts at hand."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: `line` for a placeholder in a line (`{now:time}`), `condition` for a name in a `when`
+    #: condition (`facts.now`).
+    kind: Literal["line", "condition"]
+    #: Exactly what to write.
+    text: str
+    #: What it gives: the words a placeholder says, or the value a condition compares, written
+    #: as a condition would write it; None when it gives nothing with these facts.
+    value: str | None
+    #: The fact it comes from; None for the request's context and person.
+    fact: str | None = None
+
+
+@runtime_checkable
+class PackEditor(Protocol):
+    """A `responder` whose response packs the panel can check and preview before saving
+    (design 6.2). Optional."""
+
+    def check_pack(self, text: str) -> list[str]:
+        """The problems in a pack's JSON text; empty when it would load cleanly."""
+        ...
+
+    def preview_lines(
+        self, text: str, key: str, outcome: Outcome, context: RequestContext
+    ) -> list[LinePreview]:
+        """Each line written for `key` in the pack, rendered with `outcome`'s facts."""
+        ...
+
+    def references(self, outcome: Outcome, context: RequestContext) -> list[Reference]:
+        """Every placeholder and condition name the outcome's facts and the context offer,
+        with what each gives."""
+        ...
 
 
 @runtime_checkable

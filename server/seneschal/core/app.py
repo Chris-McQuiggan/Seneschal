@@ -9,23 +9,30 @@ import logging
 import signal
 import socket
 import wave
-from collections.abc import AsyncIterator, Coroutine
+from collections.abc import AsyncIterator, Coroutine, Mapping
 from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlparse
 
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict
+from whenever import Instant
 
 from seneschal import __version__
 from seneschal.api import (
+    Fact,
     Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
     IntentRecognizer,
+    LinePreview,
     Outcome,
+    PackEditor,
     ReadyVoice,
+    Reference,
+    RequestContext,
     Responder,
+    Skill,
     SpeechChunk,
     SpeechUnavailable,
     SttProvider,
@@ -52,6 +59,13 @@ from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Convers
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.modules import ModuleHost, settings_key
+from seneschal.core.packs import (
+    LOCALE_PATTERN,
+    SAMPLE_ROOM,
+    CatalogueEntry,
+    catalogue,
+    sample_facts,
+)
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
@@ -92,6 +106,10 @@ def worst(states: list[Health]) -> Literal["ok", "degraded", "down"]:
     order = {"ok": 0, "degraded": 1, "down": 2}
     level = max((order[h.state] for h in states), default=0)
     return ("ok", "degraded", "down")[level]
+
+
+#: How long the pack editor waits for a read-only tool's real facts.
+SAMPLE_TIMEOUT_S = 10.0
 
 
 class Core:
@@ -438,6 +456,126 @@ class Core:
         return await module.check_voice(
             character.name, character.voice, character.language, PREVIEW_FIRST_AUDIO_S
         )
+
+    # Response packs (design 6.2).
+
+    def outcome_catalogue(self) -> list[CatalogueEntry]:
+        manifests = [m.manifest for m in self.modules.modules.values() if m.manifest is not None]
+        return catalogue(manifests)
+
+    def packs(self, character_id: str) -> dict[str, str]:
+        self._get(character_id)
+        return self.characters.packs(character_id)
+
+    def _pack_editor(self) -> PackEditor:
+        module = self.modules.instance(RESPONDER_MODULE)
+        if not isinstance(module, PackEditor):
+            raise CharacterError("packs_unavailable", "The template responder is not running.")
+        return module
+
+    def pack_problems(self, text: str) -> list[str]:
+        return self._pack_editor().check_pack(text)
+
+    @staticmethod
+    def _locale(locale: str) -> str:
+        if not LOCALE_PATTERN.fullmatch(locale):
+            raise CharacterError(
+                "invalid_locale", "A locale is a language code such as en or en-GB."
+            )
+        return locale
+
+    async def save_pack(self, character_id: str, locale: str, text: str, actor: str) -> None:
+        """Save a pack that loads cleanly, and load it at once."""
+        character = self._get(character_id)
+        self._locale(locale)
+        problems = self.pack_problems(text)
+        if problems:
+            raise CharacterError("invalid_pack", "\n".join(problems))
+        text = text if text.endswith("\n") else text + "\n"
+        await asyncio.to_thread(self.characters.save_pack, character_id, locale, text)
+        self._load_packs(character)
+        await self.audit.record(
+            actor, "character.pack.save", {"character": character_id, "locale": locale}
+        )
+
+    async def delete_pack(self, character_id: str, locale: str, actor: str) -> None:
+        character = self._get(character_id)
+        self._locale(locale)
+        existing = self.characters.packs(character_id)
+        if locale not in existing:
+            raise CharacterError("not_found", "No such pack.")
+        await asyncio.to_thread(self.characters.delete_pack, character_id, locale)
+        self._load_packs(character)
+        await self.audit.record(
+            actor, "character.pack.delete", {"character": character_id, "locale": locale}
+        )
+
+    def preview_pack(
+        self,
+        character_id: str,
+        locale: str,
+        key: str,
+        text: str,
+        *,
+        optional: bool = True,
+        facts: Mapping[str, Fact | None] | None = None,
+    ) -> tuple[dict[str, Fact], list[LinePreview], list[Reference]]:
+        """Each line written for `key` in a draft pack, with the sample facts it was given and
+        every name a line or condition can use with them. `facts` replaces samples the
+        administrator changed; None leaves a fact out."""
+        self._get(character_id)
+        self._locale(locale)
+        editor = self._pack_editor()
+        entry = {e.key: e for e in self.outcome_catalogue()}.get(key)
+        timezone = self.conversation.timezone
+        sample = sample_facts(entry, Instant.now(), timezone, optional=optional)
+        for name, fact in (facts or {}).items():
+            if fact is None:
+                sample.pop(name, None)
+            else:
+                sample[name] = fact
+        context = self._sample_context(character_id, locale)
+        outcome = Outcome(key="pack.preview", facts=sample)
+        lines = editor.preview_lines(text, key, outcome, context)
+        return sample, lines, editor.references(outcome, context)
+
+    def _sample_context(self, character_id: str, language: str) -> RequestContext:
+        """A request as the pack editor imagines it: in the sample room, from no device."""
+        return RequestContext(
+            character_id=character_id,
+            language=language,
+            text="",
+            area_id=SAMPLE_ROOM.area_id,
+            timezone=self.conversation.timezone,
+        )
+
+    async def sample_outcome(
+        self, character_id: str, locale: str, tool_id: str, arguments: Mapping[str, str]
+    ) -> Outcome:
+        """The real outcome of a read-only tool, for the pack editor to show and preview with.
+        Only a tool its manifest marks read-only runs: one that only reads changes nothing."""
+        self._get(character_id)
+        self._locale(locale)
+        for module_id, loaded in self.modules.modules.items():
+            manifest = loaded.manifest
+            tool = next((t for t in manifest.tools if t.id == tool_id), None) if manifest else None
+            if tool is None:
+                continue
+            if not tool.read_only:
+                raise CharacterError("not_read_only", "That tool changes things, so it is not run.")
+            skill = self.modules.instance(module_id)
+            if not isinstance(skill, Skill):
+                break
+            given = {k: v for k, v in arguments.items() if k in tool.arguments and v.strip()}
+            context = self._sample_context(character_id, locale)
+            try:
+                async with asyncio.timeout(SAMPLE_TIMEOUT_S):
+                    return await skill.run(tool_id, given, context)
+            except TimeoutError as err:
+                raise CharacterError(
+                    "sample_failed", f"{module_id} did not answer in time."
+                ) from err
+        raise CharacterError("not_found", "No running module offers that tool.")
 
     async def preview(self, text: str, voice: Voice, language: str) -> bytes:
         """`text` spoken in `voice`, as a WAV file, for the panel to play."""

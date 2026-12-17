@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from seneschal.api.outcome import Fact
+
 #: The module API version this core offers. Internal (0) until third-party modules are
 #: supported (ADR-019).
 MODULE_API_VERSION = 0
@@ -28,6 +30,35 @@ class ToolSpec(BaseModel):
     arguments: dict[str, object] = Field(default_factory=dict[str, object])
     outcomes: tuple[str, ...] = ()
     person: PersonNeed = "none"
+    #: True when running the tool only reads: it changes nothing in the home or in Seneschal, so
+    #: the pack editor may run it to fetch real facts for an outcome it returns.
+    read_only: bool = False
+
+
+FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]
+
+
+class FactSpec(BaseModel):
+    """A fact an outcome carries: its type, whether it may be missing, and an example for the
+    pack editor's preview (design 6.2); without one the editor makes one up by type."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    type: FactType
+    optional: bool = False
+    example: Fact | None = None
+    description: str = ""
+
+
+class OutcomeSpec(BaseModel):
+    """An outcome a module may produce, with its fact schema (design 4.2, 6.1). A key ending in
+    `.*` stands for a family, such as `ha.error.*`, whose lines go on the parent key."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+(\.\*)?$")
+    facts: dict[str, FactSpec] = Field(default_factory=dict[str, FactSpec])
+    description: str = ""
 
 
 class HaAccess(BaseModel):
@@ -50,7 +81,7 @@ class Manifest(BaseModel):
     api: int = Field(ge=0)
     kinds: tuple[Kind, ...] = Field(min_length=1)
     tools: tuple[ToolSpec, ...] = ()
-    outcomes: tuple[str, ...] = ()
+    outcomes: tuple[OutcomeSpec, ...] = ()
     secrets: tuple[str, ...] = ()
     network: tuple[str, ...] = ()
     ha: HaAccess = HaAccess()
