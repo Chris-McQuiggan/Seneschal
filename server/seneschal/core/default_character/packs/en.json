@@ -1,0 +1,199 @@
+{
+	"_default": [
+		{
+			"say": "Done."
+		}
+	],
+	"ha.done": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": [
+				"[nod] Done.",
+				"Very good.",
+				"It's done."
+			]
+		}
+	],
+	"ha.query_answer": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": "I've looked, but I have nothing to tell you."
+		}
+	],
+	"ha.no_match": [
+		{
+			"say": [
+				"[puzzled] I'm sorry, I didn't follow that.",
+				"[puzzled] Forgive me, I didn't catch what you wanted.",
+				"I'm not sure what you mean. Could you put it another way?"
+			]
+		}
+	],
+	"ha.denied": [
+		{
+			"say": [
+				"I'm afraid that's not something I'm allowed to do.",
+				"That one is beyond my remit, I'm afraid."
+			]
+		}
+	],
+	"ha.unavailable": [
+		{
+			"say": [
+				"[sad] I can't reach the house just now.",
+				"[sad] The house isn't answering me at the moment."
+			]
+		}
+	],
+	"ha.error": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": "[puzzled] Something went wrong there, I'm afraid."
+		}
+	],
+	"ha.state": [
+		{
+			"say": [
+				"{entity} is {state}.",
+				"The {entity} is {state}."
+			]
+		}
+	],
+	"stt.unavailable": [
+		{
+			"say": "[puzzled] I'm sorry, I couldn't hear you just then."
+		}
+	],
+	"voice.unavailable": [
+		{
+			"say": "Sorry, I've lost my voice for a moment."
+		}
+	],
+	"error.internal": [
+		{
+			"say": [
+				"[sad] Something went wrong on my side, I'm afraid.",
+				"[sad] I'm sorry, I've made a muddle of that."
+			]
+		}
+	],
+	"clock.time": [
+		{
+			"say": [
+				"It's {now:time}.",
+				"The time is {now:time}.",
+				"By my reckoning, it's {now:time}."
+			]
+		}
+	],
+	"clock.date": [
+		{
+			"say": [
+				"Today is {date}.",
+				"It's {date}."
+			]
+		}
+	],
+	"clock.day": [
+		{
+			"say": [
+				"It's {date:day}.",
+				"Today is {date:day}."
+			]
+		}
+	],
+	"maths.result": [
+		{
+			"when": "facts.spoken != none",
+			"say": [
+				"That's {spoken}.",
+				"{spoken}, I make it."
+			]
+		},
+		{
+			"when": "facts.spoken == none and facts.approximate != none",
+			"say": [
+				"About {result}.",
+				"That's about {result}."
+			]
+		},
+		{
+			"when": "facts.spoken == none and facts.approximate == none",
+			"say": [
+				"That's {result}.",
+				"{result}, by my sums."
+			]
+		}
+	],
+	"maths.converted": [
+		{
+			"when": "facts.approximate != none",
+			"say": [
+				"{from} of {ingredient} is about {to}."
+			]
+		},
+		{
+			"when": "facts.approximate != none and facts.ingredient == none",
+			"say": [
+				"{from} is about {to}.",
+				"About {to}."
+			]
+		},
+		{
+			"when": "facts.approximate == none and facts.ingredient == none",
+			"say": [
+				"{from} is {to}.",
+				"That's {to}."
+			]
+		}
+	],
+	"maths.error.not_understood": [
+		{
+			"say": [
+				"[puzzled] I'm afraid I couldn't make sense of the sum.",
+				"[puzzled] Forgive me, I couldn't work that one out."
+			]
+		}
+	],
+	"maths.error.divide_by_zero": [
+		{
+			"say": [
+				"Dividing by zero is beyond anyone, I'm afraid.",
+				"[smile] Not even I can divide by zero."
+			]
+		}
+	],
+	"maths.error.too_large": [
+		{
+			"say": [
+				"That number is rather too large for me."
+			]
+		}
+	],
+	"maths.error.incompatible_units": [
+		{
+			"say": [
+				"[puzzled] I can't turn {from_unit} into {to_unit}, I'm afraid."
+			]
+		}
+	],
+	"maths.error.unknown_ingredient": [
+		{
+			"say": [
+				"I'm afraid I don't know how much {ingredient} weighs."
+			]
+		}
+	]
+}

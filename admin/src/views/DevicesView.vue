@@ -1,0 +1,287 @@
+<script setup lang="ts">
+import { mdiRefresh } from "@mdi/js";
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { api } from "../api/client";
+import type {
+	AreaOut,
+	Assignment,
+	AssignmentResult,
+	Choice,
+	DevicesOut,
+	RoomOverride,
+	SatelliteOut,
+	Select,
+} from "../api/types";
+
+const PREFERRED = "preferred";
+const NO_WAKE_WORD = "no_wake_word";
+const FOLLOW_HA = "";
+
+const { t } = useI18n();
+const satellites = ref<SatelliteOut[]>([]);
+const areas = ref<AreaOut[]>([]);
+const loaded = ref(false);
+const error = ref("");
+/** Unsaved choices, by device and then by Assignment field. */
+const drafts = ref<Record<string, Assignment>>({});
+const busy = ref<Record<string, boolean>>({});
+const notes = ref<
+	Record<string, { type: "success" | "warning" | "error"; text: string }>
+>({});
+
+function message(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+async function load(): Promise<void> {
+	error.value = "";
+	try {
+		const data = await api<DevicesOut>("GET", "/satellites");
+		satellites.value = data.satellites;
+		areas.value = data.areas;
+		drafts.value = {};
+		notes.value = {};
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		loaded.value = true;
+	}
+}
+
+type Field = keyof Assignment;
+
+function field(kind: "wake_word" | "assistant", index: number): Field {
+	return `${kind}_${index}` as Field;
+}
+
+function value(sat: SatelliteOut, key: Field, select: Select): string | null {
+	return drafts.value[sat.device_id]?.[key] ?? select.current;
+}
+
+function choose(
+	sat: SatelliteOut,
+	key: Field,
+	select: Select,
+	option: string,
+): void {
+	const draft = { ...drafts.value[sat.device_id] };
+	if (option === select.current) delete draft[key];
+	else draft[key] = option;
+	drafts.value = { ...drafts.value, [sat.device_id]: draft };
+}
+
+function settable(sat: SatelliteOut): boolean {
+	return sat.slots.some(
+		(slot) => slot.wake_word?.available || slot.assistant?.available,
+	);
+}
+
+function changed(sat: SatelliteOut): boolean {
+	return Object.keys(drafts.value[sat.device_id] ?? {}).length > 0;
+}
+
+function wakeWordTitle(choice: Choice): string {
+	return choice.value === NO_WAKE_WORD ? t("devices.noWakeWord") : choice.value;
+}
+
+function assistantTitle(choice: Choice): string {
+	if (choice.value === PREFERRED) return t("devices.preferred");
+	if (choice.character_name)
+		return t("devices.character", {
+			character: choice.character_name,
+			pipeline: choice.value,
+		});
+	return t("devices.otherPipeline", { pipeline: choice.value });
+}
+
+function replace(updated: SatelliteOut): void {
+	satellites.value = satellites.value.map((s) =>
+		s.device_id === updated.device_id ? updated : s,
+	);
+}
+
+async function apply(sat: SatelliteOut): Promise<void> {
+	const id = sat.device_id;
+	busy.value = { ...busy.value, [id]: true };
+	try {
+		const result = await api<AssignmentResult>(
+			"PUT",
+			`/satellites/${encodeURIComponent(id)}`,
+			drafts.value[id] ?? {},
+		);
+		replace(result.satellite);
+		const rest = { ...drafts.value };
+		delete rest[id];
+		drafts.value = rest;
+		notes.value = {
+			...notes.value,
+			[id]: result.settled
+				? { type: "success", text: t("devices.applied") }
+				: { type: "warning", text: t("devices.disagree") },
+		};
+	} catch (err) {
+		notes.value = {
+			...notes.value,
+			[id]: { type: "error", text: message(err) },
+		};
+	} finally {
+		busy.value = { ...busy.value, [id]: false };
+	}
+}
+
+function roomItems(sat: SatelliteOut): { title: string; value: string }[] {
+	const ha = sat.ha_area
+		? t("devices.followHa", { area: sat.ha_area.name })
+		: t("devices.followHaNone");
+	return [
+		{ title: ha, value: FOLLOW_HA },
+		...areas.value.map((a) => ({ title: a.name, value: a.id })),
+	];
+}
+
+async function setRoom(sat: SatelliteOut, areaId: string): Promise<void> {
+	const id = sat.device_id;
+	const body: RoomOverride = { area_id: areaId === FOLLOW_HA ? null : areaId };
+	try {
+		replace(
+			await api<SatelliteOut>(
+				"PUT",
+				`/satellites/${encodeURIComponent(id)}/room`,
+				body,
+			),
+		);
+	} catch (err) {
+		notes.value = {
+			...notes.value,
+			[id]: { type: "error", text: message(err) },
+		};
+	}
+}
+
+const empty = computed(
+	() => loaded.value && !error.value && satellites.value.length === 0,
+);
+
+onMounted(load);
+</script>
+
+<template>
+	<div class="d-flex align-center flex-wrap ga-2 mb-4">
+		<h1 class="text-h5 mr-auto">{{ t("devices.title") }}</h1>
+		<v-btn
+			:icon="mdiRefresh"
+			:aria-label="t('devices.refresh')"
+			variant="text"
+			@click="load"
+		/>
+	</div>
+	<p class="text-medium-emphasis mb-4">{{ t("devices.intro") }}</p>
+	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
+	<p v-if="!loaded">{{ t("common.loading") }}</p>
+	<v-alert v-if="empty" type="info" :text="t('devices.none')" />
+
+	<v-card
+		v-for="sat in satellites"
+		:key="sat.device_id"
+		class="mb-4"
+		:data-device="sat.device_id"
+	>
+		<v-card-item>
+			<v-card-title class="d-flex align-center ga-2">
+				{{ sat.name }}
+				<v-chip
+					size="x-small"
+					:color="sat.online ? 'success' : undefined"
+					variant="tonal"
+				>
+					{{ sat.online ? t("devices.online") : t("devices.offline") }}
+				</v-chip>
+			</v-card-title>
+			<v-card-subtitle>{{ sat.entity_id }}</v-card-subtitle>
+		</v-card-item>
+		<v-card-text>
+			<v-select
+				:model-value="sat.room_override ?? FOLLOW_HA"
+				:items="roomItems(sat)"
+				:label="t('devices.room')"
+				:hint="t('devices.roomHint')"
+				persistent-hint
+				class="mb-4"
+				data-test="room"
+				@update:model-value="(v: string) => setRoom(sat, v)"
+			/>
+			<v-row v-for="slot in sat.slots" :key="slot.index" dense>
+				<v-col cols="12" sm="6">
+					<v-select
+						v-if="slot.wake_word"
+						:model-value="
+							value(sat, field('wake_word', slot.index), slot.wake_word)
+						"
+						:items="slot.wake_word.options"
+						:item-title="wakeWordTitle"
+						item-value="value"
+						:label="t('devices.wakeWord', { n: slot.index })"
+						:disabled="!slot.wake_word.available"
+						:data-test="`wake-${slot.index}`"
+						@update:model-value="
+							(v: string) =>
+								slot.wake_word &&
+								choose(sat, field('wake_word', slot.index), slot.wake_word, v)
+						"
+					/>
+					<p v-else class="text-medium-emphasis pt-4">
+						{{ t("devices.wakeWordOnSatellite") }}
+					</p>
+				</v-col>
+				<v-col cols="12" sm="6">
+					<v-select
+						v-if="slot.assistant"
+						:model-value="
+							value(sat, field('assistant', slot.index), slot.assistant)
+						"
+						:items="slot.assistant.options"
+						:item-title="assistantTitle"
+						item-value="value"
+						:label="t('devices.answeredBy')"
+						:disabled="!slot.assistant.available"
+						:data-test="`assistant-${slot.index}`"
+						@update:model-value="
+							(v: string) =>
+								slot.assistant &&
+								choose(sat, field('assistant', slot.index), slot.assistant, v)
+						"
+					/>
+				</v-col>
+			</v-row>
+			<p
+				v-if="sat.slots.length > 0 && !settable(sat)"
+				class="text-medium-emphasis"
+			>
+				{{ t("devices.offlineNote") }}
+			</p>
+			<p v-if="sat.slots.length === 0" class="text-medium-emphasis">
+				{{ t("devices.noSelects") }}
+			</p>
+			<v-alert
+				v-if="notes[sat.device_id]"
+				:type="notes[sat.device_id]?.type"
+				class="mt-2"
+				density="compact"
+				:text="notes[sat.device_id]?.text"
+			/>
+		</v-card-text>
+		<v-card-actions v-if="settable(sat)">
+			<v-spacer />
+			<v-btn
+				color="primary"
+				:disabled="!changed(sat)"
+				:loading="busy[sat.device_id]"
+				data-test="apply"
+				@click="apply(sat)"
+			>
+				{{ t("devices.apply") }}
+			</v-btn>
+		</v-card-actions>
+	</v-card>
+</template>

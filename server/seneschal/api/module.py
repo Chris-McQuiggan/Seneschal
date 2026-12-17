@@ -1,0 +1,275 @@
+"""The interfaces between the core and its modules (ADR-003).
+
+A module is a class with a manifest, a settings model, and a lifecycle. Kind-specific
+behaviour is a protocol the module also implements: `SttProvider`, `TtsProvider`, `Skill`,
+`Responder`, `IntentRecognizer`.
+"""
+
+from __future__ import annotations
+
+import logging
+from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator, Mapping, Sequence
+from typing import ClassVar, Protocol, runtime_checkable
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from seneschal.api.context import RequestContext
+from seneschal.api.health import Health
+from seneschal.api.manifest import Manifest, ToolSpec
+from seneschal.api.outcome import Outcome
+
+
+class NoSettings(BaseModel):
+    """Settings model for a module without settings."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class HomeAssistantError(Exception):
+    """Home Assistant answered a command with an error."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(f"{code}: {message}")
+        self.code = code
+        self.message = message
+
+
+class HomeAssistantUnavailable(Exception):
+    """There is no connection to Home Assistant."""
+
+
+class HomeAssistant(Protocol):
+    """The part of the core's Home Assistant connection a module may use (design 9.1)."""
+
+    @property
+    def connected(self) -> bool: ...
+
+    async def command(self, type_: str, **payload: object) -> object:
+        """Send a WebSocket command and return its result.
+
+        Raises `HomeAssistantError` on an error result and `HomeAssistantUnavailable` when
+        there is no connection."""
+        ...
+
+
+class ModuleHost(Protocol):
+    """What the core offers a module while it runs."""
+
+    @property
+    def logger(self) -> logging.Logger: ...
+
+    @property
+    def home_assistant(self) -> HomeAssistant: ...
+
+    def report_health(self, health: Health) -> None: ...
+
+
+class Module[S: BaseModel](ABC):
+    """Base class for every module. `S` is its settings model."""
+
+    settings_model: ClassVar[type[BaseModel]] = NoSettings
+
+    def __init__(self, host: ModuleHost, settings: S) -> None:
+        self.host = host
+        self.settings = settings
+
+    @classmethod
+    @abstractmethod
+    def manifest(cls) -> Manifest:
+        """The module's manifest, available without starting it."""
+
+    async def start(self) -> None:  # noqa: B027 - optional hook
+        """Start the module. Raising leaves only this module down."""
+
+    async def stop(self) -> None:  # noqa: B027 - optional hook
+        """Stop the module and release its connections."""
+
+    @abstractmethod
+    def health(self) -> Health:
+        """The module's current health."""
+
+
+class AudioFormat(BaseModel):
+    """Raw PCM audio's format."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rate: int
+    width: int
+    channels: int
+
+
+class SttSession(Protocol):
+    """One utterance on its way to an upstream speech-to-text server."""
+
+    async def feed(self, audio: bytes, fmt: AudioFormat) -> None: ...
+
+    async def finish(self) -> str:
+        """Signal the end of audio and return the transcript."""
+        ...
+
+    async def abort(self) -> None: ...
+
+
+@runtime_checkable
+class SttProvider(Protocol):
+    """A module of kind `stt`."""
+
+    async def open_session(self, language: str | None) -> SttSession: ...
+
+
+class Voice(BaseModel):
+    """A character's voice on the text-to-speech servers (design 7.2)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    speaker: str | None = None
+    volume: float = 1.0
+
+
+class SpeechChunk(BaseModel):
+    """A piece of synthesised audio."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    fmt: AudioFormat
+    audio: bytes
+
+
+@runtime_checkable
+class TtsProvider(Protocol):
+    """A module of kind `tts`."""
+
+    def synthesize(
+        self,
+        text: str,
+        voice: Voice,
+        language: str | None,
+        *,
+        first_audio_timeout_s: float | None = None,
+    ) -> AsyncIterator[SpeechChunk]:
+        """Stream the speech of `text`. Raises `SpeechUnavailable` before any audio if no server
+        can speak it. `first_audio_timeout_s` overrides the module's own limit on waiting for the
+        first audio, for a caller that can wait longer than a conversation, such as a preview of
+        a voice the server must first fetch or load."""
+        ...
+
+
+class VoiceOption(BaseModel):
+    """A voice a text-to-speech server offers, for the panel's voice choice (design 5.1)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    description: str = ""
+    languages: tuple[str, ...] = ()
+    speakers: tuple[str, ...] = ()
+    installed: bool = True
+
+
+@runtime_checkable
+class VoiceCatalogue(Protocol):
+    """A `tts` module that can list the voices its servers offer. Optional: a provider without
+    it still speaks, and the panel then asks for a voice name."""
+
+    async def voice_options(self) -> list[VoiceOption]: ...
+
+
+class VoiceCheck(BaseModel):
+    """Whether one server spoke a voice, from a check an administrator ran (design 5.1)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    server: str
+    listed: bool
+    ready: bool
+    first_audio_ms: int | None = None
+    problem: str | None = None
+
+
+@runtime_checkable
+class VoiceChecker(Protocol):
+    """A `tts` module that can ask each of its servers to speak a voice, so that a server which
+    downloads or loads a voice on first use has it ready before a reply needs it. Optional."""
+
+    async def check_voice(
+        self, text: str, voice: Voice, language: str | None, timeout_s: float
+    ) -> list[VoiceCheck]: ...
+
+
+class ReadyVoice(BaseModel):
+    """A voice to keep ready on every server, with the text that readies it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    voice: Voice
+    language: str | None = None
+    text: str
+
+
+@runtime_checkable
+class VoiceKeeper(Protocol):
+    """A `tts` module that keeps voices ready by itself: when a voice joins the list, and when a
+    server comes back after being unreachable, such as after a restart. Optional."""
+
+    def keep_ready(self, voices: Sequence[ReadyVoice]) -> None: ...
+
+
+class SpeechUnavailable(Exception):
+    """No upstream server could speak the text."""
+
+
+@runtime_checkable
+class Skill(Protocol):
+    """A module of kind `skill`: runs its tools and returns outcomes."""
+
+    async def run(
+        self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
+    ) -> Outcome: ...
+
+
+@runtime_checkable
+class Responder(Protocol):
+    """A module of kind `responder`: words outcomes in a character's voice (design 6.2).
+
+    The core reads each character's packs and hands them over as text, keyed by locale, so that a
+    responder never reads the data directory itself. `respond` returns reply markup, or None when
+    the character has no line for the outcome; the core then uses its plain responder.
+    """
+
+    def load_packs(self, character_id: str, packs: Mapping[str, str]) -> tuple[str, ...]:
+        """Replace the character's packs; returns the problems found, empty when all is well."""
+        ...
+
+    def respond(self, outcome: Outcome, context: RequestContext) -> str | None: ...
+
+
+type ArgumentValue = str | int | float | bool
+
+
+class IntentMatch(BaseModel):
+    """A request matched to a tool call by an intent module (design 3.3, step 5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tool_id: str
+    arguments: dict[str, ArgumentValue] = Field(default_factory=dict[str, ArgumentValue])
+
+
+@runtime_checkable
+class IntentRecognizer(Protocol):
+    """A module of kind `intent`: matches a transcript to one of the running tools.
+
+    The core hands over every sentence source as text, keyed by source name and then by locale,
+    with the specs of the tools that are running; a match names one of those tools.
+    """
+
+    def load_sentences(
+        self, sources: Mapping[str, Mapping[str, str]], tools: Mapping[str, ToolSpec]
+    ) -> tuple[str, ...]:
+        """Replace all sentences; returns the problems found, empty when all is well."""
+        ...
+
+    def recognize(self, text: str, context: RequestContext) -> IntentMatch | None: ...

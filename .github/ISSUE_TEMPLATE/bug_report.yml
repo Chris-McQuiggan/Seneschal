@@ -34,9 +34,9 @@ body:
     attributes:
       label: Deployment profile
       options:
-        - all-local (CPU workers on the core's host)
-        - gpu-worker (remote worker host)
-        - single-host
+        - all-local (speech on the core's host)
+        - remote-speech (speech on other hosts)
+        - closed-vocabulary (Pi 4 with Speech-to-Phrase)
         - From source
     validations:
       required: true
@@ -49,7 +49,7 @@ body:
         - Speech-to-text or text-to-speech
         - Speaker identification
         - Intents, replies or characters
-        - Home Assistant integration or delegation
+        - Home Assistant pipelines or delegation
         - Timers
         - Skyhold plugin or avatar
         - Wake words
@@ -59,7 +59,7 @@ body:
     id: setup
     attributes:
       label: Hardware, satellite and Home Assistant version
-      placeholder: Core on a Pi 5, Voice PE satellite, Home Assistant 2026.12
+      placeholder: Core on a Pi 5, Voice PE satellite, Home Assistant 2027.1
   - type: textarea
     id: logs
     attributes:

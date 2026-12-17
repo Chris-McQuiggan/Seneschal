@@ -1,0 +1,79 @@
+---
+# Seneschal's satellite deployment (design 3.6): Linux Voice Assistant's upstream image with
+# settings chosen for a display hub. Seneschal adds no code to the satellite. See README.md.
+#
+# The image is pinned by digest (release 2.2.1, amd64 and arm64). To move to a newer release,
+# change LVA_IMAGE_DIGEST after checking the release notes for breaking changes.
+x-lva-image: &lva-image
+  "ghcr.io/ohf-voice/linux-voice-assistant@${LVA_IMAGE_DIGEST:-sha256:122c6ebf06f7329211c17c19a79d610167e46b75335be60906277368362aa4b9}"
+
+x-pulse: &pulse
+  XDG_RUNTIME_DIR: ${LVA_XDG_RUNTIME_DIR:-/run/user/1000}
+  PULSE_SERVER: ${LVA_PULSE_SERVER:-/run/user/1000/pulse/native}
+  PULSE_COOKIE: ${LVA_PULSE_COOKIE:-/run/user/1000/pulse/cookie}
+
+services:
+  # Gives the volumes to the user the satellite runs as, as upstream's compose file does.
+  fix-permissions:
+    image: *lva-image
+    entrypoint: []
+    command: >-
+      chown -R ${LVA_USER_ID:-1000}:${LVA_USER_GROUP:-1000}
+      /app/wakewords /app/configuration /app/sounds/custom
+    environment: *pulse
+    env_file: .env
+    volumes:
+      - wakeword_downloaded:/app/wakewords/downloaded
+      - wakeword_custom:/app/wakewords/custom
+      - configuration:/app/configuration
+      - sounds_custom:/app/sounds/custom
+    restart: "no"
+
+  satellite:
+    image: *lva-image
+    restart: unless-stopped
+    # Home Assistant discovers the satellite by mDNS and connects to its ESPHome API port.
+    network_mode: host
+    user: "${LVA_USER_ID:-1000}:${LVA_USER_GROUP:-1000}"
+    environment:
+      <<: *pulse
+      # The compose layout version the image checks; part of this file, not of .env.
+      LVA_COMPOSE_VERSION: "2"
+      # Encrypt the ESPHome API (ADR-012: authenticate everything that can be). The key is
+      # created in the configuration volume on first start; README.md shows how to read it.
+      ENABLE_ENCRYPTION: "1"
+      # WebRTC noise suppression on the microphone (0 is off, 4 the strongest).
+      MIC_NOISE_SUPPRESSION: ${MIC_NOISE_SUPPRESSION:-2}
+      # Music the satellite plays itself is lowered, not paused, while it listens or speaks.
+      MPV_PLAYER_DUCK_MODE: duck
+      # LVA can control a Sendspin player (Music Assistant's local player) through a socket; a
+      # display hub's media comes from its display client, so the bridge is off unless set.
+      ENABLE_SENDSPIN_BRIDGE: ${ENABLE_SENDSPIN_BRIDGE:-0}
+    env_file: .env
+    group_add:
+      - audio
+    cap_add:
+      - SYS_NICE
+    volumes:
+      - wakeword_downloaded:/app/wakewords/downloaded
+      - wakeword_custom:/app/wakewords/custom
+      - configuration:/app/configuration
+      - sounds_custom:/app/sounds/custom
+      - /etc/localtime:/etc/localtime:ro
+      # The host's PipeWire or PulseAudio socket.
+      - ${LVA_XDG_RUNTIME_DIR:-/run/user/1000}:${LVA_XDG_RUNTIME_DIR:-/run/user/1000}
+    depends_on:
+      fix-permissions:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "linux_voice_assistant"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+
+volumes:
+  wakeword_downloaded:
+  wakeword_custom:
+  configuration:
+  sounds_custom:

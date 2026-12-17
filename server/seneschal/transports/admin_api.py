@@ -1,0 +1,742 @@
+"""The Admin API, private to the bundled panel, and the panel's static files (ADR-014, ADR-023).
+
+Every request under `/api/admin/` except reading the setup state, creating the first account and
+signing in needs a session. A request that changes something must carry the session's CSRF token
+in `X-CSRF-Token`, and is refused if its `Origin` is another site's.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, cast
+from urllib.parse import urlparse
+
+from aiohttp import web
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic.json_schema import models_json_schema
+
+from seneschal.api import (
+    HomeAssistantError,
+    HomeAssistantUnavailable,
+    Voice,
+    VoiceCheck,
+    VoiceOption,
+)
+from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
+from seneschal.core.characters import Character, CharacterDraft, CharacterError
+from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
+from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
+from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
+from seneschal.core.satellites import (
+    AreaOut,
+    Assignment,
+    AssignmentResult,
+    SatelliteError,
+    SatelliteOut,
+)
+from seneschal.core.vault import SecretsLocked
+from seneschal.transports.character_endpoint import program_names
+
+if TYPE_CHECKING:
+    from seneschal.core.app import Core
+
+log = logging.getLogger(__name__)
+
+PREFIX = "/api/admin"
+COOKIE = "seneschal_session"
+_OPEN = {
+    ("GET", f"{PREFIX}/setup"),
+    ("POST", f"{PREFIX}/setup"),
+    ("GET", f"{PREFIX}/session"),
+    ("POST", f"{PREFIX}/session"),
+}
+_SAFE = {"GET", "HEAD", "OPTIONS"}
+_DEVICE = "[A-Za-z0-9_.-]{1,128}"
+_ID = "[a-z][a-z0-9_-]{0,31}"
+# The well-known URL for changing passwords, and the panel page it leads to (ADR-023 10).
+CHANGE_PASSWORD_URL = "/.well-known/change-password"
+CHANGE_PASSWORD_PAGE = "/accounts?change-password=1"
+_SESSION = web.RequestKey("session", Session)
+_STATUS = {
+    "rate_limited": 429,
+    "sign_in_failed": 401,
+    "setup_code_wrong": 401,
+    "setup_done": 409,
+    "name_taken": 409,
+    "not_found": 404,
+    "last_account": 409,
+    "password_wrong": 403,
+    "no_such_slot": 422,
+    "unknown_option": 422,
+    "state_unknown": 409,
+    "state_expired": 409,
+    "ha_not_set_up": 409,
+    "ha_sign_in_failed": 502,
+    "ha_unreachable": 502,
+    "last_character": 409,
+    "speech_unavailable": 503,
+}
+HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+}
+
+type Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
+
+
+class Model(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class SetupState(Model):
+    needs_account: bool
+
+
+class SetupRequest(Model):
+    code: str = Field(max_length=64)
+    name: str = Field(max_length=256)
+    password: str = Field(max_length=4096)
+
+
+class SignIn(Model):
+    name: str = Field(max_length=256)
+    password: str = Field(max_length=4096)
+
+
+class AccountOut(Model):
+    id: int
+    name: str
+    created_ms: int
+
+
+class SessionOut(Model):
+    account: AccountOut
+    csrf: str
+
+
+class NewAccount(Model):
+    name: str = Field(max_length=256)
+    password: str = Field(max_length=4096)
+
+
+class PasswordChange(Model):
+    current: str = Field(max_length=4096)
+    new: str = Field(max_length=4096)
+
+
+class CoreSettingsOut(Model):
+    value: CoreSettings
+    json_schema: dict[str, Any]
+    ha_token_set: bool
+    secrets_unlocked: bool
+
+
+class CoreSettingsIn(Model):
+    value: CoreSettings
+    ha_token: str | None = Field(default=None, max_length=4096)
+
+
+class AuditEntry(Model):
+    at_ms: int
+    actor: str
+    action: str
+    detail: dict[str, Any]
+
+
+class TlsOut(Model):
+    fingerprint: str | None
+    self_signed: bool
+
+
+class DevicesOut(Model):
+    satellites: list[SatelliteOut]
+    areas: list[AreaOut]
+
+
+class RoomOverride(Model):
+    """The area to use for a device in Seneschal's own tools; None follows Home Assistant."""
+
+    area_id: str | None = Field(default=None, max_length=256)
+
+
+class CharacterSetup(Model):
+    """What a character's pipeline should hold, for the setup and its manual steps."""
+
+    id: str
+    name: str
+    language: str
+    port: int
+    voice: str
+    stt_name: str
+    tts_name: str
+    agent_name: str
+    pipeline_name: str
+    problems: list[str]
+
+
+class DeletedOut(Model):
+    """A deleted character Home Assistant may still have."""
+
+    id: str
+    name: str
+    pipeline: bool
+
+
+class HaSetupInfo(Model):
+    characters: list[CharacterSetup]
+    deleted: list[DeletedOut]
+    ha_url: str
+    announce_address: str | None
+
+
+class HaSetupStart(Model):
+    ha_url: str = Field(max_length=2048, pattern=r"^https?://[^\s]+$")
+    wyoming_host: str = Field(default="", max_length=253, pattern=r"^[A-Za-z0-9.:\-\[\]]*$")
+    remove: list[str] = Field(default=[], max_length=64)
+
+
+class CharacterOut(Model):
+    character: Character
+    running: bool
+    problem: str | None
+    ha_problems: list[str]
+    renamed: bool
+
+
+class VoicesOut(Model):
+    """The voices the speech servers offer; `listed` is false when the module cannot say."""
+
+    voices: list[VoiceOption]
+    listed: bool
+
+
+class VoiceChecksOut(Model):
+    """Each speech server's answer when asked to speak a character's voice."""
+
+    checks: list[VoiceCheck]
+
+
+class PreviewIn(Model):
+    text: str = Field(min_length=1, max_length=200)
+    voice: Voice
+    language: str = Field(default="en", max_length=16)
+
+
+class HaSetupRedirect(Model):
+    authorize_url: str
+
+
+class HaSetupFinish(Model):
+    state: str = Field(max_length=128)
+    code: str = Field(max_length=4096)
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, message: str) -> None:
+        super().__init__(message)
+        self.status = status
+        self.code = code
+
+
+def error(status: int, code: str, message: str, **extra: object) -> web.Response:
+    return web.json_response({"error": {"code": code, "message": message, **extra}}, status=status)
+
+
+def reply(model: BaseModel | list[Any], status: int = 200) -> web.Response:
+    if isinstance(model, list):
+        body = "[" + ",".join(m.model_dump_json() for m in cast(list[BaseModel], model)) + "]"
+    else:
+        body = model.model_dump_json()
+    return web.Response(text=body, status=status, content_type="application/json")
+
+
+async def body[M: BaseModel](request: web.Request, model: type[M]) -> M:
+    if request.content_type != "application/json":
+        raise ApiError(415, "json_required", "Send JSON.")
+    raw = await request.text()
+    try:
+        return model.model_validate_json(raw)
+    except ValidationError as err:
+        raise ApiError(422, "invalid", f"{err.error_count()} problems in the request.") from err
+
+
+def _account(a: Account) -> AccountOut:
+    return AccountOut(id=a.id, name=a.name, created_ms=a.created_ms)
+
+
+def _same_origin(request: web.Request) -> bool:
+    origin = request.headers.get("Origin")
+    if origin is None:
+        return True
+    parsed = urlparse(origin)
+    return parsed.scheme == request.scheme and parsed.netloc == request.host
+
+
+class AdminApi:
+    """The Admin API's routes, bound to a running core."""
+
+    def __init__(self, core: Core, panel_dir: Path | None = None) -> None:
+        self.core = core
+        self.panel_dir = panel_dir
+
+    def add_to(self, app: web.Application) -> None:
+        app.middlewares.append(self._middleware)
+        r = app.router
+        r.add_get(f"{PREFIX}/setup", self.get_setup)
+        r.add_post(f"{PREFIX}/setup", self.post_setup)
+        r.add_get(f"{PREFIX}/session", self.get_session)
+        r.add_post(f"{PREFIX}/session", self.post_session)
+        r.add_delete(f"{PREFIX}/session", self.delete_session)
+        r.add_get(f"{PREFIX}/health", self.get_health)
+        r.add_get(f"{PREFIX}/settings/core", self.get_core_settings)
+        r.add_put(f"{PREFIX}/settings/core", self.put_core_settings)
+        r.add_get(f"{PREFIX}/accounts", self.get_accounts)
+        r.add_post(f"{PREFIX}/accounts", self.post_account)
+        r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
+        r.add_post(f"{PREFIX}/account/password", self.post_password)
+        r.add_get(f"{PREFIX}/audit", self.get_audit)
+        r.add_get(f"{PREFIX}/tls", self.get_tls)
+        r.add_get(f"{PREFIX}/characters", self.get_characters)
+        r.add_post(f"{PREFIX}/characters", self.post_character)
+        r.add_put(f"{PREFIX}/characters/{{id:{_ID}}}", self.put_character)
+        r.add_delete(f"{PREFIX}/characters/{{id:{_ID}}}", self.delete_character)
+        r.add_get(f"{PREFIX}/voices", self.get_voices)
+        r.add_post(f"{PREFIX}/voices/preview", self.post_preview)
+        r.add_post(f"{PREFIX}/characters/{{id:{_ID}}}/voice-check", self.post_voice_check)
+        r.add_get(f"{PREFIX}/ha-setup", self.get_ha_setup)
+        r.add_post(f"{PREFIX}/ha-setup/start", self.post_ha_setup_start)
+        r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
+        r.add_get(f"{PREFIX}/satellites", self.get_satellites)
+        r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
+        r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
+        r.add_route("*", f"{PREFIX}/{{tail:.*}}", self.not_found)
+        r.add_get(CHANGE_PASSWORD_URL, self.change_password)
+        r.add_get("/{tail:.*}", self.panel)
+
+    async def change_password(self, _request: web.Request) -> web.Response:
+        """Password managers open this to change a password (ADR-023 10)."""
+        raise web.HTTPFound(CHANGE_PASSWORD_PAGE)
+
+    # Middleware: headers, origin, session and CSRF.
+
+    @web.middleware
+    async def _middleware(self, request: web.Request, handler: Handler) -> web.StreamResponse:
+        response = await self._guarded(request, handler)
+        response.headers.update(HEADERS)
+        if request.path.startswith(PREFIX):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    async def _guarded(self, request: web.Request, handler: Handler) -> web.StreamResponse:
+        if not request.path.startswith(PREFIX + "/"):
+            return await handler(request)
+        unsafe = request.method not in _SAFE
+        if unsafe and not _same_origin(request):
+            return error(403, "origin", "This request came from another site.")
+        if (request.method, request.path) not in _OPEN:
+            session = await self._session(request)
+            if session is None:
+                return error(401, "signed_out", "Sign in first.")
+            if unsafe and request.headers.get("X-CSRF-Token") != session.csrf:
+                return error(403, "csrf", "The request lacks this session's CSRF token.")
+            request[_SESSION] = session
+        try:
+            return await handler(request)
+        except ApiError as err:
+            return error(err.status, err.code, str(err))
+        except AccountError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except CharacterError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except HaSetupError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except SatelliteError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except SecretsLocked as err:
+            return error(503, "secrets_locked", str(err))
+        except HomeAssistantUnavailable as err:
+            return error(503, "ha_unavailable", f"Home Assistant is not connected: {err}")
+        except HomeAssistantError as err:
+            return error(502, "ha_error", f"Home Assistant refused: {err.message}")
+
+    async def _session(self, request: web.Request) -> Session | None:
+        session_id = request.cookies.get(COOKIE)
+        if not session_id or len(session_id) > 128:
+            return None
+        return await self.core.accounts.session(session_id)
+
+    @staticmethod
+    def _current(request: web.Request) -> Session:
+        return request[_SESSION]
+
+    def _actor(self, request: web.Request) -> str:
+        return self._current(request).account.name
+
+    @staticmethod
+    def _client(request: web.Request) -> str:
+        return request.remote or "unknown"
+
+    def _signed_in(self, session_id: str, session: Session) -> web.Response:
+        response = reply(SessionOut(account=_account(session.account), csrf=session.csrf))
+        response.set_cookie(
+            COOKIE,
+            session_id,
+            max_age=LIFETIME_MS // 1000,
+            path="/",
+            secure=True,
+            httponly=True,
+            samesite="Strict",
+        )
+        return response
+
+    # Setup and sessions.
+
+    async def get_setup(self, _request: web.Request) -> web.Response:
+        return reply(SetupState(needs_account=not await self.core.accounts.any()))
+
+    async def post_setup(self, request: web.Request) -> web.Response:
+        data = await body(request, SetupRequest)
+        client = self._client(request)
+        await self.core.accounts.create_first(data.code, data.name, data.password, client)
+        session_id, session = await self.core.accounts.sign_in(data.name, data.password, client)
+        return self._signed_in(session_id, session)
+
+    async def get_session(self, request: web.Request) -> web.Response:
+        session = await self._session(request)
+        if session is None:
+            return error(401, "signed_out", "Sign in first.")
+        return reply(SessionOut(account=_account(session.account), csrf=session.csrf))
+
+    async def post_session(self, request: web.Request) -> web.Response:
+        data = await body(request, SignIn)
+        session_id, session = await self.core.accounts.sign_in(
+            data.name, data.password, self._client(request)
+        )
+        return self._signed_in(session_id, session)
+
+    async def delete_session(self, request: web.Request) -> web.Response:
+        await self.core.accounts.sign_out(request.cookies[COOKIE], self._actor(request))
+        response = web.Response(status=204)
+        response.del_cookie(COOKIE, path="/")
+        return response
+
+    # Health, settings, accounts, audit.
+
+    async def get_health(self, _request: web.Request) -> web.Response:
+        return reply(self.core.health())
+
+    async def get_core_settings(self, _request: web.Request) -> web.Response:
+        token_set = False
+        if self.core.secrets.unlocked:
+            token_set = HA_TOKEN_SECRET in await self.core.secrets.names()
+        return reply(
+            CoreSettingsOut(
+                value=self.core.core_settings,
+                json_schema=CoreSettings.model_json_schema(),
+                ha_token_set=token_set,
+                secrets_unlocked=self.core.secrets.unlocked,
+            )
+        )
+
+    async def put_core_settings(self, request: web.Request) -> web.Response:
+        data = await body(request, CoreSettingsIn)
+        actor = self._actor(request)
+        if data.ha_token is not None:
+            token = data.ha_token.strip()
+            if token:
+                await self.core.secrets.set(HA_TOKEN_SECRET, token, actor)
+            else:
+                await self.core.secrets.delete(HA_TOKEN_SECRET, actor)
+        await self.core.settings.set(CORE_SETTINGS, data.value, actor)
+        await self.core.apply_core_settings(data.value)
+        return await self.get_core_settings(request)
+
+    async def get_accounts(self, _request: web.Request) -> web.Response:
+        return reply([_account(a) for a in await self.core.accounts.list()])
+
+    async def post_account(self, request: web.Request) -> web.Response:
+        data = await body(request, NewAccount)
+        account = await self.core.accounts.create(data.name, data.password, self._actor(request))
+        return reply(_account(account), status=201)
+
+    async def delete_account(self, request: web.Request) -> web.Response:
+        account_id = int(request.match_info["id"])
+        if account_id == self._current(request).account.id:
+            raise ApiError(409, "own_account", "Another administrator must delete this account.")
+        await self.core.accounts.delete(account_id, self._actor(request))
+        return web.Response(status=204)
+
+    async def post_password(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordChange)
+        session = self._current(request)
+        await self.core.accounts.change_password(
+            session.account.id, data.current, data.new, session.account.name
+        )
+        response = web.Response(status=204)
+        response.del_cookie(COOKIE, path="/")
+        return response
+
+    async def get_audit(self, request: web.Request) -> web.Response:
+        try:
+            limit = max(1, min(500, int(request.query.get("limit", "100"))))
+        except ValueError as err:
+            raise ApiError(400, "invalid", "limit must be a number") from err
+        rows = await self.core.audit.recent(limit)
+        return reply(
+            [
+                AuditEntry(at_ms=at, actor=actor, action=action, detail=_detail(detail))
+                for at, actor, action, detail in rows
+            ]
+        )
+
+    async def get_tls(self, _request: web.Request) -> web.Response:
+        cert = self.core.certificate
+        return reply(
+            TlsOut(
+                fingerprint=cert.fingerprint if cert else None,
+                self_signed=bool(cert and cert.self_signed),
+            )
+        )
+
+    # Characters.
+
+    def _character_out(self, c: Character) -> CharacterOut:
+        core = self.core
+        return CharacterOut(
+            character=c,
+            running=core.endpoint(c.id) is not None,
+            problem=core.endpoint_problems.get(c.id),
+            ha_problems=list(core.pipelines.problems(c.id)),
+            renamed=bool(core.ha_setup.former(c.id)),
+        )
+
+    async def get_characters(self, _request: web.Request) -> web.Response:
+        known = sorted(self.core.known.values(), key=lambda c: (c.name.casefold(), c.id))
+        return reply([self._character_out(c) for c in known])
+
+    async def post_character(self, request: web.Request) -> web.Response:
+        data = await body(request, CharacterDraft)
+        character = await self.core.add_character(data, self._actor(request))
+        return reply(self._character_out(character), status=201)
+
+    async def put_character(self, request: web.Request) -> web.Response:
+        data = await body(request, CharacterDraft)
+        character = await self.core.update_character(
+            request.match_info["id"], data, self._actor(request)
+        )
+        return reply(self._character_out(character))
+
+    async def delete_character(self, request: web.Request) -> web.Response:
+        await self.core.delete_character(request.match_info["id"], self._actor(request))
+        return web.Response(status=204)
+
+    async def get_voices(self, _request: web.Request) -> web.Response:
+        voices = await self.core.voice_options()
+        return reply(VoicesOut(voices=voices or [], listed=voices is not None))
+
+    async def post_preview(self, request: web.Request) -> web.Response:
+        data = await body(request, PreviewIn)
+        audio = await self.core.preview(data.text, data.voice, data.language)
+        return web.Response(body=audio, content_type="audio/wav")
+
+    async def post_voice_check(self, request: web.Request) -> web.Response:
+        checks = await self.core.check_voice(request.match_info["id"])
+        return reply(VoiceChecksOut(checks=checks))
+
+    # Set up in Home Assistant.
+
+    async def get_ha_setup(self, _request: web.Request) -> web.Response:
+        core = self.core
+        characters: list[CharacterSetup] = []
+        for endpoint in core.endpoints:
+            c = endpoint.character
+            names = program_names(c)
+            characters.append(
+                CharacterSetup(
+                    id=c.id,
+                    name=c.name,
+                    language=c.language,
+                    port=c.port,
+                    voice=c.id,
+                    stt_name=names.stt,
+                    tts_name=names.tts,
+                    agent_name=names.agent,
+                    pipeline_name=pipeline_name(c),
+                    problems=list(core.pipelines.problems(c.id)),
+                )
+            )
+        addresses = core.core_settings.announce_addresses
+        deleted = [
+            DeletedOut(id=cid, name=d.name, pipeline=d.pipeline_id is not None)
+            for cid, d in sorted(core.ha_setup.state.deleted.items())
+        ]
+        return reply(
+            HaSetupInfo(
+                characters=characters,
+                deleted=deleted,
+                ha_url=core.core_settings.ha_url,
+                announce_address=addresses[0] if addresses else None,
+            )
+        )
+
+    async def post_ha_setup_start(self, request: web.Request) -> web.Response:
+        data = await body(request, HaSetupStart)
+        origin = f"{request.scheme}://{request.host}"
+        url = self.core.ha_setup.start(
+            self._current(request).account.id,
+            origin,
+            data.ha_url,
+            data.wyoming_host,
+            remove=tuple(data.remove),
+        )
+        return reply(HaSetupRedirect(authorize_url=url))
+
+    async def post_ha_setup_finish(self, request: web.Request) -> web.Response:
+        data = await body(request, HaSetupFinish)
+        actor = self._actor(request)
+        report: SetupReport = await self.core.ha_setup.finish(
+            self._current(request).account.id,
+            data.state,
+            data.code,
+            [e.character for e in self.core.endpoints],
+            actor,
+        )
+        await self.core.audit.record(
+            actor,
+            "ha_setup.run",
+            {
+                "revoked": report.revoked,
+                "characters": {
+                    r.character_id: f"entry {r.entry}, pipeline {r.pipeline}"
+                    for r in report.characters
+                },
+                "removed": {
+                    r.character_id: f"entry {r.entry}, pipeline {r.pipeline}"
+                    for r in report.removed
+                },
+            },
+        )
+        await self.core.pipelines.check()
+        return reply(report)
+
+    # Devices.
+
+    async def get_satellites(self, _request: web.Request) -> web.Response:
+        satellites = self.core.satellites
+        return reply(DevicesOut(satellites=await satellites.list(), areas=satellites.areas()))
+
+    async def put_assignment(self, request: web.Request) -> web.Response:
+        data = await body(request, Assignment)
+        device = request.match_info["device"]
+        result: AssignmentResult = await self.core.satellites.assign(device, data)
+        await self.core.audit.record(
+            self._actor(request),
+            "satellite.assign",
+            {"device": device, **data.model_dump(exclude_none=True), "settled": result.settled},
+        )
+        return reply(result)
+
+    async def put_room(self, request: web.Request) -> web.Response:
+        data = await body(request, RoomOverride)
+        device = request.match_info["device"]
+        rooms = self.core.rooms
+        if device not in rooms.satellites:
+            raise ApiError(404, "not_found", "No such satellite.")
+        if data.area_id is not None and data.area_id not in rooms.areas:
+            raise ApiError(422, "unknown_area", "Home Assistant has no such area.")
+        overrides = dict(rooms.overrides)
+        if data.area_id is None:
+            overrides.pop(device, None)
+        else:
+            overrides[device] = data.area_id
+        settings = RoomSettings(overrides=overrides)
+        await self.core.settings.set(ROOM_SETTINGS, settings, self._actor(request))
+        rooms.set_overrides(settings)
+        return reply(await self.core.satellites.get(device))
+
+    async def not_found(self, _request: web.Request) -> web.Response:
+        return error(404, "not_found", "No such Admin API path.")
+
+    # The panel.
+
+    async def panel(self, request: web.Request) -> web.StreamResponse:
+        root = self.panel_dir
+        if root is None or not (root / "index.html").exists():
+            return web.Response(
+                text="The admin panel is not built. Run `pnpm build` in admin/.\n",
+                status=503,
+                content_type="text/plain",
+            )
+        tail = request.match_info.get("tail", "")
+        candidate = (root / tail).resolve()
+        if tail and candidate.is_file() and candidate.is_relative_to(root.resolve()):
+            response = web.FileResponse(candidate)
+            if tail.startswith("assets/"):  # file names carry a content hash
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            return response
+        response = web.FileResponse(root / "index.html")  # the app routes everything else
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+class ErrorBody(Model):
+    code: str
+    message: str
+
+
+class ErrorOut(Model):
+    error: ErrorBody
+
+
+def json_schemas() -> dict[str, Any]:
+    """Every Admin API model's JSON Schema, for the panel's generated types (ADR-018 5)."""
+    from seneschal.core.app import HealthSummary  # noqa: PLC0415 - app imports this module
+
+    models: list[type[BaseModel]] = [
+        SetupState,
+        SetupRequest,
+        SignIn,
+        SessionOut,
+        NewAccount,
+        PasswordChange,
+        CoreSettingsOut,
+        CoreSettingsIn,
+        AuditEntry,
+        TlsOut,
+        CharacterOut,
+        CharacterDraft,
+        VoicesOut,
+        VoiceChecksOut,
+        PreviewIn,
+        HaSetupInfo,
+        HaSetupStart,
+        HaSetupRedirect,
+        HaSetupFinish,
+        SetupReport,
+        DevicesOut,
+        Assignment,
+        AssignmentResult,
+        RoomOverride,
+        ErrorOut,
+        HealthSummary,
+    ]
+    _, schema = models_json_schema(
+        [(m, "serialization") for m in models], title="Seneschal Admin API"
+    )
+    return schema
+
+
+def _detail(text: str) -> dict[str, Any]:
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return cast(dict[str, Any], value) if isinstance(value, dict) else {}

@@ -1,12 +1,12 @@
-# Only actions/checkout and actions/setup-python, with uv installed by pip at a pinned version, so
-# the workflow also runs on Forgejo Actions. The runner label comes from the repository variable
-# RUNNER_AMD64 when set. Python checks (ruff, pyright, pytest) join this job with the first code.
+# Only actions/checkout, actions/setup-python and actions/setup-node, with uv and pnpm installed at
+# pinned versions in shell steps, so the workflow also runs on Forgejo Actions. The runner label comes from the repository variable
+# RUNNER_AMD64 when set.
 name: CI
 
 on:
   # Feature branches run once a pull request is open, not on every push.
   push:
-    branches: [master]
+    branches: [dev, master]
   pull_request:
 
 # Read-only token: CI only checks out and checks.
@@ -26,7 +26,32 @@ jobs:
           python-version: "3.12"
       - name: Install uv
         run: python -m pip install "uv==${UV_VERSION}"
-      - name: Install tooling
-        run: uv sync --locked
-      - name: Lint (Markdown, list continuation, YAML)
+      - name: Install tooling and packages
+        run: uv sync --locked --all-packages
+      - name: Lint (Markdown, list continuation, JSON, YAML)
         run: scripts/lint.sh
+      - name: Python (ruff, pyright, pytest with coverage)
+        run: scripts/test.sh
+
+  admin:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      # Python, for the licence check (SEN003) that `pnpm check` runs; standard library only.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pnpm
+        run: npm install --global "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+      - name: Install packages
+        run: pnpm install --frozen-lockfile
+      - name: Types current, lint, typecheck, tests with coverage and licences
+        run: pnpm check
+      - name: Build
+        run: pnpm build

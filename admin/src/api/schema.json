@@ -1,0 +1,1427 @@
+{
+	"$defs": {
+		"AccountOut": {
+			"additionalProperties": false,
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"created_ms"
+			],
+			"title": "AccountOut",
+			"type": "object"
+		},
+		"AreaOut": {
+			"additionalProperties": false,
+			"properties": {
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name"
+			],
+			"title": "AreaOut",
+			"type": "object"
+		},
+		"Assignment": {
+			"additionalProperties": false,
+			"description": "Options to choose; a slot left out (None) keeps its current option.",
+			"properties": {
+				"assistant_1": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Assistant 1"
+				},
+				"assistant_2": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Assistant 2"
+				},
+				"wake_word_1": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Wake Word 1"
+				},
+				"wake_word_2": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Wake Word 2"
+				}
+			},
+			"title": "Assignment",
+			"type": "object"
+		},
+		"AssignmentResult": {
+			"additionalProperties": false,
+			"properties": {
+				"satellite": {
+					"$ref": "#/$defs/SatelliteOut"
+				},
+				"settled": {
+					"title": "Settled",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"satellite",
+				"settled"
+			],
+			"title": "AssignmentResult",
+			"type": "object"
+		},
+		"AuditEntry": {
+			"additionalProperties": false,
+			"properties": {
+				"action": {
+					"title": "Action",
+					"type": "string"
+				},
+				"actor": {
+					"title": "Actor",
+					"type": "string"
+				},
+				"at_ms": {
+					"title": "At Ms",
+					"type": "integer"
+				},
+				"detail": {
+					"additionalProperties": true,
+					"title": "Detail",
+					"type": "object"
+				}
+			},
+			"required": [
+				"at_ms",
+				"actor",
+				"action",
+				"detail"
+			],
+			"title": "AuditEntry",
+			"type": "object"
+		},
+		"Character": {
+			"additionalProperties": false,
+			"properties": {
+				"accent": {
+					"anyOf": [
+						{
+							"pattern": "^#[0-9a-fA-F]{6}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Accent"
+				},
+				"description": {
+					"default": "",
+					"maxLength": 280,
+					"title": "Description",
+					"type": "string"
+				},
+				"id": {
+					"pattern": "^[a-z][a-z0-9_-]{0,31}$",
+					"title": "Id",
+					"type": "string"
+				},
+				"language": {
+					"default": "en",
+					"pattern": "^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$",
+					"title": "Language",
+					"type": "string"
+				},
+				"lore": {
+					"default": "",
+					"maxLength": 20000,
+					"title": "Lore",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				},
+				"port": {
+					"maximum": 65535,
+					"minimum": 1024,
+					"title": "Port",
+					"type": "integer"
+				},
+				"pronouns": {
+					"default": "",
+					"maxLength": 32,
+					"title": "Pronouns",
+					"type": "string"
+				},
+				"voice": {
+					"$ref": "#/$defs/Voice",
+					"default": {
+						"name": "en_GB-cori-medium",
+						"speaker": null,
+						"volume": 1.0
+					}
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"port"
+			],
+			"title": "Character",
+			"type": "object"
+		},
+		"CharacterDraft": {
+			"additionalProperties": false,
+			"description": "A character as the panel edits it: everything but its ID and port, which Seneschal\nchooses and keeps.",
+			"properties": {
+				"accent": {
+					"anyOf": [
+						{
+							"pattern": "^#[0-9a-fA-F]{6}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Accent"
+				},
+				"description": {
+					"default": "",
+					"maxLength": 280,
+					"title": "Description",
+					"type": "string"
+				},
+				"language": {
+					"default": "en",
+					"pattern": "^[A-Za-z]{2,3}([_-][A-Za-z0-9]{2,8})*$",
+					"title": "Language",
+					"type": "string"
+				},
+				"lore": {
+					"default": "",
+					"maxLength": 20000,
+					"title": "Lore",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				},
+				"pronouns": {
+					"default": "",
+					"maxLength": 32,
+					"title": "Pronouns",
+					"type": "string"
+				},
+				"voice": {
+					"$ref": "#/$defs/Voice",
+					"default": {
+						"name": "en_GB-cori-medium",
+						"speaker": null,
+						"volume": 1.0
+					}
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "CharacterDraft",
+			"type": "object"
+		},
+		"CharacterOut": {
+			"additionalProperties": false,
+			"properties": {
+				"character": {
+					"$ref": "#/$defs/Character"
+				},
+				"ha_problems": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Ha Problems",
+					"type": "array"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Problem"
+				},
+				"renamed": {
+					"title": "Renamed",
+					"type": "boolean"
+				},
+				"running": {
+					"title": "Running",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"character",
+				"running",
+				"problem",
+				"ha_problems",
+				"renamed"
+			],
+			"title": "CharacterOut",
+			"type": "object"
+		},
+		"CharacterResult": {
+			"additionalProperties": false,
+			"properties": {
+				"character_id": {
+					"title": "Character Id",
+					"type": "string"
+				},
+				"entry": {
+					"enum": [
+						"existing",
+						"confirmed",
+						"added",
+						"failed"
+					],
+					"title": "Entry",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"pipeline": {
+					"enum": [
+						"created",
+						"updated",
+						"failed",
+						"skipped"
+					],
+					"title": "Pipeline",
+					"type": "string"
+				},
+				"pipeline_name": {
+					"title": "Pipeline Name",
+					"type": "string"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Problem"
+				}
+			},
+			"required": [
+				"character_id",
+				"name",
+				"entry",
+				"pipeline",
+				"pipeline_name"
+			],
+			"title": "CharacterResult",
+			"type": "object"
+		},
+		"CharacterSetup": {
+			"additionalProperties": false,
+			"description": "What a character's pipeline should hold, for the setup and its manual steps.",
+			"properties": {
+				"agent_name": {
+					"title": "Agent Name",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"language": {
+					"title": "Language",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"pipeline_name": {
+					"title": "Pipeline Name",
+					"type": "string"
+				},
+				"port": {
+					"title": "Port",
+					"type": "integer"
+				},
+				"problems": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Problems",
+					"type": "array"
+				},
+				"stt_name": {
+					"title": "Stt Name",
+					"type": "string"
+				},
+				"tts_name": {
+					"title": "Tts Name",
+					"type": "string"
+				},
+				"voice": {
+					"title": "Voice",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"language",
+				"port",
+				"voice",
+				"stt_name",
+				"tts_name",
+				"agent_name",
+				"pipeline_name",
+				"problems"
+			],
+			"title": "CharacterSetup",
+			"type": "object"
+		},
+		"Choice": {
+			"additionalProperties": false,
+			"description": "One option of a select. For an assistant: the character whose pipeline it is, if any.",
+			"properties": {
+				"character_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Character Id"
+				},
+				"character_name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Character Name"
+				},
+				"value": {
+					"title": "Value",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "Choice",
+			"type": "object"
+		},
+		"CoreSettings": {
+			"additionalProperties": false,
+			"description": "Settings the panel owns, stored under `core` (ADR-014). Home Assistant's token is a\nsecret, kept apart in the vault.",
+			"properties": {
+				"allowed_hosts": {
+					"default": [],
+					"description": "Addresses or networks; Home Assistant's own addresses are always allowed.",
+					"items": {
+						"type": "string"
+					},
+					"title": "Other hosts allowed to reach the character endpoints",
+					"type": "array"
+				},
+				"announce": {
+					"default": true,
+					"description": "So that Home Assistant discovers them.",
+					"title": "Announce character endpoints on the network",
+					"type": "boolean"
+				},
+				"announce_addresses": {
+					"default": [],
+					"description": "Empty: this host's own addresses.",
+					"items": {
+						"type": "string"
+					},
+					"title": "Addresses to announce",
+					"type": "array"
+				},
+				"ha_url": {
+					"default": "",
+					"description": "For example http://homeassistant.local:8123",
+					"title": "Home Assistant address",
+					"type": "string"
+				}
+			},
+			"title": "CoreSettings",
+			"type": "object"
+		},
+		"CoreSettingsIn": {
+			"additionalProperties": false,
+			"properties": {
+				"ha_token": {
+					"anyOf": [
+						{
+							"maxLength": 4096,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Ha Token"
+				},
+				"value": {
+					"$ref": "#/$defs/CoreSettings"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "CoreSettingsIn",
+			"type": "object"
+		},
+		"CoreSettingsOut": {
+			"additionalProperties": false,
+			"properties": {
+				"ha_token_set": {
+					"title": "Ha Token Set",
+					"type": "boolean"
+				},
+				"json_schema": {
+					"additionalProperties": true,
+					"title": "Json Schema",
+					"type": "object"
+				},
+				"secrets_unlocked": {
+					"title": "Secrets Unlocked",
+					"type": "boolean"
+				},
+				"value": {
+					"$ref": "#/$defs/CoreSettings"
+				}
+			},
+			"required": [
+				"value",
+				"json_schema",
+				"ha_token_set",
+				"secrets_unlocked"
+			],
+			"title": "CoreSettingsOut",
+			"type": "object"
+		},
+		"DeletedOut": {
+			"additionalProperties": false,
+			"description": "A deleted character Home Assistant may still have.",
+			"properties": {
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"pipeline": {
+					"title": "Pipeline",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"pipeline"
+			],
+			"title": "DeletedOut",
+			"type": "object"
+		},
+		"DevicesOut": {
+			"additionalProperties": false,
+			"properties": {
+				"areas": {
+					"items": {
+						"$ref": "#/$defs/AreaOut"
+					},
+					"title": "Areas",
+					"type": "array"
+				},
+				"satellites": {
+					"items": {
+						"$ref": "#/$defs/SatelliteOut"
+					},
+					"title": "Satellites",
+					"type": "array"
+				}
+			},
+			"required": [
+				"satellites",
+				"areas"
+			],
+			"title": "DevicesOut",
+			"type": "object"
+		},
+		"ErrorBody": {
+			"additionalProperties": false,
+			"properties": {
+				"code": {
+					"title": "Code",
+					"type": "string"
+				},
+				"message": {
+					"title": "Message",
+					"type": "string"
+				}
+			},
+			"required": [
+				"code",
+				"message"
+			],
+			"title": "ErrorBody",
+			"type": "object"
+		},
+		"ErrorOut": {
+			"additionalProperties": false,
+			"properties": {
+				"error": {
+					"$ref": "#/$defs/ErrorBody"
+				}
+			},
+			"required": [
+				"error"
+			],
+			"title": "ErrorOut",
+			"type": "object"
+		},
+		"HaSetupFinish": {
+			"additionalProperties": false,
+			"properties": {
+				"code": {
+					"maxLength": 4096,
+					"title": "Code",
+					"type": "string"
+				},
+				"state": {
+					"maxLength": 128,
+					"title": "State",
+					"type": "string"
+				}
+			},
+			"required": [
+				"state",
+				"code"
+			],
+			"title": "HaSetupFinish",
+			"type": "object"
+		},
+		"HaSetupInfo": {
+			"additionalProperties": false,
+			"properties": {
+				"announce_address": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Announce Address"
+				},
+				"characters": {
+					"items": {
+						"$ref": "#/$defs/CharacterSetup"
+					},
+					"title": "Characters",
+					"type": "array"
+				},
+				"deleted": {
+					"items": {
+						"$ref": "#/$defs/DeletedOut"
+					},
+					"title": "Deleted",
+					"type": "array"
+				},
+				"ha_url": {
+					"title": "Ha Url",
+					"type": "string"
+				}
+			},
+			"required": [
+				"characters",
+				"deleted",
+				"ha_url",
+				"announce_address"
+			],
+			"title": "HaSetupInfo",
+			"type": "object"
+		},
+		"HaSetupRedirect": {
+			"additionalProperties": false,
+			"properties": {
+				"authorize_url": {
+					"title": "Authorize Url",
+					"type": "string"
+				}
+			},
+			"required": [
+				"authorize_url"
+			],
+			"title": "HaSetupRedirect",
+			"type": "object"
+		},
+		"HaSetupStart": {
+			"additionalProperties": false,
+			"properties": {
+				"ha_url": {
+					"maxLength": 2048,
+					"pattern": "^https?://[^\\s]+$",
+					"title": "Ha Url",
+					"type": "string"
+				},
+				"remove": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 64,
+					"title": "Remove",
+					"type": "array"
+				},
+				"wyoming_host": {
+					"default": "",
+					"maxLength": 253,
+					"pattern": "^[A-Za-z0-9.:\\-\\[\\]]*$",
+					"title": "Wyoming Host",
+					"type": "string"
+				}
+			},
+			"required": [
+				"ha_url"
+			],
+			"title": "HaSetupStart",
+			"type": "object"
+		},
+		"Health": {
+			"additionalProperties": false,
+			"description": "A module's or a connection's health, with a reason the admin panel can show.",
+			"properties": {
+				"reason": {
+					"default": "",
+					"title": "Reason",
+					"type": "string"
+				},
+				"state": {
+					"enum": [
+						"ok",
+						"degraded",
+						"down"
+					],
+					"title": "State",
+					"type": "string"
+				}
+			},
+			"required": [
+				"state"
+			],
+			"title": "Health",
+			"type": "object"
+		},
+		"HealthSummary": {
+			"additionalProperties": false,
+			"description": "The health summary (design 14.2); no personal data (ADR-022).",
+			"properties": {
+				"components": {
+					"additionalProperties": {
+						"$ref": "#/$defs/Health"
+					},
+					"title": "Components",
+					"type": "object"
+				},
+				"notices": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Notices",
+					"type": "array"
+				},
+				"status": {
+					"enum": [
+						"ok",
+						"degraded",
+						"down"
+					],
+					"title": "Status",
+					"type": "string"
+				},
+				"version": {
+					"title": "Version",
+					"type": "string"
+				}
+			},
+			"required": [
+				"status",
+				"version",
+				"components",
+				"notices"
+			],
+			"title": "HealthSummary",
+			"type": "object"
+		},
+		"NewAccount": {
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"maxLength": 256,
+					"title": "Name",
+					"type": "string"
+				},
+				"password": {
+					"maxLength": 4096,
+					"title": "Password",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"password"
+			],
+			"title": "NewAccount",
+			"type": "object"
+		},
+		"PasswordChange": {
+			"additionalProperties": false,
+			"properties": {
+				"current": {
+					"maxLength": 4096,
+					"title": "Current",
+					"type": "string"
+				},
+				"new": {
+					"maxLength": 4096,
+					"title": "New",
+					"type": "string"
+				}
+			},
+			"required": [
+				"current",
+				"new"
+			],
+			"title": "PasswordChange",
+			"type": "object"
+		},
+		"PreviewIn": {
+			"additionalProperties": false,
+			"properties": {
+				"language": {
+					"default": "en",
+					"maxLength": 16,
+					"title": "Language",
+					"type": "string"
+				},
+				"text": {
+					"maxLength": 200,
+					"minLength": 1,
+					"title": "Text",
+					"type": "string"
+				},
+				"voice": {
+					"$ref": "#/$defs/Voice"
+				}
+			},
+			"required": [
+				"text",
+				"voice"
+			],
+			"title": "PreviewIn",
+			"type": "object"
+		},
+		"RemovalResult": {
+			"additionalProperties": false,
+			"properties": {
+				"character_id": {
+					"title": "Character Id",
+					"type": "string"
+				},
+				"entry": {
+					"enum": [
+						"removed",
+						"absent",
+						"failed"
+					],
+					"title": "Entry",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"pipeline": {
+					"enum": [
+						"removed",
+						"absent",
+						"failed"
+					],
+					"title": "Pipeline",
+					"type": "string"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Problem"
+				}
+			},
+			"required": [
+				"character_id",
+				"name",
+				"entry",
+				"pipeline"
+			],
+			"title": "RemovalResult",
+			"type": "object"
+		},
+		"RoomOverride": {
+			"additionalProperties": false,
+			"description": "The area to use for a device in Seneschal's own tools; None follows Home Assistant.",
+			"properties": {
+				"area_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Area Id"
+				}
+			},
+			"title": "RoomOverride",
+			"type": "object"
+		},
+		"SatelliteOut": {
+			"additionalProperties": false,
+			"properties": {
+				"device_id": {
+					"title": "Device Id",
+					"type": "string"
+				},
+				"entity_id": {
+					"title": "Entity Id",
+					"type": "string"
+				},
+				"ha_area": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/AreaOut"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"online": {
+					"title": "Online",
+					"type": "boolean"
+				},
+				"room": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/AreaOut"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"room_override": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Room Override"
+				},
+				"slots": {
+					"items": {
+						"$ref": "#/$defs/Slot"
+					},
+					"title": "Slots",
+					"type": "array"
+				}
+			},
+			"required": [
+				"device_id",
+				"name",
+				"entity_id",
+				"online",
+				"ha_area",
+				"room_override",
+				"room",
+				"slots"
+			],
+			"title": "SatelliteOut",
+			"type": "object"
+		},
+		"Select": {
+			"additionalProperties": false,
+			"properties": {
+				"available": {
+					"title": "Available",
+					"type": "boolean"
+				},
+				"current": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Current"
+				},
+				"entity_id": {
+					"title": "Entity Id",
+					"type": "string"
+				},
+				"options": {
+					"items": {
+						"$ref": "#/$defs/Choice"
+					},
+					"title": "Options",
+					"type": "array"
+				}
+			},
+			"required": [
+				"entity_id",
+				"current",
+				"options",
+				"available"
+			],
+			"title": "Select",
+			"type": "object"
+		},
+		"SessionOut": {
+			"additionalProperties": false,
+			"properties": {
+				"account": {
+					"$ref": "#/$defs/AccountOut"
+				},
+				"csrf": {
+					"title": "Csrf",
+					"type": "string"
+				}
+			},
+			"required": [
+				"account",
+				"csrf"
+			],
+			"title": "SessionOut",
+			"type": "object"
+		},
+		"SetupReport": {
+			"additionalProperties": false,
+			"properties": {
+				"characters": {
+					"items": {
+						"$ref": "#/$defs/CharacterResult"
+					},
+					"title": "Characters",
+					"type": "array"
+				},
+				"removed": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/RemovalResult"
+					},
+					"title": "Removed",
+					"type": "array"
+				},
+				"revoked": {
+					"title": "Revoked",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"characters",
+				"revoked"
+			],
+			"title": "SetupReport",
+			"type": "object"
+		},
+		"SetupRequest": {
+			"additionalProperties": false,
+			"properties": {
+				"code": {
+					"maxLength": 64,
+					"title": "Code",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 256,
+					"title": "Name",
+					"type": "string"
+				},
+				"password": {
+					"maxLength": 4096,
+					"title": "Password",
+					"type": "string"
+				}
+			},
+			"required": [
+				"code",
+				"name",
+				"password"
+			],
+			"title": "SetupRequest",
+			"type": "object"
+		},
+		"SetupState": {
+			"additionalProperties": false,
+			"properties": {
+				"needs_account": {
+					"title": "Needs Account",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"needs_account"
+			],
+			"title": "SetupState",
+			"type": "object"
+		},
+		"SignIn": {
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"maxLength": 256,
+					"title": "Name",
+					"type": "string"
+				},
+				"password": {
+					"maxLength": 4096,
+					"title": "Password",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"password"
+			],
+			"title": "SignIn",
+			"type": "object"
+		},
+		"Slot": {
+			"additionalProperties": false,
+			"description": "A wake word and the assistant that answers it.",
+			"properties": {
+				"assistant": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Select"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"index": {
+					"title": "Index",
+					"type": "integer"
+				},
+				"wake_word": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Select"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": [
+				"index",
+				"wake_word",
+				"assistant"
+			],
+			"title": "Slot",
+			"type": "object"
+		},
+		"TlsOut": {
+			"additionalProperties": false,
+			"properties": {
+				"fingerprint": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Fingerprint"
+				},
+				"self_signed": {
+					"title": "Self Signed",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"fingerprint",
+				"self_signed"
+			],
+			"title": "TlsOut",
+			"type": "object"
+		},
+		"Voice": {
+			"additionalProperties": false,
+			"description": "A character's voice on the text-to-speech servers (design 7.2).",
+			"properties": {
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"speaker": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Speaker"
+				},
+				"volume": {
+					"default": 1.0,
+					"title": "Volume",
+					"type": "number"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "Voice",
+			"type": "object"
+		},
+		"VoiceCheck": {
+			"additionalProperties": false,
+			"description": "Whether one server spoke a voice, from a check an administrator ran (design 5.1).",
+			"properties": {
+				"first_audio_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "First Audio Ms"
+				},
+				"listed": {
+					"title": "Listed",
+					"type": "boolean"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Problem"
+				},
+				"ready": {
+					"title": "Ready",
+					"type": "boolean"
+				},
+				"server": {
+					"title": "Server",
+					"type": "string"
+				}
+			},
+			"required": [
+				"server",
+				"listed",
+				"ready"
+			],
+			"title": "VoiceCheck",
+			"type": "object"
+		},
+		"VoiceChecksOut": {
+			"additionalProperties": false,
+			"description": "Each speech server's answer when asked to speak a character's voice.",
+			"properties": {
+				"checks": {
+					"items": {
+						"$ref": "#/$defs/VoiceCheck"
+					},
+					"title": "Checks",
+					"type": "array"
+				}
+			},
+			"required": [
+				"checks"
+			],
+			"title": "VoiceChecksOut",
+			"type": "object"
+		},
+		"VoiceOption": {
+			"additionalProperties": false,
+			"description": "A voice a text-to-speech server offers, for the panel's voice choice (design 5.1).",
+			"properties": {
+				"description": {
+					"default": "",
+					"title": "Description",
+					"type": "string"
+				},
+				"installed": {
+					"default": true,
+					"title": "Installed",
+					"type": "boolean"
+				},
+				"languages": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Languages",
+					"type": "array"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"speakers": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Speakers",
+					"type": "array"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "VoiceOption",
+			"type": "object"
+		},
+		"VoicesOut": {
+			"additionalProperties": false,
+			"description": "The voices the speech servers offer; `listed` is false when the module cannot say.",
+			"properties": {
+				"listed": {
+					"title": "Listed",
+					"type": "boolean"
+				},
+				"voices": {
+					"items": {
+						"$ref": "#/$defs/VoiceOption"
+					},
+					"title": "Voices",
+					"type": "array"
+				}
+			},
+			"required": [
+				"voices",
+				"listed"
+			],
+			"title": "VoicesOut",
+			"type": "object"
+		}
+	},
+	"title": "Seneschal Admin API"
+}

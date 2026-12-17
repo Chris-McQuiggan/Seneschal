@@ -1,0 +1,194 @@
+"""The core's one SQLite database (ADR-017).
+
+Every call runs on one dedicated thread, so the event loop never blocks and SQLite sees a
+single writer. The database is checked at start, migrated after a snapshot, and restored from
+the latest snapshot if it is damaged. A database from a newer core is opened read-only.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import shutil
+import sqlite3
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from whenever import Instant
+
+log = logging.getLogger(__name__)
+
+SNAPSHOTS_KEPT = 7
+
+type Row = tuple[object, ...]
+type Params = Sequence[object]
+
+
+class DatabaseError(Exception):
+    """The database could not be opened or used."""
+
+
+class Database:
+    """The core's SQLite database, used only through this class's async methods."""
+
+    def __init__(self, path: Path, migrations: Sequence[str]) -> None:
+        self.path = path
+        self.snapshot_dir = path.parent / "snapshots"
+        self._migrations = tuple(migrations)
+        self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="seneschal-db")
+        self._conn: sqlite3.Connection | None = None
+        self.read_only = False
+        self.notices: list[str] = []
+
+    @property
+    def schema_version(self) -> int:
+        return len(self._migrations)
+
+    async def _run[T](self, fn: Callable[[], T]) -> T:
+        return await asyncio.get_running_loop().run_in_executor(self._executor, fn)
+
+    async def open(self) -> None:
+        await self._run(self._open)
+
+    async def close(self) -> None:
+        await self._run(self._close)
+        self._executor.shutdown(wait=True)
+
+    async def execute(self, sql: str, params: Params = ()) -> None:
+        """Run one statement in its own transaction."""
+
+        def work(conn: sqlite3.Connection) -> None:
+            conn.execute(sql, params)
+
+        await self.transaction(work)
+
+    async def query(self, sql: str, params: Params = ()) -> list[Row]:
+        def work() -> list[Row]:
+            return [tuple(r) for r in self._connection().execute(sql, params).fetchall()]
+
+        return await self._run(work)
+
+    async def transaction[T](self, work: Callable[[sqlite3.Connection], T]) -> T:
+        """Run `work` in one transaction: one logical change (ADR-017)."""
+
+        def run() -> T:
+            if self.read_only:
+                raise DatabaseError("the database is read-only: it is from a newer Seneschal")
+            conn = self._connection()
+            with conn:
+                return work(conn)
+
+        return await self._run(run)
+
+    async def snapshot(self) -> Path:
+        """Copy the database through SQLite's online backup API and keep the last few."""
+        return await self._run(self._snapshot)
+
+    # Everything below runs on the database thread.
+
+    def _connection(self) -> sqlite3.Connection:
+        if self._conn is None:
+            raise DatabaseError("the database is not open")
+        return self._conn
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.path, isolation_level="DEFERRED")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=FULL")
+        conn.execute("PRAGMA foreign_keys=ON")
+        return conn
+
+    def _open(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        existed = self.path.exists()
+        conn = self._try_connect(check=existed)
+        if conn is None:
+            conn = self._recover()
+        self._conn = conn
+        version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+        if version > self.schema_version:
+            self.read_only = True
+            self.notices.append(
+                f"The database is from a newer Seneschal (schema {version}, this core knows "
+                f"{self.schema_version}); it is open read-only and nothing will be written."
+            )
+            log.warning(
+                "database schema %d is newer than %d: read-only", version, self.schema_version
+            )
+            return
+        if version < self.schema_version:
+            if existed and version > 0:
+                self._snapshot()
+            self._migrate(version)
+
+    def _try_connect(self, check: bool) -> sqlite3.Connection | None:
+        """Connect, and when `check` is set run the integrity check; None if damaged."""
+        try:
+            conn = self._connect()
+        except sqlite3.DatabaseError:
+            return None
+        if check and not _healthy(conn):
+            conn.close()
+            return None
+        return conn
+
+    def _migrate(self, current: int) -> None:
+        conn = self._connection()
+        for number in range(current, self.schema_version):
+            with conn:
+                conn.executescript(f"BEGIN;\n{self._migrations[number]}\nCOMMIT;")
+            conn.execute(f"PRAGMA user_version={number + 1}")
+            log.info("database migrated to schema %d", number + 1)
+
+    def _recover(self) -> sqlite3.Connection:
+        stamp = Instant.now().timestamp(unit="millisecond")
+        damaged = self.path.with_name(f"{self.path.name}.corrupt-{stamp}")
+        self.path.rename(damaged)
+        for suffix in ("-wal", "-shm"):
+            side = self.path.with_name(self.path.name + suffix)
+            if side.exists():
+                side.rename(damaged.with_name(damaged.name + suffix))
+        latest = self._snapshots()[-1:] if self.snapshot_dir.exists() else []
+        if latest:
+            shutil.copyfile(latest[0], self.path)
+            self.notices.append(
+                f"The database failed its integrity check; it was kept as {damaged.name} and the "
+                f"snapshot {latest[0].name} was restored."
+            )
+        else:
+            self.notices.append(
+                f"The database failed its integrity check and no snapshot exists; it was kept as "
+                f"{damaged.name} and a new database was started."
+            )
+        log.error("database damaged; kept as %s", damaged.name)
+        return self._connect()
+
+    def _snapshots(self) -> list[Path]:
+        return sorted(self.snapshot_dir.glob("seneschal-*.db"))
+
+    def _snapshot(self) -> Path:
+        self.snapshot_dir.mkdir(parents=True, exist_ok=True)
+        stamp = Instant.now().timestamp(unit="millisecond")
+        target = self.snapshot_dir / f"seneschal-{stamp:013d}.db"
+        dest = sqlite3.connect(target)
+        try:
+            self._connection().backup(dest)
+        finally:
+            dest.close()
+        for old in self._snapshots()[:-SNAPSHOTS_KEPT]:
+            old.unlink()
+        return target
+
+    def _close(self) -> None:
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None
+
+
+def _healthy(conn: sqlite3.Connection) -> bool:
+    try:
+        row = conn.execute("PRAGMA quick_check").fetchone()
+    except sqlite3.DatabaseError:
+        return False
+    return row is not None and row[0] == "ok"

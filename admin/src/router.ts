@@ -1,0 +1,85 @@
+import {
+	createRouter,
+	createWebHistory,
+	type RouteRecordRaw,
+	type Router,
+} from "vue-router";
+import { loadSession, session } from "./session";
+
+export const routes: RouteRecordRaw[] = [
+	{
+		path: "/first-account",
+		name: "first-account",
+		component: () => import("./views/FirstAccountView.vue"),
+		meta: { public: true },
+	},
+	{
+		path: "/sign-in",
+		name: "sign-in",
+		component: () => import("./views/SignInView.vue"),
+		meta: { public: true },
+	},
+	{
+		path: "/",
+		name: "health",
+		component: () => import("./views/HealthView.vue"),
+	},
+	{
+		path: "/setup",
+		name: "setup",
+		component: () => import("./views/SetupView.vue"),
+	},
+	{
+		path: "/characters",
+		name: "characters",
+		component: () => import("./views/CharactersView.vue"),
+	},
+	{
+		path: "/devices",
+		name: "devices",
+		component: () => import("./views/DevicesView.vue"),
+	},
+	{
+		path: "/general",
+		name: "general",
+		component: () => import("./views/GeneralView.vue"),
+	},
+	{
+		path: "/accounts",
+		name: "accounts",
+		component: () => import("./views/AccountsView.vue"),
+	},
+	{
+		path: "/audit",
+		name: "audit",
+		component: () => import("./views/AuditView.vue"),
+	},
+	{ path: "/:rest(.*)*", redirect: "/" },
+];
+
+/** Where to go after signing in: only a path inside the panel, never another site. */
+export function safeNext(target: unknown): string {
+	return typeof target === "string" && /^\/(?![/\\])/.test(target)
+		? target
+		: "/";
+}
+
+export function makeRouter(history = createWebHistory()): Router {
+	const router = createRouter({ history, routes });
+	router.beforeEach(async (to) => {
+		if (!session.loaded) await loadSession();
+		if (session.needsAccount) {
+			return to.name === "first-account" ? true : { name: "first-account" };
+		}
+		if (to.name === "first-account") return { name: "sign-in" };
+		if (!session.account && !to.meta.public) {
+			return {
+				name: "sign-in",
+				query: to.fullPath === "/" ? {} : { next: to.fullPath },
+			};
+		}
+		if (session.account && to.meta.public) return { name: "health" };
+		return true;
+	});
+	return router;
+}

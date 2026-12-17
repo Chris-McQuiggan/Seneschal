@@ -24,6 +24,8 @@ node_modules/
 vite.config.*.timestamp-*
 coverage/
 .eslintcache
+# Built into the core's package by `pnpm build` in admin/; never committed.
+/server/seneschal/panel/
 
 # Local configuration, secrets and runtime data: never commit these (ADR-012)
 .env
@@ -43,3 +45,8 @@ logs/
 .DS_Store
 Thumbs.db
 [Dd]esktop.ini
+
+# Local compose configuration and the Home Assistant token.
+packaging/.env
+packaging/ha_token
+packaging/satellite/.env

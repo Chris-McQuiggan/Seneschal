@@ -1,0 +1,296 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VAutocomplete, VTextField } from "vuetify/components";
+import type { CharacterOut, VoicesOut } from "../src/api/types";
+import { player } from "../src/media";
+import { resetSession } from "../src/session";
+import CharactersView from "../src/views/CharactersView.vue";
+import { fakeCore, mountAt, SESSION } from "./helpers";
+
+const SIGNED_IN = {
+	"GET /setup": { status: 200, body: { needs_account: false } },
+	"GET /session": { status: 200, body: SESSION },
+};
+
+const ALPHA: CharacterOut = {
+	character: {
+		id: "alpha",
+		name: "Alpha",
+		port: 10700,
+		language: "en",
+		pronouns: "she/her",
+		description: "Keeps the house.",
+		accent: "#aa3355",
+		voice: { name: "en_GB-a-medium", speaker: null, volume: 1 },
+		lore: "",
+	},
+	running: true,
+	problem: null,
+	ha_problems: ["no Home Assistant pipeline uses this character"],
+	renamed: true,
+};
+const BRAVO: CharacterOut = {
+	character: { id: "bravo", name: "Bravo", port: 10701 },
+	running: false,
+	problem: "port 10701: Address in use",
+	ha_problems: [],
+	renamed: false,
+};
+const VOICES: VoicesOut = {
+	listed: true,
+	voices: [
+		{ name: "de_DE-c-low", languages: ["de_DE"] },
+		{ name: "en_GB-a-medium", languages: ["en_GB"], speakers: [] },
+		{ name: "en_US-b-medium", languages: ["en_US"], speakers: ["p1", "p2"] },
+	],
+};
+
+type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
+
+function inDialog(selector: string) {
+	const found = document.querySelector<HTMLElement>(
+		`.v-overlay__content ${selector}`,
+	);
+	if (!found) throw new Error(`nothing matches ${selector}`);
+	return found;
+}
+
+async function type(wrapper: Wrapper, label: string, value: string) {
+	const field = wrapper
+		.findAllComponents(VTextField)
+		.find((f) => f.props("label") === label);
+	if (!field) throw new Error(`no field ${label}`);
+	field.vm.$emit("update:modelValue", value);
+	await flushPromises();
+}
+
+beforeEach(() => {
+	document.body.innerHTML = "";
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
+	resetSession();
+});
+
+describe("the Characters page", () => {
+	it("lists characters with their state", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA, BRAVO] },
+			"GET /voices": { status: 200, body: VOICES },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		const alpha = wrapper.find('[data-character="alpha"]');
+		expect(alpha.text()).toContain("she/her");
+		expect(alpha.text()).toContain("Listening on port 10700");
+		expect(alpha.text()).toContain("Keeps the house.");
+		expect(alpha.text()).toContain("Run Set up in Home Assistant again.");
+		expect(alpha.text()).toContain("no Home Assistant pipeline");
+		expect(alpha.attributes("style")).toContain("border-left");
+		const bravo = wrapper.find('[data-character="bravo"]');
+		expect(bravo.text()).toContain("Not listening");
+		expect(bravo.text()).toContain("Address in use");
+	});
+
+	it("adds a character, choosing a voice that fits its language", async () => {
+		const play = vi.spyOn(player, "play").mockResolvedValue(undefined);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA] },
+			"GET /voices": { status: 200, body: VOICES },
+			"POST /characters": { status: 201, body: BRAVO },
+			"POST /voices/preview": { status: 200, body: "RIFF" },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper.find('[data-test="add"]').trigger("click");
+		await flushPromises();
+		await type(wrapper, "Name", "Bravo");
+		await type(wrapper, "Language", "en_US");
+		const voice = wrapper.findComponent(VAutocomplete);
+		expect(
+			(voice.props("items") as { name: string }[]).map((v) => v.name),
+		).toEqual(["en_GB-a-medium", "en_US-b-medium"]);
+		voice.vm.$emit("update:modelValue", "en_US-b-medium");
+		await flushPromises();
+		expect(document.body.textContent).toContain("Speaker");
+		inDialog('[data-test="preview"]').click();
+		await flushPromises();
+		expect(play).toHaveBeenCalledOnce();
+		expect(calls.find((c) => c.path === "/voices/preview")?.body).toEqual({
+			text: "Hello, I am Bravo. How can I help?",
+			voice: { name: "en_US-b-medium", speaker: null, volume: 1 },
+			language: "en_US",
+		});
+		inDialog('[data-test="save"]').click();
+		await flushPromises();
+		const post = calls.find(
+			(c) => c.method === "POST" && c.path === "/characters",
+		);
+		expect(post?.body).toMatchObject({
+			name: "Bravo",
+			language: "en_US",
+			accent: null,
+			voice: { name: "en_US-b-medium" },
+		});
+		expect(calls.filter((c) => c.path === "/characters").length).toBe(3);
+	});
+
+	it("edits a character and shows why saving failed", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA] },
+			"GET /voices": { status: 200, body: { listed: false, voices: [] } },
+			"PUT /characters/alpha": {
+				status: 422,
+				body: {
+					error: { code: "invalid", message: "1 problems in the request." },
+				},
+			},
+			"POST /voices/preview": {
+				status: 503,
+				body: {
+					error: {
+						code: "speech_unavailable",
+						message: "No server can speak it.",
+					},
+				},
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper.find('[data-test="edit"]').trigger("click");
+		await flushPromises();
+		expect(document.body.textContent).toContain("type the voice's name");
+		await type(wrapper, "Voice", "en_GB-own-voice");
+		await type(wrapper, "Accent colour", "#112233");
+		inDialog('[data-test="preview"]').click();
+		await flushPromises();
+		expect(document.body.textContent).toContain("No server can speak it.");
+		inDialog('[data-test="save"]').click();
+		await flushPromises();
+		const put = calls.find((c) => c.method === "PUT");
+		expect(put?.body).toMatchObject({
+			name: "Alpha",
+			pronouns: "she/her",
+			accent: "#112233",
+			voice: { name: "en_GB-own-voice" },
+		});
+		expect(document.body.textContent).toContain("1 problems in the request.");
+	});
+
+	it("deletes a character after asking, and shows refusals", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA, BRAVO] },
+			"GET /voices": { status: 500 },
+			"DELETE /characters/bravo": { status: 204 },
+			"DELETE /characters/alpha": {
+				status: 409,
+				body: {
+					error: {
+						code: "last_character",
+						message: "Seneschal needs at least one character.",
+					},
+				},
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper
+			.find('[data-character="bravo"] [data-test="delete"]')
+			.trigger("click");
+		await flushPromises();
+		expect(document.body.textContent).toContain("Delete Bravo?");
+		expect(document.body.textContent).toContain(
+			"remove them from the Setup page",
+		);
+		inDialog('[data-test="confirm-delete"]').click();
+		await flushPromises();
+		expect(
+			calls.some(
+				(c) => c.method === "DELETE" && c.path === "/characters/bravo",
+			),
+		).toBe(true);
+		await wrapper
+			.find('[data-character="alpha"] [data-test="delete"]')
+			.trigger("click");
+		await flushPromises();
+		inDialog('[data-test="confirm-delete"]').click();
+		await flushPromises();
+		expect(wrapper.text()).toContain("Seneschal needs at least one character.");
+	});
+
+	it("checks a character's voice on each server", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA, BRAVO] },
+			"GET /voices": { status: 200, body: VOICES },
+			"POST /characters/alpha/voice-check": {
+				status: 200,
+				body: {
+					checks: [
+						{
+							server: "tcp://a.example:10200",
+							listed: true,
+							ready: true,
+							first_audio_ms: 812,
+						},
+						{ server: "tcp://b.example:10200", listed: false, ready: false },
+						{
+							server: "tcp://c.example:10200",
+							listed: false,
+							ready: false,
+							problem: "TimeoutError",
+						},
+						{
+							server: "tcp://d.example:10200",
+							listed: true,
+							ready: false,
+							problem: "no audio",
+						},
+					],
+				},
+			},
+			"POST /characters/bravo/voice-check": {
+				status: 503,
+				body: {
+					error: {
+						code: "speech_unavailable",
+						message: "The text-to-speech module cannot check voices.",
+					},
+				},
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper
+			.find('[data-character="alpha"] [data-test="check-voice"]')
+			.trigger("click");
+		await flushPromises();
+		expect(calls.some((c) => c.path === "/characters/alpha/voice-check")).toBe(
+			true,
+		);
+		const text = (server: string) =>
+			wrapper.find(`[data-check="tcp://${server}.example:10200"]`).text();
+		expect(text("a")).toContain("Ready: first audio after 812 ms");
+		expect(text("b")).toContain("Does not offer this voice");
+		expect(text("c")).toContain("Could not be asked: TimeoutError");
+		expect(text("d")).toContain("did not speak it: no audio");
+		await wrapper
+			.find('[data-character="bravo"] [data-test="check-voice"]')
+			.trigger("click");
+		await flushPromises();
+		expect(wrapper.find('[data-character="bravo"]').text()).toContain(
+			"cannot check voices",
+		);
+	});
+
+	it("says when characters cannot be read", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 503 },
+			"GET /voices": { status: 200, body: VOICES },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		expect(wrapper.text()).toContain("HTTP 503");
+	});
+});

@@ -1,0 +1,52 @@
+"""The plain responder: a neutral line for every core and built-in outcome (design 6, ADR-005).
+
+Used when a character's pack has no line, or when no responder module is running. Until
+response packs land (roadmap step 2), it is the only responder. Its lines contain no reply
+markup, so they are safe for Home Assistant, TTS and text surfaces as they are (design 6.3).
+"""
+
+from __future__ import annotations
+
+from seneschal.api import Outcome, TextFact, formatting
+
+PLAIN_LINES: dict[str, str] = {
+    "ha.done": "Done.",
+    "ha.query_answer": "Here's what I found.",
+    "ha.no_match": "Sorry, I didn't understand that.",
+    "ha.denied": "Sorry, I'm not allowed to do that.",
+    "ha.unavailable": "Sorry, I can't reach the house right now.",
+    "ha.state": "{entity} is {state}.",
+    "stt.unavailable": "Sorry, I couldn't hear that.",
+    "voice.unavailable": "Sorry, I've lost my voice for a moment.",
+    "clock.time": "It's {now:time}.",
+    "clock.date": "It's {date}.",
+    "clock.day": "It's {date:day}.",
+    "maths.result": "That's {result}.",
+    "maths.converted": "{from} is {to}.",
+    "maths.error.not_understood": "Sorry, I couldn't work that out.",
+    "maths.error.divide_by_zero": "You can't divide by zero.",
+    "maths.error.too_large": "That number is too large for me.",
+    "maths.error.incompatible_units": "I can't turn {from_unit} into {to_unit}.",
+    "maths.error.unknown_ingredient": "I don't know how much {ingredient} weighs.",
+    "error.internal": "Sorry, something went wrong.",
+}
+
+GENERIC_ERROR = "Sorry, something went wrong."
+GENERIC_INFO = "Done."
+
+
+def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
+    """Words for an outcome: Home Assistant's own speech where it has some, else a neutral line."""
+    speech = outcome.facts.get("ha_speech")
+    if isinstance(speech, TextFact) and speech.value.strip() and outcome.key != "ha.unavailable":
+        return speech.value.strip()
+    line = PLAIN_LINES.get(outcome.key)
+    if line is None:
+        prefix = outcome.key.rsplit(".", 1)[0]
+        line = PLAIN_LINES.get(prefix)
+    if line is None:
+        return GENERIC_ERROR if outcome.severity == "error" else GENERIC_INFO
+    try:
+        return formatting.render(line, outcome.facts, timezone)
+    except KeyError:
+        return GENERIC_ERROR if outcome.severity == "error" else GENERIC_INFO

@@ -1,0 +1,48 @@
+"""A fake module host and Home Assistant connection for module tests."""
+
+from __future__ import annotations
+
+import logging
+
+from seneschal.api import Health
+
+
+class FakeHa:
+    """Records commands and returns a set result or raises a set error."""
+
+    def __init__(self) -> None:
+        self._connected = True
+        self.sent: list[tuple[str, dict[str, object]]] = []
+        self.result: object = None
+        self.error: Exception | None = None
+
+    @property
+    def connected(self) -> bool:
+        return self._connected
+
+    @connected.setter
+    def connected(self, value: bool) -> None:
+        self._connected = value
+
+    async def command(self, type_: str, **payload: object) -> object:
+        self.sent.append((type_, payload))
+        if self.error:
+            raise self.error
+        return self.result
+
+
+class FakeHost:
+    def __init__(self) -> None:
+        self.ha = FakeHa()
+        self.reports: list[Health] = []
+
+    @property
+    def logger(self) -> logging.Logger:
+        return logging.getLogger("test")
+
+    @property
+    def home_assistant(self) -> FakeHa:
+        return self.ha
+
+    def report_health(self, health: Health) -> None:
+        self.reports.append(health)

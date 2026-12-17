@@ -1,0 +1,42 @@
+{
+	"intents": {
+		"clock.time": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is) the time [now|right now]",
+						"what time is it [now|right now]",
+						"[do you know|can you tell me|could you tell me] what time it is",
+						"[can you|could you] tell me the time",
+						"(have you got|do you have) the time"
+					]
+				}
+			]
+		},
+		"clock.date": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is) [the] date [today]",
+						"(what's|what is) today's date",
+						"what date is it [today]",
+						"[can you|could you] tell me the date",
+						"[do you know|can you tell me|could you tell me] what the date is"
+					]
+				}
+			]
+		},
+		"clock.day_of_week": {
+			"data": [
+				{
+					"sentences": [
+						"what day is it [today]",
+						"what day of the week is it [today]",
+						"(what's|what is) today",
+						"which day is it [today]"
+					]
+				}
+			]
+		}
+	}
+}

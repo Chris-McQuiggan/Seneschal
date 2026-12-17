@@ -1,0 +1,63 @@
+# Seneschal with Docker Compose (ADR-020). Copy env.example to .env beside this file, fill it
+# in, put Home Assistant's non-admin token in ha_token (or leave that file empty and enter the
+# token in the admin panel), then:
+#   docker compose up -d                                  the core only
+#   docker compose --profile whisper --profile piper up -d with local speech servers
+# The speech servers are their projects' own images; any Wyoming server on any host works too.
+name: seneschal
+
+services:
+  seneschal:
+    image: ${SENESCHAL_IMAGE:-seneschal:dev}
+    build:
+      context: ..
+      dockerfile: packaging/Dockerfile
+    restart: unless-stopped
+    # These settings fill in a new install only; after its first start the admin panel changes
+    # them, and changing them here does nothing (ADR-023).
+    environment:
+      SENESCHAL_HA_URL: ${SENESCHAL_HA_URL:-}
+      SENESCHAL_HA_TOKEN_FILE: /run/secrets/ha_token
+      SENESCHAL_ALLOWED_HOSTS: ${SENESCHAL_ALLOWED_HOSTS:-}
+      SENESCHAL_STT_SERVERS: ${SENESCHAL_STT_SERVERS:-}
+      SENESCHAL_TTS_SERVERS: ${SENESCHAL_TTS_SERVERS:-}
+      SENESCHAL_LOG_LEVEL: ${SENESCHAL_LOG_LEVEL:-INFO}
+    secrets:
+      - ha_token
+    volumes:
+      - seneschal-data:/data
+      # The key that wraps the data key, kept apart from the data: back it up separately.
+      - seneschal-keys:/keys
+    ports:
+      # One Wyoming port per character, from 10700.
+      - "10700-10709:10700-10709"
+      # The admin panel, over HTTPS.
+      - "8765:8765"
+
+  whisper:
+    profiles: [whisper]
+    image: rhasspy/wyoming-whisper
+    restart: unless-stopped
+    # STT_MODEL: `auto` (the server's own choice, the fast default until spike S9 picks one) or
+    # any model the server accepts, such as `small-int8` for accuracy on a strong host.
+    command: [--model, "${STT_MODEL:-auto}", --language, "${STT_LANGUAGE:-en}", --uri, "tcp://0.0.0.0:10300", --data-dir, /data]
+    volumes:
+      - whisper-data:/data
+
+  piper:
+    profiles: [piper]
+    image: rhasspy/wyoming-piper
+    restart: unless-stopped
+    command: [--voice, "${PIPER_VOICE:-en_GB-cori-medium}", --uri, "tcp://0.0.0.0:10200", --data-dir, /data]
+    volumes:
+      - piper-data:/data
+
+secrets:
+  ha_token:
+    file: ./ha_token
+
+volumes:
+  seneschal-data:
+  seneschal-keys:
+  whisper-data:
+  piper-data:

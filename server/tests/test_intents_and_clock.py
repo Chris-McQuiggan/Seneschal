@@ -1,0 +1,267 @@
+"""intent.templates and skill.clock (design 3.3 step 5, 9.1)."""
+
+from __future__ import annotations
+
+import json
+from importlib import resources
+
+import pytest
+from whenever import Instant
+
+from seneschal.api import (
+    DateFact,
+    InstantFact,
+    IntentRecognizer,
+    NoSettings,
+    Outcome,
+    RequestContext,
+    Skill,
+    TextFact,
+    ToolSpec,
+    formatting,
+)
+from seneschal.core.responder import plain_reply
+from seneschal.modules.intent_templates import (
+    IntentTemplatesSettings,
+    TemplateIntents,
+    coerce,
+    fit_arguments,
+)
+from seneschal.modules.skill_clock import ClockSkill
+from tests.fakes.host import FakeHost
+
+CTX = RequestContext(character_id="alpha", language="en", text="", timezone="Europe/London")
+
+CLOCK_SENTENCES = (
+    resources.files("seneschal.modules.skill_clock") / "sentences" / "en.json"
+).read_text(encoding="utf-8")
+CLOCK_TOOLS = {s.id: s for s in ClockSkill.manifest().tools}
+
+EXTRA = json.dumps(
+    {
+        "intents": {
+            "test.convert": {
+                "data": [{"sentences": ["convert {n} {unit} [please]"]}],
+            },
+            "test.say": {"data": [{"sentences": ["say {words}"]}]},
+        },
+        "lists": {
+            "n": {"range": {"from": 0, "to": 1000}},
+            "unit": {"values": ["grams", "ounces"]},
+            "words": {"wildcard": True},
+        },
+    }
+)
+EXTRA_TOOLS = {
+    "test.convert": ToolSpec(id="test.convert", arguments={"n": "integer", "unit": "string"}),
+    "test.say": ToolSpec(id="test.say", arguments={"words": "string", "loud": "boolean?"}),
+}
+
+
+def recognizer(
+    sources: dict[str, dict[str, str]] | None = None,
+    tools: dict[str, ToolSpec] | None = None,
+    **settings: object,
+) -> tuple[TemplateIntents, tuple[str, ...]]:
+    r = TemplateIntents(FakeHost(), IntentTemplatesSettings.model_validate(settings))
+    problems = r.load_sentences(
+        sources if sources is not None else {"clock": {"en": CLOCK_SENTENCES}, "x": {"en": EXTRA}},
+        tools if tools is not None else {**CLOCK_TOOLS, **EXTRA_TOOLS},
+    )
+    return r, problems
+
+
+@pytest.mark.parametrize(
+    ("text", "tool"),
+    [
+        ("what time is it", "clock.time"),
+        ("What time is it?", "clock.time"),
+        ("What's the time?", "clock.time"),
+        ("can you tell me what time it is", "clock.time"),
+        ("what's the date today", "clock.date"),
+        ("What is today's date?", "clock.date"),
+        ("what day is it", "clock.day_of_week"),
+        ("what day of the week is it today", "clock.day_of_week"),
+        ("turn on the kitchen light", None),
+        ("", None),
+    ],
+)
+def test_clock_sentences(text: str, tool: str | None) -> None:
+    r, problems = recognizer()
+    assert problems == ()
+    match = r.recognize(text, CTX.model_copy(update={"text": text}))
+    assert (match.tool_id if match else None) == tool
+
+
+def test_slots_become_validated_arguments() -> None:
+    r, _ = recognizer()
+    assert isinstance(r, IntentRecognizer)
+    m = r.recognize("convert 200 grams", CTX)
+    assert m is not None
+    assert m.arguments == {"n": 200, "unit": "grams"}
+    m = r.recognize("convert two hundred grams please", CTX)
+    assert m is not None
+    assert m.arguments == {"n": 200, "unit": "grams"}
+    w = r.recognize("say the pancake recipe", CTX)
+    assert w is not None
+    assert w.arguments == {"words": "the pancake recipe"}
+
+
+def test_unfit_arguments_are_not_matched() -> None:
+    tools = {**EXTRA_TOOLS, "test.convert": ToolSpec(id="test.convert", arguments={"n": "string"})}
+    r, _ = recognizer({"x": {"en": EXTRA}}, tools)
+    assert r.recognize("convert 200 grams", CTX) is None
+
+
+def test_disabled_or_missing_tools_are_not_matched() -> None:
+    r, _ = recognizer(disabled_tools=("clock.time",))
+    assert r.recognize("what time is it", CTX) is None
+    r, _ = recognizer(tools=EXTRA_TOOLS)
+    assert r.recognize("what time is it", CTX) is None
+
+
+def test_locales() -> None:
+    r, _ = recognizer()
+    assert r.recognize("what time is it", CTX.model_copy(update={"language": "en-GB"}))
+    assert r.recognize("what time is it", CTX.model_copy(update={"language": "fr"})) is None
+
+
+def test_problems_leave_the_source_out() -> None:
+    sources = {
+        "bad json": {"en": "{"},
+        "not object": {"en": "[]"},
+        "bad template": {
+            "en": json.dumps({"intents": {"clock.time": {"data": [{"sentences": ["what (time"]}]}}})
+        },
+        "bad section": {"en": json.dumps({"lists": []})},
+        "clash a": {"en": json.dumps({"lists": {"unit": {"values": ["a"]}}})},
+        "clash b": {"en": json.dumps({"lists": {"unit": {"values": ["b"]}}})},
+        "clock": {"en": CLOCK_SENTENCES},
+    }
+    r, problems = recognizer(sources)
+    assert len(problems) == 5
+    assert any(p.startswith("bad json (en): not valid JSON") for p in problems)
+    assert any("already defined differently" in p for p in problems)
+    assert r.health().state == "degraded"
+    assert r.recognize("what time is it", CTX) is not None
+
+
+def test_intents_from_several_sources_merge() -> None:
+    more = json.dumps({"intents": {"clock.time": {"data": [{"sentences": ["time check"]}]}}})
+    r, problems = recognizer({"clock": {"en": CLOCK_SENTENCES}, "custom": {"en": more}})
+    assert problems == ()
+    assert r.recognize("time check", CTX) is not None
+    assert r.recognize("what time is it", CTX) is not None
+
+
+def test_no_sentences_is_down() -> None:
+    r, _ = recognizer({}, {})
+    assert r.health().state == "down"
+    assert r.recognize("what time is it", CTX) is None
+    assert TemplateIntents.manifest().kinds == ("intent",)
+
+
+def test_coerce_and_fit() -> None:
+    assert coerce("string", " hi ") == "hi"
+    assert coerce("string", 5) == "5"
+    assert coerce("string", "  ") is None
+    assert coerce("string", None) is None
+    assert coerce("integer", 3) == 3
+    assert coerce("integer", "-4") == -4
+    assert coerce("integer", "4.5") is None
+    assert coerce("integer", True) is None
+    assert coerce("number", 2) == 2
+    assert coerce("number", "2.5") == 2.5
+    assert coerce("number", "lots") is None
+    assert coerce("number", False) is None
+    assert coerce("boolean", True) is True
+    assert coerce("boolean", "yes") is None
+    assert coerce("object", {}) is None
+    spec = ToolSpec(id="a.b", arguments={"x": "integer", "y": "string?"})
+    assert fit_arguments(spec, {"x": "1"}) == {"x": 1}
+    assert fit_arguments(spec, {"x": "1", "y": "z"}) == {"x": 1, "y": "z"}
+    assert fit_arguments(spec, {"y": "z"}) is None
+    assert fit_arguments(spec, {"x": "1", "other": "z"}) is None
+    assert fit_arguments(spec, {"x": "one"}) is None
+
+
+# skill.clock
+
+
+def clock(now: Instant) -> ClockSkill:
+    return ClockSkill(FakeHost(), NoSettings(), now=lambda: now)
+
+
+async def test_clock_tools() -> None:
+    now = Instant.from_utc(2026, 12, 16, 22, 51)
+    skill = clock(now)
+    assert isinstance(skill, Skill)
+    assert skill.health().state == "ok"
+    t = await skill.run("clock.time", {}, CTX)
+    assert t.key == "clock.time"
+    assert t.facts["now"] == InstantFact.of(now)
+    assert t.facts["zone"] == TextFact(value="Europe/London")
+    d = await skill.run("clock.date", {}, CTX)
+    assert d.facts["date"] == DateFact(iso="2026-12-16")
+    day = await skill.run("clock.day_of_week", {}, CTX)
+    assert day.key == "clock.day"
+    assert (await skill.run("clock.nothing", {}, CTX)).severity == "error"
+
+
+async def test_clock_date_is_the_households() -> None:
+    late = Instant.from_utc(2026, 12, 16, 23, 30)
+    tokyo = CTX.model_copy(update={"timezone": "Asia/Tokyo"})
+    d = await clock(late).run("clock.date", {}, tokyo)
+    assert d.facts["date"] == DateFact(iso="2026-12-17")
+    bad = CTX.model_copy(update={"timezone": "Not/AZone"})
+    t = await clock(late).run("clock.time", {}, bad)
+    assert t.facts["zone"] == TextFact(value="UTC")
+
+
+def test_time_across_a_dst_change() -> None:
+    # The clocks go back at 02:00 BST on 25 October 2026: 00:30 and 01:30 UTC read 1:30 twice.
+    before = Instant.from_utc(2026, 10, 25, 0, 30)
+    after = Instant.from_utc(2026, 10, 25, 1, 30)
+    zone = "Europe/London"
+    fact_before = InstantFact.of(before)
+    fact_after = InstantFact.of(after)
+    assert formatting.fact(fact_before, zone, before, "time") == "1:30 am"
+    assert formatting.fact(fact_after, zone, after, "time") == "1:30 am"
+    spring = Instant.from_utc(2026, 3, 29, 1, 0)  # 01:00 GMT becomes 02:00 BST
+    assert formatting.fact(InstantFact.of(spring), zone, spring, "time") == "2 am"
+
+
+def test_date_formatting_and_specs() -> None:
+    now = Instant.from_utc(2026, 12, 16, 10, 0)
+    zone = "Europe/London"
+    assert formatting.ordinal(1) == "1st"
+    assert formatting.ordinal(2) == "2nd"
+    assert formatting.ordinal(3) == "3rd"
+    assert formatting.ordinal(11) == "11th"
+    assert formatting.ordinal(22) == "22nd"
+    assert (
+        formatting.fact(DateFact(iso="2026-12-16"), zone, now) == "Wednesday the 16th of December"
+    )
+    assert (
+        formatting.fact(DateFact(iso="2027-01-01"), zone, now) == "Friday the 1st of January 2027"
+    )
+    assert formatting.fact(DateFact(iso="2026-12-16"), zone, now, "day") == "Wednesday"
+    stamp = InstantFact.of(now)
+    assert formatting.fact(stamp, zone, now, "date") == "Wednesday the 16th of December"
+    assert formatting.fact(stamp, zone, now, "day") == "Wednesday"
+    assert (
+        formatting.render("{{x}} {d:day}", {"d": DateFact(iso="2026-12-16")}, zone, now)
+        == "{x} Wednesday"
+    )
+    with pytest.raises(KeyError):
+        formatting.render("{missing}", {}, zone, now)
+
+
+def test_plain_responder_says_the_clock() -> None:
+    now = Instant.now()
+    line = plain_reply(Outcome(key="clock.time", facts={"now": InstantFact.of(now)}), "UTC")
+    assert line.startswith("It's ")
+    assert plain_reply(Outcome(key="clock.day", facts={"date": DateFact(iso="2026-12-16")})) == (
+        "It's Wednesday."
+    )
+    assert plain_reply(Outcome(key="clock.date")) == "Done."

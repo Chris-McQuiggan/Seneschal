@@ -1,0 +1,370 @@
+"""Admin accounts, the first-account setup code, sign-in limits and sessions (ADR-023)."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import os
+import secrets
+import sqlite3
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerificationError
+from whenever import Instant
+
+from seneschal.core.storage import Database
+
+log = logging.getLogger(__name__)
+
+SETUP_CODE_FILE = "admin-setup-code"
+_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # 32 symbols, none easily confused
+_CODE_LENGTH = 16  # 80 bits
+MIN_PASSWORD = 12
+MAX_PASSWORD = 1024
+MAX_NAME = 64
+FREE_FAILURES = 5
+MAX_WAIT_S = 15 * 60
+IDLE_MS = 12 * 3600 * 1000
+LIFETIME_MS = 7 * 24 * 3600 * 1000
+_TOUCH_MS = 60 * 1000
+
+
+class AccountError(Exception):
+    """A request about accounts that cannot be done; the message is safe to show."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+@dataclass(frozen=True)
+class Account:
+    id: int
+    name: str
+    created_ms: int
+
+
+@dataclass(frozen=True)
+class Session:
+    account: Account
+    csrf: str
+    created_ms: int
+
+
+def _now_ms() -> int:
+    return Instant.now().timestamp(unit="millisecond")
+
+
+def _digest(value: str) -> bytes:
+    return hashlib.sha256(value.encode("utf-8")).digest()
+
+
+def normalise_code(code: str) -> str:
+    return "".join(ch for ch in code.upper() if ch.isalnum())
+
+
+def format_code(code: str) -> str:
+    return "-".join(code[i : i + 4] for i in range(0, len(code), 4))
+
+
+def check_password(password: str) -> None:
+    if len(password) < MIN_PASSWORD:
+        raise AccountError("password_short", f"Use at least {MIN_PASSWORD} characters.")
+    if len(password) > MAX_PASSWORD:
+        raise AccountError("password_long", f"Use at most {MAX_PASSWORD} characters.")
+
+
+def check_name(name: str) -> str:
+    name = name.strip()
+    if not name or len(name) > MAX_NAME or not name.isprintable():
+        raise AccountError("name_invalid", f"Use 1 to {MAX_NAME} printable characters.")
+    return name
+
+
+class SignInLimiter:
+    """After a few failures, each attempt must wait twice as long as the last (ADR-023)."""
+
+    def __init__(self, now_ms: Callable[[], int] = _now_ms) -> None:
+        self._now = now_ms
+        self._failures: dict[str, tuple[int, int]] = {}  # key -> (failures, next allowed ms)
+
+    def wait_s(self, *keys: str) -> int:
+        now = self._now()
+        waits = [self._failures.get(k, (0, 0))[1] - now for k in keys]
+        return max(0, -(-max(waits, default=0) // 1000))
+
+    def failed(self, *keys: str) -> None:
+        now = self._now()
+        for key in keys:
+            count = self._failures.get(key, (0, 0))[0] + 1
+            wait_s = 0 if count < FREE_FAILURES else min(MAX_WAIT_S, 2 ** (count - FREE_FAILURES))
+            self._failures[key] = (count, now + wait_s * 1000)
+        if len(self._failures) > 10_000:  # forget the oldest rather than grow without end
+            for key in list(self._failures)[:5_000]:
+                del self._failures[key]
+
+    def succeeded(self, *keys: str) -> None:
+        for key in keys:
+            self._failures.pop(key, None)
+
+
+class Accounts:
+    """Admin accounts and their sessions, in the database."""
+
+    def __init__(
+        self,
+        db: Database,
+        data_dir: Path,
+        now_ms: Callable[[], int] = _now_ms,
+        hasher: PasswordHasher | None = None,
+    ) -> None:
+        self._db = db
+        self._code_file = data_dir / SETUP_CODE_FILE
+        self._now = now_ms
+        self._hasher = hasher or PasswordHasher()
+        self.limiter = SignInLimiter(now_ms)
+        self._dummy_hash: str | None = None
+
+    # The first account.
+
+    async def any(self) -> bool:
+        return bool(await self._db.query("SELECT 1 FROM accounts LIMIT 1"))
+
+    async def prepare_setup(self) -> Path | None:
+        """With no account yet, write a new setup code and return its file; else tidy up."""
+        if await self.any():
+            await self._db.execute("DELETE FROM setup_code")
+            self._code_file.unlink(missing_ok=True)
+            return None
+        code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(_CODE_LENGTH))
+        await self._db.execute(
+            "INSERT INTO setup_code (id, code_hash, created_ms) VALUES (1, ?, ?) "
+            "ON CONFLICT (id) DO UPDATE SET "
+            "code_hash = excluded.code_hash, created_ms = excluded.created_ms",
+            (_digest(code), self._now()),
+        )
+        self._code_file.unlink(missing_ok=True)
+        fd = os.open(self._code_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="ascii") as f:
+            f.write(format_code(code) + "\n")
+        return self._code_file
+
+    async def create_first(self, code: str, name: str, password: str, client: str) -> Account:
+        keys = (f"addr:{client}", "setup")
+        if wait := self.limiter.wait_s(*keys):
+            raise AccountError("rate_limited", f"Too many attempts; try again in {wait} s.")
+        name = check_name(name)
+        check_password(password)
+        rows = await self._db.query("SELECT code_hash FROM setup_code WHERE id = 1")
+        stored = rows[0][0] if rows else None
+        if not isinstance(stored, bytes) or not hmac.compare_digest(
+            stored, _digest(normalise_code(code))
+        ):
+            self.limiter.failed(*keys)
+            raise AccountError("setup_code_wrong", "That setup code is not right.")
+        password_hash = await asyncio.to_thread(self._hasher.hash, password)
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> int:
+            if conn.execute("SELECT 1 FROM accounts LIMIT 1").fetchone():
+                raise AccountError("setup_done", "An account exists already; sign in instead.")
+            cur = conn.execute(
+                "INSERT INTO accounts (name, password_hash, created_ms, password_changed_ms) "
+                "VALUES (?, ?, ?, ?)",
+                (name, password_hash, now, now),
+            )
+            conn.execute("DELETE FROM setup_code")
+            _audit(conn, now, name, "account.create_first", {})
+            return int(cur.lastrowid or 0)
+
+        account_id = await self._db.transaction(work)
+        self.limiter.succeeded(*keys)
+        self._code_file.unlink(missing_ok=True)
+        log.info("the first admin account was created; the setup code no longer works")
+        return Account(account_id, name, now)
+
+    # Accounts.
+
+    async def list(self) -> list[Account]:
+        rows = await self._db.query("SELECT id, name, created_ms FROM accounts ORDER BY name")
+        return [Account(int(str(r[0])), str(r[1]), int(str(r[2]))) for r in rows]
+
+    async def get(self, account_id: int) -> Account | None:
+        rows = await self._db.query(
+            "SELECT id, name, created_ms FROM accounts WHERE id = ?", (account_id,)
+        )
+        return (
+            Account(int(str(rows[0][0])), str(rows[0][1]), int(str(rows[0][2]))) if rows else None
+        )
+
+    async def create(self, name: str, password: str, actor: str) -> Account:
+        name = check_name(name)
+        check_password(password)
+        password_hash = await asyncio.to_thread(self._hasher.hash, password)
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> int:
+            try:
+                cur = conn.execute(
+                    "INSERT INTO accounts (name, password_hash, created_ms, password_changed_ms) "
+                    "VALUES (?, ?, ?, ?)",
+                    (name, password_hash, now, now),
+                )
+            except sqlite3.IntegrityError as err:
+                raise AccountError("name_taken", "An account with that name exists.") from err
+            _audit(conn, now, actor, "account.create", {"name": name})
+            return int(cur.lastrowid or 0)
+
+        return Account(await self._db.transaction(work), name, now)
+
+    async def delete(self, account_id: int, actor: str) -> None:
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> None:
+            row = conn.execute("SELECT name FROM accounts WHERE id = ?", (account_id,)).fetchone()
+            if row is None:
+                raise AccountError("not_found", "No such account.")
+            if conn.execute("SELECT COUNT(*) FROM accounts").fetchone()[0] <= 1:
+                raise AccountError("last_account", "The last account cannot be deleted.")
+            conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+            _audit(conn, now, actor, "account.delete", {"name": str(row[0])})
+
+        await self._db.transaction(work)
+
+    async def change_password(self, account_id: int, current: str, new: str, actor: str) -> None:
+        """Change a password; every session of that account ends."""
+        check_password(new)
+        rows = await self._db.query(
+            "SELECT password_hash FROM accounts WHERE id = ?", (account_id,)
+        )
+        if not rows or not await self._verify(str(rows[0][0]), current):
+            raise AccountError("password_wrong", "The current password is not right.")
+        new_hash = await asyncio.to_thread(self._hasher.hash, new)
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> None:
+            conn.execute(
+                "UPDATE accounts SET password_hash = ?, password_changed_ms = ? WHERE id = ?",
+                (new_hash, now, account_id),
+            )
+            conn.execute("DELETE FROM sessions WHERE account_id = ?", (account_id,))
+            _audit(conn, now, actor, "account.password", {})
+
+        await self._db.transaction(work)
+
+    # Signing in.
+
+    async def sign_in(self, name: str, password: str, client: str) -> tuple[str, Session]:
+        """Check a name and password; return a new session ID and the session."""
+        keys = (f"addr:{client}", f"name:{name.strip().casefold()}")
+        if wait := self.limiter.wait_s(*keys):
+            raise AccountError("rate_limited", f"Too many attempts; try again in {wait} s.")
+        rows = await self._db.query(
+            "SELECT id, name, created_ms, password_hash FROM accounts WHERE name = ?",
+            (name.strip(),),
+        )
+        if rows:
+            ok = await self._verify(str(rows[0][3]), password)
+        else:
+            await self._verify(await self._dummy(), password)  # the same work either way
+            ok = False
+        now = self._now()
+        if not ok:
+            self.limiter.failed(*keys)
+            await self._db.transaction(
+                lambda conn: _audit(conn, now, "anonymous", "session.failed", {})
+            )
+            raise AccountError("sign_in_failed", "That name and password do not match.")
+        self.limiter.succeeded(*keys)
+        account = Account(int(str(rows[0][0])), str(rows[0][1]), int(str(rows[0][2])))
+        if self._hasher.check_needs_rehash(str(rows[0][3])):
+            new_hash = await asyncio.to_thread(self._hasher.hash, password)
+            await self._db.execute(
+                "UPDATE accounts SET password_hash = ? WHERE id = ?", (new_hash, account.id)
+            )
+        session_id = secrets.token_urlsafe(32)
+        csrf = secrets.token_urlsafe(32)
+
+        def work(conn: sqlite3.Connection) -> None:
+            conn.execute(
+                "INSERT INTO sessions (id_hash, account_id, csrf, created_ms, last_used_ms) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (_digest(session_id), account.id, csrf, now, now),
+            )
+            _audit(conn, now, account.name, "session.start", {})
+
+        await self._db.transaction(work)
+        return session_id, Session(account, csrf, now)
+
+    async def session(self, session_id: str) -> Session | None:
+        """The live session with this ID, or None; an expired one is removed."""
+        rows = await self._db.query(
+            "SELECT s.csrf, s.created_ms, s.last_used_ms, a.id, a.name, a.created_ms "
+            "FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.id_hash = ?",
+            (_digest(session_id),),
+        )
+        if not rows:
+            return None
+        csrf, created, last_used, aid, name, acreated = rows[0]
+        created_ms, last_ms = int(str(created)), int(str(last_used))
+        now = self._now()
+        if now - last_ms > IDLE_MS or now - created_ms > LIFETIME_MS:
+            await self._db.execute("DELETE FROM sessions WHERE id_hash = ?", (_digest(session_id),))
+            return None
+        if now - last_ms > _TOUCH_MS:
+            await self._db.execute(
+                "UPDATE sessions SET last_used_ms = ? WHERE id_hash = ?",
+                (now, _digest(session_id)),
+            )
+        return Session(Account(int(str(aid)), str(name), int(str(acreated))), str(csrf), created_ms)
+
+    async def sign_out(self, session_id: str, actor: str) -> None:
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> None:
+            conn.execute("DELETE FROM sessions WHERE id_hash = ?", (_digest(session_id),))
+            _audit(conn, now, actor, "session.end", {})
+
+        await self._db.transaction(work)
+
+    async def prune(self) -> int:
+        """Remove expired sessions; returns how many."""
+        now = self._now()
+
+        def work(conn: sqlite3.Connection) -> int:
+            cur = conn.execute(
+                "DELETE FROM sessions WHERE last_used_ms < ? OR created_ms < ?",
+                (now - IDLE_MS, now - LIFETIME_MS),
+            )
+            return cur.rowcount
+
+        return await self._db.transaction(work)
+
+    async def _verify(self, password_hash: str, password: str) -> bool:
+        def check() -> bool:
+            try:
+                return self._hasher.verify(password_hash, password)
+            except (VerificationError, InvalidHashError):
+                return False
+
+        return await asyncio.to_thread(check)
+
+    async def _dummy(self) -> str:
+        if self._dummy_hash is None:
+            self._dummy_hash = await asyncio.to_thread(self._hasher.hash, secrets.token_urlsafe(16))
+        return self._dummy_hash
+
+
+def _audit(
+    conn: sqlite3.Connection, at_ms: int, actor: str, action: str, detail: dict[str, str]
+) -> None:
+    conn.execute(
+        "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
+        (at_ms, actor, action, json.dumps(detail)),
+    )

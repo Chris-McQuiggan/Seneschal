@@ -1,0 +1,70 @@
+<script setup lang="ts">
+import {
+	mdiAccountMultiple,
+	mdiAccountVoice,
+	mdiCog,
+	mdiHeartPulse,
+	mdiHistory,
+	mdiHomeImportOutline,
+	mdiLogout,
+	mdiSpeaker,
+} from "@mdi/js";
+import { ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { useRouter } from "vue-router";
+import { session, signOut } from "./session";
+
+const { t } = useI18n();
+const router = useRouter();
+const drawer = ref<boolean | null>(null);
+
+const pages = [
+	{ to: "/", icon: mdiHeartPulse, label: "app.nav.health" },
+	{ to: "/setup", icon: mdiHomeImportOutline, label: "app.nav.setup" },
+	{ to: "/characters", icon: mdiAccountVoice, label: "app.nav.characters" },
+	{ to: "/devices", icon: mdiSpeaker, label: "app.nav.devices" },
+	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
+	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
+	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
+] as const;
+
+async function leave(): Promise<void> {
+	await signOut();
+	await router.push({ name: "sign-in" });
+}
+</script>
+
+<template>
+	<v-app>
+		<template v-if="session.account">
+			<v-app-bar flat border="b">
+				<v-app-bar-nav-icon
+					:aria-label="t('app.title')"
+					@click="drawer = !drawer"
+				/>
+				<v-app-bar-title>{{ t("app.title") }}</v-app-bar-title>
+				<span class="text-body-2 mr-2">{{ session.account.name }}</span>
+				<v-btn :prepend-icon="mdiLogout" variant="text" @click="leave">
+					{{ t("app.signOut") }}
+				</v-btn>
+			</v-app-bar>
+			<v-navigation-drawer v-model="drawer">
+				<v-list nav>
+					<v-list-item
+						v-for="page in pages"
+						:key="page.to"
+						:to="page.to"
+						:prepend-icon="page.icon"
+						:title="t(page.label)"
+						exact
+					/>
+				</v-list>
+			</v-navigation-drawer>
+		</template>
+		<v-main>
+			<v-container class="py-6" max-width="1100">
+				<router-view />
+			</v-container>
+		</v-main>
+	</v-app>
+</template>

@@ -1,0 +1,585 @@
+"""The core: wires storage, Home Assistant, modules and character endpoints together."""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import io
+import logging
+import signal
+import socket
+import wave
+from collections.abc import AsyncIterator, Coroutine
+from pathlib import Path
+from typing import Literal, cast
+from urllib.parse import urlparse
+
+from aiohttp import web
+from pydantic import BaseModel, ConfigDict
+
+from seneschal import __version__
+from seneschal.api import (
+    Health,
+    HomeAssistantError,
+    HomeAssistantUnavailable,
+    IntentRecognizer,
+    Outcome,
+    ReadyVoice,
+    Responder,
+    SpeechChunk,
+    SpeechUnavailable,
+    SttProvider,
+    TtsProvider,
+    Voice,
+    VoiceCatalogue,
+    VoiceCheck,
+    VoiceChecker,
+    VoiceKeeper,
+    VoiceOption,
+)
+from seneschal.core import tls
+from seneschal.core.accounts import Accounts
+from seneschal.core.characters import (
+    Character,
+    CharacterDraft,
+    CharacterError,
+    CharacterStore,
+    free_port,
+    new_id,
+)
+from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
+from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
+from seneschal.core.fallback import FallbackLines
+from seneschal.core.ha_setup import HaSetup
+from seneschal.core.modules import ModuleHost, settings_key
+from seneschal.core.pipelines import PipelineCheck
+from seneschal.core.rooms import ROOM_SETTINGS, Rooms, RoomSettings
+from seneschal.core.satellites import Satellites
+from seneschal.core.schema import MIGRATIONS
+from seneschal.core.settings import AuditLog, SettingsStore
+from seneschal.core.storage import Database
+from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.modules.stt_wyoming import WyomingSttSettings
+from seneschal.modules.tts_wyoming import WyomingTtsSettings
+from seneschal.transports.admin_api import AdminApi
+from seneschal.transports.announce import Announcer
+from seneschal.transports.character_endpoint import CharacterEndpoint, Network, parse_networks
+from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
+
+log = logging.getLogger(__name__)
+
+PANEL_DIR = Path(__file__).resolve().parent.parent / "panel"
+STT_MODULE = "stt.wyoming"
+TTS_MODULE = "tts.wyoming"
+# A preview or a voice check may be the first use of a voice, which a server such as Piper
+# downloads or loads before it speaks; no one is waiting in a conversation, so it may take far
+# longer than a reply.
+PREVIEW_FIRST_AUDIO_S = 60.0
+
+
+class HealthSummary(BaseModel):
+    """The health summary (design 14.2); no personal data (ADR-022)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: Literal["ok", "degraded", "down"]
+    version: str
+    components: dict[str, Health]
+    notices: tuple[str, ...]
+
+
+def worst(states: list[Health]) -> Literal["ok", "degraded", "down"]:
+    order = {"ok": 0, "degraded": 1, "down": 2}
+    level = max((order[h.state] for h in states), default=0)
+    return ("ok", "degraded", "down")[level]
+
+
+class Core:
+    """The Seneschal core service."""
+
+    def __init__(self, config: CoreConfig) -> None:
+        self.config = config
+        self.db = Database(config.data_dir / "seneschal.db", MIGRATIONS)
+        self.settings = SettingsStore(self.db)
+        self.secrets = Secrets(self.db)
+        self.audit = AuditLog(self.db)
+        self.accounts = Accounts(self.db, config.data_dir)
+        self.core_settings = CoreSettings()
+        self.ha = HomeAssistantClient(None)
+        self.modules = ModuleHost(self.settings, self.ha)
+        self.rooms = Rooms(self.ha)
+        self.ha_setup = HaSetup(self.settings, lambda: self.core_settings.ha_url)
+        self.pipelines = PipelineCheck(
+            self.ha,
+            lambda: [e.character for e in self.endpoints],
+            former=self.ha_setup.former,
+        )
+        self.satellites = Satellites(self.ha, self.rooms, self.pipelines)
+        self.characters = CharacterStore(config.data_dir / "characters")
+        self.conversation = Conversation(self.modules, self.rooms.room_for)
+        self.fallback = FallbackLines(
+            config.data_dir / "characters",
+            speech=self._speech,
+            line=lambda c: self.conversation.line(c, Outcome(key="voice.unavailable")),
+            packs=self.characters.packs,
+        )
+        self.endpoints: list[CharacterEndpoint] = []
+        self.known: dict[str, Character] = {}
+        self._tasks: set[asyncio.Task[None]] = set()
+        self._http: web.AppRunner | None = None
+        self.endpoint_problems: dict[str, str] = {}
+        self.announcer: Announcer | None = None
+        self.certificate: tls.Certificate | None = None
+        self.notices: list[str] = []
+
+    async def start(self) -> None:
+        self.config.data_dir.mkdir(parents=True, exist_ok=True)
+        await self.db.open()
+        await self.secrets.unlock(self.config.key_file)
+        await self._seed()
+        self.core_settings = await self.settings.get(CORE_SETTINGS, CoreSettings)
+        if self.core_settings.announce:
+            self.announcer = Announcer(list(self.core_settings.announce_addresses) or None)
+        self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
+        self.rooms.attach()
+        self.pipelines.attach()
+        await self.ha.start()
+        await self.ha.configure(await self._ha_config())
+        code_file = await self.accounts.prepare_setup()
+        if code_file is not None:
+            log.warning(
+                "no admin account yet: the setup code for the first one is in %s "
+                "(in a container: docker exec <container> cat %s)",
+                code_file,
+                code_file,
+            )
+        self.modules.discover()
+        await self.modules.start_all()
+        self._load_sentences()
+        self._spawn(self._learn_timezone())
+        allowed = self._allowed()
+        await self.ha_setup.load()
+        for character in self.characters.load():
+            self.known[character.id] = character
+            self._load_packs(character)
+            await self._start_endpoint(character, allowed)
+        self._keep_voices_ready()
+        self._spawn(self.fallback.keep_current(lambda: [e.character for e in self.endpoints]))
+        self._spawn(self._check_pipelines())
+        await self._start_http()
+        log.info("Seneschal %s started with %d characters", __version__, len(self.endpoints))
+
+    async def stop(self) -> None:
+        for task in list(self._tasks):
+            task.cancel()
+        if self.announcer is not None:
+            await self.announcer.close()
+        for endpoint in self.endpoints:
+            await endpoint.stop()
+        if self._http is not None:
+            await self._http.cleanup()
+        await self.modules.stop_all()
+        await self.rooms.close()
+        await self.pipelines.close()
+        await self.ha.stop()
+        await self.db.close()
+
+    def _spawn(self, work: Coroutine[object, object, None]) -> None:
+        task = asyncio.create_task(work)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+
+    async def _learn_timezone(self) -> None:
+        """Instants are said in Home Assistant's time zone (design 6.1)."""
+        while not await self.ha.wait_connected(within_s=30):
+            pass
+        try:
+            config = await self.ha.command("get_config")
+        except Exception as err:
+            log.warning("could not read Home Assistant's time zone: %s", err)
+            return
+        zone = (
+            cast("dict[str, object]", config).get("time_zone") if isinstance(config, dict) else None
+        )
+        if isinstance(zone, str) and zone:
+            self.conversation.timezone = zone
+
+    async def _check_pipelines(self) -> None:
+        if await self.ha.wait_connected(within_s=30):
+            await self.pipelines.check()
+
+    def _load_sentences(self) -> None:
+        recognizer = self.modules.instance(INTENT_MODULE)
+        if not isinstance(recognizer, IntentRecognizer):
+            return
+        sources = self.modules.sentences()
+        sources.update(self._custom_sentences())
+        tools = {tool: spec for tool, (_mid, spec) in self.modules.tools().items()}
+        recognizer.load_sentences(sources, tools)
+
+    def _custom_sentences(self) -> dict[str, dict[str, str]]:
+        """The administrator's sentences, `sentences/<locale>/*.json` in the data directory."""
+        found: dict[str, dict[str, str]] = {}
+        root = self.config.data_dir / "sentences"
+        for path in sorted(root.glob("*/*.json")):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as err:
+                log.error("custom sentences %s unreadable: %s", path.name, err)
+                continue
+            found.setdefault(f"custom {path.stem}", {})[path.parent.name] = text
+        return found
+
+    def _load_packs(self, character: Character) -> None:
+        responder = self.modules.instance(RESPONDER_MODULE)
+        if isinstance(responder, Responder):
+            responder.load_packs(character.id, self.characters.packs(character.id))
+
+    async def _seed(self) -> None:
+        """Fill an empty database from the environment, once (ADR-023 8)."""
+        seed = self.config.seed
+        keys = set(await self.settings.keys())
+        if CORE_SETTINGS in keys:
+            unused = seed.variables()
+            if unused:
+                note = (
+                    f"{', '.join(unused)} set in the environment but no longer used: the "
+                    "settings are in the database; change them in the panel."
+                )
+                self.notices.append(note)
+                log.warning("%s", note)
+            return
+        defaults = CoreSettings()
+        await self.settings.set(
+            CORE_SETTINGS,
+            CoreSettings(
+                ha_url=seed.ha_url or defaults.ha_url,
+                allowed_hosts=seed.allowed_hosts or defaults.allowed_hosts,
+                announce=defaults.announce if seed.announce is None else seed.announce,
+                announce_addresses=seed.announce_addresses or defaults.announce_addresses,
+            ),
+            actor="environment",
+        )
+        if seed.ha_token and self.secrets.unlocked:
+            await self.secrets.set(HA_TOKEN_SECRET, seed.ha_token, actor="environment")
+        if seed.stt_servers and settings_key(STT_MODULE) not in keys:
+            await self.settings.set(
+                settings_key(STT_MODULE),
+                WyomingSttSettings(servers=seed.stt_servers),
+                actor="environment",
+            )
+        if seed.tts_servers and settings_key(TTS_MODULE) not in keys:
+            await self.settings.set(
+                settings_key(TTS_MODULE),
+                WyomingTtsSettings(servers=seed.tts_servers),
+                actor="environment",
+            )
+
+    async def _ha_config(self) -> HomeAssistantConfig | None:
+        if not self.core_settings.ha_url or not self.secrets.unlocked:
+            return None
+        try:
+            token = await self.secrets.get(HA_TOKEN_SECRET)
+        except SecretsLocked as err:
+            log.error("Home Assistant's token cannot be read: %s", err)
+            return None
+        return HomeAssistantConfig(url=self.core_settings.ha_url, token=token) if token else None
+
+    async def apply_core_settings(self, settings: CoreSettings) -> None:
+        """Put changed core settings to use without a restart."""
+        self.core_settings = settings
+        await self.ha.configure(await self._ha_config())
+        allowed = self._allowed()
+        for endpoint in self.endpoints:
+            endpoint.set_allowed(allowed)
+        if self.announcer is not None:
+            await self.announcer.close()
+            self.announcer = None
+        if settings.announce:
+            self.announcer = Announcer(list(settings.announce_addresses) or None)
+            for endpoint in self.endpoints:
+                await self.announcer.announce(endpoint.character, endpoint.port)
+
+    def _allowed(self) -> tuple[Network, ...]:
+        return parse_networks((*self.core_settings.allowed_hosts, *self._ha_addresses()))
+
+    def _ha_addresses(self) -> list[str]:
+        """Home Assistant's own addresses are always allowed to reach the endpoints."""
+        host = urlparse(self.core_settings.ha_url).hostname
+        if not host:
+            return []
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except OSError:
+            log.warning("could not resolve Home Assistant's host for the endpoint allow-list")
+            return []
+        return sorted({str(info[4][0]) for info in infos})
+
+    async def _start_endpoint(self, character: Character, allowed: tuple[Network, ...]) -> None:
+        endpoint = CharacterEndpoint(
+            character,
+            allowed=allowed,
+            stt=self._stt,
+            conversation=self.conversation.handle,
+            speech=self._speech,
+            fallback=self.fallback.audio,
+        )
+        try:
+            await endpoint.start()
+        except OSError as err:
+            self.endpoint_problems[character.id] = f"port {character.port}: {err.strerror}"
+            log.error("character %s cannot listen on port %d", character.id, character.port)
+            return
+        self.endpoints.append(endpoint)
+        log.info("character %s listening on port %d", character.id, endpoint.port)
+        if self.announcer is not None:
+            await self.announcer.announce(character, endpoint.port)
+
+    # Characters, changed from the panel while the core runs.
+
+    def endpoint(self, character_id: str) -> CharacterEndpoint | None:
+        return next((e for e in self.endpoints if e.character.id == character_id), None)
+
+    def _get(self, character_id: str) -> Character:
+        character = self.known.get(character_id)
+        if character is None:
+            raise CharacterError("not_found", "No such character.")
+        return character
+
+    async def add_character(self, draft: CharacterDraft, actor: str) -> Character:
+        taken = {*self.known, *self.characters.ids(), *self.ha_setup.state.deleted}
+        ports = {
+            *(c.port for c in self.known.values()),
+            *self.ha_setup.reserved_ports(),
+            self.config.http_port,
+        }
+        character = Character(
+            id=new_id(draft.name, taken), port=free_port(ports), **draft.model_dump()
+        )
+        await asyncio.to_thread(self.characters.save, character)
+        self.known[character.id] = character
+        self._load_packs(character)
+        await self._start_endpoint(character, self._allowed())
+        await self.audit.record(actor, "character.create", {"character": character.id})
+        self._keep_voices_ready()
+        return character
+
+    async def update_character(
+        self, character_id: str, draft: CharacterDraft, actor: str
+    ) -> Character:
+        old = self._get(character_id)
+        new = Character.model_validate({**old.model_dump(), **draft.model_dump()})
+        if new == old:
+            return old
+        await asyncio.to_thread(self.characters.save, new)
+        self.known[new.id] = new
+        endpoint = self.endpoint(new.id)
+        if endpoint is not None:
+            endpoint.character = new
+        if old.name != new.name:
+            await self.ha_setup.renamed(old, new, actor)
+            if self.announcer is not None and endpoint is not None:
+                await self.announcer.withdraw(new.id)
+                await self.announcer.announce(new, endpoint.port)
+        if old.voice != new.voice:
+            await self._clear_tts_cache()
+        self._keep_voices_ready()
+        changed = sorted(k for k in draft.model_dump() if getattr(old, k) != getattr(new, k))
+        await self.audit.record(
+            actor, "character.update", {"character": new.id, "changed": changed}
+        )
+        return new
+
+    async def delete_character(self, character_id: str, actor: str) -> None:
+        character = self._get(character_id)
+        if len(self.known) == 1:
+            raise CharacterError("last_character", "Seneschal needs at least one character.")
+        endpoint = self.endpoint(character_id)
+        if endpoint is not None:
+            await endpoint.stop()
+            self.endpoints.remove(endpoint)
+        if self.announcer is not None:
+            await self.announcer.withdraw(character_id)
+        self.endpoint_problems.pop(character_id, None)
+        await self.ha_setup.deleted(character, actor)
+        await asyncio.to_thread(self.characters.delete, character_id)
+        del self.known[character_id]
+        self._keep_voices_ready()
+        await self.audit.record(actor, "character.delete", {"character": character_id})
+
+    async def voice_options(self) -> list[VoiceOption] | None:
+        """The voices the text-to-speech servers offer; None if the module cannot list them."""
+        module = self.modules.instance(TTS_MODULE)
+        if isinstance(module, VoiceCatalogue):
+            return await module.voice_options()
+        return None
+
+    def _keep_voices_ready(self) -> None:
+        """Have the speech module keep every character's voice ready on its servers, saying the
+        character's name to ready it."""
+        module = self.modules.instance(TTS_MODULE)
+        if isinstance(module, VoiceKeeper):
+            module.keep_ready(
+                [
+                    ReadyVoice(voice=c.voice, language=c.language, text=c.name)
+                    for c in self.known.values()
+                ]
+            )
+
+    async def check_voice(self, character_id: str) -> list[VoiceCheck]:
+        """Ask every speech server that lists the character's voice to speak its name, so a
+        server that fetches or loads voices on first use is ready before a reply needs it."""
+        character = self._get(character_id)
+        module = self.modules.instance(TTS_MODULE)
+        if not isinstance(module, VoiceChecker):
+            raise CharacterError(
+                "speech_unavailable", "The text-to-speech module cannot check voices."
+            )
+        return await module.check_voice(
+            character.name, character.voice, character.language, PREVIEW_FIRST_AUDIO_S
+        )
+
+    async def preview(self, text: str, voice: Voice, language: str) -> bytes:
+        """`text` spoken in `voice`, as a WAV file, for the panel to play."""
+        module = self.modules.instance(TTS_MODULE)
+        if not isinstance(module, TtsProvider):
+            raise CharacterError("speech_unavailable", "No text-to-speech module is running.")
+        out = io.BytesIO()
+        writer: wave.Wave_write | None = None
+        try:
+            async for chunk in module.synthesize(
+                text, voice, language, first_audio_timeout_s=PREVIEW_FIRST_AUDIO_S
+            ):
+                if writer is None:
+                    writer = wave.open(out, "wb")  # noqa: SIM115 - closed below
+                    writer.setnchannels(chunk.fmt.channels)
+                    writer.setsampwidth(chunk.fmt.width)
+                    writer.setframerate(chunk.fmt.rate)
+                writer.writeframes(chunk.audio)
+        except SpeechUnavailable as err:
+            raise CharacterError(
+                "speech_unavailable",
+                f"No server could speak it: {err}",
+            ) from err
+        if writer is None:
+            raise CharacterError("speech_unavailable", "The server sent no audio.")
+        writer.close()
+        return out.getvalue()
+
+    async def _clear_tts_cache(self) -> None:
+        """Home Assistant caches speech by text and voice name, and a character's voice name
+        does not change with its voice: clear the cache so the new voice is heard."""
+        try:
+            await self.ha.command(
+                "call_service", domain="tts", service="clear_cache", service_data={}
+            )
+        except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            log.warning("could not clear Home Assistant's speech cache: %s", err)
+
+    def _stt(self) -> SttProvider | None:
+        module = self.modules.instance(STT_MODULE)
+        return module if isinstance(module, SttProvider) else None
+
+    def _speech(self, text: str, character: Character) -> AsyncIterator[SpeechChunk]:
+        module = self.modules.instance(TTS_MODULE)
+        if isinstance(module, TtsProvider):
+            return module.synthesize(text, character.voice, character.language)
+        return _no_speech()
+
+    def health(self) -> HealthSummary:
+        components: dict[str, Health] = {
+            "home_assistant": self.ha.health(),
+            "rooms": self.rooms.health(),
+        }
+        components.update(self.modules.health())
+        for endpoint in self.endpoints:
+            problems = self.pipelines.problems(endpoint.character.id)
+            components[f"character.{endpoint.character.id}"] = (
+                Health.degraded("; ".join(problems)) if problems else Health.ok()
+            )
+        for cid, problem in self.endpoint_problems.items():
+            components[f"character.{cid}"] = Health.down(problem)
+        if self.announcer is not None and self.announcer.problem:
+            components["announcement"] = Health.degraded(self.announcer.problem)
+        if self.db.read_only:
+            components["database"] = Health.degraded("read-only: from a newer Seneschal")
+        else:
+            components["database"] = Health.ok()
+        if self.secrets.problem:
+            components["secrets"] = Health.down(self.secrets.problem)
+        notices = (
+            *self.db.notices,
+            *self.settings.notices,
+            *self.characters.notices,
+            *self.notices,
+        )
+        return HealthSummary(
+            status=worst(list(components.values())),
+            version=__version__,
+            components=components,
+            notices=tuple(notices),
+        )
+
+    async def _start_http(self) -> None:
+        """The panel, the Admin API and `/healthz`, over HTTPS on one port (ADR-023 6)."""
+        configured = (
+            (self.config.tls_cert, self.config.tls_key)
+            if self.config.tls_cert and self.config.tls_key
+            else None
+        )
+        try:
+            self.certificate = tls.ensure(
+                self.config.data_dir / "tls", configured, self.config.tls_names
+            )
+            context = tls.server_context(self.certificate)
+        except (OSError, ValueError) as err:
+            log.error("the TLS certificate cannot be used: %s", err)
+            self.notices.append(f"The TLS certificate cannot be used: {err}")
+            return
+        app = web.Application(client_max_size=1024**2)
+        app.router.add_get("/healthz", self._healthz)
+        AdminApi(self, PANEL_DIR).add_to(app)
+        self._http = web.AppRunner(app, access_log=None)
+        await self._http.setup()
+        site = web.TCPSite(
+            self._http, host=self.config.http_host, port=self.config.http_port, ssl_context=context
+        )
+        await site.start()
+        self._spawn(self._prune_sessions())
+
+    async def _prune_sessions(self) -> None:
+        while True:
+            try:
+                await self.accounts.prune()
+            except Exception:
+                log.exception("expired sessions could not be removed")
+            await asyncio.sleep(3600)
+
+    async def _healthz(self, _request: web.Request) -> web.Response:
+        """Liveness for the container's health check: the loop answers and the database is
+        open. No detail, no authentication (ADR-022)."""
+        try:
+            await asyncio.wait_for(self.db.query("SELECT 1"), 2)
+        except Exception:
+            return web.Response(status=503, text="unhealthy\n")
+        return web.Response(text="ok\n")
+
+
+async def _no_speech() -> AsyncIterator[SpeechChunk]:
+    raise SpeechUnavailable("no text-to-speech module is running")
+    yield  # pragma: no cover - makes this an async generator
+
+
+async def run(config: CoreConfig) -> None:
+    core = Core(config)
+    await core.start()
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):
+            loop.add_signal_handler(sig, stop.set)
+    try:
+        await stop.wait()
+    finally:
+        await core.stop()

@@ -1,0 +1,142 @@
+"""Fake upstream Wyoming speech servers for tests, on ephemeral local ports."""
+
+from __future__ import annotations
+
+import asyncio
+import math
+import struct
+from dataclasses import dataclass, field
+from typing import Self
+
+from wyoming.asr import Transcript
+from wyoming.audio import AudioChunk, AudioStart, AudioStop
+from wyoming.event import Event, async_read_event, async_write_event
+from wyoming.info import Attribution, Describe, Info, TtsProgram, TtsVoice
+from wyoming.tts import Synthesize
+
+ATTR = Attribution(name="test", url="https://example.com")
+
+
+def tone(ms: int, rate: int = 16000) -> bytes:
+    n = rate * ms // 1000
+    return b"".join(
+        struct.pack("<h", int(8000 * math.sin(2 * math.pi * 440 * i / rate))) for i in range(n)
+    )
+
+
+@dataclass
+class FakeServer:
+    """Base: accepts connections and records every event type it receives."""
+
+    received: list[Event] = field(default_factory=list[Event])
+    connections: int = 0
+    _server: asyncio.Server | None = None
+
+    @property
+    def uri(self) -> str:
+        assert self._server is not None
+        port = self._server.sockets[0].getsockname()[1]
+        return f"tcp://127.0.0.1:{port}"
+
+    async def start(self, port: int = 0) -> Self:
+        """Listen on `port`, or any free one; a closed server can start again on its old one."""
+        self._server = await asyncio.start_server(self._serve, "127.0.0.1", port)
+        return self
+
+    async def close(self) -> None:
+        if self._server is not None:
+            self._server.close()
+            await self._server.wait_closed()
+
+    async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self.connections += 1
+        try:
+            while True:
+                event = await async_read_event(reader)
+                if event is None:
+                    break
+                self.received.append(event)
+                if not await self.handle(event, writer):
+                    break
+        except (ConnectionError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+
+    async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
+        raise NotImplementedError
+
+
+@dataclass
+class FakeStt(FakeServer):
+    """Answers `audio-stop` with `transcript`; can drop the connection or stall instead."""
+
+    transcript: str = "turn on the kitchen light"
+    fail: bool = False
+    stall: bool = False
+    audio_bytes: int = 0
+
+    async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
+        if AudioChunk.is_type(event.type):
+            self.audio_bytes += len(AudioChunk.from_event(event).audio)
+        if AudioStop.is_type(event.type):
+            if self.fail:
+                return False
+            if self.stall:
+                await asyncio.sleep(0.5)
+            await async_write_event(Transcript(text=self.transcript).event(), writer)
+            return False
+        return True
+
+
+@dataclass
+class FakeTts(FakeServer):
+    """Speaks a tone with any of its voices; can fail before the first audio."""
+
+    voices: tuple[str, ...] = ("en_GB-test-medium",)
+    fail: bool = False
+    texts: list[str] = field(default_factory=list[str])
+    sample: int = 1000
+    describe_delay_s: float = 0.0
+    speak_delay_s: float = 0.0
+
+    async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
+        if Describe.is_type(event.type):
+            await asyncio.sleep(self.describe_delay_s)
+            info = Info(
+                tts=[
+                    TtsProgram(
+                        name="fake-tts",
+                        description="fake",
+                        attribution=ATTR,
+                        installed=True,
+                        version="0",
+                        voices=[
+                            TtsVoice(
+                                name=v,
+                                description=v,
+                                attribution=ATTR,
+                                installed=True,
+                                languages=["en"],
+                                version="0",
+                            )
+                            for v in self.voices
+                        ],
+                    )
+                ]
+            )
+            await async_write_event(info.event(), writer)
+            return True
+        if Synthesize.is_type(event.type):
+            self.texts.append(Synthesize.from_event(event).text)
+            if self.fail:
+                return False
+            await asyncio.sleep(self.speak_delay_s)
+            pcm = struct.pack("<h", self.sample) * 1600
+            await async_write_event(AudioStart(rate=16000, width=2, channels=1).event(), writer)
+            for i in range(0, len(pcm), 1024):
+                chunk = AudioChunk(rate=16000, width=2, channels=1, audio=pcm[i : i + 1024])
+                await async_write_event(chunk.event(), writer)
+            await async_write_event(AudioStop().event(), writer)
+            return False
+        return True

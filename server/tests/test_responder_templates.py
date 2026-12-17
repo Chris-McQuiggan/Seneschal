@@ -1,0 +1,396 @@
+"""responder.templates: conditions, fact formatting, packs, choice and fallback (design 6.2)."""
+
+from __future__ import annotations
+
+import json
+import random
+from collections import Counter
+from pathlib import Path
+
+import pytest
+from whenever import Instant
+
+from seneschal.api import (
+    CountFact,
+    DurationFact,
+    Fact,
+    InstantFact,
+    ListFact,
+    NumberFact,
+    Outcome,
+    PersonRef,
+    RequestContext,
+    Responder,
+    RoomFact,
+    TextFact,
+)
+from seneschal.api import formatting as fmt
+from seneschal.core import markup
+from seneschal.core.characters import DEFAULT_CHARACTER, CharacterStore
+from seneschal.modules.responder_templates import (
+    ResponderTemplatesSettings,
+    TemplateResponder,
+    parse_pack,
+)
+from seneschal.modules.responder_templates import conditions as cond
+from tests.fakes.host import FakeHost
+
+CTX = RequestContext(
+    character_id="alpha",
+    language="en",
+    text="",
+    area_id="kitchen",
+    person=PersonRef(id="p1", name="Sam", source="voice"),
+    timezone="Europe/London",
+)
+
+FACTS: dict[str, Fact] = {
+    "room": RoomFact(area_id="kitchen", name="Kitchen"),
+    "duration": DurationFact(ms=330_000),
+    "count": CountFact(value=3),
+    "level": NumberFact(value="21.5"),
+    "names": ListFact(items=("lamp", "fan")),
+    "said": TextFact(value="hello"),
+    "when": InstantFact(epoch_ms=0),
+}
+
+
+def check(source: str) -> bool:
+    return cond.parse(source)(FACTS, CTX)
+
+
+# Conditions
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("facts.room == context.room", True),
+        ("facts.room != context.room", False),
+        ("facts.room.name == 'Kitchen'", True),
+        ("facts.duration > 300", True),
+        ("facts.duration >= 330 and facts.duration <= 330", True),
+        ("facts.duration < 60", False),
+        ("facts.count == 3", True),
+        ("facts.level > 21", True),
+        ("'lamp' in facts.names", True),
+        ("'oven' not in facts.names", True),
+        ("'ell' in facts.said", True),
+        ("facts.count in [1, 2, 3]", True),
+        ("person.name == 'Sam' and person.source == 'voice'", True),
+        ("person == 'p1'", True),
+        ("person.nope == none", True),
+        ("facts.missing == none", True),
+        ("facts.missing > 3", False),
+        ("not facts.missing", True),
+        ("not (facts.count == 3 or false)", False),
+        ("true and not false", True),
+        ('context.language == "en"', True),
+        ("context.unknown == none", True),
+        ("context.room.deeper == none", True),
+        ("facts.room.type == none", True),
+        ("facts.room.nothing == none", True),
+        ("facts.room.name.more == none", True),
+        ("facts.names.items == facts.names", True),
+        ("facts.count.unit == None", True),
+        ("'b' > 'a'", True),
+        ("'b' > 3", False),
+        ("3 in 'abc'", False),
+        ("facts.when == 0", True),
+        ("facts == facts", True),
+        ("'it\\'s' == \"it's\"", True),
+    ],
+)
+def test_conditions(source: str, expected: bool) -> None:
+    assert check(source) is expected
+
+
+def test_person_absent() -> None:
+    ctx = CTX.model_copy(update={"person": None})
+    assert cond.parse("person == none")(FACTS, ctx)
+    assert cond.parse("person.name == none")(FACTS, ctx)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "__import__('os')",
+        "facts.room.name()",
+        "facts['room']",
+        "open == 1",
+        "facts._private",
+        "facts.room +",
+        "1 ==",
+        "(1 == 1",
+        "facts.room == 1 extra",
+        "facts.room ; 1",
+        "[1, 2",
+        "facts. == 1",
+        "x" * 501,
+        "not " * 40 + "true",
+        "(" * 40 + "1" + ")" * 40,
+    ],
+)
+def test_bad_conditions_rejected(source: str) -> None:
+    with pytest.raises(cond.ConditionError):
+        cond.parse(source)
+
+
+# Formatting
+
+
+@pytest.mark.parametrize(
+    ("n", "words"),
+    [
+        (0, "zero"),
+        (7, "seven"),
+        (21, "twenty-one"),
+        (40, "forty"),
+        (100, "one hundred"),
+        (115, "one hundred and fifteen"),
+        (1000, "one thousand"),
+        (1005, "one thousand and five"),
+        (2345, "two thousand three hundred and forty-five"),
+        (-3, "minus three"),
+        (1_000_000, "1000000"),
+    ],
+)
+def test_number_words(n: int, words: str) -> None:
+    assert fmt.number_words(n) == words
+
+
+@pytest.mark.parametrize(
+    ("seconds", "words"),
+    [
+        (0, "no time at all"),
+        (1, "one second"),
+        (30, "half a minute"),
+        (45, "forty-five seconds"),
+        (60, "one minute"),
+        (90, "one and a half minutes"),
+        (330, "five and a half minutes"),
+        (1800, "half an hour"),
+        (3600, "one hour"),
+        (5400, "one and a half hours"),
+        (3725, "one hour, two minutes and five seconds"),
+        (7260, "two hours and one minute"),
+    ],
+)
+def test_duration(seconds: int, words: str) -> None:
+    assert fmt.duration(seconds * 1000) == words
+
+
+def test_clock() -> None:
+    assert fmt.clock(0, 0) == "midnight"
+    assert fmt.clock(12, 0) == "noon"
+    assert fmt.clock(7, 0) == "7 am"
+    assert fmt.clock(15, 45) == "3:45 pm"
+    assert fmt.clock(0, 5) == "12:05 am"
+
+
+NOW = Instant.from_utc(2026, 12, 16, 10, 0)  # a Wednesday
+
+
+def at(day: int, hour: int, month: int = 12, year: int = 2026) -> int:
+    return Instant.from_utc(year, month, day, hour, 0).timestamp(unit="millisecond")
+
+
+def test_instant_relative() -> None:
+    zone = "Europe/London"
+    assert fmt.instant(at(16, 15), zone, NOW) == "at 3 pm"
+    assert fmt.instant(at(17, 7), zone, NOW) == "tomorrow at 7 am"
+    assert fmt.instant(at(15, 7), zone, NOW) == "yesterday at 7 am"
+    assert fmt.instant(at(19, 9), zone, NOW) == "on Saturday at 9 am"
+    assert fmt.instant(at(30, 9), zone, NOW) == "on 30 December at 9 am"
+    assert fmt.instant(at(2, 9, 1, 2027), zone, NOW) == "on 2 January 2027 at 9 am"
+    assert fmt.instant(at(16, 15), "Not/AZone", NOW) == "at 3 pm"
+    assert fmt.instant(at(16, 15), "America/New_York", NOW) == "at 10 am"
+    assert fmt.instant(at(16, 15), zone).startswith(("at", "on", "tomorrow", "yesterday"))
+
+
+def test_fact_formatting() -> None:
+    zone = "UTC"
+    assert fmt.fact(TextFact(value="hi"), zone) == "hi"
+    assert fmt.fact(CountFact(value=1, unit="light"), zone) == "1 light"
+    assert fmt.fact(CountFact(value=3, unit="light"), zone) == "3 lights"
+    assert fmt.fact(CountFact(value=2, unit="lens"), zone) == "2 lens"
+    assert fmt.fact(CountFact(value=4), zone) == "4"
+    assert fmt.fact(NumberFact(value="21.50", unit="degrees"), zone) == "21.5 degrees"
+    assert fmt.fact(NumberFact(value="1E+2"), zone) == "100"
+    assert fmt.fact(NumberFact(value="-0.0"), zone) == "0"
+    assert fmt.fact(NumberFact(value="about ten"), zone) == "about ten"
+    assert fmt.fact(DurationFact(ms=60_000), zone) == "one minute"
+    assert fmt.fact(RoomFact(area_id="k", name="Kitchen"), zone) == "Kitchen"
+    assert fmt.fact(ListFact(items=("a",)), zone) == "a"
+    assert fmt.fact(ListFact(items=("a", "b", "c")), zone) == "a, b and c"
+    assert fmt.fact(InstantFact(epoch_ms=at(16, 15)), zone, NOW) == "at 3 pm"
+
+
+# Packs
+
+
+def test_parse_pack_problems() -> None:
+    assert parse_pack("{")[1][0].startswith("not valid JSON")
+    assert parse_pack('{"a.b": [], "a.b": []}')[1][0].startswith("not valid JSON")
+    assert parse_pack("[]")[1] == ["a pack is an object of outcome keys"]
+    text = json.dumps(
+        {
+            "Bad Key": [{"say": "x"}],
+            "a.b": {"say": "x"},
+            "c.d": [
+                {"say": "fine {x}"},
+                {"say": "", "weight": 1},
+                {"say": "x", "weight": 0},
+                {"say": "x", "extra": 1},
+                {"say": "a { b"},
+                {"say": "x", "when": "open()"},
+                {"say": ["ok", " "]},
+                {"say": []},
+                {"say": "y" * 1001},
+            ],
+        }
+    )
+    pack, problems = parse_pack(text)
+    assert list(pack) == ["c.d"]
+    assert [v.line for v in pack["c.d"]] == ["fine {x}", "ok"]
+    assert len(problems) == 10
+    assert problems[0] == "Bad Key: not an outcome key"
+    assert problems[1] == "a.b: expected a list of variants"
+
+
+def responder(packs: dict[str, object], seed: int = 1, **settings: int) -> TemplateResponder:
+    r = TemplateResponder(
+        FakeHost(),
+        ResponderTemplatesSettings.model_validate(settings),
+        rng=random.Random(seed),
+    )
+    assert r.load_packs("alpha", {"en": json.dumps(packs)}) == ()
+    return r
+
+
+def say(r: TemplateResponder, key: str, ctx: RequestContext = CTX, **facts: Fact) -> str | None:
+    return r.respond(Outcome(key=key, facts=facts), ctx)
+
+
+def test_is_a_responder_with_a_manifest() -> None:
+    r = responder({})
+    assert isinstance(r, Responder)
+    assert r.manifest().kinds == ("responder",)
+    assert r.health().state == "ok"
+
+
+def test_conditions_choose_the_line() -> None:
+    r = responder(
+        {
+            "timer.started": [
+                {"when": "facts.room == context.room", "say": "{duration} on the clock."},
+                {"when": "facts.room != context.room", "say": "{duration} in the {room}."},
+            ]
+        }
+    )
+    here = RoomFact(area_id="kitchen", name="kitchen")
+    there = RoomFact(area_id="hall", name="hall")
+    d = DurationFact(ms=90_000)
+    assert say(r, "timer.started", duration=d, room=here) == "one and a half minutes on the clock."
+    assert say(r, "timer.started", duration=d, room=there) == "one and a half minutes in the hall."
+
+
+def test_placeholders_need_their_facts_and_braces_escape() -> None:
+    r = responder({"a.b": [{"say": "Hello {name}."}, {"say": "{{literal}} hello."}]})
+    for _ in range(5):
+        assert say(r, "a.b") == "{literal} hello."
+    assert say(r, "a.b", name=TextFact(value="Sam")) in {"Hello Sam.", "{literal} hello."}
+
+
+def test_fallback_to_parent_then_default_then_none() -> None:
+    r = responder({"ha.error": [{"say": "Parent."}], "_default": [{"say": "Default."}]})
+    assert say(r, "ha.error.timeout") == "Parent."
+    assert say(r, "other.key") == "Default."
+    assert responder({}).respond(Outcome(key="x.y"), CTX) is None
+
+
+def test_say_list_expands_like_separate_variants() -> None:
+    listed = responder({"a.b": [{"say": ["one", "two", "three"], "weight": 2}]}, seed=7)
+    separate = responder(
+        {"a.b": [{"say": s, "weight": 2} for s in ("one", "two", "three")]}, seed=7
+    )
+    assert [say(listed, "a.b") for _ in range(30)] == [say(separate, "a.b") for _ in range(30)]
+
+
+def test_avoids_recent_repeats() -> None:
+    r = responder({"a.b": [{"say": ["one", "two", "three", "four"]}]}, avoid_repeats=3)
+    lines = [say(r, "a.b") for _ in range(40)]
+    for i in range(3, len(lines)):
+        assert lines[i] not in lines[i - 3 : i]
+
+
+def test_repeats_allowed_when_nothing_else_fits() -> None:
+    r = responder({"a.b": [{"say": "only"}]}, avoid_repeats=3)
+    assert [say(r, "a.b") for _ in range(3)] == ["only"] * 3
+    r0 = responder({"a.b": [{"say": ["x", "y"]}]}, avoid_repeats=0)
+    assert {say(r0, "a.b") for _ in range(30)} == {"x", "y"}
+
+
+def test_weights() -> None:
+    # With two lines, avoiding repeats alternates them, so weights show only without it.
+    r = responder(
+        {"a.b": [{"say": "rare", "weight": 1}, {"say": "common", "weight": 9}]}, avoid_repeats=0
+    )
+    counts = Counter(say(r, "a.b") for _ in range(2000))
+    assert counts["common"] > counts["rare"] * 5
+
+
+def test_locale_resolution() -> None:
+    r = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
+    packs = {"en-GB": json.dumps({"a.b": [{"say": "British"}]})}
+    r.load_packs("alpha", packs)
+    assert r.respond(Outcome(key="a.b"), CTX) == "British"
+    assert r.respond(Outcome(key="a.b"), CTX.model_copy(update={"language": "en_GB"})) == "British"
+    assert r.respond(Outcome(key="a.b"), CTX.model_copy(update={"language": "fr"})) is None
+    assert r.respond(Outcome(key="a.b"), CTX.model_copy(update={"character_id": "x"})) is None
+
+
+def test_bad_pack_degrades_health() -> None:
+    host = FakeHost()
+    r = TemplateResponder(host, ResponderTemplatesSettings())
+    problems = r.load_packs("alpha", {"en": "{"})
+    assert problems
+    assert r.health().state == "degraded"
+    assert host.reports[-1].state == "degraded"
+    r.load_packs("alpha", {"en": "{}"})
+    assert r.health().state == "ok"
+
+
+def test_shipped_default_pack_is_clean(tmp_path: Path) -> None:
+    store = CharacterStore(tmp_path)
+    [character] = store.load()
+    assert character == DEFAULT_CHARACTER
+    packs = store.packs(character.id)
+    assert set(packs) == {"en"}
+    r = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
+    assert r.load_packs(character.id, packs) == ()
+    ctx = CTX.model_copy(update={"character_id": character.id})
+    speech = TextFact(value="Turned on the light")
+    empty = TextFact(value="")
+    for _ in range(10):
+        answer = r.respond(Outcome(key="ha.query_answer", facts={"ha_speech": speech}), ctx)
+        assert answer == "Turned on the light"
+        # HA's action speech may be an answer ("10:51 PM"), so it is said as it is.
+        done = r.respond(Outcome(key="ha.done", facts={"ha_speech": speech}), ctx)
+        assert done == "Turned on the light"
+        bare = r.respond(Outcome(key="ha.done", facts={"ha_speech": empty}), ctx)
+        assert bare is not None
+        assert "{" not in bare
+    for key in ("ha.no_match", "ha.unavailable", "stt.unavailable", "error.internal", "x.y"):
+        line = r.respond(Outcome(key=key), ctx)
+        assert line
+        assert markup.plain(line) == markup.plain(line).strip()
+        assert "[" not in markup.plain(line)
+
+
+def test_unreadable_pack_is_a_notice(tmp_path: Path) -> None:
+    store = CharacterStore(tmp_path)
+    store.load()
+    (tmp_path / "seneschal" / "packs" / "fr.json").write_bytes(b"\xff\xfe")
+    assert set(store.packs("seneschal")) == {"en"}
+    assert store.notices

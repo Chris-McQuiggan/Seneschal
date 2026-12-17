@@ -1,0 +1,121 @@
+"""Outcomes: what a tool returns, as a key and typed facts (design 6.1, ADR-005).
+
+Facts carry values, never words: the character's responder turns them into speech. Instants
+are epoch milliseconds and durations are milliseconds at this boundary (ADR-002); helpers
+convert them to `whenever` types for arithmetic and formatting.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+from whenever import Date, Instant, TimeDelta
+
+
+class _Fact(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class TextFact(_Fact):
+    """Free text that a responder may say as it is, such as Home Assistant's own speech."""
+
+    type: Literal["text"] = "text"
+    value: str
+
+
+class CountFact(_Fact):
+    """A whole number of things ("3 lights")."""
+
+    type: Literal["count"] = "count"
+    value: int
+    unit: str | None = None
+
+
+class NumberFact(_Fact):
+    """A number with an optional unit, kept as a decimal string so that no precision is lost."""
+
+    type: Literal["number"] = "number"
+    value: str
+    unit: str | None = None
+
+
+class DurationFact(_Fact):
+    """A length of time, in milliseconds."""
+
+    type: Literal["duration"] = "duration"
+    ms: int
+
+    @classmethod
+    def of(cls, delta: TimeDelta) -> DurationFact:
+        return cls(ms=round(delta.total("milliseconds")))
+
+    def delta(self) -> TimeDelta:
+        return TimeDelta(milliseconds=self.ms)
+
+
+class InstantFact(_Fact):
+    """A moment, in epoch milliseconds."""
+
+    type: Literal["instant"] = "instant"
+    epoch_ms: int
+
+    @classmethod
+    def of(cls, instant: Instant) -> InstantFact:
+        return cls(epoch_ms=instant.timestamp(unit="millisecond"))
+
+    def instant(self) -> Instant:
+        return Instant.from_timestamp(self.epoch_ms, unit="millisecond")
+
+
+class DateFact(_Fact):
+    """A calendar date in the household's time zone, as an ISO date."""
+
+    type: Literal["date"] = "date"
+    iso: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    @classmethod
+    def of(cls, date: Date) -> DateFact:
+        return cls(iso=date.format_iso())
+
+    def date(self) -> Date:
+        return Date.parse_iso(self.iso)
+
+
+class RoomFact(_Fact):
+    """A Home Assistant area, by ID and display name."""
+
+    type: Literal["room"] = "room"
+    area_id: str
+    name: str
+
+
+class ListFact(_Fact):
+    """Names of several things, such as the entities an action changed."""
+
+    type: Literal["list"] = "list"
+    items: tuple[str, ...]
+
+
+Fact = Annotated[
+    TextFact | CountFact | NumberFact | DurationFact | InstantFact | DateFact | RoomFact | ListFact,
+    Field(discriminator="type"),
+]
+
+Severity = Literal["info", "warning", "error"]
+
+#: The outcome key a tool returns to decline a request a wildcard sentence matched ("what's the
+#: temperature in the kitchen" is not arithmetic): the router then passes it to Home Assistant.
+DECLINED = "router.declined"
+
+
+class Outcome(BaseModel):
+    """A tool's result: a key such as `ha.done` and the facts a responder may use."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+    facts: dict[str, Fact] = Field(default_factory=dict[str, Fact])
+    severity: Severity = "info"
+    speakable: bool = True
+    continue_conversation: bool = False

@@ -1,0 +1,340 @@
+"""The core end to end over Wyoming, as Home Assistant drives a character endpoint (ADR-021 2)."""
+
+import asyncio
+import json
+import socket
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+import aiohttp
+import pytest
+from wyoming.asr import Transcribe, Transcript
+from wyoming.audio import AudioChunk, AudioStart, AudioStop
+from wyoming.client import AsyncTcpClient
+from wyoming.event import Event
+from wyoming.handle import Handled
+from wyoming.info import Describe, Info
+from wyoming.tts import Synthesize
+
+from seneschal.api import SpeechChunk, Voice
+from seneschal.core.app import Core
+from seneschal.core.characters import Character, CharacterStore
+from seneschal.core.config import CoreConfig, Seed
+from seneschal.core.conversation import Reply
+from seneschal.transports.character_endpoint import CharacterEndpoint, chime, parse_networks
+from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
+from tests.fakes.wyoming_servers import FakeStt, FakeTts, tone
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+class Env:
+    def __init__(self, core: Core, ha: FakeHomeAssistant, stt: FakeStt, tts: FakeTts) -> None:
+        self.core = core
+        self.ha = ha
+        self.stt = stt
+        self.tts = tts
+
+    @property
+    def port(self) -> int:
+        return self.core.endpoints[0].port
+
+
+@pytest.fixture
+async def env(tmp_path: Path) -> AsyncIterator[Env]:
+    ha = FakeHomeAssistant()
+    await ha.start()
+    ha.handlers["conversation/process"] = lambda msg: {
+        "response": {
+            "response_type": "action_done",
+            "speech": {"plain": {"speech": f"HA did: {msg['text']}"}},
+            "data": {"success": [{"name": "Kitchen light"}], "failed": []},
+        },
+        "conversation_id": msg["conversation_id"],
+    }
+    ha.handlers["get_config"] = lambda _msg: {"time_zone": "Europe/London"}
+    ha.handlers["config/area_registry/list"] = lambda _msg: [
+        {"area_id": "kitchen", "name": "Kitchen", "floor_id": "ground"}
+    ]
+    ha.handlers["config/floor_registry/list"] = lambda _msg: [
+        {"floor_id": "ground", "name": "Ground floor"}
+    ]
+    ha.handlers["config/device_registry/list"] = lambda _msg: [
+        {"id": "dev-kitchen", "area_id": "kitchen"}
+    ]
+    ha.handlers["config/entity_registry/list_for_display"] = lambda _msg: {"entities": []}
+    ha.handlers["subscribe_events"] = lambda _msg: None
+    stt = await FakeStt(transcript="turn on the kitchen light").start()
+    tts = await FakeTts(voices=("en_GB-test-medium",)).start()
+    CharacterStore(tmp_path / "characters").save(
+        Character(
+            id="alpha",
+            name="Alpha",
+            port=free_port(),
+            voice=Voice(name="en_GB-test-medium"),
+        )
+    )
+    packs = tmp_path / "characters" / "alpha" / "packs"
+    packs.mkdir()
+    (packs / "en.json").write_text(
+        json.dumps(
+            {
+                "ha.no_match": [{"say": "[puzzled] Alpha did not follow, I'm afraid."}],
+                "clock.day": [{"when": "context.room == 'kitchen'", "say": "Kitchen {date:day}."}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    config = CoreConfig(
+        data_dir=tmp_path,
+        http_host="127.0.0.1",
+        http_port=free_port(),
+        key_file=tmp_path / "keys" / "seneschal.key",
+        seed=Seed(
+            ha_url=ha.url,
+            ha_token=TOKEN,
+            stt_servers=(stt.uri,),
+            tts_servers=(tts.uri,),
+            announce=False,
+        ),
+    )
+    core = Core(config)
+    await core.start()
+    assert await core.ha.wait_connected(5)
+    yield Env(core, ha, stt, tts)
+    await core.stop()
+    await stt.close()
+    await tts.close()
+    await ha.close()
+
+
+async def exchange(port: int, *events: Event) -> list[Event]:
+    client = AsyncTcpClient("127.0.0.1", port)
+    await client.connect()
+    for e in events:
+        await client.write_event(e)
+    out: list[Event] = []
+    while True:
+        e = await client.read_event()
+        if e is None:
+            break
+        out.append(e)
+        if AudioStop.is_type(e.type) or Transcript.is_type(e.type) or Handled.is_type(e.type):
+            break
+        if Info.is_type(e.type):
+            break
+    await client.disconnect()
+    return out
+
+
+def last_sent(env: Env, type_: str) -> dict[str, object]:
+    """The last message of a type sent to Home Assistant; background work sends others."""
+    return [m for m in env.ha.received if m["type"] == type_][-1]
+
+
+async def test_describe_names_the_character(env: Env) -> None:
+    [info_event] = await exchange(env.port, Describe().event())
+    info = Info.from_event(info_event)
+    assert info.asr[0].name == "Seneschal - Alpha"
+    assert info.handle[0].models[0].name == "alpha"
+    assert info.tts[0].voices[0].name == "alpha"
+
+
+async def test_pipeline_sequence(env: Env) -> None:
+    audio = tone(300)
+    chunks = [
+        AudioChunk(rate=16000, width=2, channels=1, audio=audio[i : i + 1024]).event()
+        for i in range(0, len(audio), 1024)
+    ]
+    out = await exchange(
+        env.port,
+        Transcribe(language="en").event(),
+        AudioStart(rate=16000, width=2, channels=1).event(),
+        *chunks,
+        AudioStop().event(),
+    )
+    transcript = Transcript.from_event(out[-1]).text
+    assert transcript == "turn on the kitchen light"
+    assert env.stt.audio_bytes == len(audio)
+
+    conv = Transcript(text=transcript, language="en").event()
+    assert conv.data is not None
+    conv.data["context"] = {
+        "conversation_id": "01KXYZULID",
+        "device_id": "dev-kitchen",
+        "satellite_id": "assist_satellite.kitchen",
+    }
+    [handled_event] = await exchange(env.port, conv)
+    handled = Handled.from_event(handled_event)
+    assert handled.text == "HA did: turn on the kitchen light"
+    assert handled.continue_conversation is False
+    sent = last_sent(env, "conversation/process")
+    assert sent["device_id"] == "dev-kitchen"
+    assert str(sent["conversation_id"]).startswith("seneschal-alpha-")
+
+    speech = await exchange(env.port, Synthesize(text=handled.text).event())
+    assert AudioStart.is_type(speech[0].type)
+    assert AudioStop.is_type(speech[-1].type)
+    assert env.tts.texts[-1] == handled.text
+
+
+async def test_tts_down_plays_the_fallback_line(env: Env) -> None:
+    character = env.core.endpoints[0].character
+    for _ in range(100):
+        if env.core.fallback.audio(character) is not None:
+            break
+        await asyncio.sleep(0.02)
+    rendered = env.core.fallback.audio(character)
+    assert rendered is not None
+    assert "Sorry, I've lost my voice for a moment." in env.tts.texts
+    assert (env.core.config.data_dir / "characters" / "alpha" / "fallback.wav").exists()
+    await env.tts.close()
+    speech = await exchange(env.port, Synthesize(text="Anything.").event())
+    audio = b"".join(AudioChunk.from_event(e).audio for e in speech if AudioChunk.is_type(e.type))
+    assert audio == rendered[1]
+    assert audio != chime()
+
+
+async def test_tts_down_before_a_line_plays_the_chime(env: Env) -> None:
+    character = env.core.endpoints[0].character
+    env.core.fallback._audio.pop(character.id, None)  # pyright: ignore[reportPrivateUsage]
+    await env.tts.close()
+    speech = await exchange(env.port, Synthesize(text="Anything.").event())
+    audio = b"".join(AudioChunk.from_event(e).audio for e in speech if AudioChunk.is_type(e.type))
+    assert audio == chime()
+
+
+async def test_stt_down_returns_empty_transcript(env: Env) -> None:
+    await env.stt.close()
+    out = await exchange(
+        env.port,
+        Transcribe(language="en").event(),
+        AudioStart(rate=16000, width=2, channels=1).event(),
+        AudioChunk(rate=16000, width=2, channels=1, audio=tone(50)).event(),
+        AudioStop().event(),
+    )
+    assert Transcript.from_event(out[-1]).text == ""
+
+
+async def test_ha_down_reply_says_so(env: Env) -> None:
+    await env.core.ha.stop()
+    conv = Transcript(text="turn on the light", language="en").event()
+    [handled_event] = await exchange(env.port, conv)
+    assert Handled.from_event(handled_event).text == "Sorry, I can't reach the house right now."
+
+
+async def test_health_summary_and_healthz(env: Env) -> None:
+    summary = env.core.health()
+    assert summary.status == "ok", summary
+    assert summary.components["character.alpha"].state == "ok"
+    async with aiohttp.ClientSession() as s:
+        r = await s.get(f"https://127.0.0.1:{env.core.config.http_port}/healthz", ssl=False)
+        assert r.status == 200
+
+
+async def no_conversation(
+    character: Character,
+    text: str,
+    *,
+    language: str | None,
+    conversation_id: str | None,
+    device_id: str | None,
+    satellite_id: str | None,
+) -> Reply:
+    raise AssertionError("not called")
+
+
+def no_speech(_text: str, _character: Character) -> AsyncIterator[SpeechChunk]:
+    raise AssertionError("not called")
+
+
+def test_endpoint_allow_list() -> None:
+    ep = CharacterEndpoint(
+        Character(id="a", name="A", port=10700),
+        allowed=parse_networks(["192.0.2.10", "198.51.100.0/24"]),
+        stt=lambda: None,
+        conversation=no_conversation,
+        speech=no_speech,
+    )
+    assert ep.allowed(("192.0.2.10", 1234))
+    assert ep.allowed(("::ffff:198.51.100.7", 1234, 0, 0))
+    assert not ep.allowed(("192.0.2.11", 1234))
+    assert not ep.allowed(None)
+    closed = CharacterEndpoint(
+        Character(id="b", name="B", port=10701),
+        allowed=(),
+        stt=lambda: None,
+        conversation=no_conversation,
+        speech=no_speech,
+    )
+    assert not closed.allowed(("127.0.0.1", 1))
+
+
+async def test_pack_line_without_cues(env: Env) -> None:
+    env.ha.handlers["conversation/process"] = lambda msg: {
+        "response": {
+            "response_type": "error",
+            "speech": {"plain": {"speech": "Sorry, I couldn't understand that"}},
+            "data": {"code": "no_intent_match"},
+        },
+        "conversation_id": msg["conversation_id"],
+    }
+    [handled_event] = await exchange(env.port, Transcript(text="flibble", language="en").event())
+    assert Handled.from_event(handled_event).text == "Alpha did not follow, I'm afraid."
+
+
+async def test_learns_home_assistants_time_zone(env: Env) -> None:
+    for _ in range(50):
+        if env.core.conversation.timezone != "UTC":
+            break
+        await asyncio.sleep(0.02)
+    assert env.core.conversation.timezone == "Europe/London"
+
+
+async def test_template_sentence_runs_the_tool_not_home_assistant(env: Env) -> None:
+    before = len([m for m in env.ha.received if m["type"] == "conversation/process"])
+    [handled_event] = await exchange(
+        env.port, Transcript(text="What day is it today?", language="en").event()
+    )
+    text = Handled.from_event(handled_event).text or ""
+    assert text.startswith("It's ")
+    assert text.endswith("day.")
+    after = len([m for m in env.ha.received if m["type"] == "conversation/process"])
+    assert after == before
+
+
+async def test_declined_wildcard_match_goes_to_home_assistant(env: Env) -> None:
+    text = "What's the temperature in the kitchen?"
+    [handled_event] = await exchange(env.port, Transcript(text=text, language="en").event())
+    assert Handled.from_event(handled_event).text == f"HA did: {text}"
+    assert last_sent(env, "conversation/process")["text"] == text
+
+
+async def test_sum_is_answered_by_seneschal(env: Env) -> None:
+    before = len(env.ha.received)
+    [handled_event] = await exchange(
+        env.port, Transcript(text="What's 12 times 7?", language="en").event()
+    )
+    assert Handled.from_event(handled_event).text == "That's 84."
+    assert not [m for m in env.ha.received[before:] if m["type"] == "conversation/process"]
+
+
+async def test_room_comes_from_the_requesting_device(env: Env) -> None:
+    for _ in range(100):
+        if env.core.rooms.health().state == "ok":
+            break
+        await asyncio.sleep(0.02)
+    assert env.core.rooms.health().state == "ok"
+    conv = Transcript(text="what day is it", language="en").event()
+    assert conv.data is not None
+    conv.data["context"] = {"device_id": "dev-kitchen"}
+    [handled_event] = await exchange(env.port, conv)
+    text = Handled.from_event(handled_event).text or ""
+    assert text.startswith("Kitchen ")
+    elsewhere = Transcript(text="what day is it", language="en").event()
+    [other] = await exchange(env.port, elsewhere)
+    assert (Handled.from_event(other).text or "").startswith("It's ")

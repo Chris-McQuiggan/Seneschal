@@ -1,5 +1,5 @@
-# Workspace root: repository tooling only. The Python packages (server/, workers/, trainer/,
-# integrations/home-assistant/) get their own pyproject.toml as members when the first code lands.
+# Workspace root: repository tooling. The Python packages are workspace members with their own
+# pyproject.toml: server/ (the core) now; speaker-id/, piper/ (vx) and trainer/ (v2) later.
 [project]
 name = "seneschal-workspace"
 version = "0"
@@ -10,12 +10,21 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "hypothesis==6.177.0",
+    "pyright==1.1.414",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.7",
     "rumdl==0.4.2",
     "yamllint==1.38.0",
 ]
 
 [tool.uv]
 package = false
+
+[tool.uv.workspace]
+members = ["server"]
 
 # Markdown: rumdl checks structure and formats (`uv run rumdl fmt .`).
 # Rule reference: https://rumdl.dev/
@@ -37,3 +46,36 @@ style = "aligned"
 [tool.rumdl.per-file-ignores]
 # Templates link to placeholders and to documents that exist only where they are used.
 "docs/templates/*.md" = ["MD057"]
+
+# Python: ruff lints and formats, pyright checks types strictly (ADR-002), pytest tests (ADR-021).
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["spikes", "*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "ASYNC", "PL", "PT", "TID"]
+ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "Use whenever.Instant.now() (ADR-002)."
+"datetime.datetime.utcnow".msg = "Use whenever.Instant.now() (ADR-002)."
+
+[tool.ruff.lint.per-file-ignores]
+"server/tests/**" = ["PLR2004", "PLC0415", "ASYNC240"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["seneschal"]
+
+[tool.pyright]
+include = ["server/seneschal", "server/tests", "scripts"]
+exclude = ["spikes", ".venv"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+reportMissingTypeStubs = false
+
+[tool.pytest.ini_options]
+testpaths = ["server/tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers"

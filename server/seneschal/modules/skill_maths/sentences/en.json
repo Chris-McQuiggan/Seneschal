@@ -1,0 +1,750 @@
+{
+	"intents": {
+		"maths.calculate": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is|calculate|work out|what does) {expression}",
+						"how much is {expression}"
+					]
+				}
+			]
+		},
+		"maths.convert": {
+			"data": [
+				{
+					"sentences": [
+						"convert {amount} {unit:from_unit} (to|into|in) {unit:to_unit}",
+						"how many {unit:to_unit} (are in|in|is|are there in|make|in a|is in) {amount} {unit:from_unit}",
+						"how many {unit:to_unit} (is|are) {amount} {unit:from_unit}",
+						"(what's|what is) {amount} {unit:from_unit} (in|to|into|as) {unit:to_unit}",
+						"{amount} {unit:from_unit} (in|to|into) {unit:to_unit}"
+					]
+				},
+				{
+					"sentences": [
+						"how many {unit:to_unit} (are in|in|is|are there in|in a) {amount} {unit:from_unit} of {ingredient}",
+						"convert {amount} {unit:from_unit} of {ingredient} (to|into|in) {unit:to_unit}",
+						"(what's|what is) {amount} {unit:from_unit} of {ingredient} (in|to|into|as) {unit:to_unit}",
+						"{amount} {unit:from_unit} of {ingredient} (in|to|into) {unit:to_unit}"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"unit": {
+			"values": [
+				{
+					"in": "millimetre",
+					"out": "mm"
+				},
+				{
+					"in": "millimetres",
+					"out": "mm"
+				},
+				{
+					"in": "millimeter",
+					"out": "mm"
+				},
+				{
+					"in": "millimeters",
+					"out": "mm"
+				},
+				{
+					"in": "mm",
+					"out": "mm"
+				},
+				{
+					"in": "centimetre",
+					"out": "cm"
+				},
+				{
+					"in": "centimetres",
+					"out": "cm"
+				},
+				{
+					"in": "centimeter",
+					"out": "cm"
+				},
+				{
+					"in": "centimeters",
+					"out": "cm"
+				},
+				{
+					"in": "cm",
+					"out": "cm"
+				},
+				{
+					"in": "metre",
+					"out": "m"
+				},
+				{
+					"in": "metres",
+					"out": "m"
+				},
+				{
+					"in": "meter",
+					"out": "m"
+				},
+				{
+					"in": "meters",
+					"out": "m"
+				},
+				{
+					"in": "kilometre",
+					"out": "km"
+				},
+				{
+					"in": "kilometres",
+					"out": "km"
+				},
+				{
+					"in": "kilometer",
+					"out": "km"
+				},
+				{
+					"in": "kilometers",
+					"out": "km"
+				},
+				{
+					"in": "km",
+					"out": "km"
+				},
+				{
+					"in": "k",
+					"out": "km"
+				},
+				{
+					"in": "inch",
+					"out": "inch"
+				},
+				{
+					"in": "inches",
+					"out": "inch"
+				},
+				{
+					"in": "foot",
+					"out": "foot"
+				},
+				{
+					"in": "feet",
+					"out": "foot"
+				},
+				{
+					"in": "ft",
+					"out": "foot"
+				},
+				{
+					"in": "yard",
+					"out": "yard"
+				},
+				{
+					"in": "yards",
+					"out": "yard"
+				},
+				{
+					"in": "yd",
+					"out": "yard"
+				},
+				{
+					"in": "mile",
+					"out": "mile"
+				},
+				{
+					"in": "miles",
+					"out": "mile"
+				},
+				{
+					"in": "milligram",
+					"out": "mg"
+				},
+				{
+					"in": "milligrams",
+					"out": "mg"
+				},
+				{
+					"in": "mg",
+					"out": "mg"
+				},
+				{
+					"in": "gram",
+					"out": "g"
+				},
+				{
+					"in": "grams",
+					"out": "g"
+				},
+				{
+					"in": "g",
+					"out": "g"
+				},
+				{
+					"in": "gs",
+					"out": "g"
+				},
+				{
+					"in": "grammes",
+					"out": "g"
+				},
+				{
+					"in": "kilogram",
+					"out": "kg"
+				},
+				{
+					"in": "kilograms",
+					"out": "kg"
+				},
+				{
+					"in": "kilo",
+					"out": "kg"
+				},
+				{
+					"in": "kilos",
+					"out": "kg"
+				},
+				{
+					"in": "kg",
+					"out": "kg"
+				},
+				{
+					"in": "kgs",
+					"out": "kg"
+				},
+				{
+					"in": "tonne",
+					"out": "tonne"
+				},
+				{
+					"in": "tonnes",
+					"out": "tonne"
+				},
+				{
+					"in": "metric ton",
+					"out": "tonne"
+				},
+				{
+					"in": "metric tons",
+					"out": "tonne"
+				},
+				{
+					"in": "ounce",
+					"out": "oz"
+				},
+				{
+					"in": "ounces",
+					"out": "oz"
+				},
+				{
+					"in": "oz",
+					"out": "oz"
+				},
+				{
+					"in": "pound",
+					"out": "lb"
+				},
+				{
+					"in": "pounds",
+					"out": "lb"
+				},
+				{
+					"in": "lb",
+					"out": "lb"
+				},
+				{
+					"in": "lbs",
+					"out": "lb"
+				},
+				{
+					"in": "stone",
+					"out": "stone"
+				},
+				{
+					"in": "stones",
+					"out": "stone"
+				},
+				{
+					"in": "millilitre",
+					"out": "ml"
+				},
+				{
+					"in": "millilitres",
+					"out": "ml"
+				},
+				{
+					"in": "milliliter",
+					"out": "ml"
+				},
+				{
+					"in": "milliliters",
+					"out": "ml"
+				},
+				{
+					"in": "ml",
+					"out": "ml"
+				},
+				{
+					"in": "mls",
+					"out": "ml"
+				},
+				{
+					"in": "litre",
+					"out": "l"
+				},
+				{
+					"in": "litres",
+					"out": "l"
+				},
+				{
+					"in": "liter",
+					"out": "l"
+				},
+				{
+					"in": "liters",
+					"out": "l"
+				},
+				{
+					"in": "teaspoon",
+					"out": "tsp"
+				},
+				{
+					"in": "teaspoons",
+					"out": "tsp"
+				},
+				{
+					"in": "tsp",
+					"out": "tsp"
+				},
+				{
+					"in": "us teaspoon",
+					"out": "tsp_us"
+				},
+				{
+					"in": "us teaspoons",
+					"out": "tsp_us"
+				},
+				{
+					"in": "metric teaspoon",
+					"out": "tsp_uk"
+				},
+				{
+					"in": "metric teaspoons",
+					"out": "tsp_uk"
+				},
+				{
+					"in": "tablespoon",
+					"out": "tbsp"
+				},
+				{
+					"in": "tablespoons",
+					"out": "tbsp"
+				},
+				{
+					"in": "tbsp",
+					"out": "tbsp"
+				},
+				{
+					"in": "us tablespoon",
+					"out": "tbsp_us"
+				},
+				{
+					"in": "us tablespoons",
+					"out": "tbsp_us"
+				},
+				{
+					"in": "metric tablespoon",
+					"out": "tbsp_uk"
+				},
+				{
+					"in": "metric tablespoons",
+					"out": "tbsp_uk"
+				},
+				{
+					"in": "fluid ounce",
+					"out": "floz"
+				},
+				{
+					"in": "fluid ounces",
+					"out": "floz"
+				},
+				{
+					"in": "fl oz",
+					"out": "floz"
+				},
+				{
+					"in": "us fluid ounce",
+					"out": "floz_us"
+				},
+				{
+					"in": "us fluid ounces",
+					"out": "floz_us"
+				},
+				{
+					"in": "uk fluid ounce",
+					"out": "floz_uk"
+				},
+				{
+					"in": "uk fluid ounces",
+					"out": "floz_uk"
+				},
+				{
+					"in": "imperial fluid ounce",
+					"out": "floz_uk"
+				},
+				{
+					"in": "imperial fluid ounces",
+					"out": "floz_uk"
+				},
+				{
+					"in": "cup",
+					"out": "cup"
+				},
+				{
+					"in": "cups",
+					"out": "cup"
+				},
+				{
+					"in": "us cup",
+					"out": "cup_us"
+				},
+				{
+					"in": "us cups",
+					"out": "cup_us"
+				},
+				{
+					"in": "american cup",
+					"out": "cup_us"
+				},
+				{
+					"in": "american cups",
+					"out": "cup_us"
+				},
+				{
+					"in": "metric cup",
+					"out": "cup_metric"
+				},
+				{
+					"in": "metric cups",
+					"out": "cup_metric"
+				},
+				{
+					"in": "pint",
+					"out": "pint"
+				},
+				{
+					"in": "pints",
+					"out": "pint"
+				},
+				{
+					"in": "us pint",
+					"out": "pint_us"
+				},
+				{
+					"in": "us pints",
+					"out": "pint_us"
+				},
+				{
+					"in": "american pint",
+					"out": "pint_us"
+				},
+				{
+					"in": "american pints",
+					"out": "pint_us"
+				},
+				{
+					"in": "uk pint",
+					"out": "pint_uk"
+				},
+				{
+					"in": "uk pints",
+					"out": "pint_uk"
+				},
+				{
+					"in": "imperial pint",
+					"out": "pint_uk"
+				},
+				{
+					"in": "imperial pints",
+					"out": "pint_uk"
+				},
+				{
+					"in": "british pint",
+					"out": "pint_uk"
+				},
+				{
+					"in": "british pints",
+					"out": "pint_uk"
+				},
+				{
+					"in": "quart",
+					"out": "quart"
+				},
+				{
+					"in": "quarts",
+					"out": "quart"
+				},
+				{
+					"in": "us quart",
+					"out": "quart_us"
+				},
+				{
+					"in": "us quarts",
+					"out": "quart_us"
+				},
+				{
+					"in": "uk quart",
+					"out": "quart_uk"
+				},
+				{
+					"in": "uk quarts",
+					"out": "quart_uk"
+				},
+				{
+					"in": "imperial quart",
+					"out": "quart_uk"
+				},
+				{
+					"in": "imperial quarts",
+					"out": "quart_uk"
+				},
+				{
+					"in": "gallon",
+					"out": "gallon"
+				},
+				{
+					"in": "gallons",
+					"out": "gallon"
+				},
+				{
+					"in": "us gallon",
+					"out": "gallon_us"
+				},
+				{
+					"in": "us gallons",
+					"out": "gallon_us"
+				},
+				{
+					"in": "american gallon",
+					"out": "gallon_us"
+				},
+				{
+					"in": "american gallons",
+					"out": "gallon_us"
+				},
+				{
+					"in": "uk gallon",
+					"out": "gallon_uk"
+				},
+				{
+					"in": "uk gallons",
+					"out": "gallon_uk"
+				},
+				{
+					"in": "imperial gallon",
+					"out": "gallon_uk"
+				},
+				{
+					"in": "imperial gallons",
+					"out": "gallon_uk"
+				},
+				{
+					"in": "celsius",
+					"out": "c"
+				},
+				{
+					"in": "centigrade",
+					"out": "c"
+				},
+				{
+					"in": "degrees celsius",
+					"out": "c"
+				},
+				{
+					"in": "degree celsius",
+					"out": "c"
+				},
+				{
+					"in": "degrees centigrade",
+					"out": "c"
+				},
+				{
+					"in": "°c",
+					"out": "c"
+				},
+				{
+					"in": "° c",
+					"out": "c"
+				},
+				{
+					"in": "degrees c",
+					"out": "c"
+				},
+				{
+					"in": "c",
+					"out": "c"
+				},
+				{
+					"in": "fahrenheit",
+					"out": "f"
+				},
+				{
+					"in": "degrees fahrenheit",
+					"out": "f"
+				},
+				{
+					"in": "degree fahrenheit",
+					"out": "f"
+				},
+				{
+					"in": "°f",
+					"out": "f"
+				},
+				{
+					"in": "° f",
+					"out": "f"
+				},
+				{
+					"in": "degrees f",
+					"out": "f"
+				},
+				{
+					"in": "f",
+					"out": "f"
+				},
+				{
+					"in": "kelvin",
+					"out": "k"
+				},
+				{
+					"in": "kelvins",
+					"out": "k"
+				},
+				{
+					"in": "gas mark",
+					"out": "gas_mark"
+				},
+				{
+					"in": "gas",
+					"out": "gas_mark"
+				},
+				{
+					"in": "kilometres per hour",
+					"out": "kph"
+				},
+				{
+					"in": "kilometers per hour",
+					"out": "kph"
+				},
+				{
+					"in": "kilometre per hour",
+					"out": "kph"
+				},
+				{
+					"in": "km/h",
+					"out": "kph"
+				},
+				{
+					"in": "kph",
+					"out": "kph"
+				},
+				{
+					"in": "kmh",
+					"out": "kph"
+				},
+				{
+					"in": "miles per hour",
+					"out": "mph"
+				},
+				{
+					"in": "mile per hour",
+					"out": "mph"
+				},
+				{
+					"in": "mph",
+					"out": "mph"
+				},
+				{
+					"in": "metres per second",
+					"out": "mps"
+				},
+				{
+					"in": "meters per second",
+					"out": "mps"
+				},
+				{
+					"in": "metre per second",
+					"out": "mps"
+				},
+				{
+					"in": "m/s",
+					"out": "mps"
+				},
+				{
+					"in": "square metre",
+					"out": "sqm"
+				},
+				{
+					"in": "square metres",
+					"out": "sqm"
+				},
+				{
+					"in": "square meter",
+					"out": "sqm"
+				},
+				{
+					"in": "square meters",
+					"out": "sqm"
+				},
+				{
+					"in": "m²",
+					"out": "sqm"
+				},
+				{
+					"in": "sq m",
+					"out": "sqm"
+				},
+				{
+					"in": "square foot",
+					"out": "sqft"
+				},
+				{
+					"in": "square feet",
+					"out": "sqft"
+				},
+				{
+					"in": "sq ft",
+					"out": "sqft"
+				},
+				{
+					"in": "acre",
+					"out": "acre"
+				},
+				{
+					"in": "acres",
+					"out": "acre"
+				},
+				{
+					"in": "hectare",
+					"out": "hectare"
+				},
+				{
+					"in": "hectares",
+					"out": "hectare"
+				},
+				{
+					"in": "ha",
+					"out": "hectare"
+				}
+			]
+		},
+		"amount": {
+			"wildcard": true
+		},
+		"ingredient": {
+			"wildcard": true
+		},
+		"expression": {
+			"wildcard": true
+		}
+	}
+}

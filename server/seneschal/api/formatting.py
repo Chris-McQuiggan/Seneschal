@@ -1,0 +1,245 @@
+"""Facts in words, for English (design 6.1): "five and a half minutes", "tomorrow at 7 am".
+
+Shared by the core's plain responder and any responder module.
+
+Other locales fall back to English until their formatter exists (a second language is vx).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
+
+from whenever import Date, Instant, TimeZoneNotFoundError, ZonedDateTime
+
+from seneschal.api.outcome import (
+    CountFact,
+    DateFact,
+    DurationFact,
+    Fact,
+    InstantFact,
+    ListFact,
+    NumberFact,
+    RoomFact,
+    TextFact,
+)
+
+_ONES = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+    "fifteen",
+    "sixteen",
+    "seventeen",
+    "eighteen",
+    "nineteen",
+]
+_TENS = ["_", "_", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+_MONTHS = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+]
+
+
+def number_words(n: int) -> str:
+    """Whole numbers below a million in British English words; larger ones as digits."""
+    if n < 0:
+        return "minus " + number_words(-n)
+    if n < 20:
+        return _ONES[n]
+    if n < 100:
+        tens, ones = divmod(n, 10)
+        return _TENS[tens] + (f"-{_ONES[ones]}" if ones else "")
+    if n < 1000:
+        hundreds, rest = divmod(n, 100)
+        head = f"{_ONES[hundreds]} hundred"
+        return head + (f" and {number_words(rest)}" if rest else "")
+    if n < 1_000_000:
+        thousands, rest = divmod(n, 1000)
+        head = f"{number_words(thousands)} thousand"
+        if not rest:
+            return head
+        return head + (" and " if rest < 100 else " ") + number_words(rest)
+    return str(n)
+
+
+def _unit(n: int, singular: str) -> str:
+    return f"{number_words(n)} {singular}{'' if n == 1 else 's'}"
+
+
+def _join(parts: list[str]) -> str:
+    if len(parts) <= 1:
+        return "".join(parts)
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def duration(ms: int) -> str:
+    seconds = round(ms / 1000)
+    if seconds <= 0:
+        return "no time at all"
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours == 0 and minutes and secs == 30:
+        return f"{number_words(minutes)} and a half minutes"
+    if hours and minutes == 30 and secs == 0:
+        return f"{number_words(hours)} and a half hours"
+    if hours == 0 and minutes == 0 and secs == 30:
+        return "half a minute"
+    if hours == 0 and minutes == 30 and secs == 0:
+        return "half an hour"
+    parts: list[str] = []
+    if hours:
+        parts.append(_unit(hours, "hour"))
+    if minutes:
+        parts.append(_unit(minutes, "minute"))
+    if secs:
+        parts.append(_unit(secs, "second"))
+    return _join(parts)
+
+
+def clock(hour: int, minute: int) -> str:
+    """12-hour clock as people say it: "7 am", "3:45 pm", "noon", "midnight"."""
+    if minute == 0 and hour == 12:
+        return "noon"
+    if minute == 0 and hour == 0:
+        return "midnight"
+    suffix = "am" if hour < 12 else "pm"
+    h = hour % 12 or 12
+    return f"{h} {suffix}" if minute == 0 else f"{h}:{minute:02d} {suffix}"
+
+
+def _in_zone(moment: Instant, zone: str) -> ZonedDateTime:
+    return moment.to_tz(zone)  # pyright: ignore[reportUnknownMemberType]
+
+
+#: Format specs a placeholder may name, as `{name:spec}`.
+SPECS = frozenset({"time", "date", "day"})
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def date(day: Date, today: Date | None = None) -> str:
+    """ "Wednesday the 16th of December", with the year when it is not this year."""
+    words = f"{day.day_of_week().name.title()} the {ordinal(day.day)} of {_MONTHS[day.month - 1]}"
+    if today is not None and day.year != today.year:
+        words += f" {day.year}"
+    return words
+
+
+def _zoned(
+    epoch_ms: int, timezone: str, now: Instant | None
+) -> tuple[ZonedDateTime, ZonedDateTime]:
+    moment = Instant.from_timestamp(epoch_ms, unit="millisecond")
+    now = now or Instant.now()
+    try:
+        return _in_zone(moment, timezone), _in_zone(now, timezone)
+    except TimeZoneNotFoundError:
+        return _in_zone(moment, "UTC"), _in_zone(now, "UTC")
+
+
+def instant(
+    epoch_ms: int, timezone: str, now: Instant | None = None, spec: str | None = None
+) -> str:
+    """An instant in the household's time zone: relative to now by default; `time` gives the
+    clock time alone, `date` the date and `day` the day of the week."""
+    local, today = _zoned(epoch_ms, timezone, now)
+    if spec == "time":
+        return clock(local.hour, local.minute)
+    if spec == "date":
+        return date(local.date(), today.date())
+    if spec == "day":
+        return local.date().day_of_week().name.title()
+    at = clock(local.hour, local.minute)
+    days = int(today.date().until(local.date(), total="days"))
+    if days == 0:
+        return f"at {at}"
+    if days == 1:
+        return f"tomorrow at {at}"
+    if days == -1:
+        return f"yesterday at {at}"
+    if 1 < days < 7:
+        return f"on {local.date().day_of_week().name.title()} at {at}"
+    day = f"{local.day} {_MONTHS[local.month - 1]}"
+    if local.year != today.year:
+        day += f" {local.year}"
+    return f"on {day} at {at}"
+
+
+def number(value: str) -> str:
+    try:
+        d = Decimal(value)
+    except InvalidOperation:
+        return value
+    text = format(d.normalize(), "f")
+    return "0" if text in {"-0", ""} else text
+
+
+def with_unit(amount: str, unit: str | None, plural: bool) -> str:
+    if not unit:
+        return amount
+    return f"{amount} {unit}{'s' if plural and not unit.endswith('s') else ''}"
+
+
+def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | None = None) -> str:
+    match value:
+        case TextFact(value=v):
+            return v
+        case CountFact(value=v, unit=unit):
+            return with_unit(str(v), unit, v != 1)
+        case NumberFact(value=v, unit=unit):
+            return with_unit(number(v), unit, False)
+        case DurationFact(ms=ms):
+            return duration(ms)
+        case InstantFact(epoch_ms=ms):
+            return instant(ms, timezone, now, spec)
+        case DateFact():
+            if spec == "day":
+                return value.date().day_of_week().name.title()
+            return date(value.date(), _zoned(0, timezone, now)[1].date())
+        case RoomFact(name=name):
+            return name
+        case ListFact(items=items):
+            return _join(list(items))
+
+
+PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")
+
+
+def render(line: str, facts: Mapping[str, Fact], timezone: str, now: Instant | None = None) -> str:
+    """Fill `{name}` and `{name:spec}` placeholders from facts; `{{` and `}}` are braces.
+    Raises KeyError for a placeholder with no fact."""
+
+    def sub(m: re.Match[str]) -> str:
+        if m.group(0) == "{{":
+            return "{"
+        if m.group(0) == "}}":
+            return "}"
+        return fact(facts[m.group(1)], timezone, now, m.group(2))
+
+    return PLACEHOLDER.sub(sub, line)

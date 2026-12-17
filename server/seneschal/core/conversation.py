@@ -1,0 +1,150 @@
+"""One conversation request, from text to reply (design 3.3, steps 4 to 9).
+
+The router asks the intent module for a match: a matched sentence runs that tool; anything else
+goes to Home Assistant's own agent through `skill.homeassistant`. The character's response packs
+word the outcome, and the plain responder answers where they have no line. Cues are removed
+before the text leaves.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+
+from pydantic import BaseModel, ConfigDict
+
+from seneschal.api import (
+    DECLINED,
+    IntentMatch,
+    IntentRecognizer,
+    Outcome,
+    RequestContext,
+    Responder,
+    Skill,
+)
+from seneschal.core import markup
+from seneschal.core.characters import Character
+from seneschal.core.modules import ModuleHost
+from seneschal.core.responder import plain_reply
+from seneschal.core.rooms import Area
+
+log = logging.getLogger(__name__)
+
+DELEGATE_MODULE = "skill.homeassistant"
+RESPONDER_MODULE = "responder.templates"
+INTENT_MODULE = "intent.templates"
+
+
+class Reply(BaseModel):
+    """What the conversation agent returns to Home Assistant."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    text: str
+    continue_conversation: bool = False
+    outcome_key: str
+
+
+class Conversation:
+    """Routes a request to a tool, runs it and words the outcome."""
+
+    def __init__(
+        self,
+        modules: ModuleHost,
+        room: Callable[[str | None, str | None], Area | None] = lambda _d, _s: None,
+    ) -> None:
+        self._modules = modules
+        self._room = room
+        #: Home Assistant's time zone, learnt once connected.
+        self.timezone = "UTC"
+
+    async def handle(
+        self,
+        character: Character,
+        text: str,
+        *,
+        language: str | None,
+        conversation_id: str | None,
+        device_id: str | None,
+        satellite_id: str | None,
+    ) -> Reply:
+        context = RequestContext(
+            character_id=character.id,
+            language=language or character.language,
+            text=text,
+            conversation_id=conversation_id,
+            device_id=device_id,
+            satellite_id=satellite_id,
+            area_id=area.id if (area := self._room(device_id, satellite_id)) else None,
+            timezone=self.timezone,
+        )
+        outcome = await self._route(context)
+        return Reply(
+            text=markup.plain(self._words(outcome, context)),
+            continue_conversation=outcome.continue_conversation,
+            outcome_key=outcome.key,
+        )
+
+    def line(self, character: Character, outcome: Outcome) -> str:
+        """Plain text for an outcome outside a request, such as the fallback line."""
+        context = RequestContext(
+            character_id=character.id,
+            language=character.language,
+            text="",
+            timezone=self.timezone,
+        )
+        return markup.plain(self._words(outcome, context))
+
+    def _words(self, outcome: Outcome, context: RequestContext) -> str:
+        responder = self._modules.instance(RESPONDER_MODULE)
+        if isinstance(responder, Responder):
+            try:
+                line = responder.respond(outcome, context)
+            except Exception:
+                log.exception("the responder failed; using the plain responder")
+                line = None
+            if line is not None and markup.plain(line):
+                return line
+        return plain_reply(outcome, context.timezone)
+
+    async def _route(self, context: RequestContext) -> Outcome:
+        call = self._match(context)
+        if call is None:
+            return await self._delegate(context)
+        skill, match = call
+        try:
+            outcome = await skill.run(match.tool_id, match.arguments, context)
+        except Exception:
+            log.exception("tool %s failed", match.tool_id)
+            return Outcome(key="error.internal", severity="error")
+        if outcome.key == DECLINED:
+            return await self._delegate(context)
+        return outcome
+
+    def _match(self, context: RequestContext) -> tuple[Skill, IntentMatch] | None:
+        """The skill and tool call a sentence template gives, if any."""
+        recognizer = self._modules.instance(INTENT_MODULE)
+        if not isinstance(recognizer, IntentRecognizer):
+            return None
+        try:
+            match = recognizer.recognize(context.text, context)
+        except Exception:
+            log.exception("the intent module failed; delegating")
+            return None
+        if match is None:
+            return None
+        owner = self._modules.tools().get(match.tool_id)
+        skill = self._modules.instance(owner[0]) if owner else None
+        if not isinstance(skill, Skill):
+            return None
+        return skill, match
+
+    async def _delegate(self, context: RequestContext) -> Outcome:
+        skill = self._modules.instance(DELEGATE_MODULE)
+        if not isinstance(skill, Skill):
+            return Outcome(key="ha.unavailable", severity="error")
+        try:
+            return await skill.run("ha.delegate", {"text": context.text}, context)
+        except Exception:
+            log.exception("delegation failed")
+            return Outcome(key="error.internal", severity="error")

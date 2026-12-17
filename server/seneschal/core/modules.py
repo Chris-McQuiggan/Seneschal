@@ -1,0 +1,183 @@
+"""The module host: finds modules by entry point, checks their manifests, starts them, and keeps
+each one's failure to itself (design 4, ADR-003).
+"""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass, field
+from importlib import resources
+from importlib.metadata import EntryPoint, entry_points
+from typing import cast
+
+from pydantic import BaseModel, ValidationError
+
+from seneschal.api import MODULE_API_VERSION, Health, HomeAssistant, Manifest, Module, ToolSpec
+from seneschal.core.settings import SettingsStore
+
+log = logging.getLogger(__name__)
+
+ENTRY_POINT_GROUP = "seneschal.modules"
+
+type ModuleClass = type[Module[BaseModel]]
+
+
+@dataclass
+class LoadedModule:
+    """A module the host knows about, started or not, and why not."""
+
+    id: str
+    cls: ModuleClass | None = None
+    manifest: Manifest | None = None
+    instance: Module[BaseModel] | None = None
+    problem: str = ""
+    reported: Health | None = None
+
+    def health(self) -> Health:
+        if self.instance is None:
+            return Health.down(self.problem or "not started")
+        if self.reported is not None and self.reported.state != "ok":
+            return self.reported
+        try:
+            return self.instance.health()
+        except Exception as err:
+            return Health.down(f"health check failed: {type(err).__name__}")
+
+
+@dataclass
+class _Host:
+    """What one module sees of the core (`seneschal.api.ModuleHost`)."""
+
+    module: LoadedModule
+    ha: HomeAssistant
+    logger: logging.Logger = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.logger = logging.getLogger(f"seneschal.module.{self.module.id}")
+
+    @property
+    def home_assistant(self) -> HomeAssistant:
+        return self.ha
+
+    def report_health(self, health: Health) -> None:
+        self.module.reported = health
+
+
+def settings_key(module_id: str) -> str:
+    return f"module.{module_id}"
+
+
+class ModuleHost:
+    """Loads, starts and stops modules; one module's failure never stops another."""
+
+    def __init__(self, settings: SettingsStore, home_assistant: HomeAssistant) -> None:
+        self._settings = settings
+        self._ha = home_assistant
+        self.modules: dict[str, LoadedModule] = {}
+
+    def discover(self, points: list[EntryPoint] | None = None) -> None:
+        for point in points if points is not None else list(entry_points(group=ENTRY_POINT_GROUP)):
+            loaded = LoadedModule(id=point.name)
+            self.modules[point.name] = loaded
+            try:
+                cls = point.load()
+            except Exception as err:
+                loaded.problem = f"could not be loaded: {type(err).__name__}: {err}"
+                log.error("module %s %s", point.name, loaded.problem)
+                continue
+            self.add(cls, loaded)
+
+    def add(self, cls: object, loaded: LoadedModule | None = None) -> LoadedModule:
+        """Register a module class, checking its manifest; returns its record."""
+        if not (isinstance(cls, type) and issubclass(cls, Module)):
+            name = loaded.id if loaded else repr(cast(object, cls))
+            loaded = loaded or LoadedModule(id=name)
+            loaded.problem = "is not a Seneschal module"
+            self.modules[loaded.id] = loaded
+            return loaded
+        module_cls = cast(ModuleClass, cls)
+        try:
+            manifest = module_cls.manifest()
+        except (ValidationError, Exception) as err:
+            loaded = loaded or LoadedModule(id=module_cls.__name__)
+            loaded.problem = f"has an invalid manifest: {err}"
+            self.modules[loaded.id] = loaded
+            log.error("module %s %s", loaded.id, loaded.problem)
+            return loaded
+        if loaded is None:
+            loaded = LoadedModule(id=manifest.id)
+        elif loaded.id != manifest.id:
+            self.modules.pop(loaded.id, None)
+            loaded.id = manifest.id
+        loaded.cls = module_cls
+        loaded.manifest = manifest
+        if manifest.api > MODULE_API_VERSION:
+            loaded.problem = (
+                f"needs module API {manifest.api}; this core offers {MODULE_API_VERSION}"
+            )
+        elif manifest.isolation == "companion":
+            loaded.problem = "is a companion service; it runs on its own and pairs with the core"
+        self.modules[loaded.id] = loaded
+        return loaded
+
+    async def start_all(self) -> None:
+        for loaded in self.modules.values():
+            await self.start(loaded)
+
+    async def start(self, loaded: LoadedModule) -> None:
+        if loaded.cls is None or loaded.problem or loaded.instance is not None:
+            return
+        try:
+            settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
+            instance = loaded.cls(_Host(loaded, self._ha), settings)
+            await instance.start()
+        except Exception as err:
+            loaded.problem = f"failed to start: {type(err).__name__}: {err}"
+            log.error("module %s %s", loaded.id, loaded.problem)
+            return
+        loaded.instance = instance
+        log.info("module %s started", loaded.id)
+
+    async def stop_all(self) -> None:
+        for loaded in self.modules.values():
+            if loaded.instance is None:
+                continue
+            try:
+                await loaded.instance.stop()
+            except Exception as err:
+                log.warning("module %s did not stop cleanly: %s", loaded.id, err)
+            loaded.instance = None
+
+    def instance(self, module_id: str) -> Module[BaseModel] | None:
+        loaded = self.modules.get(module_id)
+        return loaded.instance if loaded else None
+
+    def health(self) -> dict[str, Health]:
+        return {mid: m.health() for mid, m in sorted(self.modules.items())}
+
+    def tools(self) -> dict[str, tuple[str, ToolSpec]]:
+        """The tools of the running modules: tool ID to (module ID, spec). The first module
+        to declare a tool keeps it."""
+        found: dict[str, tuple[str, ToolSpec]] = {}
+        for mid, loaded in sorted(self.modules.items()):
+            if loaded.instance is None or loaded.manifest is None:
+                continue
+            for spec in loaded.manifest.tools:
+                found.setdefault(spec.id, (mid, spec))
+        return found
+
+    def sentences(self) -> dict[str, dict[str, str]]:
+        """Each running module's sentence files, `sentences/<locale>.json` in its package."""
+        found: dict[str, dict[str, str]] = {}
+        for mid, loaded in sorted(self.modules.items()):
+            if loaded.instance is None or loaded.cls is None:
+                continue
+            try:
+                folder = resources.files(loaded.cls.__module__) / "sentences"
+                files = [f for f in folder.iterdir() if f.name.endswith(".json")]
+            except (ModuleNotFoundError, FileNotFoundError, NotADirectoryError, TypeError):
+                continue
+            locales = {f.name.removesuffix(".json"): f.read_text(encoding="utf-8") for f in files}
+            if locales:
+                found[f"module {mid}"] = locales
+        return found
