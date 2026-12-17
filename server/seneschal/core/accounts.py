@@ -258,6 +258,14 @@ class Accounts:
 
         await self._db.transaction(work)
 
+    async def confirm(self, account_id: int, password: str) -> None:
+        """Check an administrator's own password again, before a step that needs it."""
+        rows = await self._db.query(
+            "SELECT password_hash FROM accounts WHERE id = ?", (account_id,)
+        )
+        if not rows or not await self._verify(str(rows[0][0]), password):
+            raise AccountError("password_wrong", "The password is not right.")
+
     # Signing in.
 
     async def sign_in(self, name: str, password: str, client: str) -> tuple[str, Session]:

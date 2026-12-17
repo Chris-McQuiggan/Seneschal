@@ -65,6 +65,42 @@ CORE_OUTCOMES = (
 )
 
 
+_PROMPT = FactSpec(
+    type="text",
+    example=TextFact(value="Please turn on the lights in the kitchen and close the curtains."),
+    description="The sentence to say next",
+)
+ENROLMENT_OUTCOMES = (
+    OutcomeSpec(
+        key="enrolment.next",
+        description="A sentence said to a satellite in enrolment was kept; asks for the next",
+        facts={
+            "prompt": _PROMPT,
+            "count": FactSpec(
+                type="count", example=CountFact(value=2), description="Sentences kept so far"
+            ),
+            "needed": FactSpec(
+                type="count", example=CountFact(value=5), description="Sentences needed in all"
+            ),
+        },
+    ),
+    OutcomeSpec(
+        key="enrolment.again",
+        description="A sentence said to a satellite in enrolment could not be used; asks again",
+        facts={"prompt": _PROMPT},
+    ),
+    OutcomeSpec(
+        key="enrolment.done",
+        description="Enrolment through a satellite has finished",
+        facts={
+            "person": FactSpec(
+                type="text", example=TextFact(value="Sam"), description="Who was enrolled"
+            )
+        },
+    ),
+)
+
+
 class SourceTool(BaseModel):
     """A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
     each a name and `string`, or `string?` when it may be left out."""
@@ -107,7 +143,9 @@ def catalogue(manifests: Iterable[Manifest]) -> list[CatalogueEntry]:
     """Every outcome the core and its modules declare, once each, sorted by key."""
     manifests = list(manifests)
     found: dict[str, CatalogueEntry] = {}
-    sources = [("core", CORE_OUTCOMES)] + [(m.id, m.outcomes) for m in manifests]
+    sources = [("core", CORE_OUTCOMES + ENROLMENT_OUTCOMES)] + [
+        (m.id, m.outcomes) for m in manifests
+    ]
     for source, specs in sources:
         for spec in specs:
             family = spec.key.endswith(".*")

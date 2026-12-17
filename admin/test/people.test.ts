@@ -49,6 +49,8 @@ function people(list: PersonOut[], extra: Partial<PeopleOut> = {}): PeopleOut {
 		settings: { threshold: 0.45, margin: 0.1 },
 		min_samples: 3,
 		max_samples: 10,
+		satellite_samples: 5,
+		prompts: ["First sentence.", "Second sentence.", "Third sentence."],
 		secrets_unlocked: true,
 		...extra,
 	};
@@ -195,6 +197,7 @@ describe("the People page", () => {
 		await submit();
 		expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
 			name: "Alex",
+			child: false,
 		});
 
 		await button(wrapper, "Rename").trigger("click");
@@ -202,8 +205,15 @@ describe("the People page", () => {
 		expect(input().value).toBe("Sam");
 		input().value = "Sammy";
 		input().dispatchEvent(new Event("input"));
+		const childBox = document.querySelector(
+			'[data-test="child-box"] input',
+		) as HTMLInputElement;
+		childBox.click();
 		await submit();
-		expect(calls.some((c) => c.method === "PUT")).toBe(true);
+		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+			name: "Sammy",
+			child: true,
+		});
 
 		await button(wrapper, "Remove voice").trigger("click");
 		await flushPromises();
@@ -243,6 +253,10 @@ describe("the People page", () => {
 							},
 						};
 			},
+			"POST /people/p0123456789ab/enrolment/start": {
+				status: 200,
+				body: entry({}, { pending_samples: 1, prompt: "Second sentence." }),
+			},
 			"POST /people/p0123456789ab/enrolment": {
 				status: 200,
 				body: { ...SAM, model: "campplus.onnx", samples: 3 },
@@ -253,8 +267,15 @@ describe("the People page", () => {
 		await flushPromises();
 		const q = (test: string): HTMLElement =>
 			document.querySelector(`[data-test="${test}"]`) as HTMLElement;
+		expect(q("password")).toBeNull();
+		q("start").click();
+		await flushPromises();
+		expect(
+			calls.find((c) => c.path.endsWith("/enrolment/start"))?.body,
+		).toEqual({ satellite: null, password: null });
 		expect(q("samples").textContent).toContain("1 of at least 3");
 		const firstPrompt = q("prompt").textContent;
+		expect(firstPrompt).toContain("Second sentence.");
 		expect((q("finish") as HTMLButtonElement).disabled).toBe(true);
 
 		const take = async (): Promise<void> => {
@@ -295,10 +316,16 @@ describe("the People page", () => {
 				status: 200,
 				body: people([entry({}, { pending_samples: 2 })]),
 			},
+			"POST /people/p0123456789ab/enrolment/start": {
+				status: 200,
+				body: entry({}),
+			},
 			"DELETE /people/p0123456789ab/enrolment": { status: 204 },
 		});
 		const { wrapper } = await mountAt("/people", PeopleView);
 		await button(wrapper, "Enrol their voice").trigger("click");
+		await flushPromises();
+		(document.querySelector('[data-test="start"]') as HTMLElement).click();
 		await flushPromises();
 		const record = document.querySelector(
 			'[data-test="record"]',
@@ -315,6 +342,201 @@ describe("the People page", () => {
 		await flushPromises();
 		expect(recorder.cancel).toHaveBeenCalled();
 		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+		wrapper.unmount();
+	});
+
+	it("enrols a child through a satellite, confirmed by a password", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		const KID = { ...SAM, child: true };
+		const KITCHEN = {
+			device_id: "dev-kitchen",
+			entity_id: "assist_satellite.kitchen",
+			name: "Kitchen satellite",
+			online: true,
+			ha_area: null,
+			room: null,
+			room_override: null,
+			slots: [],
+		};
+		let polls = 0;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": () => {
+				polls += 1;
+				if (polls === 1) return { status: 200, body: people([entry(KID)]) };
+				if (polls === 2)
+					return {
+						status: 200,
+						body: people([
+							entry(KID, {
+								pending_samples: 2,
+								enrolling_satellite: "dev-kitchen",
+								prompt: "Third sentence.",
+							}),
+						]),
+					};
+				return {
+					status: 200,
+					body: people([
+						entry({
+							...KID,
+							model: "campplus.onnx",
+							samples: 5,
+							enrolled_ms: 2,
+						}),
+					]),
+				};
+			},
+			"GET /satellites": {
+				status: 200,
+				body: {
+					satellites: [
+						KITCHEN,
+						{ ...KITCHEN, device_id: "dev-hall", name: "Hall", online: false },
+					],
+					areas: [],
+				},
+			},
+			"POST /people/p0123456789ab/enrolment/start": (call) =>
+				(call.body as { password: string }).password === "right"
+					? {
+							status: 200,
+							body: entry(KID, {
+								enrolling_satellite: "dev-kitchen",
+								prompt: "First sentence.",
+							}),
+						}
+					: {
+							status: 401,
+							body: {
+								error: {
+									code: "password_wrong",
+									message: "That password is not right.",
+								},
+							},
+						},
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		expect(wrapper.find('[data-test="child"]').text()).toBe("Child");
+		await button(wrapper, "Enrol their voice").trigger("click");
+		await flushPromises();
+		const q = (test: string): HTMLElement =>
+			document.querySelector(`[data-test="${test}"]`) as HTMLElement;
+		const radios = [
+			...document.querySelectorAll('[data-test="way"] input'),
+		] as HTMLInputElement[];
+		expect(radios).toHaveLength(3);
+		expect(radios[2]?.disabled).toBe(true);
+		expect(document.body.textContent).toContain("Hall (offline)");
+		radios[1]?.click();
+		await flushPromises();
+		expect((q("start") as HTMLButtonElement).disabled).toBe(true);
+
+		const password = q("password").querySelector("input") as HTMLInputElement;
+		password.value = "wrong";
+		password.dispatchEvent(new Event("input"));
+		await flushPromises();
+		q("start").click();
+		await flushPromises();
+		expect(document.body.textContent).toContain("That password is not right.");
+		password.value = "right";
+		password.dispatchEvent(new Event("input"));
+		await flushPromises();
+		q("start").click();
+		await flushPromises();
+		expect(
+			calls.filter((c) => c.path.endsWith("/enrolment/start")).at(-1)?.body,
+		).toEqual({ satellite: "dev-kitchen", password: "right" });
+		expect(document.body.textContent).toContain("On Kitchen satellite");
+		expect(q("prompt").textContent).toContain("First sentence.");
+
+		await vi.advanceTimersByTimeAsync(2000);
+		await flushPromises();
+		expect(q("prompt").textContent).toContain("Third sentence.");
+		expect(q("samples").textContent).toContain("2 of 5");
+
+		await vi.advanceTimersByTimeAsync(2000);
+		await flushPromises();
+		expect(document.querySelector('[data-test="prompt"]')).toBeNull();
+		expect(wrapper.text()).toContain("Enrolled from 5 recordings");
+		vi.useRealTimers();
+		wrapper.unmount();
+	});
+
+	it("says when an enrolment through a satellite ends unfinished", async () => {
+		vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": { status: 200, body: people([entry({})]) },
+			"GET /satellites": {
+				status: 200,
+				body: {
+					satellites: [
+						{
+							device_id: "dev-kitchen",
+							entity_id: "assist_satellite.kitchen",
+							name: "Kitchen satellite",
+							online: true,
+							ha_area: null,
+							room: null,
+							room_override: null,
+							slots: [],
+						},
+					],
+					areas: [],
+				},
+			},
+			"POST /people/p0123456789ab/enrolment/start": {
+				status: 200,
+				body: entry({}, { enrolling_satellite: "dev-kitchen", prompt: "x" }),
+			},
+			"DELETE /people/p0123456789ab/enrolment": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		await button(wrapper, "Enrol their voice").trigger("click");
+		await flushPromises();
+		(
+			document.querySelectorAll('[data-test="way"] input')[1] as HTMLElement
+		).click();
+		await flushPromises();
+		(document.querySelector('[data-test="start"]') as HTMLElement).click();
+		await flushPromises();
+		await vi.advanceTimersByTimeAsync(2000);
+		await flushPromises();
+		expect(document.body.textContent).toContain("ended before it finished");
+		const cancel = [...document.querySelectorAll(".v-dialog button")].find(
+			(b) => b.textContent?.trim() === "Cancel",
+		) as HTMLElement;
+		cancel.click();
+		await flushPromises();
+		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+		vi.useRealTimers();
+		wrapper.unmount();
+	});
+
+	it("downloads what is kept about a person", async () => {
+		const made = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+		const clicked = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => undefined);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": { status: 200, body: people([entry({})]) },
+			"GET /people/p0123456789ab/export": {
+				status: 200,
+				body: { format: "seneschal-person" },
+			},
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		await button(wrapper, "Download what is kept about them").trigger("click");
+		await flushPromises();
+		expect(calls.some((c) => c.path === "/people/p0123456789ab/export")).toBe(
+			true,
+		);
+		expect(made).toHaveBeenCalled();
+		expect(clicked).toHaveBeenCalled();
+		made.mockRestore();
+		clicked.mockRestore();
 		wrapper.unmount();
 	});
 

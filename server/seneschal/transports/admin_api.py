@@ -36,7 +36,13 @@ from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft,
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
-from seneschal.core.identity import MAX_SAMPLES, MIN_SAMPLES
+from seneschal.core.identity import (
+    MAX_SAMPLES,
+    MIN_SAMPLES,
+    PROMPTS,
+    SATELLITE_SAMPLES,
+    EnrolmentState,
+)
 from seneschal.core.packs import CatalogueEntry
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
@@ -107,6 +113,8 @@ _STATUS = {
     "enough_samples": 409,
     "not_enough_samples": 409,
     "model_changed": 409,
+    "satellite_busy": 409,
+    "confirmation_needed": 403,
 }
 HEADERS = {
     "Content-Security-Policy": (
@@ -225,6 +233,10 @@ class PersonOut(Model):
     needs_enrolment: bool
     #: Recordings in their unfinished enrolment.
     pending_samples: int
+    #: The satellite's device while they are enrolling through it.
+    enrolling_satellite: str | None = None
+    #: The sentence their enrolment asks for next.
+    prompt: str | None = None
 
 
 class PeopleOut(Model):
@@ -234,7 +246,19 @@ class PeopleOut(Model):
     settings: IdentitySettings
     min_samples: int
     max_samples: int
+    #: Sentences an enrolment through a satellite collects before finishing by itself.
+    satellite_samples: int
+    #: The sentences to read when enrolling, in turn.
+    prompts: list[str]
     secrets_unlocked: bool
+
+
+class EnrolmentStart(Model):
+    """Start an enrolment: in the browser, or through a satellite (its device ID). A child's
+    needs the administrator's own password, to confirm it (design 7.3)."""
+
+    satellite: str | None = Field(default=None, max_length=200)
+    password: str | None = Field(default=None, max_length=1024, repr=False)
 
 
 class SampleOut(Model):
@@ -516,6 +540,8 @@ class AdminApi:
         r.add_delete(person, self.delete_person)
         r.add_delete(f"{person}/profile", self.delete_profile)
         r.add_post(f"{person}/samples", self.post_sample)
+        r.add_post(f"{person}/enrolment/start", self.post_enrolment_start)
+        r.add_get(f"{person}/export", self.get_person_export)
         r.add_post(f"{person}/enrolment", self.post_enrolment)
         r.add_delete(f"{person}/enrolment", self.delete_enrolment)
         r.add_get(f"{person}/scores", self.get_scores)
@@ -776,32 +802,30 @@ class AdminApi:
         return reply(
             PeopleOut(
                 people=[
-                    PersonOut(
-                        person=p,
-                        needs_enrolment=p.model is not None
-                        and model is not None
-                        and p.model != model,
-                        pending_samples=identity.enrolment(p.id),
-                    )
+                    _person_out(p, model, identity.enrolment_state(p.id))
                     for p in await self.core.people.all()
                 ],
                 model=model,
                 settings=self.core.identity_settings,
                 min_samples=MIN_SAMPLES,
                 max_samples=MAX_SAMPLES,
+                satellite_samples=SATELLITE_SAMPLES,
+                prompts=list(PROMPTS),
                 secrets_unlocked=self.core.secrets.unlocked,
             )
         )
 
     async def post_person(self, request: web.Request) -> web.Response:
         data = await body(request, PersonDraft)
-        person = await self.core.people.add(data.name)
+        person = await self.core.people.add(data.name, child=data.child)
         await self.core.audit.record(self._actor(request), "person.add", {"person": person.id})
         return reply(person, status=201)
 
     async def put_person(self, request: web.Request) -> web.Response:
         data = await body(request, PersonDraft)
-        person = await self.core.people.rename(request.match_info["id"], data.name)
+        person = await self.core.people.rename(
+            request.match_info["id"], data.name, child=data.child
+        )
         await self.core.audit.record(self._actor(request), "person.rename", {"person": person.id})
         return reply(person)
 
@@ -836,6 +860,39 @@ class AdminApi:
         )
         return reply(
             SampleOut(accepted=result.accepted, speech_ms=result.speech_ms, samples=result.samples)
+        )
+
+    async def post_enrolment_start(self, request: web.Request) -> web.Response:
+        data = await body(request, EnrolmentStart)
+        person = await self.core.people.get(request.match_info["id"])
+        confirmed = False
+        if person.child:
+            if not data.password:
+                raise ApiError(
+                    403,
+                    "confirmation_needed",
+                    "Enrolling a child needs your password, to confirm it.",
+                )
+            await self.core.accounts.confirm(self._current(request).account.id, data.password)
+            confirmed = True
+        state = await self.core.identity.start_enrolment(
+            person.id, satellite=data.satellite, confirmed=confirmed
+        )
+        detail: dict[str, object] = {"person": person.id, "satellite": data.satellite is not None}
+        if confirmed:
+            detail["child_confirmed"] = True
+        await self.core.audit.record(self._actor(request), "person.enrol_start", detail)
+        return reply(_person_out(person, self.core.identity.current_model(), state))
+
+    async def get_person_export(self, request: web.Request) -> web.Response:
+        """Everything kept about a person, their voice profile included (design 13)."""
+        person_id = request.match_info["id"]
+        exported = await self.core.people.export(person_id)
+        await self.core.audit.record(self._actor(request), "person.export", {"person": person_id})
+        return web.Response(
+            text=json.dumps(exported, indent=2),
+            content_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="person-{person_id}.json"'},
         )
 
     async def post_enrolment(self, request: web.Request) -> web.Response:
@@ -1153,6 +1210,16 @@ class ErrorOut(Model):
     error: ErrorBody
 
 
+def _person_out(person: Person, model: str | None, state: EnrolmentState | None) -> PersonOut:
+    return PersonOut(
+        person=person,
+        needs_enrolment=None not in (person.model, model) and person.model != model,
+        pending_samples=0 if state is None else state.samples,
+        enrolling_satellite=None if state is None else state.satellite,
+        prompt=None if state is None else state.prompt,
+    )
+
+
 def json_schemas() -> dict[str, Any]:
     """Every Admin API model's JSON Schema, for the panel's generated types (ADR-018 5)."""
     from seneschal.core.app import HealthSummary  # noqa: PLC0415 - app imports this module
@@ -1195,6 +1262,7 @@ def json_schemas() -> dict[str, Any]:
         PairingCreated,
         PeopleOut,
         PersonDraft,
+        EnrolmentStart,
         SampleOut,
         Score,
         ErrorOut,

@@ -108,7 +108,7 @@ logs audio or embeddings. Voice profiles live only in the core, encrypted (desig
 - [ ] In CI, synthetic speakers from a multi-speaker voice are told apart at the default
       threshold.
 - [x] Nothing (audio or embeddings) is kept or logged after a request; tested.
-- [ ] Short audio returns `too_short` and gives `unknown`.
+- [x] Short audio returns `too_short` and gives `unknown`.
 - [ ] Changing the model marks every voice profile for re-enrolment; tested.
 - [ ] Latency stays within the 200 ms budget on a Pi 4 beside the core, and from another host
       across the LAN (spike S1); accuracy from spike S6 is recorded as scores only.

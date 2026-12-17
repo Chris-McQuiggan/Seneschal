@@ -40,6 +40,9 @@ class Entry:
     text: str
     at: float
     person: asyncio.Future[PersonRef | None] = field(repr=False)
+    #: The request's embedding, kept only while a satellite enrolment is on (design 7.3), and
+    #: only as long as the entry.
+    embedding: tuple[float, ...] | None = field(default=None, repr=False)
 
 
 class UtteranceLedger:
@@ -69,6 +72,14 @@ class UtteranceLedger:
         self, endpoint: str, text: str, wait_s: float = WAIT_FOR_PERSON_S
     ) -> PersonRef | None:
         """The person for a conversation request, or None (unknown)."""
+        entry = await self.take(endpoint, text, wait_s)
+        return None if entry is None or entry.person.cancelled() else entry.person.result()
+
+    async def take(
+        self, endpoint: str, text: str, wait_s: float = WAIT_FOR_PERSON_S
+    ) -> Entry | None:
+        """The one entry for a conversation request, removed, once its person is known or the
+        wait is over (its person then cancelled); None when none or several match."""
         self._expire()
         key = normalise(text)
         found = [e for e in self._entries if e.endpoint == endpoint and e.text == key]
@@ -81,8 +92,7 @@ class UtteranceLedger:
                 await asyncio.wait_for(asyncio.shield(entry.person), wait_s)
         if not entry.person.done():
             entry.person.cancel()
-            return None
-        return entry.person.result()
+        return entry
 
     def _expire(self) -> None:
         now = self._clock()

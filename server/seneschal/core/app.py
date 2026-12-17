@@ -156,7 +156,7 @@ class Core:
             self.modules,
             self.rooms.room_for,
             lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
-            self.identity.person_for,
+            self.identity.turn,
         )
         self.fallback = FallbackLines(
             config.data_dir / "characters",

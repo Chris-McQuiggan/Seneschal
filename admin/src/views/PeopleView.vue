@@ -1,26 +1,37 @@
 <script setup lang="ts">
-// People and their voices (design 7.3). Enrolment records a few prompted sentences in the
-// browser; each is embedded by the speaker ID service and only the voice profile is kept.
-// Match scores are shown to tune the threshold and margin; audio never is.
-import { mdiAccountVoice, mdiChartLine, mdiDelete, mdiPencil } from "@mdi/js";
-import { computed, onMounted, ref } from "vue";
+// People and their voices (design 7.3). Enrolment records a few prompted sentences, in the
+// browser or said to a satellite; each is embedded by the speaker ID service and only the voice
+// profile is kept. Match scores are shown to tune the threshold and margin; audio never is.
+import {
+	mdiAccountVoice,
+	mdiChartLine,
+	mdiDelete,
+	mdiDownload,
+	mdiPencil,
+} from "@mdi/js";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { api, apiUpload } from "../api/client";
+import { api, apiBlob, apiUpload } from "../api/client";
 import type {
+	DevicesOut,
+	EnrolmentStart,
 	IdentitySettings,
 	PeopleOut,
 	Person,
 	PersonDraft,
 	PersonOut,
 	SampleOut,
+	SatelliteOut,
 	Score,
 } from "../api/types";
 import { formatInstant } from "../format";
 import { RATE, record, type Recording } from "../recorder";
 
 const { t } = useI18n();
-/** The number of prompted sentences in the strings, `people.prompts`. */
-const PROMPTS = 10;
+/** How often the page asks how an enrolment through a satellite is going. */
+const POLL_MS = 2000;
+/** The way to enrol that uses this device's microphone, rather than a satellite's. */
+const BROWSER = "browser";
 const data = ref<PeopleOut | null>(null);
 const error = ref("");
 
@@ -28,23 +39,38 @@ const error = ref("");
 const editing = ref<Person | null>(null);
 const naming = ref(false);
 const name = ref("");
+const child = ref(false);
 const dialogError = ref("");
 
-// Enrolment.
+// Enrolment: choosing the way, then recording here or listening through a satellite.
 const enrolling = ref<Person | null>(null);
+const stage = ref<"choose" | "browser" | "satellite">("choose");
+const way = ref(BROWSER);
+const password = ref("");
+const satellites = ref<SatelliteOut[]>([]);
 const recording = ref<Recording | null>(null);
 const samples = ref(0);
+const satellitePrompt = ref("");
 const note = ref("");
 const busy = ref(false);
+let polling: ReturnType<typeof setInterval> | null = null;
+let enrolledBefore: number | null = null;
 
-// Scores and settings.
+// Scores, settings and exports.
 const scoring = ref<Person | null>(null);
 const scores = ref<Score[]>([]);
 const settings = ref<IdentitySettings>({ threshold: 0.45, margin: 0.1 });
 const saved = ref(false);
+const exporting = ref<string | null>(null);
 
 const ready = computed(() => data.value?.model != null);
-const prompt = computed(() => t(`people.prompts.${samples.value % PROMPTS}`));
+const prompt = computed(() => {
+	const prompts = data.value?.prompts ?? [];
+	return prompts.length ? prompts[samples.value % prompts.length] : "";
+});
+const satelliteName = computed(
+	() => satellites.value.find((s) => s.device_id === way.value)?.name ?? "",
+);
 
 function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -72,12 +98,13 @@ async function load(): Promise<void> {
 function startNaming(person: Person | null): void {
 	editing.value = person;
 	name.value = person?.name ?? "";
+	child.value = person?.child ?? false;
 	dialogError.value = "";
 	naming.value = true;
 }
 
 async function saveName(): Promise<void> {
-	const body: PersonDraft = { name: name.value.trim() };
+	const body: PersonDraft = { name: name.value.trim(), child: child.value };
 	try {
 		if (editing.value)
 			await api<Person>("PUT", `/people/${editing.value.id}`, body);
@@ -109,11 +136,99 @@ async function act(work: () => Promise<unknown>): Promise<void> {
 	}
 }
 
-function startEnrolling(entry: PersonOut): void {
+/** Downloads everything kept about a person, their voice profile included (design 13). */
+async function exportPerson(person: Person): Promise<void> {
+	exporting.value = person.id;
+	error.value = "";
+	try {
+		const blob = await apiBlob("GET", `/people/${person.id}/export`);
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `person-${person.id}.json`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		exporting.value = null;
+	}
+}
+
+async function startEnrolling(entry: PersonOut): Promise<void> {
 	enrolling.value = entry.person;
-	samples.value = entry.pending_samples;
+	stage.value = "choose";
+	way.value = BROWSER;
+	password.value = "";
+	samples.value = 0;
 	note.value = "";
 	dialogError.value = "";
+	try {
+		satellites.value = (await api<DevicesOut>("GET", "/satellites")).satellites;
+	} catch {
+		satellites.value = [];
+	}
+}
+
+/** Starts the enrolment afresh, the way chosen; a child's is confirmed by a password. */
+async function begin(): Promise<void> {
+	const person = enrolling.value;
+	if (person === null) return;
+	dialogError.value = "";
+	busy.value = true;
+	const body: EnrolmentStart = {
+		satellite: way.value === BROWSER ? null : way.value,
+		password: person.child ? password.value : null,
+	};
+	try {
+		const state = await api<PersonOut>(
+			"POST",
+			`/people/${person.id}/enrolment/start`,
+			body,
+		);
+		samples.value = state.pending_samples;
+		password.value = "";
+		if (body.satellite) {
+			stage.value = "satellite";
+			satellitePrompt.value = state.prompt ?? "";
+			enrolledBefore = person.enrolled_ms ?? null;
+			polling = setInterval(() => void poll(), POLL_MS);
+		} else {
+			stage.value = "browser";
+		}
+	} catch (err) {
+		dialogError.value = message(err);
+	} finally {
+		busy.value = false;
+	}
+}
+
+function stopPolling(): void {
+	if (polling !== null) clearInterval(polling);
+	polling = null;
+}
+
+/** Follows an enrolment through a satellite, which finishes by itself. */
+async function poll(): Promise<void> {
+	const person = enrolling.value;
+	if (person === null) return stopPolling();
+	try {
+		data.value = await api<PeopleOut>("GET", "/people");
+	} catch {
+		return;
+	}
+	const current = data.value.people.find((p) => p.person.id === person.id);
+	if (current?.enrolling_satellite) {
+		samples.value = current.pending_samples;
+		satellitePrompt.value = current.prompt ?? "";
+		return;
+	}
+	stopPolling();
+	if ((current?.person.enrolled_ms ?? null) !== enrolledBefore) {
+		enrolling.value = null;
+	} else {
+		dialogError.value = t("people.satelliteEnded");
+	}
 }
 
 async function toggleRecording(): Promise<void> {
@@ -167,12 +282,16 @@ async function finish(): Promise<void> {
 }
 
 async function stopEnrolling(): Promise<void> {
+	stopPolling();
 	recording.value?.cancel();
 	recording.value = null;
 	const person = enrolling.value;
+	const started = stage.value !== "choose";
 	enrolling.value = null;
-	if (person !== null && samples.value > 0) {
+	if (person !== null && started) {
 		await act(() => api<null>("DELETE", `/people/${person.id}/enrolment`));
+	} else {
+		await load();
 	}
 }
 
@@ -202,6 +321,7 @@ async function saveSettings(): Promise<void> {
 }
 
 onMounted(load);
+onUnmounted(stopPolling);
 </script>
 
 <template>
@@ -240,7 +360,16 @@ onMounted(load);
 			</thead>
 			<tbody>
 				<tr v-for="entry in data.people" :key="entry.person.id">
-					<td>{{ entry.person.name }}</td>
+					<td>
+						{{ entry.person.name }}
+						<v-chip
+							v-if="entry.person.child"
+							size="x-small"
+							class="ml-2"
+							data-test="child"
+							>{{ t("people.child") }}</v-chip
+						>
+					</td>
 					<td :class="{ 'text-warning': entry.needs_enrolment }">
 						{{ voiceOf(entry) }}
 					</td>
@@ -259,6 +388,14 @@ onMounted(load);
 							variant="text"
 							size="small"
 							@click="showScores(entry.person)"
+						/>
+						<v-btn
+							:icon="mdiDownload"
+							:aria-label="t('people.export')"
+							:loading="exporting === entry.person.id"
+							variant="text"
+							size="small"
+							@click="exportPerson(entry.person)"
 						/>
 						<v-btn
 							:icon="mdiPencil"
@@ -346,6 +483,13 @@ onMounted(load);
 						maxlength="64"
 						autofocus
 					/>
+					<v-checkbox
+						v-model="child"
+						:label="t('people.child')"
+						:hint="t('people.childHint')"
+						persistent-hint
+						data-test="child-box"
+					/>
 				</v-card-text>
 				<v-card-actions>
 					<v-spacer />
@@ -364,7 +508,7 @@ onMounted(load);
 			:title="t('people.enrolTitle', { name: enrolling.name })"
 		>
 			<v-card-text>
-				<p class="text-body-2 mb-4">
+				<p v-if="stage !== 'satellite'" class="text-body-2 mb-4">
 					{{
 						t("people.enrolIntro", {
 							min: data?.min_samples ?? 3,
@@ -378,34 +522,96 @@ onMounted(load);
 					class="mb-4"
 					:text="dialogError"
 				/>
-				<v-sheet border rounded class="pa-4 mb-4 text-h6" data-test="prompt">
-					{{ prompt }}
-				</v-sheet>
-				<div class="d-flex align-center ga-4">
-					<v-btn
-						:color="recording ? 'error' : 'primary'"
-						:loading="busy"
-						:disabled="samples >= (data?.max_samples ?? 10)"
-						data-test="record"
-						@click="toggleRecording"
-					>
-						{{ recording ? t("people.stop") : t("people.record") }}
-					</v-btn>
+				<template v-if="stage === 'choose'">
+					<v-radio-group v-model="way" :label="t('people.how')" data-test="way">
+						<v-radio :label="t('people.inBrowser')" value="browser" />
+						<v-radio
+							v-for="s in satellites"
+							:key="s.device_id"
+							:label="
+								s.online
+									? t('people.onSatellite', { name: s.name })
+									: t('people.offline', { name: s.name })
+							"
+							:value="s.device_id"
+							:disabled="!s.online"
+						/>
+					</v-radio-group>
+					<v-text-field
+						v-if="enrolling.child"
+						v-model="password"
+						:label="t('people.password')"
+						:hint="t('people.childHint')"
+						persistent-hint
+						type="password"
+						autocomplete="current-password"
+						data-test="password"
+					/>
+				</template>
+				<template v-else-if="stage === 'satellite'">
+					<p class="text-body-2 mb-4">
+						{{
+							t("people.satelliteIntro", {
+								satellite: satelliteName,
+								count: data?.satellite_samples ?? 5,
+							})
+						}}
+					</p>
+					<v-sheet border rounded class="pa-4 mb-4 text-h6" data-test="prompt">
+						{{ satellitePrompt }}
+					</v-sheet>
 					<span class="text-body-2" data-test="samples">
 						{{
-							t("people.samples", {
+							t("people.satelliteProgress", {
 								count: samples,
-								min: data?.min_samples ?? 3,
+								needed: data?.satellite_samples ?? 5,
 							})
 						}}
 					</span>
-				</div>
-				<p v-if="note" class="text-body-2 mt-2" data-test="note">{{ note }}</p>
+				</template>
+				<template v-else>
+					<v-sheet border rounded class="pa-4 mb-4 text-h6" data-test="prompt">
+						{{ prompt }}
+					</v-sheet>
+					<div class="d-flex align-center ga-4">
+						<v-btn
+							:color="recording ? 'error' : 'primary'"
+							:loading="busy"
+							:disabled="samples >= (data?.max_samples ?? 10)"
+							data-test="record"
+							@click="toggleRecording"
+						>
+							{{ recording ? t("people.stop") : t("people.record") }}
+						</v-btn>
+						<span class="text-body-2" data-test="samples">
+							{{
+								t("people.samples", {
+									count: samples,
+									min: data?.min_samples ?? 3,
+								})
+							}}
+						</span>
+					</div>
+					<p v-if="note" class="text-body-2 mt-2" data-test="note">
+						{{ note }}
+					</p>
+				</template>
 			</v-card-text>
 			<v-card-actions>
 				<v-spacer />
 				<v-btn @click="stopEnrolling">{{ t("common.cancel") }}</v-btn>
 				<v-btn
+					v-if="stage === 'choose'"
+					color="primary"
+					:loading="busy"
+					:disabled="enrolling.child && !password"
+					data-test="start"
+					@click="begin"
+				>
+					{{ t("people.start") }}
+				</v-btn>
+				<v-btn
+					v-else-if="stage === 'browser'"
 					color="primary"
 					:disabled="
 						samples < (data?.min_samples ?? 3) || recording !== null || busy
