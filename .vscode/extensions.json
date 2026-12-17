@@ -1,0 +1,8 @@
+{
+	"recommendations": [
+		"EditorConfig.EditorConfig",
+		"rvben.rumdl",
+		"redhat.vscode-yaml",
+		"ms-python.python"
+	]
+}

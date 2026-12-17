@@ -1,0 +1,102 @@
+# Template Intent Module
+
+The canonical requirements are in [the design](../seneschal.md); this document adds
+module-specific detail. Keep shared contracts (outcomes, tools, the module API) provider-neutral;
+put only this module's behaviour here.
+
+## Purpose
+
+Matches a transcript to a tool call using sentence templates, so that Seneschal's own tools
+answer exact, known requests quickly; anything it does not match goes to Home Assistant's agent
+(design 3.3, 9.1).
+
+## Status
+
+Approved
+
+## Manifest summary
+
+| Field             | Value                                                                       |
+| ----------------- | --------------------------------------------------------------------------- |
+| ID                | `intent.templates`                                                          |
+| Kinds             | `intent`                                                                    |
+| Module API        | 0 (internal)                                                                |
+| Isolation         | `in_process`                                                                |
+| Resources         | A few MB of compiled templates                                              |
+| Tools             | None (it calls other modules' tools)                                        |
+| Outcomes          | None                                                                        |
+| Network           | None                                                                        |
+| Home Assistant    | None directly; lists of areas and floors come from the core's registry copy |
+| Secrets           | None                                                                        |
+| Locales           | `en` in v1                                                                  |
+| Runtime libraries | `hassil`                                                                    |
+
+## User experience
+
+- "Set a timer in the kitchen for ten minutes" or a display's own command is understood exactly.
+- The administrator sees every sentence per tool on the **Modules** page, can add their own, and
+  can try a sentence to see which tool and arguments it gives.
+
+## Configuration
+
+Optional:
+
+- `custom_sentences`: the administrator's sentence files, in `sentences/<locale>/` in the data
+  directory.
+- `disabled_tools`: tools whose sentences are not matched (their requests then go to Home
+  Assistant).
+
+## Integration
+
+[hassil](https://pypi.org/project/hassil/) templates, the format Home Assistant's own intents use,
+written as plain JSON with hassil's structure (`intents`, `lists`, `expansion_rules`; ADR-014). An
+intent's name is the tool ID it calls, and its slots are the tool's arguments. A module ships its
+sentences as `sentences/<locale>.json` in its package.
+
+- **Sources:** each installed module's sentence files per locale; each display client's declared
+  sentences (design 12); the administrator's custom sentences.
+- **Lists:** areas and floors from Home Assistant's registries, characters, people's names, and
+  lists a module or client declares. A client's lists can change while it is connected (design 12);
+  an update recompiles only the sentences that use them, with ordinals ("the second one") resolved
+  against the list's current order.
+- **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after
+  any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
+  or the name alone, answer "who's asking?".
+- **Answers:** while a question is pending (design 6.5), the next turn is matched first against
+  the answer's sentences: an area or floor for a room, a person's name or a claim for a person.
+  No match drops the question and the turn is matched as usual.
+- **Wildcards:** a template may take free text where a client's command needs it ("open the
+  {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
+  (design 7.1).
+- **Result:** a tool ID and arguments, validated against the tool's argument schema. When two
+  templates match, the more specific one wins; ties are reported in the panel. In v1 an argument
+  schema maps each argument to `string`, `integer`, `number` or `boolean`, with a trailing `?`
+  for one that may be left out; slots that do not fit are not a match, so the request goes to
+  Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
+  the request then goes to Home Assistant too.
+
+## Privacy
+
+Sees transcripts, in memory only.
+
+## Health and fallback
+
+| Health     | Examples                                | Behaviour and fallback                                         |
+| ---------- | --------------------------------------- | -------------------------------------------------------------- |
+| `degraded` | A sentence file failed to load          | Other templates work; the panel names the file and the error   |
+| `down`     | No templates loaded                     | Every request goes to Home Assistant's agent                   |
+
+## Future work
+
+- Templates for a second language (vx).
+- Using templates as examples for the LLM's tool calling (v2).
+
+## Definition of done
+
+- [ ] Templates from modules, clients and the administrator load, and conflicts are reported.
+- [x] Matches produce validated tool arguments; invalid ones are rejected, not guessed.
+- [ ] A client's sentences appear when it pairs and go when it disconnects.
+- [x] A wildcard template passes free text to the tool, validated like any argument.
+- [ ] A claim before or after a sentence sets the claimed person without changing the match; an
+      unenrolled name is not a claim.
+- [ ] With a question pending, an answer fills it, and anything else is routed as a new request.

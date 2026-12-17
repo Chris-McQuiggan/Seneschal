@@ -1,0 +1,76 @@
+# ADR-009: Display clients through a generic Surface API
+
+## Status
+
+Accepted
+
+Date: 2026-12-13; accepted 2026-12-16
+
+## Context
+
+Voice should be able to control what a display shows ("open the pancake recipe", "close that"),
+accept what it offers ("start the timer"), and drive an avatar on it. Skyhold is one such display
+and plans a provider-neutral assistant reached through a plugin in its own repository; others may
+follow. Seneschal and each display must work without the other, and Seneschal should not depend
+on any display's specifics (its command IDs, layouts, zones or docks). A display decides for
+itself what voice may do on it.
+
+## Decision
+
+1. **One generic API.** This repository owns the **Surface API**: JSON Schemas in
+   `protocol/surface/` and a reference client. It stays at 0.x until the v1 release, and clients
+   and the core are upgraded together. At 1.0, with v1, it gains compatibility rules and a
+   conformance kit a client can run in its own CI
+   ([ADR-019](ADR-019-api-versioning.md)).
+2. **Outbound, paired, declared.** A display client connects to the core over WSS with a pairing
+   token and declares its instance, its room or satellite device, and its capabilities
+   (`display`; `avatar`; `media`, for a client that plays media and can duck it).
+3. **Clients declare their own voice commands**: ID, argument schema, sentence templates per
+   locale, and result outcomes. `skill.display` registers them as tools for that client. A
+   matched command is invoked on the client, which checks it against its own rules and returns a
+   result. Seneschal holds no client-specific command IDs or sentences and never reaches a client
+   any other way (for example through its MQTT topics).
+4. **Context and offers.** A client reports what it shows (for "close that") and the actions it
+   has ready (offers, such as a recipe step's timer), which voice can accept. Because what it
+   shows changes, a client may update its commands, their availability and its sentence lists'
+   values at any time while connected, and Seneschal applies each update before the next
+   request.
+5. **Presence.** Avatar-capable clients receive the character, the assistant's state and the
+   character's files, and performances from vx ([ADR-010](ADR-010-avatar-vrm-and-performances.md)).
+6. **Display hubs as satellites.** A display that also listens is an ordinary HA satellite plus a
+   display client that names its satellite device at pairing; how it is a satellite is its own
+   business.
+7. **No client code here.** A client's integration lives in its own repository. What Skyhold
+   would need is written up in [the Skyhold proposals](../integrations/skyhold-proposals.md) for
+   Skyhold's own process.
+
+## Consequences
+
+### Benefits
+
+- Each project works without the other; the contract between them is versioned and tested.
+- A client's own permission model stays in charge of what voice can do on it.
+- New displays need no change to Seneschal.
+
+### Costs
+
+- Clients write and maintain their own sentence templates.
+- During 0.x the core and its client are upgraded together; from 1.0, releases must agree on a
+  Surface API version range.
+- Dynamic tools (registered at run time) need the same validation and permission checks as
+  declared ones.
+
+## Alternatives Considered
+
+### A Skyhold-specific skill with Skyhold's command IDs
+
+Simpler for one client, but couples Seneschal to Skyhold's internals and breaks when they change.
+
+### Seneschal drives displays over MQTT directly
+
+Bypasses each display's own exposure rules, and gives no path for performances or offers.
+
+### A stable 1.0 Surface API from the start of v1
+
+Any client could rely on it at once, but it would fix the contract, and a conformance kit for it,
+before the first client has shown what it needs.

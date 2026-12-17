@@ -1,0 +1,39 @@
+# Workspace root: repository tooling only. The Python packages (server/, workers/, trainer/,
+# integrations/home-assistant/) get their own pyproject.toml as members when the first code lands.
+[project]
+name = "seneschal-workspace"
+version = "0"
+description = "Repository tooling for Seneschal; not a distributable package."
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "rumdl==0.4.2",
+    "yamllint==1.38.0",
+]
+
+[tool.uv]
+package = false
+
+# Markdown: rumdl checks structure and formats (`uv run rumdl fmt .`).
+# Rule reference: https://rumdl.dev/
+[tool.rumdl]
+# Long lines and wide tables are normal in these documents; templates and glossaries use
+# placeholders in angle brackets; lists whose items hold tables or code blocks keep tight spacing.
+disable = ["MD013", "MD033", "MD076"]
+exclude = [".venv", "node_modules"]
+
+# Repeated headings are allowed when they are under different parents.
+[tool.rumdl.MD024]
+siblings_only = true
+
+# Table columns are padded to line up.
+[tool.rumdl.MD060]
+enabled = true
+style = "aligned"
+
+[tool.rumdl.per-file-ignores]
+# Templates link to placeholders and to documents that exist only where they are used.
+"docs/templates/*.md" = ["MD057"]

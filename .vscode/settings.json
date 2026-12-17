@@ -1,0 +1,7 @@
+{
+	"[markdown]": {
+		"editor.wordWrap": "on",
+		"editor.formatOnSave": true,
+		"editor.defaultFormatter": "rvben.rumdl"
+	}
+}

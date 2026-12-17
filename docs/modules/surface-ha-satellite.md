@@ -1,0 +1,71 @@
+# Home Assistant Satellite Surface Module
+
+The canonical requirements are in [the design](../seneschal.md); this document adds
+module-specific detail. Keep shared contracts (outcomes, tools, the module API) provider-neutral;
+put only this module's behaviour here.
+
+## Purpose
+
+Delivers replies to Home Assistant: the plain text the conversation agent returns and whether to
+keep listening. The speech comes from the character endpoint's text-to-speech
+([`tts.wyoming`](tts-wyoming.md)) when Home Assistant asks for it (design 6.4, 10.2).
+
+## Status
+
+Approved
+
+## Manifest summary
+
+| Field             | Value                                         |
+| ----------------- | --------------------------------------------- |
+| ID                | `surface.ha_satellite`                        |
+| Kinds             | `surface`                                     |
+| Module API        | 0 (internal)                                  |
+| Isolation         | `in_process`                                  |
+| Resources         | Negligible                                    |
+| Tools             | None                                          |
+| Outcomes          | None                                          |
+| Network           | None of its own (the character endpoints)     |
+| Home Assistant    | None (answers Home Assistant's Wyoming calls) |
+| Secrets           | None                                          |
+| Locales           | Any                                           |
+| Runtime libraries | None beyond the core's                        |
+
+## User experience
+
+Every satellite and HA's text chat get the character's reply as clean text, spoken in the
+character's voice on satellites, and the satellite keeps listening when the character asked a
+question.
+
+## Configuration
+
+None.
+
+## Integration
+
+- Renders the reply object to plain text with every cue removed, and returns it in the Wyoming
+  `handled` event with `continue_conversation` when the reply asks something.
+- A reply whose outcomes are all not speakable (something shown on a display) still returns a
+  short spoken acknowledgement from the responder, so the satellite does not fall silent.
+
+## Privacy
+
+None beyond the reply text.
+
+## Health and fallback
+
+| Health     | Examples                    | Behaviour and fallback                                                  |
+| ---------- | --------------------------- | ----------------------------------------------------------------------- |
+| `degraded` | None expected               | —                                                                       |
+| `down`     | Not expected (core-bundled) | —                                                                       |
+
+## Future work
+
+- Audio output for Home Assistant's audio agents, through the optional custom Home Assistant
+  integration (v2).
+
+## Definition of done
+
+- [ ] No cue ever reaches Home Assistant, tested over every cue form.
+- [ ] `continue_conversation` is set exactly when the reply asks.
+- [ ] A reply whose outcomes are all not speakable still gives a short spoken acknowledgement.

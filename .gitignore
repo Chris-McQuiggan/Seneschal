@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+wheels/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Node (the admin panel build)
+node_modules/
+.pnpm-store/
+*.tsbuildinfo
+.vite/
+vite.config.*.timestamp-*
+coverage/
+.eslintcache
+
+# Local configuration, secrets and runtime data: never commit these (ADR-012)
+.env
+.env.*
+!.env.example
+/data/
+/config.yaml
+/secrets/
+
+# Logs
+logs/
+*.log
+
+# Editors and operating systems
+*~
+.idea/
+.DS_Store
+Thumbs.db
+[Dd]esktop.ini

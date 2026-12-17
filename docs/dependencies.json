@@ -1,0 +1,277 @@
+{
+	"core": [
+		{
+			"name": "pydantic",
+			"licence": "MIT",
+			"purpose": "Typed models and validation at every boundary; JSON Schema generation",
+			"replacement": "msgspec",
+			"status": "approved"
+		},
+		{
+			"name": "whenever",
+			"licence": "MIT",
+			"purpose": "Temporal-style dates, times and durations",
+			"replacement": "The standard library's datetime and zoneinfo, with care",
+			"status": "approved"
+		},
+		{
+			"name": "aiohttp",
+			"licence": "Apache-2.0",
+			"purpose": "HTTP and WebSocket servers and clients (Admin and Surface APIs; HA WebSocket API) (ADR-018)",
+			"replacement": "Starlette with uvicorn, plus httpx",
+			"status": "approved"
+		},
+		{
+			"name": "wyoming",
+			"licence": "MIT",
+			"purpose": "Character endpoints (Wyoming servers), and the clients of upstream STT and TTS servers",
+			"replacement": "An in-house implementation of the Wyoming event format",
+			"status": "approved"
+		},
+		{
+			"name": "zeroconf",
+			"licence": "LGPL-2.1-or-later",
+			"purpose": "Announcing character endpoints on the LAN for Home Assistant's discovery",
+			"replacement": "Manual entry of each endpoint in Home Assistant",
+			"status": "approved"
+		},
+		{
+			"name": "hassil",
+			"licence": "Apache-2.0",
+			"purpose": "Sentence templates for the template intent module",
+			"replacement": "An in-house template matcher",
+			"status": "approved"
+		},
+		{
+			"name": "ruamel.yaml",
+			"licence": "MIT",
+			"purpose": "Writing ESPHome packages, a format ESPHome defines as YAML (v2)",
+			"replacement": "PyYAML",
+			"status": "approved"
+		},
+		{
+			"name": "argon2-cffi",
+			"licence": "MIT",
+			"purpose": "Admin password hashing",
+			"replacement": "The standard library's scrypt",
+			"status": "approved"
+		},
+		{
+			"name": "cryptography",
+			"licence": "Apache-2.0 OR BSD-3-Clause",
+			"purpose": "Encryption of voice data, secrets and backups; TLS certificate generation",
+			"replacement": "PyNaCl, plus openssl for certificates",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-api",
+			"licence": "Apache-2.0",
+			"purpose": "Spans and metrics for traces, metrics and logs (ADR-022)",
+			"replacement": "An in-house span model",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-sdk",
+			"licence": "Apache-2.0",
+			"purpose": "Span processing into the local trace store; metric aggregation (ADR-022)",
+			"replacement": "An in-house span store and counters",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-exporter-otlp-proto-http",
+			"licence": "Apache-2.0",
+			"purpose": "Optional OTLP export of spans and metrics over HTTP, off by default (ADR-022)",
+			"replacement": "No export: the panel's Traces page only",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-exporter-prometheus",
+			"licence": "Apache-2.0",
+			"purpose": "Optional Prometheus /metrics endpoint, off by default; brings prometheus_client (Apache-2.0) (ADR-022)",
+			"replacement": "prometheus_client directly",
+			"status": "approved"
+		}
+	],
+	"companion_services": [
+		{
+			"name": "sherpa-onnx",
+			"licence": "Apache-2.0",
+			"purpose": "Speaker embeddings and voice activity detection in the speaker ID service; bundles ONNX Runtime (MIT)",
+			"replacement": "ONNX Runtime with an in-house feature pipeline and silence trimming",
+			"status": "approved"
+		},
+		{
+			"name": "numpy",
+			"licence": "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0",
+			"purpose": "Audio buffers in the speaker ID service",
+			"replacement": "The standard library's array module",
+			"status": "approved"
+		},
+		{
+			"name": "piper-tts (piper1-gpl)",
+			"licence": "GPL-3.0-or-later",
+			"purpose": "Seneschal's own Piper server with phoneme timings (tts.piper, vx)",
+			"replacement": "wyoming-piper, with timings estimated from the text and the audio",
+			"status": "approved"
+		},
+		{
+			"name": "onnx",
+			"licence": "Apache-2.0",
+			"purpose": "piper-tts's alignment option, which gives phoneme timings (vx)",
+			"replacement": "Timings estimated from the text and the audio",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-api",
+			"licence": "Apache-2.0",
+			"purpose": "Spans in the speaker ID service, sent to the core over its connection (ADR-022)",
+			"replacement": "Timings measured by the core only",
+			"status": "approved"
+		},
+		{
+			"name": "opentelemetry-sdk",
+			"licence": "Apache-2.0",
+			"purpose": "Span processing in the speaker ID service (ADR-022)",
+			"replacement": "Timings measured by the core only",
+			"status": "approved"
+		}
+	],
+	"models": [
+		{
+			"name": "CAM++ speaker embedding (3D-Speaker, 3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx, from sherpa-onnx's model release)",
+			"licence": "Apache-2.0",
+			"training_data_licence": "VoxCeleb2: metadata CC-BY-SA-4.0",
+			"notes": "The licence ModelScope gives for iic/speech_campplus_sv_en_voxceleb_16k, which sherpa-onnx's release converts to ONNX; 3D-Speaker's code is Apache-2.0 too. Trained on VoxCeleb2's 5,994 speakers; VoxCeleb asks for a citation. Not carried in Seneschal's image: the speaker ID service downloads it on first use (decided 2026-12-17). Optional: Seneschal does not ship it, and any model in the release, or a file the administrator supplies, can be used instead.",
+			"purpose": "Speaker identification, the speaker ID service's default model; downloaded from sherpa-onnx's release on first use and checked against its recorded SHA-256",
+			"replacement": "WeSpeaker's CAM++ or ResNet34 model from the same release",
+			"optional": true,
+			"status": "approved"
+		},
+		{
+			"name": "Silero VAD (silero_vad.onnx)",
+			"licence": "MIT",
+			"training_data_licence": "Not published",
+			"notes": "MIT is snakers4/silero-vad's licence, which covers the model file.",
+			"purpose": "Trimming silence before a speaker embedding; carried in the container image",
+			"replacement": "Energy-based trimming in the speaker ID service",
+			"status": "approved"
+		},
+		{
+			"name": "en_GB-cori-medium (the default character's Piper voice)",
+			"licence": "MIT",
+			"training_data_licence": "CC-BY-4.0",
+			"notes": "MIT is the licence of rhasspy/piper-voices, which holds the voice. Trained on NVIDIA's Hi-Fi Multi-Speaker English TTS Dataset (OpenSLR 109), built from Cori Samuel's public-domain LibriVox recordings; attribution as its model card gives. Chosen 2026-12-17 over en_GB-alan-medium, whose dataset is all rights reserved and not licensed for commercial use.",
+			"purpose": "The voice of the default character, named in the character and downloaded by the TTS server; not shipped by Seneschal",
+			"replacement": "Any other stock Piper voice",
+			"optional": true,
+			"status": "approved"
+		},
+		{
+			"name": "en_GB-vctk-medium (multi-speaker Piper voice for test audio)",
+			"licence": "MIT",
+			"training_data_licence": "CC-BY-4.0",
+			"notes": "MIT is the licence of rhasspy/piper-voices, which holds the voice. Trained on VCTK 0.92 (University of Edinburgh, CC BY 4.0), 109 speakers; it allows synthetic test audio (ADR-021). Chosen 2026-12-17.",
+			"purpose": "Synthetic \"people\" for speech-to-text and speaker ID tests; generated in CI, not shipped",
+			"replacement": "en_US-libritts_r-medium, or recordings made for the project",
+			"optional": true,
+			"status": "approved"
+		}
+	],
+	"admin_panel": [
+		{
+			"name": "vue",
+			"licence": "MIT",
+			"purpose": "Admin panel UI",
+			"replacement": "None planned; matches Skyhold",
+			"status": "approved"
+		},
+		{
+			"name": "vue-i18n",
+			"licence": "MIT",
+			"purpose": "Admin panel translations",
+			"replacement": "None planned; matches Skyhold",
+			"status": "approved"
+		},
+		{
+			"name": "vue-router",
+			"licence": "MIT",
+			"purpose": "Admin panel pages and navigation (ADR-023)",
+			"replacement": "Pages switched by hand in one component",
+			"status": "approved"
+		},
+		{
+			"name": "vuetify",
+			"licence": "MIT",
+			"purpose": "Admin panel forms, tables and dialogs, tree-shaken at build (ADR-023)",
+			"replacement": "Seneschal's own components",
+			"status": "approved"
+		},
+		{
+			"name": "@mdi/js",
+			"licence": "Apache-2.0",
+			"purpose": "Material Design icons for the admin panel, as tree-shaken SVG paths (ADR-023)",
+			"replacement": "Seneschal's own SVG icons",
+			"status": "approved"
+		}
+	],
+	"trainer": [
+		{
+			"name": "microWakeWord",
+			"licence": "Apache-2.0",
+			"purpose": "Wake-word training (v2)",
+			"replacement": "openWakeWord training, for Linux satellites only",
+			"status": "approved"
+		},
+		{
+			"name": "tensorflow",
+			"licence": "Apache-2.0",
+			"purpose": "microWakeWord's training framework (v2)",
+			"replacement": "None; required by microWakeWord",
+			"status": "approved"
+		}
+	],
+	"deployment": [
+		{
+			"name": "python:3.12-slim-bookworm (container base image)",
+			"licence": "PSF-2.0",
+			"notes": "The licence of CPython; the image's Debian packages carry their own free licences.",
+			"purpose": "Base of the core's image, `seneschal` (packaging/Dockerfile)",
+			"replacement": "Another Debian-based or distroless Python 3.12 image",
+			"status": "approved"
+		},
+		{
+			"name": "wyoming-faster-whisper",
+			"licence": "MIT",
+			"purpose": "Free-speech upstream STT on a Pi 5, an amd64 host or a GPU; the default",
+			"replacement": "Any other Wyoming speech-to-text server",
+			"optional": true,
+			"status": "approved"
+		},
+		{
+			"name": "wyoming-piper",
+			"licence": "MIT",
+			"purpose": "Upstream TTS server, on the core's host or any other; runs piper-tts (GPL-3.0); the default",
+			"replacement": "Home Assistant's Piper app, or any other Wyoming text-to-speech server",
+			"optional": true,
+			"status": "approved"
+		},
+		{
+			"name": "linux-voice-assistant",
+			"licence": "Apache-2.0",
+			"purpose": "The satellite deployment: an ordinary Home Assistant satellite on a Linux host such as a display hub, run from its upstream image pinned by digest (design 3.6)",
+			"replacement": "Any other Home Assistant satellite, such as an ESPHome device",
+			"optional": true,
+			"status": "approved"
+		}
+	],
+	"assets": [
+		{
+			"name": "Fallback chime",
+			"licence": "AGPL-3.0-or-later",
+			"notes": "The project's own, made for Seneschal.",
+			"purpose": "Played when no TTS server can speak and a character's fallback line has not been rendered yet (design 6.4)",
+			"replacement": "Silence; Home Assistant shows the reply as text",
+			"status": "approved"
+		}
+	]
+}

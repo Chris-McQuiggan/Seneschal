@@ -1,0 +1,211 @@
+# Status
+
+What is built, what is not yet verified, and what is deferred. Scope is in
+[the design's roadmap](seneschal.md#15-roadmap).
+
+## Built
+
+ADRs 001 to 022 were accepted on 2026-12-16, and the module documents approved
+([modules](modules/README.md)); the design is in review.
+
+Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted:
+
+- The module API (`seneschal.api`): outcomes with typed facts, manifests, health, the request
+  context, and the `stt`, `tts` and `skill` interfaces.
+- Storage (ADR-017): SQLite on one thread, WAL and full sync, migrations after a snapshot,
+  integrity check with restore from the latest snapshot, read-only for a newer schema, the last 7
+  snapshots kept. Settings validated on read and write, every change in the audit log.
+- The module host: built-in modules found by entry point, manifests checked, one module's failure
+  kept to itself, health per module.
+- The Home Assistant WebSocket client, reconnecting with backoff.
+- `skill.homeassistant`: delegation with the device, satellite and Seneschal's own conversation
+  ID; direct service calls behind the allowlist and deny list; state reads.
+- `stt.wyoming` with failover that replays the utterance, and `tts.wyoming` with voice lookup,
+  failover before the first audio and volume.
+- Character endpoints over Wyoming with the address allow-list, the plain responder, the default
+  character, a generated fallback chime, `/healthz` and the health summary.
+- The pre-rendered fallback line: each character's `voice.unavailable` line is rendered once its
+  voice can speak, kept as `fallback.wav` and rendered again when the voice or packs change; the
+  chime plays only before a line exists. After fallback audio, Home Assistant's TTS cache is
+  cleared once a server can speak again.
+- The core's image (`packaging/Dockerfile`, 223 MB on amd64, no ML library) and the compose file
+  with `whisper` and `piper` profiles (`packaging/compose.yaml`).
+- The satellite deployment (`packaging/satellite/`): Linux Voice Assistant 2.2.1 pinned by digest,
+  host networking, the host's audio socket, noise suppression, ESPHome API encryption on, and a
+  guide to PipeWire's echo cancellation.
+- Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
+  switched off and given an address (for the Home Assistant app, which announces nothing).
+- `responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
+  formatting and fallback to the parent key, `_default` and the plain responder; the default
+  character ships an English pack. Cues are parsed and never reach Home Assistant or TTS; they are
+  not yet checked against expression maps, which arrive with the portrait (roadmap step 5).
+- `intent.templates` on hassil, with sentences from each module and the administrator's
+  `sentences/<locale>/`, and the router: a matched sentence runs that tool, anything else goes to
+  Home Assistant. Not yet: area and floor lists, claims, answers to questions and display
+  clients' sentences.
+- `skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
+- `skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
+  measures, temperature with gas marks, speed, area, and volume to weight for five ingredients),
+  rounded only for speech.
+- Rooms from Home Assistant's area, floor, device and entity registries, read as the non-admin
+  user and followed through their update events: a request's room is its device's area, else its
+  satellite entity's, unless the administrator set another room for the device in the panel.
+- The pipeline check: each character's Assist pipelines, found by the original names of its
+  Wyoming entities, are read as the non-admin user every five minutes; Prefer handling commands
+  locally switched on, another speech-to-text or voice, or no pipeline at all degrade that
+  character's health with the reason. Not yet: noticing transcripts that never reach the agent.
+- The core's image builds for arm64 too: under QEMU emulation on amd64 it started, connected to
+  Home Assistant, read the rooms, rendered the fallback line and answered `/healthz`. Not run on
+  a Pi.
+- Admin access ([ADR-023](adr/ADR-023-admin-access.md)): the first account through a
+  single-use setup code written to the data directory, Argon2id passwords, sign-in limits,
+  sessions with CSRF tokens and an origin check, and the audit log for every account and session
+  change. The data key, wrapped by a key file outside the data directory, encrypts secrets; Home
+  Assistant's token is one. A self-signed certificate is made on first start, and the panel, the
+  Admin API and `/healthz` share one HTTPS port. Settings from the environment fill in a new
+  install only. The forms work with password managers: standard `autocomplete` tokens and field
+  names, the account's name in the password change, and `/.well-known/change-password`. Checked in
+  headless Chromium for the markup and the redirect; not yet with a real password manager.
+- The Admin API's first part: setup, sessions, health, the core settings with Home Assistant's
+  token (applied without a restart), accounts, passwords, the audit log and the certificate's
+  fingerprint; the core serves the built panel.
+- The admin panel (`admin/`, Vue 3, Vuetify, vue-router and vue-i18n in British English): the first
+  account, signing in, **Health**, **General** (Home Assistant's address and token, the allowed
+  hosts, announcement, the certificate's fingerprint), **Accounts** and the **Audit log**, built
+  into the core's image. Its TypeScript types are generated from the Admin API's JSON Schemas.
+  Checked in headless Chromium against the image, light and dark, wide and narrow; not yet in other
+  browsers or with a screen reader.
+- The panel's **Devices** page: each satellite Home Assistant has, online or not, with its room, and
+  each wake word with the character (pipeline) answering it. Wake words and assistants are set
+  through the satellite's select entities as the non-admin user, then read back, with the
+  satellite's configuration, and set again up to three times if they did not hold. A room set for a
+  device applies to Seneschal's own tools only. The slots are found by the selects' translation
+  keys. Checked on 17 December 2026 against the Home Assistant 2027.1 development image with Linux
+  Voice Assistant 2.2.1 in a container (no real audio), in the panel in headless Chromium: two wake
+  words and two assistants set as the non-admin user settled at the first try, and the room override
+  applied. Not on a Voice PE or other ESPHome hardware. Not yet: display clients and their surface
+  capabilities, and the satellite that holds a room's timers (`skill.timers`).
+- **Set up in Home Assistant** on the panel's **Setup** page: an HA administrator signs in through
+  Home Assistant's own sign-in, with the panel as the client; with that sign-in the core adds each
+  character's Wyoming entry HA lacks (confirming HA's discovery, or at the address the
+  administrator gives), creates each character's pipeline or updates the one it made before, with
+  Prefer handling commands locally off, then revokes the sign-in. Pipelines made by hand are left
+  alone. The panel also lists the steps to do it by hand. Checked on 17 December 2026 in headless
+  Chromium against the 2027.1 development image: HA's sign-in page, the return to the panel, an
+  entry added by address, pipelines created then updated on a second run, hand-made ones untouched,
+  and no token left in HA. The run also reloads the entry of a renamed character so HA shows its
+  new name, and removes a deleted character's entry and Seneschal's pipeline once the administrator
+  confirms. Not yet: the wizard's other steps (finding speech servers, profiles).
+- The panel's **Characters** page: list, add, edit and delete characters (name, pronouns,
+  description, language, accent colour, lore, and a voice chosen from those the TTS servers list,
+  with speaker, volume and a spoken preview). An added character's endpoint starts at once on a
+  free port and a deleted one's stops; a changed voice clears HA's TTS cache. A rename keeps the old
+  program names until setup runs again, so the pipeline check still finds the character. The last
+  character cannot be deleted. Checked on 17 December 2026 in headless Chromium against the 2027.1
+  development image and Piper in a container: the voice list, a spoken preview, a character added
+  and listening, renamed, deleted, then offered for removal on the Setup page. A voice Piper had
+  not downloaded, or a Piper just restarted, missed the three-second first-audio limit; Piper
+  (wyoming-piper) then failed to notice the closed connection and spun at full CPU until restarted.
+  The preview now waits up to 60 seconds (replies keep the module's limit): a voice Piper had never
+  used, on a freshly restarted Piper, was downloaded and spoken in about six seconds. **Check
+  voice** on a character asks every server that offers its voice to speak it, so each has it
+  downloaded and loaded, and shows each server's result. Seneschal also readies every character's voice on start,
+  when a character's voice changes, and when a server that could not be reached comes back.
+  Not yet: response packs, permissions, import and export, portraits.
+- The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
+  `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
+  dependency register, and every entry and package Seneschal ships (26 Python packages from
+  `uv.lock`, 71 that reach the panel's build) is under a licence compatible with AGPL-3.0-or-later.
+  `--report` prints each package's licence.
+- The utterance ledger, tested but not yet wired: it waits for speaker ID (roadmap step 3).
+
+Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
+Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
+audio request (transcript, delegation, speech) and text requests through a real Assist pipeline;
+the cache clear after fallback audio worked, and HA discovered an announced character and offered
+it for confirmation; the satellite deployment started against a virtual audio server and Home
+Assistant added it with its encryption key, after refusing a wrong one
+([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
+
+Not yet: speaker ID, the panel's other pages, the monitoring endpoints and OpenTelemetry.
+
+Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
+container image; speech comes from upstream Wyoming servers on any host; speaker ID uses
+sherpa-onnx; settings live in the database; the Surface API stays at 0.x; displays get a portrait
+with the assistant's state; and Home Assistant 2027.1 is the lowest supported version.
+
+Revised on 2026-12-16: the speaker ID service became a separate, paired service in its own image, on
+the core's host by default or beside the upstream STT, so the core's image has no ML library;
+Seneschal's own file formats are plain JSON; a maths skill with measurement conversions joined v1;
+observability uses OpenTelemetry (ADR-022); and Speech-to-Phrase and the closed-vocabulary Pi 4
+profile were dropped: every install has a free-speech speech-to-text, and a Pi 4 core uses one on
+another host or a slower model on the Pi. A person may also say who they are, and a tool that needs
+a person asks when the voice is not enough (design 6.5 and 7.3). v1 ships a satellite deployment,
+Linux Voice Assistant's image configured for a display hub (design 3.6, spike S13). **Prefer
+handling commands locally** is now a setup requirement (off), not a choice per character, and spike
+S14 tests hidden request tokens between pipeline stages.
+
+## Promised but not yet set up
+
+- A secret scanner (gitleaks) in CI ([ADR-012](adr/ADR-012-security-model.md)).
+
+## Next
+
+1. The maintainer finishes reviewing the design.
+2. The spikes that need hardware or people, each now with a container baseline below: S3 on real
+   satellites (wake words, false accepts), S5 on a real speaker and display, S6 on real voices and
+   rooms, S7 with household recordings and TV audio, S9 on a Pi 5 and a Pi 4 (including which
+   speech-to-text model meets the Pi 5 target), S13 on a display hub. The Pi 5 parts and S13 are
+   non-blocking (design 16): they run when the hardware is available. The ADRs were accepted
+   before these ran; a result that contradicts one leads to a new ADR that supersedes it.
+3. v1 in the order of [the roadmap](seneschal.md#15-roadmap).
+
+## Spike results
+
+Run on 13 and 14 December 2026 on a desktop-class amd64 development machine, against throwaway
+Home Assistant containers (2026.12.2, and the development image 2027.1.0.dev202612130220) and,
+for S12, a Home Assistant OS virtual machine (2026.12.2), with simulated character endpoints and
+satellites, synthetic speech and public recordings. Nothing
+here was measured on a Raspberry Pi, a real satellite, a real microphone or a household's
+voices; the rows marked "baseline" are starting points for the hardware runs, not results.
+
+| Spike                       | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| S1 (amd64 only)             | Speaker ID (sherpa-onnx, CAM++, Silero VAD): 10–45 ms per command, about 140 MB. Piper through its Wyoming server: first audio of a ten-word reply in about 0.1 s. faster-whisper small int8: 1.2 s per short command; base int8 0.6 s; tiny int8 0.3 s. The small model's time suggests the Pi 5 target in design 14.3 is at risk; S9 on a Pi 5 decides.                                                                                                                                                                                                                                                                                                                                              |
+| S2 (done in software)       | The Wyoming sequence works as the design assumes; the conversation request arrives 2–3 ms after the transcript, and simultaneous requests correlate except identical text on one endpoint (then `unknown`, as designed). Delegation under Seneschal's own ID works; the owner rule is already in 2026.12.2; a ULID chosen by the caller is replaced; HA's own agent never asks for a follow-up, but the shared ID resolves "turn it off". HA's TTS cache and a non-admin `tts.clear_cache` behave as documented. All three entities stay available while the endpoint is down.                                                                                                                         |
+| S3 (partly, no hardware)    | Linux Voice Assistant 2.2.1 in a container, with virtual audio: the non-admin user sets two wake words and two characters through the select entities, and each synthesised wake word reached its own character. Once, HA and the satellite disagreed after setting four selects at once; Seneschal reads the configuration back. A model placed in `custom_wake_words/` is offered only after HA restarts (HA reads the folder once); selecting it as the non-admin user made the satellite download it. Real microphones, false accepts and the Voice PE not tested.                                                                                                                                 |
+| S4 (done, stock voices)     | Alignments work on stock voices when both loading and synthesis ask for them; timings sum exactly to the audio. `noise_w_scale` 0 fixes durations; the waveform varies unless `noise_scale` is 0 too. Custom voices not tried.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| S5 (baseline)               | Linux Voice Assistant with a virtual sound card: HA marks the satellite `responding` within about 20 ms of the reply becoming audible (one case 90 ms), and leaves it about 190 ms after the audio ends. A virtual sink cannot show drift; real speakers, the display hop and the Voice PE not tested.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| S6 (baseline)               | CAM++ on public read speech (LibriSpeech), households of four plus unenrolled guests, with simulated rooms: at most 1% guests accepted and 1% people confused, 95 to 99% of clean 1 to 2.5 s clips identified, but 45 to 80% of far-field ones; the rest are `unknown`, not wrong. Threshold about 0.45, margin 0.05 to 0.1. Enrolling through the satellite did not help in simulation. No children, no real rooms.                                                                                                                                                                                                                                                                                   |
+| S7 (baseline)               | A microWakeWord model for a new phrase, trained on a CPU without a GPU in about 50 minutes from 3000 synthetic clips and the published negative sets, with no household recordings: 3.7% false rejects and no false accepts in 5.3 hours of held-out speech at its chosen cutoff. Delivered through HA to Linux Voice Assistant, it woke on 6 of 6 phrases in two unseen voices and never in 10 minutes of read speech, but on 6 of 12 similar-sounding phrases, so adversarial negatives are needed. Linux Voice Assistant renames a downloaded wake word, and HA's select then shows no wake word until it is chosen again. The augmentation data limits such models to non-commercial personal use. |
+| S8 (done)                   | The administrator sign-in, pipeline creation and revocation work; revoking ends the access token at once. The panel must be reached by a host name or a private address.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| S9 (baseline)               | End of speech to first reply audio, through HA 2026.12.2, a prototype core and upstream servers limited to 4 CPUs: p50 2.8 s with faster-whisper small int8, 2.0 s base int8, 1.7 s tiny int8, 1.6 s the upstream default ONNX model, 1.8 s Speech-to-Phrase. HA's end-of-speech wait is 1.1 s of each (0.7 s at the satellite's aggressive setting, 1.7 s relaxed). Speaker ID 40 ms, HA's agent under 10 ms, first TTS audio under 130 ms; the ledger matched every request. Core with speaker ID about 100 MB. arm64 images exist for every server; no Pi timings.                                                                                                                                  |
+| S10 (done, synthetic)       | Since dropped: Speech-to-Phrase is no longer supported (ADR-013). Speech-to-Phrase 1.4.3 takes Seneschal's templates as custom sentences in HA's intents format. Synthetic speech: 14 of 14 and 12 of 14 phrases right with two voices; anything else gives an empty transcript, never a wrong command. Wildcard templates are never heard. Upstream has moved to a rewrite.                                                                                                                                                                                                                                                                                                                           |
+| S11 (done, simulated)       | On the 2027.1 development image, Wyoming-protocol satellites have timer lists; voice, delegated and cross-room timers, the subscription and registry reads all work as the non-admin user. Lists survive a satellite reconnect but HA does not resend running timers to it; they are lost on an HA restart.                                                                                                                                                                                                                                                                                                                                                                                            |
+| S12 (done, virtual machine) | On Home Assistant OS (HA and the Supervisor 2026.12.2), a local app announced two character endpoints through the Supervisor's discovery: the second replaced the first, so one app can announce only one Wyoming service. Adding each endpoint through HA's manual Wyoming flow with an administrator's token worked, titled by character; accepting the discovery as well duplicated an endpoint. The HA app therefore announces nothing and **Set up in Home Assistant** adds its characters. `backup_exclude` kept files out of the app's backup.                                                                                                                                                  |
+| S14 (done)                  | On HA 2026.12.2 and the 2027.1 development image, a token of zero-width characters passes unchanged from the transcript to the conversation request and from the reply to the text-to-speech request, as prefix or suffix, also with streamed text-to-speech (HA sent the whole reply as one chunk). A changed token makes HA's TTS cache miss; the same token hits. A non-admin user can read pipelines, including the local-handling setting. With local handling on, a token-prefixed transcript is not matched by HA's sentences and reaches the character. Not seen: how the Assist dialog, the app, satellites and screen readers show the characters                                            |
+| S15 (implementation check)  | The core's image against HA's 2027.1 development image with Whisper and Piper in containers: an audio request was transcribed, delegated with Seneschal's own conversation ID and spoken; text requests and a follow-up worked. Found and fixed: the TTS voice lookup timed out on Piper's large voice list. Confirmed: HA replays cached fallback audio for the same text until `tts.clear_cache`, which the core now calls once a server is back With the core on the same Docker network as HA, its zeroconf announcement produced a Wyoming discovery awaiting confirmation, titled by character.                                                                                                  |
+
+## Unverified assumptions about Home Assistant
+
+Every Home Assistant behaviour the design relies on is listed, with what it was checked against,
+in [the Home Assistant document](integrations/home-assistant.md#facts-the-design-relies-on).
+Those checked only against the development branch, and those marked for a spike, are to be
+confirmed before relying on them.
+
+## Deferred
+
+- **To v2:** the Home Assistant app; importing and training wake words, with sample recording;
+  TOTP for administrators; app skills; ringing timers in several rooms; the LLM.
+- **To vx:** avatar performances, with speech synthesised at reply time, the speech cache and
+  Seneschal's own Piper server (`tts.piper`,
+  [ADR-016](adr/ADR-016-speech-at-reply-time.md)).
+- **To the future:** a Debian package and a Python package; a stable
+  module API for third-party modules.
+
+## Needs the Skyhold repository
+
+Suggestions for Skyhold are in [the Skyhold proposals](integrations/skyhold-proposals.md): a
+`voice` plugin kind and voice exposure (P1), timers from Home Assistant's timer lists (P2), the
+avatar as a glance element (P3), plugin sandboxing (P4), and the hub as a satellite (P5).
+Seneschal depends on none of them.
