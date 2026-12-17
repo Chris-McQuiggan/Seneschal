@@ -195,5 +195,21 @@
 				"I'm afraid I don't know how much {ingredient} weighs."
 			]
 		}
+	],
+	"character.not_permitted": [
+		{
+			"when": "facts.others != none",
+			"say": [
+				"That's one for {others}, I'm afraid.",
+				"Best ask {others} about that."
+			]
+		},
+		{
+			"when": "facts.others == none",
+			"say": [
+				"[sad] I'm afraid that's not something I can do.",
+				"That's beyond what I'm allowed to do, I'm afraid."
+			]
+		}
 	]
 }

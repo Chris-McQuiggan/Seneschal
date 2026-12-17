@@ -5,6 +5,59 @@ export interface AccountOut {
 	id: number;
 	name: string;
 }
+/**
+ * What an archive would import, for the panel to show before anything changes.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ArchiveSummary".
+ */
+export interface ArchiveSummary {
+	character: ArchivedCharacter;
+	clash: string | null;
+	copy_name: string;
+	packs: string[];
+	problems: string[];
+	voice_offered: boolean | null;
+}
+/**
+ * A character as an archive carries it: its ID, to recognise it, but not its port.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ArchivedCharacter".
+ */
+export interface ArchivedCharacter {
+	accent?: string | null;
+	description?: string;
+	id: string;
+	language?: string;
+	lore?: string;
+	name: string;
+	permissions?: Permissions;
+	pronouns?: string;
+	voice?: Voice;
+}
+/**
+ * What a character may not use (design 5.1). Everything not named here is allowed, so a
+ * skill or tool added later is allowed too until the administrator denies it.
+ */
+export interface Permissions {
+	/**
+	 * @maxItems 200
+	 */
+	denied_skills?: string[];
+	/**
+	 * @maxItems 1000
+	 */
+	denied_tools?: string[];
+}
+/**
+ * A character's voice on the text-to-speech servers (design 7.2).
+ */
+export interface Voice {
+	name: string;
+	speaker?: string | null;
+	volume?: number;
+}
 export interface AreaOut {
 	id: string;
 	name: string;
@@ -215,14 +268,29 @@ export interface Character {
 	language?: string;
 	lore?: string;
 	name: string;
+	permissions?: Permissions1;
 	port: number;
 	pronouns?: string;
-	voice?: Voice;
+	voice?: Voice1;
+}
+/**
+ * What a character may not use (design 5.1). Everything not named here is allowed, so a
+ * skill or tool added later is allowed too until the administrator denies it.
+ */
+export interface Permissions1 {
+	/**
+	 * @maxItems 200
+	 */
+	denied_skills?: string[];
+	/**
+	 * @maxItems 1000
+	 */
+	denied_tools?: string[];
 }
 /**
  * A character's voice on the text-to-speech servers (design 7.2).
  */
-export interface Voice {
+export interface Voice1 {
 	name: string;
 	speaker?: string | null;
 	volume?: number;
@@ -240,13 +308,28 @@ export interface CharacterDraft {
 	language?: string;
 	lore?: string;
 	name: string;
+	permissions?: Permissions2;
 	pronouns?: string;
-	voice?: Voice1;
+	voice?: Voice2;
+}
+/**
+ * What a character may not use (design 5.1). Everything not named here is allowed, so a
+ * skill or tool added later is allowed too until the administrator denies it.
+ */
+export interface Permissions2 {
+	/**
+	 * @maxItems 200
+	 */
+	denied_skills?: string[];
+	/**
+	 * @maxItems 1000
+	 */
+	denied_tools?: string[];
 }
 /**
  * A character's voice on the text-to-speech servers (design 7.2).
  */
-export interface Voice1 {
+export interface Voice2 {
 	name: string;
 	speaker?: string | null;
 	volume?: number;
@@ -518,10 +601,27 @@ export interface PasswordChange {
 	current: string;
 	new: string;
 }
+/**
+ * What a character may not use (design 5.1). Everything not named here is allowed, so a
+ * skill or tool added later is allowed too until the administrator denies it.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Permissions".
+ */
+export interface Permissions3 {
+	/**
+	 * @maxItems 200
+	 */
+	denied_skills?: string[];
+	/**
+	 * @maxItems 1000
+	 */
+	denied_tools?: string[];
+}
 export interface PreviewIn {
 	language?: string;
 	text: string;
-	voice: Voice2;
+	voice: Voice3;
 }
 /**
  * A character's voice on the text-to-speech servers (design 7.2).
@@ -529,7 +629,7 @@ export interface PreviewIn {
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "Voice".
  */
-export interface Voice2 {
+export interface Voice3 {
 	name: string;
 	speaker?: string | null;
 	volume?: number;
@@ -570,6 +670,22 @@ export interface SetupState {
 export interface SignIn {
 	name: string;
 	password: string;
+}
+/**
+ * A skill a character's permissions can deny, with its tools.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SkillOut".
+ */
+export interface SkillOut {
+	id: string;
+	running: boolean;
+	tools: ToolOut[];
+}
+export interface ToolOut {
+	description: string;
+	id: string;
+	read_only: boolean;
 }
 export interface TlsOut {
 	fingerprint: string | null;

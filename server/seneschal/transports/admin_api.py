@@ -30,7 +30,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
-from seneschal.core.characters import Character, CharacterDraft, CharacterError
+from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
 from seneschal.core.packs import CatalogueEntry
@@ -85,6 +85,7 @@ _STATUS = {
     "last_character": 409,
     "speech_unavailable": 503,
     "invalid_pack": 422,
+    "invalid_archive": 422,
     "invalid_locale": 422,
     "packs_unavailable": 503,
     "not_read_only": 409,
@@ -284,6 +285,20 @@ class PackPreviewOut(Model):
     references: list[Reference]
 
 
+class ToolOut(Model):
+    id: str
+    description: str
+    read_only: bool
+
+
+class SkillOut(Model):
+    """A skill a character's permissions can deny, with its tools."""
+
+    id: str
+    running: bool
+    tools: list[ToolOut]
+
+
 class PackSampleIn(Model):
     """A read-only tool to run for real facts, and its arguments."""
 
@@ -388,6 +403,10 @@ class AdminApi:
         r.add_delete(f"{PREFIX}/characters/{{id:{_ID}}}", self.delete_character)
         r.add_get(f"{PREFIX}/voices", self.get_voices)
         r.add_post(f"{PREFIX}/voices/preview", self.post_preview)
+        r.add_get(f"{PREFIX}/skills", self.get_skills)
+        r.add_get(f"{PREFIX}/characters/{{id:{_ID}}}/export", self.get_export)
+        r.add_post(f"{PREFIX}/character-imports/inspect", self.post_import_inspect)
+        r.add_post(f"{PREFIX}/character-imports", self.post_import)
         r.add_post(f"{PREFIX}/characters/{{id:{_ID}}}/voice-check", self.post_voice_check)
         r.add_get(f"{PREFIX}/characters/{{id:{_ID}}}/packs", self.get_packs)
         pack = f"{PREFIX}/characters/{{id:{_ID}}}/packs/{{locale:{_LOCALE}}}"
@@ -694,6 +713,46 @@ class AdminApi:
             PackSampleOut(key=outcome.key, severity=outcome.severity, facts=dict(outcome.facts))
         )
 
+    async def get_export(self, request: web.Request) -> web.Response:
+        cid = request.match_info["id"]
+        data = await self.core.export_character(cid, self._actor(request))
+        return web.Response(
+            body=data,
+            content_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{cid}.seneschal.zip"'},
+        )
+
+    async def _archive(self, request: web.Request) -> bytes:
+        if request.content_type != "application/zip":
+            raise ApiError(415, "zip_required", "Send the character archive (a zip file).")
+        return await request.read()
+
+    async def post_import_inspect(self, request: web.Request) -> web.Response:
+        return reply(await self.core.inspect_archive(await self._archive(request)))
+
+    async def post_import(self, request: web.Request) -> web.Response:
+        mode = request.query.get("mode", "")
+        if mode not in {"new", "replace"}:
+            raise ApiError(422, "invalid", "Say whether to add a new character or replace one.")
+        data = await self._archive(request)
+        character = await self.core.import_character(
+            data, "new" if mode == "new" else "replace", self._actor(request)
+        )
+        return reply(self._character_out(character), status=201 if mode == "new" else 200)
+
+    async def get_skills(self, _request: web.Request) -> web.Response:
+        found: list[SkillOut] = []
+        for module_id, loaded in sorted(self.core.modules.modules.items()):
+            manifest = loaded.manifest
+            if manifest is None or "skill" not in manifest.kinds:
+                continue
+            tools = [
+                ToolOut(id=t.id, description=t.description, read_only=t.read_only)
+                for t in manifest.tools
+            ]
+            found.append(SkillOut(id=module_id, running=loaded.instance is not None, tools=tools))
+        return reply(found)
+
     async def get_shipped_pack(self, request: web.Request) -> web.Response:
         locale = request.match_info["locale"]
         text = self.core.characters.shipped_packs().get(locale)
@@ -872,6 +931,8 @@ def json_schemas() -> dict[str, Any]:
         PackPreviewOut,
         PackSampleIn,
         PackSampleOut,
+        SkillOut,
+        ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,
         HaSetupRedirect,

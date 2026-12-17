@@ -29,6 +29,7 @@ PLAIN_LINES: dict[str, str] = {
     "maths.error.incompatible_units": "I can't turn {from_unit} into {to_unit}.",
     "maths.error.unknown_ingredient": "I don't know how much {ingredient} weighs.",
     "error.internal": "Sorry, something went wrong.",
+    "character.not_permitted": "Sorry, I'm not able to do that.",
 }
 
 GENERIC_ERROR = "Sorry, something went wrong."

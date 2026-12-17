@@ -30,6 +30,8 @@ class ToolSpec(BaseModel):
     arguments: dict[str, object] = Field(default_factory=dict[str, object])
     outcomes: tuple[str, ...] = ()
     person: PersonNeed = "none"
+    #: What the tool does, for the admin panel (a character's permissions).
+    description: str = ""
     #: True when running the tool only reads: it changes nothing in the home or in Seneschal, so
     #: the pack editor may run it to fetch real facts for an outcome it returns.
     read_only: bool = False

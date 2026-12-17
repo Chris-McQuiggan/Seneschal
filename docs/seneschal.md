@@ -456,7 +456,24 @@ and the intent templates it contributed go with it.
 A character is a directory under the data directory (`characters/<id>/`) with a
 `character.json` and its files, so that a character can be exported, shared and imported as one
 archive. The archive names the character's voice but does not contain it: voices live on the TTS
-servers, and Piper's server downloads stock voices by name. Seneschal ships one default character,
+servers, and Piper's server downloads stock voices by name.
+
+**Permissions** name what a character may not use: whole skills, or single tools. Anything not
+named is allowed, so a skill added later is allowed too. A request that needs a denied skill or
+tool gets the core outcome `character.not_permitted`, with the `tool`, its `skill`, and `others`:
+the names of the other characters that may use it, so a pack can send the person to one of them
+("That's one for the Cook"). Denying `ha.delegate` keeps the character from passing to Home
+Assistant whatever Seneschal has no sentence for, so it can no longer control the house through
+Home Assistant's own handling either.
+
+**Archives** are zip files: `archive.json` (`format` `seneschal.character` and a `version`,
+[ADR-019](adr/ADR-019-api-versioning.md)), `character.json` (the character without its port,
+which belongs to the install) and `packs/<locale>.json`. Import reads only those files, within
+size limits, and shows what the archive holds before anything changes: its voice and whether a
+speech server offers it, its packs, and any pack that would not load, which stops the import. When
+a character with the same ID exists, the administrator adds the archive as a new character (a new
+ID, port and, if needed, name) or replaces that character, which keeps its port so Home
+Assistant's setup stays valid, and takes the archive's packs in place of its own. Seneschal ships one default character,
 with an original name, packs and a placeholder portrait the project owns the rights to, speaking
 in a stock Piper voice.
 

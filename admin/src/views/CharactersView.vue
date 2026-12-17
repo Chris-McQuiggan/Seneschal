@@ -2,6 +2,7 @@
 import {
 	mdiCheckCircleOutline,
 	mdiDelete,
+	mdiDownload,
 	mdiMessageTextOutline,
 	mdiPencil,
 	mdiPlay,
@@ -12,11 +13,14 @@ import { api, apiBlob } from "../api/client";
 import type {
 	CharacterDraft,
 	CharacterOut,
+	SkillOut,
 	VoiceCheck,
 	VoiceChecksOut,
 	VoiceOption,
 	VoicesOut,
 } from "../api/types";
+import ImportCharacter from "../components/ImportCharacter.vue";
+import PermissionsEditor from "../components/PermissionsEditor.vue";
 import { player } from "../media";
 
 const DEFAULT_VOICE = "en_GB-cori-medium";
@@ -35,6 +39,8 @@ const deleting = ref<CharacterOut | null>(null);
 // The last voice check of each character, by ID, and those still running.
 const checks = ref<Record<string, VoiceCheck[] | string>>({});
 const checking = ref<Set<string>>(new Set());
+const skills = ref<SkillOut[]>([]);
+const exporting = ref<string | null>(null);
 
 function blank(): CharacterDraft {
 	return {
@@ -45,6 +51,7 @@ function blank(): CharacterDraft {
 		language: "en",
 		voice: { name: DEFAULT_VOICE, speaker: null, volume: 1 },
 		lore: "",
+		permissions: { denied_skills: [], denied_tools: [] },
 	};
 }
 
@@ -64,6 +71,29 @@ async function load(): Promise<void> {
 		listed.value = found.listed;
 	} catch {
 		listed.value = false;
+	}
+	try {
+		skills.value = await api<SkillOut[]>("GET", "/skills");
+	} catch {
+		skills.value = [];
+	}
+}
+
+/** Downloads the character's archive, to keep or to share. */
+async function exportCharacter(id: string): Promise<void> {
+	exporting.value = id;
+	try {
+		const data = await apiBlob("GET", `/characters/${id}/export`);
+		const url = URL.createObjectURL(data);
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = `${id}.seneschal.zip`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		exporting.value = null;
 	}
 }
 
@@ -117,6 +147,10 @@ function edit(out: CharacterOut | null): void {
 			...(c.voice ?? { name: DEFAULT_VOICE }),
 		},
 		lore: c.lore ?? "",
+		permissions: {
+			denied_skills: [...(c.permissions?.denied_skills ?? [])],
+			denied_tools: [...(c.permissions?.denied_tools ?? [])],
+		},
 	};
 }
 
@@ -208,6 +242,7 @@ onMounted(load);
 <template>
 	<div class="d-flex align-center flex-wrap ga-2 mb-4">
 		<h1 class="text-h5 mr-auto">{{ t("characters.title") }}</h1>
+		<ImportCharacter @imported="load" />
 		<v-btn color="primary" data-test="add" @click="edit(null)">
 			{{ t("characters.add") }}
 		</v-btn>
@@ -305,6 +340,15 @@ onMounted(load);
 				{{ t("characters.check.button") }}
 			</v-btn>
 			<v-spacer />
+			<v-btn
+				:prepend-icon="mdiDownload"
+				variant="text"
+				:loading="exporting === out.character.id"
+				data-test="export"
+				@click="exportCharacter(out.character.id)"
+			>
+				{{ t("characters.export") }}
+			</v-btn>
 			<v-btn
 				:prepend-icon="mdiMessageTextOutline"
 				variant="text"
@@ -432,6 +476,22 @@ onMounted(load);
 								auto-grow
 								rows="4"
 							/>
+						</v-col>
+						<v-col cols="12">
+							<v-expansion-panels variant="accordion">
+								<v-expansion-panel
+									:title="t('permissions.title')"
+									data-test="permissions"
+								>
+									<v-expansion-panel-text>
+										<PermissionsEditor
+											:model-value="draft.permissions ?? {}"
+											:skills="skills"
+											@update:model-value="(p) => (draft.permissions = p)"
+										/>
+									</v-expansion-panel-text>
+								</v-expansion-panel>
+							</v-expansion-panels>
 						</v-col>
 					</v-row>
 				</v-form>

@@ -200,7 +200,20 @@
 		},
 		"deleteTitle": "Delete {name}?",
 		"deleteText": "Seneschal stops answering as this character and deletes its files. Its Home Assistant entry and the pipeline Seneschal made for it stay until you remove them from the Setup page.",
-		"responses": "Responses"
+		"responses": "Responses",
+		"export": "Export",
+		"import": {
+			"button": "Import",
+			"title": "Import a character",
+			"voice": "Voice {voice}, language {language}.",
+			"voiceMissing": "No speech server offers this voice yet. Piper downloads stock voices by name when first used; a voice of your own must be added to the servers.",
+			"packs": "Response packs: {packs}.",
+			"noPacks": "No response packs: it will say Seneschal's plain lines until you add some.",
+			"problems": "This archive cannot be imported:\n{problems}",
+			"clash": "There is already a character with this ID, {name}. Replace it (it keeps its port, so Home Assistant's setup stays valid) or add this one as {copy}.",
+			"replace": "Replace {name}",
+			"asNew": "Add as {name}"
+		}
 	},
 	"responses": {
 		"title": "{name}: responses",
@@ -269,5 +282,13 @@
 		"copy": "Copy",
 		"nothing": "(nothing)",
 		"noFacts": "This outcome carries no facts."
+	},
+	"permissions": {
+		"title": "Permissions",
+		"intro": "What this character may use. Everything is allowed unless you turn it off, so a skill added later is allowed too.",
+		"noSkills": "No skills are running.",
+		"notRunning": "{skill} (not running)",
+		"refusal": "Asked for something it may not use, the character refuses in its own words (the character.not_permitted lines on its Responses page), and can name the characters that may.",
+		"unknown": "Also denied, though no running skill offers them: {names}."
 	}
 }

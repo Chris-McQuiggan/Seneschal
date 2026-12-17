@@ -119,7 +119,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   every name a line or condition can use, with what it gives, and flags misspelt names. A pack
   that would not load is not saved; a saved one is used at once. A new locale starts empty or
   from Seneschal's shipped lines; a character with no pack for a language says the plain lines.
-  Not yet: permissions, import and export, portraits.
+  **Permissions**, in a character's editor, turn off skills or single tools; a request that needs
+  one is refused in the character's words, naming the characters that may help. **Export** downloads
+  a character as an archive; **Import** shows what an archive holds, then adds it as a new
+  character or replaces the one with its ID. Not yet: portraits.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
   dependency register, and every entry and package Seneschal ships (26 Python packages from
