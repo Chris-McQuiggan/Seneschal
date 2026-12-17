@@ -38,13 +38,18 @@ async function send(
 	accept: string,
 ): Promise<Response> {
 	const headers: Record<string, string> = { Accept: accept };
-	if (body !== undefined) headers["Content-Type"] = "application/json";
+	const file = body instanceof Blob;
+	if (body !== undefined) {
+		headers["Content-Type"] = file
+			? body.type || "application/octet-stream"
+			: "application/json";
+	}
 	if (method !== "GET" && csrf) headers["X-CSRF-Token"] = csrf;
 	const response = await fetch(`/api/admin${path}`, {
 		method,
 		headers,
 		credentials: "same-origin",
-		body: body === undefined ? null : JSON.stringify(body),
+		body: body === undefined ? null : file ? body : JSON.stringify(body),
 	});
 	if (!response.ok) {
 		const data: unknown = await response.json().catch(() => null);
@@ -58,6 +63,15 @@ async function send(
 		);
 	}
 	return response;
+}
+
+/** Sends a file as it is, such as a character archive, and reads a JSON reply. */
+export async function apiUpload<T>(
+	method: Method,
+	path: string,
+	file: Blob,
+): Promise<T> {
+	return api<T>(method, path, file);
 }
 
 export async function api<T>(

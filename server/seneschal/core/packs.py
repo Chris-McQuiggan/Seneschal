@@ -40,6 +40,28 @@ CORE_OUTCOMES = (
         key="voice.unavailable",
         description="The fallback line, said when no TTS server can speak",
     ),
+    OutcomeSpec(
+        key="character.not_permitted",
+        description="The request needs a skill or tool this character may not use",
+        facts={
+            "tool": FactSpec(
+                type="text",
+                example=TextFact(value="maths.calculate"),
+                description="The tool the request matched",
+            ),
+            "skill": FactSpec(
+                type="text",
+                example=TextFact(value="skill.maths"),
+                description="The skill that offers it",
+            ),
+            "others": FactSpec(
+                type="list",
+                optional=True,
+                example=ListFact(items=("Cook",)),
+                description="The other characters that may use it; missing when none may",
+            ),
+        },
+    ),
 )
 
 

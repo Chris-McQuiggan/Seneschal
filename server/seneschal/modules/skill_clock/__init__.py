@@ -42,9 +42,24 @@ class ClockSkill(Module[NoSettings]):
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
-                ToolSpec(id="clock.time", outcomes=("clock.time",), read_only=True),
-                ToolSpec(id="clock.date", outcomes=("clock.date",), read_only=True),
-                ToolSpec(id="clock.day_of_week", outcomes=("clock.day",), read_only=True),
+                ToolSpec(
+                    id="clock.time",
+                    outcomes=("clock.time",),
+                    read_only=True,
+                    description="Say the time",
+                ),
+                ToolSpec(
+                    id="clock.date",
+                    outcomes=("clock.date",),
+                    read_only=True,
+                    description="Say the date",
+                ),
+                ToolSpec(
+                    id="clock.day_of_week",
+                    outcomes=("clock.day",),
+                    read_only=True,
+                    description="Say the day of the week",
+                ),
             ),
             outcomes=(
                 OutcomeSpec(

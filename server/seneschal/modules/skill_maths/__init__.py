@@ -135,6 +135,7 @@ class MathsSkill(Module[MathsSettings]):
                     id="maths.calculate",
                     arguments={"expression": "string"},
                     read_only=True,
+                    description="Work out a sum",
                     outcomes=(
                         "maths.result",
                         "maths.error.not_understood",
@@ -151,6 +152,7 @@ class MathsSkill(Module[MathsSettings]):
                         "ingredient": "string?",
                     },
                     read_only=True,
+                    description="Convert between units, such as cups to grams",
                     outcomes=(
                         "maths.converted",
                         "maths.error.not_understood",

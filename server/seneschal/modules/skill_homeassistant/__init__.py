@@ -137,16 +137,25 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
-                ToolSpec(id="ha.delegate", arguments={"text": "string"}),
+                ToolSpec(
+                    id="ha.delegate",
+                    arguments={"text": "string"},
+                    description=(
+                        "Pass a request Seneschal has no sentence for to Home Assistant, which "
+                        "may control devices"
+                    ),
+                ),
                 ToolSpec(
                     id="ha.call_service",
                     arguments={"domain": "string", "action": "string", "target": "object"},
+                    description="Run a Home Assistant action, such as turning on a light",
                 ),
                 ToolSpec(
                     id="ha.state",
                     arguments={"entity_id": "string"},
                     outcomes=("ha.state", "ha.error.no_such_entity", "ha.unavailable"),
                     read_only=True,  # get_states only reads
+                    description="Read a device's state",
                 ),
             ),
             outcomes=(

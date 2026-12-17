@@ -47,12 +47,17 @@ from seneschal.api import (
 from seneschal.core import tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.characters import (
+    Archive,
+    ArchiveSummary,
     Character,
     CharacterDraft,
     CharacterError,
     CharacterStore,
+    copy_name,
     free_port,
     new_id,
+    read_archive,
+    write_archive,
 )
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
@@ -134,7 +139,11 @@ class Core:
         )
         self.satellites = Satellites(self.ha, self.rooms, self.pipelines)
         self.characters = CharacterStore(config.data_dir / "characters")
-        self.conversation = Conversation(self.modules, self.rooms.room_for)
+        self.conversation = Conversation(
+            self.modules,
+            self.rooms.room_for,
+            lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
+        )
         self.fallback = FallbackLines(
             config.data_dir / "characters",
             speech=self._speech,
@@ -424,6 +433,77 @@ class Core:
         del self.known[character_id]
         self._keep_voices_ready()
         await self.audit.record(actor, "character.delete", {"character": character_id})
+
+    # Character archives (design 5.1).
+
+    async def export_character(self, character_id: str, actor: str) -> bytes:
+        character = self._get(character_id)
+        data = write_archive(character, self.characters.packs(character_id))
+        await self.audit.record(actor, "character.export", {"character": character_id})
+        return data
+
+    async def inspect_archive(self, data: bytes) -> ArchiveSummary:
+        archive = read_archive(data)
+        return ArchiveSummary(
+            character=archive.character,
+            packs=sorted(archive.packs),
+            problems=self._archive_problems(archive),
+            voice_offered=await self._voice_offered(archive.character.voice.name),
+            clash=(c.name if (c := self.known.get(archive.character.id)) else None),
+            copy_name=copy_name(archive.character.name, (c.name for c in self.known.values())),
+        )
+
+    def _archive_problems(self, archive: Archive) -> list[str]:
+        if not archive.packs:
+            return []
+        try:
+            return [
+                f"packs/{locale}.json: {p}"
+                for locale, text in sorted(archive.packs.items())
+                for p in self.pack_problems(text)
+            ]
+        except CharacterError as err:  # no responder to check them
+            return [str(err)]
+
+    async def _voice_offered(self, voice: str) -> bool | None:
+        try:
+            options = await self.voice_options()
+        except Exception:
+            log.exception("listing voices for an archive failed")
+            return None
+        return None if options is None else any(o.name == voice for o in options)
+
+    async def import_character(
+        self, data: bytes, mode: Literal["new", "replace"], actor: str
+    ) -> Character:
+        """Add the archive's character as a new one, or replace the character with its ID,
+        keeping that one's port so Home Assistant's setup stays valid."""
+        archive = read_archive(data)
+        problems = self._archive_problems(archive)
+        if problems:
+            raise CharacterError("invalid_archive", "\n".join(problems))
+        archived = archive.character
+        draft = CharacterDraft.model_validate(archived.model_dump(exclude={"id"}))
+        if mode == "replace":
+            if archived.id not in self.known:
+                raise CharacterError("not_found", "There is no character to replace.")
+            character = await self.update_character(archived.id, draft, actor)
+            old = set(self.characters.packs(character.id))
+            for locale in old - archive.packs.keys():
+                await asyncio.to_thread(self.characters.delete_pack, character.id, locale)
+        else:
+            name = copy_name(draft.name, (c.name for c in self.known.values()))
+            character = await self.add_character(draft.model_copy(update={"name": name}), actor)
+        for locale, text in archive.packs.items():
+            body = text if text.endswith("\n") else f"{text}\n"
+            await asyncio.to_thread(self.characters.save_pack, character.id, locale, body)
+        self._load_packs(character)
+        await self.audit.record(
+            actor,
+            "character.import",
+            {"character": character.id, "mode": mode, "packs": sorted(archive.packs)},
+        )
+        return character
 
     async def voice_options(self) -> list[VoiceOption] | None:
         """The voices the text-to-speech servers offer; None if the module cannot list them."""

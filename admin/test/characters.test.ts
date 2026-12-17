@@ -287,6 +287,206 @@ describe("the Characters page", () => {
 		);
 	});
 
+	it("sets what a character may use", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": {
+				status: 200,
+				body: [
+					{
+						...ALPHA,
+						character: {
+							...ALPHA.character,
+							permissions: {
+								denied_skills: ["skill.gone"],
+								denied_tools: ["ha.delegate"],
+							},
+						},
+					},
+				],
+			},
+			"GET /voices": { status: 200, body: VOICES },
+			"GET /skills": {
+				status: 200,
+				body: [
+					{
+						id: "skill.clock",
+						running: true,
+						tools: [
+							{
+								id: "clock.time",
+								description: "Say the time",
+								read_only: true,
+							},
+						],
+					},
+					{
+						id: "skill.homeassistant",
+						running: false,
+						tools: [
+							{
+								id: "ha.delegate",
+								description: "Pass a request to Home Assistant",
+								read_only: false,
+							},
+						],
+					},
+				],
+			},
+			"PUT /characters/alpha": { status: 200, body: ALPHA },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper.find('[data-test="edit"]').trigger("click");
+		await flushPromises();
+		inDialog('[data-test="permissions"] button').click();
+		await flushPromises();
+		const text = document.body.textContent ?? "";
+		expect(text).toContain("skill.homeassistant (not running)");
+		expect(text).toContain("Say the time");
+		expect(text).toContain(
+			"Also denied, though no running skill offers them: skill.gone.",
+		);
+		const box = (selector: string) =>
+			inDialog(`${selector} input`) as HTMLInputElement;
+		expect(box('[data-tool="ha.delegate"]').checked).toBe(false);
+		expect(box('[data-tool="clock.time"]').checked).toBe(true);
+
+		box('[data-skill="skill.clock"] [data-test="skill"]').click();
+		await flushPromises();
+		expect(box('[data-tool="clock.time"]').disabled).toBe(true);
+		box('[data-tool="ha.delegate"]').click();
+		await flushPromises();
+		inDialog('[data-test="save"]').click();
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+			permissions: {
+				denied_skills: ["skill.clock", "skill.gone"],
+				denied_tools: [],
+			},
+		});
+	});
+
+	it("exports a character's archive", async () => {
+		const made = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:x");
+		const clicked = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => undefined);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA, BRAVO] },
+			"GET /voices": { status: 200, body: VOICES },
+			"GET /characters/alpha/export": { status: 200, body: "PK" },
+			"GET /characters/bravo/export": { status: 404 },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper
+			.find('[data-character="alpha"] [data-test="export"]')
+			.trigger("click");
+		await flushPromises();
+		expect(calls.some((c) => c.path === "/characters/alpha/export")).toBe(true);
+		expect(made).toHaveBeenCalledOnce();
+		expect(clicked).toHaveBeenCalledOnce();
+		await wrapper
+			.find('[data-character="bravo"] [data-test="export"]')
+			.trigger("click");
+		await flushPromises();
+		expect(wrapper.text()).toContain("HTTP 404");
+	});
+
+	it("imports a character, as new or in place of one", async () => {
+		const SUMMARY = {
+			character: {
+				id: "alpha",
+				name: "Alpha",
+				language: "en",
+				description: "Keeps the house.",
+				voice: { name: "en_GB-x-low" },
+			},
+			packs: ["en", "de"],
+			problems: [],
+			voice_offered: false,
+			clash: "Alpha",
+			copy_name: "Alpha 2",
+		};
+		let summary: unknown = SUMMARY;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA] },
+			"GET /voices": { status: 200, body: VOICES },
+			"POST /character-imports/inspect": () => ({ status: 200, body: summary }),
+			"POST /character-imports?mode=replace": { status: 200, body: ALPHA },
+			"POST /character-imports?mode=new": {
+				status: 422,
+				body: {
+					error: { code: "invalid_archive", message: "packs/en.json: bad" },
+				},
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		const pick = async () => {
+			const input = wrapper.find<HTMLInputElement>('[data-test="import-file"]');
+			Object.defineProperty(input.element, "files", {
+				value: [new File(["PK"], "alpha.seneschal.zip")],
+				configurable: true,
+			});
+			await input.trigger("change");
+			await flushPromises();
+		};
+		await pick();
+		const inspect = calls.find((c) => c.path === "/character-imports/inspect");
+		expect(inspect?.headers["Content-Type"]).toBe("application/zip");
+		const text = document.body.textContent ?? "";
+		expect(text).toContain("Voice en_GB-x-low, language en.");
+		expect(text).toContain("No speech server offers this voice yet.");
+		expect(text).toContain("Response packs: en, de.");
+		expect(text).toContain("There is already a character with this ID, Alpha.");
+		inDialog('[data-test="import-new"]').click();
+		await flushPromises();
+		expect(document.body.textContent).toContain("packs/en.json: bad");
+		inDialog('[data-test="import-replace"]').click();
+		await flushPromises();
+		expect(
+			calls.some((c) => c.path === "/character-imports?mode=replace"),
+		).toBe(true);
+		expect(calls.filter((c) => c.path === "/characters").length).toBe(2);
+
+		summary = {
+			...SUMMARY,
+			clash: null,
+			packs: [],
+			voice_offered: true,
+			problems: ["packs/en.json: a brace"],
+		};
+		await pick();
+		const after = document.body.textContent ?? "";
+		expect(after).toContain("This archive cannot be imported:");
+		expect(after).toContain("No response packs");
+		expect(document.querySelector('[data-test="import-new"]')).toBeNull();
+	});
+
+	it("says when an archive cannot be read", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [ALPHA] },
+			"GET /voices": { status: 200, body: VOICES },
+			"POST /character-imports/inspect": {
+				status: 422,
+				body: { error: { code: "invalid_archive", message: "Not a zip." } },
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		const input = wrapper.find<HTMLInputElement>('[data-test="import-file"]');
+		await input.trigger("change"); // nothing chosen: nothing happens
+		Object.defineProperty(input.element, "files", {
+			value: [new File(["x"], "x.zip")],
+			configurable: true,
+		});
+		await wrapper.find('[data-test="import"]').trigger("click");
+		await input.trigger("change");
+		await flushPromises();
+		expect(document.body.textContent).toContain("Not a zip.");
+	});
+
 	it("says when characters cannot be read", async () => {
 		fakeCore({
 			...SIGNED_IN,
