@@ -9,7 +9,7 @@ before the text leaves.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,6 +20,7 @@ from seneschal.api import (
     IntentRecognizer,
     ListFact,
     Outcome,
+    PersonRef,
     RequestContext,
     Responder,
     Skill,
@@ -59,10 +60,13 @@ class Conversation:
         modules: ModuleHost,
         room: Callable[[str | None, str | None], Area | None] = lambda _d, _s: None,
         characters: Callable[[], Iterable[Character]] = tuple,
+        person: Callable[[str, str, str | None], Awaitable[PersonRef | None]] | None = None,
     ) -> None:
         self._modules = modules
         self._room = room
         self._characters = characters
+        #: Who is speaking, from the character, the text and the conversation (design 7.3).
+        self._person = person
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
 
@@ -76,6 +80,12 @@ class Conversation:
         device_id: str | None,
         satellite_id: str | None,
     ) -> Reply:
+        person = None
+        if self._person is not None:
+            try:
+                person = await self._person(character.id, text, conversation_id)
+            except Exception:
+                log.exception("the speaker could not be found; treating them as unknown")
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
@@ -84,6 +94,7 @@ class Conversation:
             device_id=device_id,
             satellite_id=satellite_id,
             area_id=area.id if (area := self._room(device_id, satellite_id)) else None,
+            person=person,
             timezone=self.timezone,
         )
         outcome = await self._route(character, context)

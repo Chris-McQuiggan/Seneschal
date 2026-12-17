@@ -132,6 +132,18 @@ class Secrets:
             raise SecretsLocked(self.problem or "secrets are locked")
         return self._data_key
 
+    def seal(self, plain: bytes, aad: bytes) -> bytes:
+        """Encrypt other data at rest with the data key, such as voice profiles (design 13).
+        `aad` binds the ciphertext to its place, so it cannot be moved to another row."""
+        return seal(self._key(), plain, aad)
+
+    def open(self, sealed: bytes, aad: bytes) -> bytes:
+        """Decrypt what `seal` encrypted; raises SecretsLocked if it cannot."""
+        try:
+            return open_sealed(self._key(), sealed, aad)
+        except InvalidTag as err:
+            raise SecretsLocked("sealed data cannot be decrypted") from err
+
     async def get(self, name: str) -> str | None:
         key = self._key()
         rows = await self._db.query("SELECT value FROM secrets WHERE name = ?", (name,))

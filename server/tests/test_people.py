@@ -1,0 +1,647 @@
+"""People, voice profiles and identification (design 7.3, 13): matching, the encrypted store,
+enrolment, and a voice recognised end to end through a character endpoint."""
+
+import asyncio
+import json
+import math
+import struct
+from collections.abc import AsyncIterator
+from pathlib import Path
+from typing import Any, cast
+
+import aiohttp
+import pytest
+from wyoming.asr import Transcribe, Transcript
+from wyoming.audio import AudioChunk, AudioStart, AudioStop
+from wyoming.handle import Handled
+
+import seneschal_wire as wire
+from seneschal.api import AudioFormat, PersonRef, Voice
+from seneschal.core import app as core_app
+from seneschal.core.app import Core
+from seneschal.core.characters import Character, CharacterStore
+from seneschal.core.config import CoreConfig, Seed
+from seneschal.core.identity import MIN_SAMPLES, EnrolmentError, Identity
+from seneschal.core.ledger import UtteranceLedger
+from seneschal.core.people import (
+    IdentitySettings,
+    People,
+    PeopleError,
+    Profile,
+    best_match,
+    centroid,
+    normalised,
+)
+from seneschal.core.schema import MIGRATIONS
+from seneschal.core.storage import Database
+from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.transports.companion import CompanionInfo, CompanionUnavailable
+from seneschal_speaker_id.config import ServiceConfig
+from seneschal_speaker_id.service import SpeakerIdService
+from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
+from tests.fakes.wyoming_servers import FakeStt, FakeTts
+from tests.test_admin_api import Api
+from tests.test_core_wyoming import exchange, free_port
+
+SETTINGS = IdentitySettings()
+
+# Matching.
+
+
+def test_a_centroid_is_the_normalised_mean() -> None:
+    assert centroid([(2.0, 0.0), (0.0, 3.0)]) == pytest.approx((math.sqrt(0.5), math.sqrt(0.5)))
+    with pytest.raises(ValueError, match="one size"):
+        centroid([(1.0,), (1.0, 0.0)])
+    with pytest.raises(ValueError, match="length"):
+        normalised((0.0, 0.0))
+
+
+def profile(person_id: str, *vector: float) -> Profile:
+    return Profile(person_id, person_id.title(), "m", normalised(vector))
+
+
+def test_a_match_needs_the_threshold_and_the_margin() -> None:
+    people = [profile("sam", 1, 0, 0), profile("alex", 0, 1, 0)]
+    clear = best_match((1, 0.1, 0), people, SETTINGS)
+    assert (clear.person_id, clear.best_id) == ("sam", "sam")
+    assert clear.score > 0.99
+    # Between the two: neither is far enough ahead.
+    between = best_match((1, 0.9, 0), people, SETTINGS)
+    assert (between.person_id, between.best_id) == (None, "sam")
+    # Like nobody.
+    stranger = best_match((0, 0, 1), people, SETTINGS)
+    assert stranger.person_id is None
+    # One person: the margin is over nobody.
+    alone = best_match((1, 0, 0), people[:1], SETTINGS)
+    assert alone.person_id == "sam"
+    # A profile of another size cannot be compared.
+    assert best_match((1, 0), people, SETTINGS).best_id is None
+    strict = IdentitySettings(threshold=0.999, margin=0.0)
+    assert best_match((1, 0.1, 0), people, strict).person_id is None
+
+
+# The store.
+
+
+@pytest.fixture
+async def store(tmp_path: Path) -> AsyncIterator[tuple[People, Secrets, Database]]:
+    db = Database(tmp_path / "db.sqlite", MIGRATIONS)
+    await db.open()
+    vault = Secrets(db)
+    await vault.unlock(tmp_path / "keys" / "key")
+    yield People(db, vault), vault, db
+    await db.close()
+
+
+async def test_people_are_added_renamed_and_removed(
+    store: tuple[People, Secrets, Database],
+) -> None:
+    people, _, db = store
+    sam = await people.add(" Sam ")
+    assert sam.name == "Sam"
+    assert sam.id.startswith("p")
+    assert len(sam.id) == 13
+    with pytest.raises(PeopleError) as taken:
+        await people.add("sam")
+    assert taken.value.code == "name_taken"
+    alex = await people.add("Alex")
+    with pytest.raises(PeopleError):
+        await people.rename(alex.id, "SAM")
+    assert (await people.rename(alex.id, "Robin")).name == "Robin"
+    assert [p.name for p in await people.all()] == ["Robin", "Sam"]
+    await people.set_profile(sam.id, "m", (1.0, 0.0), 3)
+    match = best_match((1.0, 0.0), await people.profiles("m"), SETTINGS)
+    await people.record_score(match)
+    assert len(await people.scores(sam.id)) == 1
+    await people.delete(sam.id)
+    assert await db.query("SELECT * FROM voice_profiles") == []
+    assert await db.query("SELECT * FROM match_scores") == []
+    for missing in (people.get, people.delete, people.forget_profile, people.scores):
+        with pytest.raises(PeopleError) as caught:
+            await missing(sam.id)
+        assert caught.value.code == "not_found"
+    with pytest.raises(PeopleError):
+        await people.rename(sam.id, "Sam")
+
+
+async def test_a_voice_profile_is_encrypted_and_bound_to_its_person(
+    store: tuple[People, Secrets, Database], tmp_path: Path
+) -> None:
+    people, vault, db = store
+    sam = await people.add("Sam")
+    alex = await people.add("Alex")
+    vector = (0.6, 0.8, 0.0)
+    enrolled = await people.set_profile(sam.id, "m", vector, 4)
+    assert (enrolled.model, enrolled.samples) == ("m", 4)
+    assert enrolled.enrolled_ms is not None
+    packed = struct.pack("<3f", *vector)
+    assert packed not in (tmp_path / "db.sqlite").read_bytes()
+    [found] = await people.profiles("m")
+    assert found.centroid == pytest.approx(vector)
+    assert found.name == "Sam"
+    assert await people.profiles("another model") == []
+    # Moved to another person's row, it no longer opens.
+    await db.execute(
+        "INSERT INTO voice_profiles SELECT ?, model, samples, sealed, updated_ms "
+        "FROM voice_profiles WHERE person_id = ?",
+        (alex.id, sam.id),
+    )
+    await people.rename(alex.id, "Alex")  # drops the cached profiles
+    with pytest.raises(SecretsLocked):
+        await people.profiles("m")
+    await people.forget_profile(alex.id)
+    assert (await people.forget_profile(sam.id)).model is None
+    assert await people.profiles("m") == []
+    vault._data_key = None  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(SecretsLocked):
+        await people.set_profile(sam.id, "m", vector, 3)
+
+
+async def test_scores_are_kept_for_30_days(store: tuple[People, Secrets, Database]) -> None:
+    people, _, db = store
+    sam = await people.add("Sam")
+    await people.set_profile(sam.id, "m", (1.0, 0.0), 3)
+    profiles = await people.profiles("m")
+    await people.record_score(best_match((1.0, 0.0), profiles, SETTINGS))
+    await people.record_score(best_match((0.2, 1.0), profiles, SETTINGS))
+    await people.record_score(best_match((1.0, 0.0), [], SETTINGS))  # nobody to score
+    scores = await people.scores(sam.id)
+    assert sorted(s.accepted for s in scores) == [False, True]
+    await db.execute("UPDATE match_scores SET at_ms = 0 WHERE accepted = 0")
+    assert [s.accepted for s in await people.scores(sam.id)] == [True]
+    await people.prune_scores()
+    assert len(await db.query("SELECT * FROM match_scores")) == 1
+
+
+# Identity, with a stand-in speaker ID service.
+
+
+class Stream:
+    def __init__(self, vector: tuple[float, ...] | None, fail: bool = False) -> None:
+        self.vector = vector
+        self.fail = fail
+        self.fed = b""
+        self.cancelled = False
+
+    async def feed(self, pcm: bytes) -> None:
+        if self.fail:
+            raise CompanionUnavailable("gone")
+        self.fed += pcm
+
+    async def close(self) -> wire.Embedding:
+        if self.vector is None:
+            return wire.Embedding(too_short=True, speech_ms=100)
+        return wire.Embedding(vector=self.vector, speech_ms=1500)
+
+    async def cancel(self) -> None:
+        self.cancelled = True
+
+
+class Companions:
+    def __init__(self) -> None:
+        self.state: wire.State = "ok"
+        self.model = "m"
+        self.connected = True
+        self.vectors: list[tuple[float, ...] | None] = []
+        self.streams: list[Stream] = []
+        self.fail_open = False
+
+    def info(self, _kind: str) -> CompanionInfo | None:
+        if not self.connected:
+            return None
+        status = wire.Status(state=self.state, model=self.model)
+        return CompanionInfo("speaker_id", 1, "0", "x", 0, status)
+
+    async def open_stream(self, _rate: int, _width: int, _channels: int) -> Stream:
+        if self.fail_open:
+            raise CompanionUnavailable("not ready")
+        stream = Stream(self.vectors.pop(0) if self.vectors else (1.0, 0.0))
+        self.streams.append(stream)
+        return stream
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+async def identity(
+    store: tuple[People, Secrets, Database],
+) -> AsyncIterator[tuple[Identity, Companions, Clock]]:
+    people, _, _ = store
+    companions = Companions()
+    clock = Clock()
+    tasks: set[asyncio.Task[None]] = set()
+
+    def spawn(work: Any) -> None:
+        tasks.add(asyncio.create_task(work))
+
+    found = Identity(
+        people,
+        cast(Any, companions),
+        lambda: SETTINGS,
+        spawn,
+        ledger=UtteranceLedger(clock),
+        clock=clock,
+    )
+    yield found, companions, clock
+    await asyncio.gather(*tasks)
+
+
+FMT = AudioFormat(rate=16000, width=2, channels=1)
+
+
+async def enrol(identity: Identity, person_id: str, count: int = MIN_SAMPLES) -> None:
+    for _ in range(count):
+        assert (await identity.enrol_sample(person_id, b"\x01\x00" * 100, 16000, 1)).accepted
+    await identity.finish_enrolment(person_id)
+
+
+async def test_a_request_is_matched_and_joined_through_the_ledger(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    await enrol(found, sam.id)
+    companions.vectors = [(0.99, 0.05)]
+    utterance = await found.listen("alpha", FMT)
+    assert utterance is not None
+    await utterance.feed(b"\x00\x01")
+    utterance.heard("Turn on the light.")
+    person = await found.person_for("alpha", "turn on the light", None)
+    assert person == PersonRef(id=sam.id, name="Sam", source="voice")
+    assert companions.streams[-1].fed == b"\x00\x01"
+    [score] = await found.people.scores(sam.id)
+    assert score.accepted
+
+
+async def test_an_unknown_voice_or_a_stalled_service_gives_nobody(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    await enrol(found, sam.id)
+    companions.vectors = [(0.0, 1.0), None]
+    for text in ("one", "two"):
+        utterance = await found.listen("alpha", FMT)
+        assert utterance is not None
+        utterance.heard(text)
+        assert await found.person_for("alpha", text, None) is None
+    # A failed feed still records the transcript, as unknown.
+    utterance = await found.listen("alpha", FMT)
+    assert utterance is not None
+    companions.streams[-1].fail = True
+    await utterance.feed(b"\x00\x00")
+    utterance.heard("three")
+    assert await found.person_for("alpha", "three", None) is None
+    # An aborted utterance cancels its stream.
+    utterance = await found.listen("alpha", FMT)
+    assert utterance is not None
+    await utterance.abort()
+    assert companions.streams[-1].cancelled
+    await utterance.abort()
+
+
+@pytest.mark.parametrize("problem", ["down", "disconnected", "open fails"])
+async def test_no_listening_while_speaker_id_is_not_ready(
+    identity: tuple[Identity, Companions, Clock], problem: str
+) -> None:
+    found, companions, _ = identity
+    if problem == "down":
+        companions.state = "down"
+    elif problem == "disconnected":
+        companions.connected = False
+    else:
+        companions.fail_open = True
+    assert await found.listen("alpha", FMT) is None
+
+
+async def test_a_follow_up_keeps_its_person_unless_a_match_replaces_them(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, clock = identity
+    sam = await found.people.add("Sam")
+    alex = await found.people.add("Alex")
+    companions.vectors = [(1.0, 0.0)] * MIN_SAMPLES
+    await enrol(found, sam.id)
+    companions.vectors = [(0.0, 1.0)] * MIN_SAMPLES
+    await enrol(found, alex.id)
+
+    async def ask(text: str, vector: tuple[float, ...], conversation: str | None) -> str | None:
+        companions.vectors = [vector]
+        utterance = await found.listen("alpha", FMT)
+        assert utterance is not None
+        utterance.heard(text)
+        person = await found.person_for("alpha", text, conversation)
+        return None if person is None else person.name
+
+    assert await ask("set a timer", (1.0, 0.0), "c1") == "Sam"
+    assert await ask("yes", (0.7, 0.7), "c1") == "Sam"  # weak: kept
+    assert await ask("no", (0.0, 1.0), "c1") == "Alex"  # confident: replaced
+    assert await found.person_for("alpha", "never heard", "c1") == PersonRef(
+        id=alex.id, name="Alex", source="voice"
+    )
+    assert await ask("yes", (0.7, 0.7), "c2") is None
+    clock.now += 301
+    assert await found.person_for("alpha", "later", "c1") is None
+    assert await ask("again", (0.0, 1.0), "c3") == "Alex"
+    found.forget(alex.id)
+    assert await found.person_for("alpha", "after removal", "c3") is None
+
+
+async def test_enrolment_needs_enough_usable_recordings(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    companions.vectors = [None]
+    short = await found.enrol_sample(sam.id, b"\x00\x00", 16000, 1)
+    assert (short.accepted, short.samples) == (False, 0)
+    with pytest.raises(EnrolmentError) as caught:
+        await found.finish_enrolment(sam.id)
+    assert caught.value.code == "not_enough_samples"
+    with pytest.raises(EnrolmentError) as too_long:
+        await found.enrol_sample(sam.id, bytes(21 * 16000 * 2), 16000, 1)
+    assert too_long.value.code == "sample_too_long"
+    for n in range(1, 11):
+        assert (await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)).samples == n
+    assert found.enrolment(sam.id) == 10
+    with pytest.raises(EnrolmentError) as enough:
+        await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)
+    assert enough.value.code == "enough_samples"
+    found.cancel_enrolment(sam.id)
+    assert found.enrolment(sam.id) == 0
+    with pytest.raises(PeopleError):
+        await found.enrol_sample("pnobody000000", b"\x01\x00", 16000, 1)
+
+
+async def test_enrolment_starts_again_when_the_model_changes(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    for _ in range(MIN_SAMPLES):
+        await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)
+    companions.model = "other"
+    with pytest.raises(EnrolmentError) as changed:
+        await found.finish_enrolment(sam.id)
+    assert changed.value.code == "model_changed"
+    assert (await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)).samples == 1
+    companions.state = "down"
+    with pytest.raises(EnrolmentError) as down:
+        await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)
+    assert down.value.code == "speaker_id_unavailable"
+    companions.state = "ok"
+    companions.fail_open = True
+    with pytest.raises(EnrolmentError):
+        await found.enrol_sample(sam.id, b"\x01\x00", 16000, 1)
+
+
+async def test_a_profile_from_another_model_matches_nobody(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    await enrol(found, sam.id)
+    companions.model = "newer"
+    assert await found.identify((1.0, 0.0)) is None
+    companions.connected = False
+    assert await found.identify((1.0, 0.0)) is None
+
+
+# End to end: a voice enrolled in the panel, recognised through a character endpoint.
+
+
+class ByteEmbedder:
+    """Stands in for the speaker model: audio of one repeated byte is one voice."""
+
+    def embed(self, pcm: bytes, rate: int, channels: int) -> tuple[list[float] | None, int]:
+        if len(pcm) < 64:
+            return None, 0
+        vector = [0.0] * 8
+        vector[pcm[0] % 8] = 1.0
+        vector[(pcm[0] + 1) % 8] = 0.1
+        return vector, len(pcm) * 1000 // (rate * 2 * channels)
+
+
+class World:
+    def __init__(self, api: Api, stt: FakeStt, service: SpeakerIdService) -> None:
+        self.api = api
+        self.stt = stt
+        self.service = service
+
+    @property
+    def core(self) -> Core:
+        return self.api.core
+
+    @property
+    def port(self) -> int:
+        return self.core.endpoints[0].port
+
+    async def upload(self, person_id: str, pcm: bytes, rate: int = 16000) -> tuple[int, Any]:
+        async with self.api.http.post(
+            f"{self.api.base}/api/admin/people/{person_id}/samples?rate={rate}",
+            data=pcm,
+            headers={"Content-Type": "application/octet-stream", "X-CSRF-Token": self.api.csrf},
+            ssl=False,
+        ) as r:
+            return r.status, await r.json()
+
+    async def say(self, voice: int, text: str, conversation: str = "c1") -> str:
+        self.stt.transcript = text
+        audio = bytes([voice]) * 3200
+        out = await exchange(
+            self.port,
+            Transcribe(language="en").event(),
+            AudioStart(rate=16000, width=2, channels=1).event(),
+            *[
+                AudioChunk(rate=16000, width=2, channels=1, audio=audio[i : i + 800]).event()
+                for i in range(0, len(audio), 800)
+            ],
+            AudioStop().event(),
+        )
+        transcript = Transcript.from_event(out[-1]).text
+        conv = Transcript(text=transcript, language="en").event()
+        assert conv.data is not None
+        conv.data["context"] = {"conversation_id": conversation}
+        [handled] = await exchange(self.port, conv)
+        return Handled.from_event(handled).text or ""
+
+
+@pytest.fixture
+async def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[World]:
+    monkeypatch.setattr(core_app, "PANEL_DIR", None)
+    ha = FakeHomeAssistant()
+    await ha.start()
+    ha.handlers["subscribe_events"] = lambda _msg: None
+    ha.handlers["conversation/process"] = lambda msg: {
+        "response": {
+            "response_type": "action_done",
+            "speech": {"plain": {"speech": ""}},
+            "data": {"success": [], "failed": []},
+        },
+        "conversation_id": msg["conversation_id"],
+    }
+    stt = await FakeStt().start()
+    tts = await FakeTts(voices=("en_GB-test-medium",)).start()
+    store = CharacterStore(tmp_path / "data" / "characters")
+    store.save(
+        Character(id="alpha", name="Alpha", port=free_port(), voice=Voice(name="en_GB-test-medium"))
+    )
+    packs = tmp_path / "data" / "characters" / "alpha" / "packs"
+    packs.mkdir()
+    (packs / "en.json").write_text(
+        json.dumps(
+            {"ha.done": [{"say": "Done, {person}."}, {"when": "person == none", "say": "Done."}]}
+        )
+    )
+    config = CoreConfig(
+        data_dir=tmp_path / "data",
+        http_host="127.0.0.1",
+        http_port=free_port(),
+        key_file=tmp_path / "keys" / "seneschal.key",
+        pairing_dir=tmp_path / "pairing",
+        seed=Seed(
+            ha_url=ha.url,
+            ha_token=TOKEN,
+            stt_servers=(stt.uri,),
+            tts_servers=(tts.uri,),
+            announce=False,
+        ),
+    )
+    core = Core(config)
+    await core.start()
+    service = SpeakerIdService(
+        ServiceConfig(
+            core_url=f"wss://127.0.0.1:{config.http_port}",
+            pairing_file=tmp_path / "pairing" / "speaker_id.json",
+        ),
+        ByteEmbedder,
+    )
+    await service.set_status(wire.Status(state="ok", model="test-model"))
+    task = asyncio.create_task(service.run())
+    await asyncio.wait_for(service.connected.wait(), 5)
+    jar = aiohttp.CookieJar(unsafe=True)
+    async with aiohttp.ClientSession(cookie_jar=jar) as http:
+        api = Api(core, ha, http)
+        await api.set_up()
+        yield World(api, stt, service)
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    await core.stop()
+    await ha.close()
+    await stt.close()
+    await tts.close()
+
+
+async def test_a_person_enrolled_in_the_panel_is_greeted_by_name(world: World) -> None:
+    api = world.api
+    status, sam = await api.call("POST", "/api/admin/people", {"name": "Sam"})
+    assert status == 201
+    status, data = await api.call("GET", "/api/admin/people")
+    assert data["model"] == "test-model"
+    assert data["settings"] == {"threshold": 0.45, "margin": 0.1}
+    status, short = await world.upload(sam["id"], b"\x01" * 10)
+    assert (status, short["accepted"]) == (200, False)
+    status, early = await api.call("POST", f"/api/admin/people/{sam['id']}/enrolment")
+    assert (status, early["error"]["code"]) == (409, "not_enough_samples")
+    for n in range(1, MIN_SAMPLES + 1):
+        status, sample = await world.upload(sam["id"], b"\x01" * 6400)
+        assert (status, sample) == (200, {"accepted": True, "speech_ms": 200, "samples": n})
+    _, data = await api.call("GET", "/api/admin/people")
+    assert data["people"][0]["pending_samples"] == MIN_SAMPLES
+    status, enrolled = await api.call("POST", f"/api/admin/people/{sam['id']}/enrolment")
+    assert (status, enrolled["model"], enrolled["samples"]) == (200, "test-model", MIN_SAMPLES)
+
+    assert await world.say(1, "turn on the light") == "Done, Sam."
+    assert await world.say(5, "turn off the light", "c2") == "Done."
+    # A follow-up in Sam's conversation keeps Sam when the voice matches nobody.
+    assert await world.say(5, "and the fan") == "Done, Sam."
+    _, scores = await api.call("GET", f"/api/admin/people/{sam['id']}/scores")
+    assert [s["accepted"] for s in scores][-1] is True
+    assert all(set(s) == {"at_ms", "score", "margin", "accepted"} for s in scores)
+
+    _, audit = await api.call("GET", "/api/admin/audit")
+    actions = json.dumps(audit)
+    assert "person.add" in actions
+    assert "person.enrol" in actions
+    assert "Sam" not in actions
+
+
+async def test_people_are_managed_in_the_panel(world: World) -> None:
+    api = world.api
+    _, sam = await api.call("POST", "/api/admin/people", {"name": "Sam"})
+    assert (await api.call("POST", "/api/admin/people", {"name": "sam"}))[0] == 409
+    assert (await api.call("POST", "/api/admin/people", {"name": " "}))[0] == 422
+    status, renamed = await api.call("PUT", f"/api/admin/people/{sam['id']}", {"name": "Sammy"})
+    assert (status, renamed["name"]) == (200, "Sammy")
+    for _ in range(MIN_SAMPLES):
+        await world.upload(sam["id"], b"\x01" * 6400)
+    assert (await api.call("DELETE", f"/api/admin/people/{sam['id']}/enrolment"))[0] == 204
+    _, data = await api.call("GET", "/api/admin/people")
+    assert data["people"][0]["pending_samples"] == 0
+    for _ in range(MIN_SAMPLES):
+        await world.upload(sam["id"], b"\x01" * 6400)
+    await api.call("POST", f"/api/admin/people/{sam['id']}/enrolment")
+    status, forgotten = await api.call("DELETE", f"/api/admin/people/{sam['id']}/profile")
+    assert (status, forgotten["model"]) == (200, None)
+    assert await world.say(1, "turn on the light") == "Done."
+    status, settings = await api.call(
+        "PUT", "/api/admin/settings/identity", {"threshold": 0.6, "margin": 0.2}
+    )
+    assert (status, world.core.identity_settings.threshold) == (200, 0.6)
+    assert settings == {"threshold": 0.6, "margin": 0.2}
+    assert (await api.call("DELETE", f"/api/admin/people/{sam['id']}"))[0] == 204
+    assert (await api.call("GET", f"/api/admin/people/{sam['id']}/scores"))[0] == 404
+
+
+@pytest.mark.parametrize(
+    ("query", "content_type", "status"),
+    [
+        ("rate=16000", "audio/wav", 415),
+        ("rate=fast", "application/octet-stream", 422),
+        ("rate=96000", "application/octet-stream", 422),
+        ("rate=16000&channels=3", "application/octet-stream", 422),
+    ],
+)
+async def test_an_enrolment_recording_must_be_raw_pcm(
+    world: World, query: str, content_type: str, status: int
+) -> None:
+    _, sam = await world.api.call("POST", "/api/admin/people", {"name": "Sam"})
+    async with world.api.http.post(
+        f"{world.api.base}/api/admin/people/{sam['id']}/samples?{query}",
+        data=b"\x00" * 100,
+        headers={"Content-Type": content_type, "X-CSRF-Token": world.api.csrf},
+        ssl=False,
+    ) as r:
+        assert r.status == status
+
+
+async def test_enrolment_says_when_speaker_id_is_not_ready(world: World) -> None:
+    _, sam = await world.api.call("POST", "/api/admin/people", {"name": "Sam"})
+    await world.service.set_status(wire.Status(state="down", reason="loading", model="m"))
+    for _ in range(100):
+        if world.core.identity.current_model() is None:
+            break
+        await asyncio.sleep(0.02)
+    _, data = await world.api.call("GET", "/api/admin/people")
+    assert data["model"] is None
+    status, body = await world.upload(sam["id"], b"\x01" * 6400)
+    assert (status, body["error"]["code"]) == (503, "speaker_id_unavailable")
+
+
+async def test_a_request_with_no_transcript_leaves_nothing_in_the_ledger(world: World) -> None:
+    world.stt.transcript = ""
+    out = await exchange(
+        world.port,
+        Transcribe(language="en").event(),
+        AudioStart(rate=16000, width=2, channels=1).event(),
+        AudioChunk(rate=16000, width=2, channels=1, audio=b"\x01" * 3200).event(),
+        AudioStop().event(),
+    )
+    assert Transcript.from_event(out[-1]).text == ""
+    assert len(world.core.identity.ledger) == 0

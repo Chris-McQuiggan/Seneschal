@@ -1,0 +1,373 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PeopleOut, Person, PersonOut } from "../src/api/types";
+import { resetSession } from "../src/session";
+import PeopleView from "../src/views/PeopleView.vue";
+import { fakeCore, mountAt, SESSION } from "./helpers";
+
+const recorder = vi.hoisted(() => ({
+	record: vi.fn(),
+	stop: vi.fn(),
+	cancel: vi.fn(),
+}));
+
+vi.mock("../src/recorder", () => ({
+	RATE: 16000,
+	MAX_SECONDS: 20,
+	record: recorder.record,
+}));
+
+const SIGNED_IN = {
+	"GET /setup": { status: 200, body: { needs_account: false } },
+	"GET /session": { status: 200, body: SESSION },
+};
+const SAM: Person = {
+	id: "p0123456789ab",
+	name: "Sam",
+	created_ms: 1_800_000_000_000,
+	model: null,
+	samples: 0,
+	enrolled_ms: null,
+};
+
+function entry(
+	person: Partial<Person>,
+	extra: Partial<PersonOut> = {},
+): PersonOut {
+	return {
+		person: { ...SAM, ...person },
+		needs_enrolment: false,
+		pending_samples: 0,
+		...extra,
+	};
+}
+
+function people(list: PersonOut[], extra: Partial<PeopleOut> = {}): PeopleOut {
+	return {
+		people: list,
+		model: "campplus.onnx",
+		settings: { threshold: 0.45, margin: 0.1 },
+		min_samples: 3,
+		max_samples: 10,
+		secrets_unlocked: true,
+		...extra,
+	};
+}
+
+function button(
+	wrapper: Awaited<ReturnType<typeof mountAt>>["wrapper"],
+	label: string,
+) {
+	const found = wrapper
+		.findAll("button")
+		.find((b) => b.attributes("aria-label") === label);
+	if (!found) throw new Error(`no button ${label}`);
+	return found;
+}
+
+beforeEach(() => {
+	document.body.innerHTML = "";
+	recorder.record.mockReset();
+	recorder.stop.mockReset();
+	recorder.cancel.mockReset();
+	recorder.record.mockResolvedValue({
+		stop: recorder.stop,
+		cancel: recorder.cancel,
+	});
+	recorder.stop.mockResolvedValue(new Blob([new Uint8Array(64)]));
+});
+
+afterEach(() => {
+	resetSession();
+	vi.unstubAllGlobals();
+});
+
+describe("the People page", () => {
+	it("lists people with how their voice stands", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([
+					entry({}),
+					entry({
+						id: "p1",
+						name: "Alex",
+						model: "campplus.onnx",
+						samples: 4,
+						enrolled_ms: 1,
+					}),
+					entry(
+						{ id: "p2", name: "Robin", model: "old.onnx", samples: 3 },
+						{ needs_enrolment: true },
+					),
+				]),
+			},
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		const rows = wrapper.findAll("tbody tr").map((r) => r.text());
+		expect(rows[0]).toContain("Not enrolled");
+		expect(rows[1]).toContain("Enrolled from 4 recordings");
+		expect(rows[2]).toContain("Needs enrolling again");
+		expect(wrapper.find('[data-test="not-ready"]').exists()).toBe(false);
+		wrapper.unmount();
+	});
+
+	it("says when nobody can be enrolled", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([entry({})], { model: null }),
+			},
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		expect(wrapper.find('[data-test="not-ready"]').text()).toContain(
+			"not ready",
+		);
+		expect(
+			button(wrapper, "Enrol their voice").attributes("disabled"),
+		).toBeDefined();
+		wrapper.unmount();
+
+		fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([], { secrets_unlocked: false }),
+			},
+		});
+		const locked = (await mountAt("/people", PeopleView)).wrapper;
+		expect(locked.text()).toContain("Secrets are locked");
+		expect(locked.text()).toContain("No one yet.");
+		locked.unmount();
+	});
+
+	it("adds, renames and removes people", async () => {
+		vi.stubGlobal("confirm", () => true);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([entry({ model: "campplus.onnx", samples: 3 })]),
+			},
+			"POST /people": (call) =>
+				(call.body as { name: string }).name === "Sam"
+					? {
+							status: 409,
+							body: {
+								error: {
+									code: "name_taken",
+									message: "Someone is already called Sam.",
+								},
+							},
+						}
+					: { status: 201, body: { ...SAM, id: "p2", name: "Alex" } },
+			"PUT /people/p0123456789ab": {
+				status: 200,
+				body: { ...SAM, name: "Sammy" },
+			},
+			"DELETE /people/p0123456789ab/profile": { status: 200, body: SAM },
+			"DELETE /people/p0123456789ab": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		const add = wrapper
+			.findAll("button")
+			.find((b) => b.text() === "Add a person");
+		await add?.trigger("click");
+		await flushPromises();
+		const input = (): HTMLInputElement =>
+			document.querySelector(".v-dialog input") as HTMLInputElement;
+		const submit = async (): Promise<void> => {
+			(
+				document.querySelector(".v-dialog form") as HTMLFormElement
+			).dispatchEvent(new Event("submit"));
+			await flushPromises();
+		};
+		input().value = "Sam";
+		input().dispatchEvent(new Event("input"));
+		await submit();
+		expect(document.body.textContent).toContain(
+			"Someone is already called Sam.",
+		);
+		input().value = " Alex ";
+		input().dispatchEvent(new Event("input"));
+		await submit();
+		expect(calls.filter((c) => c.method === "POST").at(-1)?.body).toEqual({
+			name: "Alex",
+		});
+
+		await button(wrapper, "Rename").trigger("click");
+		await flushPromises();
+		expect(input().value).toBe("Sam");
+		input().value = "Sammy";
+		input().dispatchEvent(new Event("input"));
+		await submit();
+		expect(calls.some((c) => c.method === "PUT")).toBe(true);
+
+		await button(wrapper, "Remove voice").trigger("click");
+		await flushPromises();
+		await button(wrapper, "Delete").trigger("click");
+		await flushPromises();
+		const deletes = calls
+			.filter((c) => c.method === "DELETE")
+			.map((c) => c.path);
+		expect(deletes).toEqual([
+			"/people/p0123456789ab/profile",
+			"/people/p0123456789ab",
+		]);
+		wrapper.unmount();
+	});
+
+	it("enrols a voice from prompted recordings", async () => {
+		let kept = 0;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([entry({}, { pending_samples: 1 })]),
+			},
+			"POST /people/p0123456789ab/samples?rate=16000&channels=1": () => {
+				kept += 1;
+				return kept === 2
+					? {
+							status: 200,
+							body: { accepted: false, speech_ms: 300, samples: 1 },
+						}
+					: {
+							status: 200,
+							body: {
+								accepted: true,
+								speech_ms: 2000,
+								samples: kept === 1 ? 2 : 3,
+							},
+						};
+			},
+			"POST /people/p0123456789ab/enrolment": {
+				status: 200,
+				body: { ...SAM, model: "campplus.onnx", samples: 3 },
+			},
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		await button(wrapper, "Enrol their voice").trigger("click");
+		await flushPromises();
+		const q = (test: string): HTMLElement =>
+			document.querySelector(`[data-test="${test}"]`) as HTMLElement;
+		expect(q("samples").textContent).toContain("1 of at least 3");
+		const firstPrompt = q("prompt").textContent;
+		expect((q("finish") as HTMLButtonElement).disabled).toBe(true);
+
+		const take = async (): Promise<void> => {
+			q("record").click();
+			await flushPromises();
+			q("record").click();
+			await flushPromises();
+		};
+		await take();
+		expect(q("note").textContent).toContain("Recording used.");
+		expect(q("prompt").textContent).not.toBe(firstPrompt);
+		await take();
+		expect(q("note").textContent).toContain("Too little speech");
+		await take();
+		expect(q("samples").textContent).toContain("3 of at least 3");
+		const upload = calls.find(
+			(c) => c.method === "POST" && c.path.includes("/samples"),
+		);
+		expect(upload?.path).toBe(
+			"/people/p0123456789ab/samples?rate=16000&channels=1",
+		);
+		expect(recorder.stop).toHaveBeenCalledTimes(3);
+
+		(q("finish") as HTMLButtonElement).click();
+		await flushPromises();
+		expect(
+			calls.some((c) => c.path === "/people/p0123456789ab/enrolment"),
+		).toBe(true);
+		expect(document.querySelector('[data-test="prompt"]')).toBeNull();
+		wrapper.unmount();
+	});
+
+	it("says when the microphone cannot be used, and cancels an enrolment", async () => {
+		recorder.record.mockRejectedValueOnce(new Error("Permission denied"));
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([entry({}, { pending_samples: 2 })]),
+			},
+			"DELETE /people/p0123456789ab/enrolment": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		await button(wrapper, "Enrol their voice").trigger("click");
+		await flushPromises();
+		const record = document.querySelector(
+			'[data-test="record"]',
+		) as HTMLElement;
+		record.click();
+		await flushPromises();
+		expect(document.body.textContent).toContain("Permission denied");
+		record.click();
+		await flushPromises();
+		const cancel = [...document.querySelectorAll(".v-dialog button")].find(
+			(b) => b.textContent?.trim() === "Cancel",
+		) as HTMLElement;
+		cancel.click();
+		await flushPromises();
+		expect(recorder.cancel).toHaveBeenCalled();
+		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+		wrapper.unmount();
+	});
+
+	it("shows recent match scores and saves the matching settings", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": {
+				status: 200,
+				body: people([entry({ model: "campplus.onnx", samples: 3 })]),
+			},
+			"GET /people/p0123456789ab/scores": {
+				status: 200,
+				body: [
+					{
+						at_ms: 1_800_000_000_000,
+						score: 0.71234,
+						margin: 0.4,
+						accepted: true,
+					},
+					{
+						at_ms: 1_800_000_100_000,
+						score: 0.4,
+						margin: 0.05,
+						accepted: false,
+					},
+				],
+			},
+			"PUT /settings/identity": (call) => ({ status: 200, body: call.body }),
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		await button(wrapper, "Recent match scores").trigger("click");
+		await flushPromises();
+		const text = document.body.textContent ?? "";
+		expect(text).toContain("0.71");
+		expect(text).toContain("Recognised");
+		expect(text).toContain("Not sure enough");
+
+		const inputs = wrapper.findAll('input[type="number"]');
+		await inputs[0]?.setValue("0.6");
+		await wrapper.findAll("form").at(-1)?.trigger("submit");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+			threshold: 0.6,
+			margin: 0.1,
+		});
+		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
+	});
+
+	it("shows why the page cannot load", async () => {
+		fakeCore({ ...SIGNED_IN, "GET /people": { status: 500 } });
+		const { wrapper } = await mountAt("/people", PeopleView);
+		expect(wrapper.find(".v-alert").text()).toContain("HTTP 500");
+		wrapper.unmount();
+	});
+});

@@ -33,7 +33,7 @@ from seneschal.api import (
     RequestContext,
     formatting,
 )
-from seneschal.api.outcome import DateFact, Fact, InstantFact
+from seneschal.api.outcome import DateFact, Fact, InstantFact, TextFact
 from seneschal.modules.responder_templates import conditions
 
 KEY = re.compile(r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
@@ -120,6 +120,16 @@ def _condition_warnings(condition: conditions.Condition, outcome: Outcome) -> tu
                 f"{text}: no such name; person offers {', '.join(conditions.PERSON_FIELDS)}"
             )
     return tuple(dict.fromkeys(found))
+
+
+def _with_person(outcome: Outcome, context: RequestContext) -> Outcome:
+    """The outcome with the speaker's name as `{person}`, when the core knows who is speaking,
+    so that a line can address them; a line that says `{person}` is skipped when no one is
+    known. A fact of the outcome's own called `person` comes first."""
+    if context.person is None or "person" in outcome.facts:
+        return outcome
+    facts = {**outcome.facts, "person": TextFact(value=context.person.name)}
+    return outcome.model_copy(update={"facts": facts})
 
 
 def _no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -265,6 +275,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         context: RequestContext,
     ) -> LinePreview:
         base = LinePreview(group=group, line=n, source=line)
+        outcome = _with_person(outcome, context)
         try:
             if not line.strip() or len(line) > MAX_LINE:
                 raise ValueError("a line is empty or too long")
@@ -335,6 +346,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         if found is None:
             return None
         locale, pack = found
+        outcome = _with_person(outcome, context)
         for key in _fallback_keys(outcome.key):
             line = self._choose(
                 pack.get(key, ()), (context.character_id, locale, key), outcome, context
