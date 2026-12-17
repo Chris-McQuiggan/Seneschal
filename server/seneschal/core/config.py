@@ -59,6 +59,8 @@ class CoreConfig(BaseModel):
     tls_cert: Path | None = None
     tls_key: Path | None = None
     tls_names: tuple[str, ...] = ()
+    #: A directory shared with companion services on this host, which the core pairs through.
+    pairing_dir: Path | None = None
     log_level: str = "INFO"
     seed: Seed = Seed()
 
@@ -110,6 +112,7 @@ def load_config(env: Mapping[str, str] | None = None) -> CoreConfig:
             tls_cert=Path(cert) if cert else None,
             tls_key=Path(key) if key else None,
             tls_names=_split(e.get("SENESCHAL_TLS_NAMES")) or (),
+            pairing_dir=Path(p) if (p := e.get("SENESCHAL_PAIRING_DIR")) else None,
             log_level=e.get("SENESCHAL_LOG_LEVEL", "INFO"),
             seed=Seed(
                 ha_url=e.get("SENESCHAL_HA_URL") or None,

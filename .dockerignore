@@ -6,6 +6,11 @@
 !LICENSE
 !server/pyproject.toml
 !server/seneschal/
+!wire/pyproject.toml
+!wire/seneschal_wire/
+!speaker-id/pyproject.toml
+!speaker-id/README.md
+!speaker-id/seneschal_speaker_id/
 !admin/
 admin/node_modules/
 admin/coverage/

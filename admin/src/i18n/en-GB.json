@@ -74,6 +74,26 @@
 		"announceAddresses": "Addresses to announce",
 		"announceAddressesHint": "Leave empty to announce this host's own addresses."
 	},
+	"companions": {
+		"title": "Speaker identification service",
+		"connected": "Connected, version {version}.",
+		"connectedNotReady": "Connected, but not ready: {reason}",
+		"refused": "The last service to connect was refused: {reason}",
+		"notConnected": "Paired, but no service is connected. Until one is, nobody is recognised by voice.",
+		"notSetUp": "Not set up, so nobody is recognised by voice. A speaker ID service on this host pairs itself; pair one on another host below.",
+		"pairing": "Pairing",
+		"created": "Created",
+		"lastUsed": "Last connected",
+		"never": "Never",
+		"local": "This host (paired automatically)",
+		"revoke": "Revoke",
+		"name": "Name of a service on another host",
+		"nameHint": "To pair a speaker ID service on another host, such as a GPU host.",
+		"pair": "Pair",
+		"showOnce": "Give these settings to the service \"{name}\". The token is shown only this once.",
+		"confirmRevoke": "Revoke the pairing \"{name}\"? Its service is disconnected and cannot connect again.",
+		"confirmRevokeLocal": "Revoke this host's pairing? Its service is disconnected until Seneschal restarts and pairs it again."
+	},
 	"accounts": {
 		"title": "Accounts",
 		"created": "Created",

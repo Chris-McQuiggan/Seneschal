@@ -107,3 +107,4 @@ def test_strict_tables_reject_wrong_types(tmp_path: Path) -> None:
     conn.executescript(MIGRATIONS[0])
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO settings VALUES ('k', '{}', 'not a number')")
+    conn.close()

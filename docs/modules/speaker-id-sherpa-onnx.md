@@ -70,11 +70,14 @@ models](https://github.com/k2-fsa/sherpa-onnx/releases/tag/speaker-recongition-m
 spelling is upstream's). Each model has its own licence, recorded in the dependency register. The
 speaker ID service uses `SpeakerEmbeddingExtractor` (with `SpeakerEmbeddingExtractorConfig`) and
 sherpa-onnx's voice activity detector with the Silero VAD model. Its interface to the core is
-internal (design 4.3):
+internal (design 4.3), defined in [the wire package](../../wire/seneschal_wire/__init__.py):
 
-- A request stream: audio frames arrive while the person speaks; at the end the speaker ID service
-  trims silence, runs the extractor and returns an embedding, or `too_short`.
-- `embed_batch`: the same for each enrolment recording.
+- A stream per request: audio frames arrive while the person speaks; at the end the speaker ID
+  service trims silence, runs the extractor and returns an embedding, or `too_short`.
+- Each enrolment recording is a stream of its own.
+
+The settings above are the service's environment: `SENESCHAL_SPEAKER_MODEL`, `SENESCHAL_THREADS`
+and `SENESCHAL_MIN_SPEECH_MS` ([its README](../../speaker-id/README.md)).
 
 ## Privacy
 
@@ -104,12 +107,11 @@ logs audio or embeddings. Voice profiles live only in the core, encrypted (desig
 - [ ] The same audio gives the same embedding.
 - [ ] In CI, synthetic speakers from a multi-speaker voice are told apart at the default
       threshold.
-- [ ] Nothing (audio or embeddings) is kept or logged after a request; tested.
+- [x] Nothing (audio or embeddings) is kept or logged after a request; tested.
 - [ ] Short audio returns `too_short` and gives `unknown`.
 - [ ] Changing the model marks every voice profile for re-enrolment; tested.
 - [ ] Latency stays within the 200 ms budget on a Pi 4 beside the core, and from another host
       across the LAN (spike S1); accuracy from spike S6 is recorded as scores only.
-- [ ] On one host the compose file pairs the speaker ID service with no step from the administrator;
-  a speaker ID service
-      on another host pairs with a token; a speaker ID service of another version is refused;
-      tested.
+- [x] On one host the compose file pairs the speaker ID service with no step from the
+      administrator; a speaker ID service on another host pairs with a token; a speaker ID service
+      of another version is refused; tested.
