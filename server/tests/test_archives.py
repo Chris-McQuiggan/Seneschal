@@ -56,11 +56,13 @@ def test_round_trip_keeps_everything_but_the_port() -> None:
         assert sorted(z.namelist()) == [
             "LICENCE",
             "character.json",
+            "lore.md",
             "meta.json",
             "packs/en.json",
         ]
         stored = json.loads(z.read("character.json"))
-        assert not {"port", "meta", "licence"} & stored.keys()
+        assert not {"port", "meta", "licence", "lore"} & stored.keys()
+        assert z.read("lore.md") == b"Tends the roses.\n"
         assert json.loads(z.read("meta.json")) == {
             "schema_version": 1,
             "author": "A. Writer",
@@ -83,7 +85,8 @@ def test_no_meta_json_is_schema_version_1_and_no_credits() -> None:
     assert archive.character.licence == ""
     data = write_archive(Character(id="plain", name="Plain", port=10701), {})
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        assert sorted(z.namelist()) == ["character.json", "meta.json"]
+        assert sorted(z.namelist()) == ["character.json", "lore.md", "meta.json"]
+        assert z.read("lore.md") == b""
         assert json.loads(z.read("meta.json")) == {"schema_version": 1}
 
 
@@ -119,7 +122,15 @@ def test_no_meta_json_is_schema_version_1_and_no_credits() -> None:
         ),
         (
             make_zip({"character.json": character_json(meta={"author": "x"})}),
-            "character.json: it has meta, which belong in meta.json and LICENCE",
+            "character.json: meta belongs in meta.json.",
+        ),
+        (
+            make_zip({"character.json": character_json(lore="x", licence="y")}),
+            "character.json: licence belongs in LICENCE; lore belongs in lore.md.",
+        ),
+        (
+            make_zip({"character.json": character_json(), "lore.md": "x" * 20001}),
+            "lore.md is longer than 20000 characters",
         ),
         (make_zip({"character.json": "[]"}), "character.json: it is not a JSON object"),
         (
@@ -180,18 +191,27 @@ def test_the_folder_on_disk_matches_the_archive(tmp_path: Path) -> None:
         port=10702,
         meta=Meta(author="A. Writer"),
         licence="Shared under CC BY 4.0.",
+        lore="# The Cook\n\nRuns the kitchens.",
     )
     store.save(character)
     folder = tmp_path / "cook"
-    assert sorted(p.name for p in folder.iterdir()) == ["LICENCE", "character.json", "meta.json"]
+    assert sorted(p.name for p in folder.iterdir()) == [
+        "LICENCE",
+        "character.json",
+        "lore.md",
+        "meta.json",
+    ]
+    assert (folder / "lore.md").read_text() == "# The Cook\n\nRuns the kitchens.\n"
+    assert "lore" not in json.loads((folder / "character.json").read_text())
     assert json.loads((folder / "meta.json").read_text()) == {
         "schema_version": 1,
         "author": "A. Writer",
     }
     assert store.load() == [character]
 
-    store.save(character.model_copy(update={"licence": "", "meta": Meta()}))
+    store.save(character.model_copy(update={"licence": "", "lore": "", "meta": Meta()}))
     assert not (folder / "LICENCE").exists()
+    assert (folder / "lore.md").read_text() == ""
     assert json.loads((folder / "meta.json").read_text()) == {"schema_version": 1}
 
 

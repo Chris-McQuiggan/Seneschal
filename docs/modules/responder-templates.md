@@ -63,11 +63,11 @@ Optional:
   written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design 6.3).
 - **Conditions**: a small expression language over `facts`, `context` and `person`: comparisons,
   `and`, `or`, `not`, `in`, attribute access and literals. No calls, loops or assignment. Parsed
-  when the pack loads; errors are shown in the panel. In a comparison a fact stands for its value:
-  a duration in seconds, an instant in epoch milliseconds, a room by its area ID, a list by its
-  items; `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`,
-  `satellite` and `device`; `person` is the person's ID, with `name` and `source`. A missing name
-  is `none`.
+  when the pack loads; errors are shown in the panel. In a comparison a fact stands for its value: a
+  duration in seconds, an instant in epoch milliseconds, a room by its area ID, a list by its items;
+  `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`, `satellite`,
+  `device` and, once worlds are built, `world` (design 5.5); `person` is the person's ID, with
+  `name` and `source`. A missing name is `none`.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text
   (the `Responder` protocol in `seneschal.api`), so the module never reads the data directory.
 - **Pack editor**: the module also offers the `PackEditor` protocol in `seneschal.api`. It

@@ -87,8 +87,9 @@ These summarise binding parts of the design; the linked sections are authoritati
   "a Pi 5"). Examples of rooms and requests stay generic ("the kitchen", "set a timer")
   (ADR-012). Public information is fine (for example, links to the project's public
   repositories).
-- File formats Seneschal defines are plain JSON, never YAML or any format where whitespace carries
-  meaning; formats other projects define keep theirs (ADR-014).
+- Structured data in file formats Seneschal defines is plain JSON, never YAML or any format where
+  whitespace carries meaning; prose, such as lore, is Markdown in a `.md` file of its own; formats
+  other projects define keep theirs (ADR-014, ADR-025).
 - Runtime dependencies, models and assets need an entry in the dependency register (ADR-015).
 
 ## Ask before

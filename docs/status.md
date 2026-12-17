@@ -5,7 +5,7 @@ What is built, what is not yet verified, and what is deferred. Scope is in
 
 ## Built
 
-ADRs 001 to 022 were accepted on 2026-12-16 and ADR-023 and ADR-024 on 2026-12-17, and the
+ADRs 001 to 022 were accepted on 2026-12-16 and ADR-023 to ADR-025 on 2026-12-17, and the
 module documents approved ([modules](modules/README.md)); the design is in review.
 
 Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted:
@@ -98,33 +98,33 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   confirms. Not yet: the wizard's other steps (finding speech servers, profiles).
 - The panel's **Characters** page: list, add, edit and delete characters (name, pronouns,
   description, language, accent colour, lore, and a voice chosen from those the TTS servers list,
-  with speaker, volume and a spoken preview). An added character's endpoint starts at once on a
-  free port and a deleted one's stops; a changed voice clears HA's TTS cache. A rename keeps the old
+  with speaker, volume and a spoken preview). An added character's endpoint starts at once on a free
+  port and a deleted one's stops; a changed voice clears HA's TTS cache. A rename keeps the old
   program names until setup runs again, so the pipeline check still finds the character. The last
   character cannot be deleted. Checked on 17 December 2026 in headless Chromium against the 2027.1
   development image and Piper in a container: the voice list, a spoken preview, a character added
-  and listening, renamed, deleted, then offered for removal on the Setup page. A voice Piper had
-  not downloaded, or a Piper just restarted, missed the three-second first-audio limit; Piper
+  and listening, renamed, deleted, then offered for removal on the Setup page. A voice Piper had not
+  downloaded, or a Piper just restarted, missed the three-second first-audio limit; Piper
   (wyoming-piper) then failed to notice the closed connection and spun at full CPU until restarted.
   The preview now waits up to 60 seconds (replies keep the module's limit): a voice Piper had never
-  used, on a freshly restarted Piper, was downloaded and spoken in about six seconds. **Check
-  voice** on a character asks every server that offers its voice to speak it, so each has it
-  downloaded and loaded, and shows each server's result. Seneschal also readies every character's voice on start,
-  when a character's voice changes, and when a server that could not be reached comes back.
-  **Responses**, per character, edits each locale's response pack, as lines grouped with their
-  condition and weight or as JSON. Every outcome the modules declare is listed with its facts and
-  what it says or falls back to. Each line previews, as markup and as spoken, and plays in the
-  character's voice, with sample facts the administrator can change or leave out, or with real
-  facts fetched by running a read-only tool (never one that changes anything). The page lists
-  every name a line or condition can use, with what it gives, and flags misspelt names. A pack
-  that would not load is not saved; a saved one is used at once. A new locale starts empty or
-  from Seneschal's shipped lines; a character with no pack for a language says the plain lines.
-  **Permissions**, in a character's editor, turn off skills or single tools; a request that needs
-  one is refused in the character's words, naming the characters that may help. **Export** downloads
-  a character as an archive of its folder (`meta.json` with the schema version and optional
-  credits, `character.json`, an optional `LICENCE`, its packs; ADR-024); **Import**
-  shows what an archive holds, then adds it as a new character or replaces the one with its ID.
-  **Sharing**, in a character's editor, sets the credits and licence. Not yet: portraits.
+  used, on a freshly restarted Piper, was downloaded and spoken in about six seconds.
+  **Check voice** on a character asks every server that offers its voice to speak it, so each has it
+  downloaded and loaded, and shows each server's result. Seneschal also readies every character's
+  voice on start, when a character's voice changes, and when a server that could not be reached
+  comes back. **Responses**, per character, edits each locale's response pack, as lines grouped with
+  their condition and weight or as JSON. Every outcome the modules declare is listed with its facts
+  and what it says or falls back to. Each line previews, as markup and as spoken, and plays in the
+  character's voice, with sample facts the administrator can change or leave out, or with real facts
+  fetched by running a read-only tool (never one that changes anything). The page lists every name a
+  line or condition can use, with what it gives, and flags misspelt names. A pack that would not
+  load is not saved; a saved one is used at once. A new locale starts empty or from Seneschal's
+  shipped lines; a character with no pack for a language says the plain lines. **Permissions**, in a
+  character's editor, turn off skills or single tools; a request that needs one is refused in the
+  character's words, naming the characters that may help. **Export** downloads a character as an
+  archive of its folder (`meta.json` with the schema version and optional credits, `character.json`,
+  `lore.md`, an optional `LICENCE`, its packs; ADR-024); **Import** shows what an archive holds,
+  then adds it as a new character or replaces the one with its ID. **Sharing**, in a character's
+  editor, sets the credits and licence. Not yet: portraits.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
   dependency register, and every entry and package Seneschal ships (26 Python packages from
@@ -154,9 +154,16 @@ observability uses OpenTelemetry (ADR-022); and Speech-to-Phrase and the closed-
 profile were dropped: every install has a free-speech speech-to-text, and a Pi 4 core uses one on
 another host or a slower model on the Pi. A person may also say who they are, and a tool that needs
 a person asks when the voice is not enough (design 6.5 and 7.3). v1 ships a satellite deployment,
-Linux Voice Assistant's image configured for a display hub (design 3.6, spike S13). **Prefer
-handling commands locally** is now a setup requirement (off), not a choice per character, and spike
-S14 tests hidden request tokens between pipeline stages.
+Linux Voice Assistant's image configured for a display hub (design 3.6, spike S13).
+**Prefer handling commands locally** is now a setup requirement (off), not a choice per character,
+and spike S14 tests hidden request tokens between pipeline stages.
+
+Revised on 2026-12-17: a character's folder and its archive share one layout with a schema version
+in `meta.json` (ADR-024). Characters share one world (ADR-025, design 5.5): shared lore, a calendar
+with the UK's bank holidays and a repeating background story, and bridges from real facts, for
+response packs in v1 (roadmap step 6); person notes, relationships and guardrails with the LLM in
+v2; memory in vx; none of it built yet. Prose such as lore is Markdown in files of its own: a
+character's lore is in `lore.md`, which is built.
 
 ## Promised but not yet set up
 

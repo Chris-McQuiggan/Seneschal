@@ -20,13 +20,13 @@ they are shared under.
 
 ## Decision
 
-1. **One layout for the folder and the archive.** A character's folder (`characters/<id>/`) and
-   its archive hold the same files: `meta.json`, `character.json`, an optional `LICENCE`, and
-   `packs/<locale>.json`; the portrait and avatar files will join them. The archive leaves out the
+1. **One layout for the folder and the archive.** A character's folder (`characters/<id>/`) and its
+   archive hold the same files: `meta.json`, `character.json`, `lore.md`, an optional `LICENCE`, and
+   `packs/<locale>.json`; the portrait and avatar files will join them. `lore.md` was added by
+   [ADR-025](ADR-025-worlds.md), moving the lore out of `character.json`. The archive leaves out the
    character's port, which belongs to the install, and the files Seneschal makes for itself in the
-   folder, such as the fallback phrase's cached audio (`fallback.wav`, `fallback.json`). An
-   archive is a zip file (`<id>.seneschal.zip`), because a zip holds binary files and compresses
-   them.
+   folder, such as the fallback phrase's cached audio (`fallback.wav`, `fallback.json`). An archive
+   is a zip file (`<id>.seneschal.zip`), because a zip holds binary files and compresses them.
 2. **`meta.json`** holds `schema_version`, an integer that says how the folder's files are laid
    out and read, never what they say, and three optional credits: `author`, `url` (an http or
    https address) and `version`, the character's own revision as its author numbers it. It names
