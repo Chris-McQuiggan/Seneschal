@@ -1,8 +1,9 @@
 """Characters: personas with a name, a voice and an endpoint (design 5).
 
-Each character lives in `characters/<id>/` in the data directory, described by a plain JSON
-`character.json` (ADR-014). A default character is created when there is none, so the core
-answers out of the box.
+Each character lives in `characters/<id>/` in the data directory (ADR-014): `meta.json` (the
+schema version of the folder's layout, and optional credits), `character.json`, an optional
+`LICENCE` and `packs/<locale>.json`. An archive holds the same files. A default character is
+created when there is none, so the core answers out of the box.
 """
 
 from __future__ import annotations
@@ -14,10 +15,10 @@ import re
 import shutil
 import unicodedata
 import zipfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from importlib import resources
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -53,6 +54,31 @@ class Permissions(BaseModel):
         return skill not in self.denied_skills and tool not in self.denied_tools
 
 
+#: The layout of a character's folder and archive (ADR-024). It says how to read the files, never
+#: what they say: a character's own revision is `Meta.version`. A folder or archive without
+#: `meta.json` has schema version 1; an older one is migrated as it is read, a newer one refused.
+SCHEMA_VERSION = 1
+#: The longest LICENCE text, in characters.
+LICENCE_MAX = 64 * 1024
+
+
+class Meta(BaseModel):
+    """Credits for a character, all optional: kept in `meta.json` beside the schema version."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    author: str = Field(default="", max_length=128)
+    url: str = Field(default="", max_length=2048, pattern=r"^(https?://\S+)?$")
+    #: The character's own revision, as its author numbers it ("1.2"); not the schema version.
+    version: str = Field(default="", max_length=32)
+
+
+class MetaFile(Meta):
+    """`meta.json` as stored: the credits and the schema version."""
+
+    schema_version: int = Field(ge=1)
+
+
 class Character(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -66,6 +92,10 @@ class Character(BaseModel):
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     lore: str = Field(default="", max_length=20000)
     permissions: Permissions = Permissions()
+    #: Kept in `meta.json`, not `character.json`.
+    meta: Meta = Meta()
+    #: The terms the character is shared under, kept in `LICENCE`; empty for none.
+    licence: str = Field(default="", max_length=LICENCE_MAX)
 
 
 class CharacterDraft(BaseModel):
@@ -82,6 +112,10 @@ class CharacterDraft(BaseModel):
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     lore: str = Field(default="", max_length=20000)
     permissions: Permissions = Permissions()
+    #: Kept in `meta.json`, not `character.json`.
+    meta: Meta = Meta()
+    #: The terms the character is shared under, kept in `LICENCE`; empty for none.
+    licence: str = Field(default="", max_length=LICENCE_MAX)
 
 
 class CharacterError(Exception):
@@ -128,8 +162,8 @@ class CharacterStore:
         found: list[Character] = []
         for path in sorted(self.root.glob("*/character.json")):
             try:
-                found.append(Character.model_validate_json(path.read_text(encoding="utf-8")))
-            except (ValidationError, OSError) as err:
+                found.append(self._read(path.parent))
+            except (ValueError, OSError) as err:  # ValidationError and JSON errors included
                 note = f"Character {path.parent.name} is invalid and was skipped: {err}"
                 self.notices.append(note)
                 log.error("%s", note)
@@ -150,13 +184,28 @@ class CharacterStore:
             found = unique
         return found
 
+    @staticmethod
+    def _read(directory: Path) -> Character:
+        meta_path, licence_path = directory / "meta.json", directory / "LICENCE"
+        meta = (
+            read_meta(meta_path.read_text(encoding="utf-8"))
+            if meta_path.exists()
+            else MetaFile(schema_version=1)
+        )
+        licence = licence_path.read_text(encoding="utf-8") if licence_path.exists() else ""
+        text = (directory / "character.json").read_text(encoding="utf-8")
+        return combine(Character, text, meta, licence)
+
     def save(self, character: Character) -> None:
         directory = self.root / character.id
         directory.mkdir(parents=True, exist_ok=True)
-        data = character.model_dump(mode="json")
-        tmp = directory / "character.json.tmp"
-        tmp.write_text(json.dumps(data, indent="\t", ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(directory / "character.json")
+        files = character_files(character.model_dump(mode="json"))
+        for name, text in files.items():
+            tmp = directory / f"{name}.tmp"
+            tmp.write_text(text, encoding="utf-8")
+            tmp.replace(directory / name)
+        if "LICENCE" not in files:
+            (directory / "LICENCE").unlink(missing_ok=True)
 
     def delete(self, character_id: str) -> None:
         """Remove the character's directory and everything in it."""
@@ -219,22 +268,57 @@ class CharacterStore:
                 (target / item.name).write_text(item.read_text(encoding="utf-8"), encoding="utf-8")
 
 
-#: Character archives (design 5.1): a zip of `archive.json` (the format and its version,
-#: ADR-019), `character.json` (the character without its port, which belongs to this install)
-#: and `packs/<locale>.json`. The voice is named, not included.
-ARCHIVE_FORMAT = "seneschal.character"
-ARCHIVE_VERSION = 1
+#: Character archives (design 5.1, ADR-024): a zip of the character's folder, less its port,
+#: which belongs to the install, and the files Seneschal makes for itself there (the fallback
+#: audio). The voice is named, not included.
 ARCHIVE_MAX_FILES = 100
 ARCHIVE_MAX_FILE = 1024**2
 ARCHIVE_MAX_TOTAL = 5 * 1024**2
 _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
+_ARCHIVE_FILES = frozenset({"meta.json", "character.json", "LICENCE"})
+#: The fields kept in files of their own rather than in `character.json`.
+_SPLIT = frozenset({"meta", "licence"})
 
 
-class ArchiveHeader(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+def character_files(data: Mapping[str, object]) -> dict[str, str]:
+    """A dumped character as its folder's files (without packs): `meta.json`, `character.json`
+    and, when it has one, `LICENCE`."""
+    meta = Meta.model_validate(data.get("meta", {}))
+    licence = data.get("licence", "")
+    files = {
+        "meta.json": _json(
+            {"schema_version": SCHEMA_VERSION, **meta.model_dump(exclude_defaults=True)}
+        ),
+        "character.json": _json({k: v for k, v in data.items() if k not in _SPLIT}),
+    }
+    if isinstance(licence, str) and licence:
+        files["LICENCE"] = licence if licence.endswith("\n") else f"{licence}\n"
+    return files
 
-    format: str
-    version: int
+
+def read_meta(text: str) -> MetaFile:
+    """`meta.json`; raises ValueError for a schema this Seneschal does not know yet."""
+    meta = MetaFile.model_validate_json(text)
+    if meta.schema_version > SCHEMA_VERSION:
+        raise ValueError(
+            f"schema version {meta.schema_version} needs a newer Seneschal "
+            f"(this one reads up to {SCHEMA_VERSION})"
+        )
+    return meta
+
+
+def combine[M: BaseModel](model: type[M], character: str, meta: Meta, licence: str) -> M:
+    """A character from its files. Schema version 1 needs no migration; a later version
+    migrates older files here. Raises ValueError (a ValidationError among them)."""
+    data = json.loads(character)
+    if not isinstance(data, dict):
+        raise ValueError("it is not a JSON object")
+    fields = cast(dict[str, object], data)
+    stray = sorted(_SPLIT & fields.keys())
+    if stray:
+        raise ValueError(f"it has {', '.join(stray)}, which belong in meta.json and LICENCE")
+    credits = Meta.model_validate(meta.model_dump(include=set(Meta.model_fields)))
+    return model.model_validate({**fields, "meta": credits, "licence": licence.rstrip("\n")})
 
 
 class ArchivedCharacter(CharacterDraft):
@@ -279,13 +363,12 @@ def copy_name(name: str, taken: Iterable[str]) -> str:
 
 
 def write_archive(character: Character, packs: Mapping[str, str]) -> bytes:
-    """The character and its packs as a zip archive."""
+    """The character's folder, less its port, and its packs as a zip archive."""
     out = io.BytesIO()
-    archived = ArchivedCharacter.model_validate(character.model_dump(exclude={"port"}))
-    header = {"format": ARCHIVE_FORMAT, "version": ARCHIVE_VERSION}
+    files = character_files(character.model_dump(mode="json", exclude={"port"}))
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("archive.json", _json(header))
-        archive.writestr("character.json", _json(archived.model_dump(mode="json")))
+        for name, text in files.items():
+            archive.writestr(name, text)
         for locale, text in sorted(packs.items()):
             archive.writestr(f"packs/{locale}.json", text)
     return out.getvalue()
@@ -307,22 +390,24 @@ def read_archive(data: bytes) -> Archive:
         if len(entries) > ARCHIVE_MAX_FILES:
             raise _bad(f"The archive holds more than {ARCHIVE_MAX_FILES} files.")
         names = {i.filename for i in entries}
-        unknown = sorted(
-            n
-            for n in names
-            if n not in {"archive.json", "character.json"} and not _ARCHIVE_PACK.match(n)
-        )
+        unknown = sorted(n for n in names if n not in _ARCHIVE_FILES and not _ARCHIVE_PACK.match(n))
         if unknown:
             raise _bad(f"The archive holds files a character does not have: {', '.join(unknown)}.")
         if sum(i.file_size for i in entries) > ARCHIVE_MAX_TOTAL:
             raise _bad("The archive is too large.")
         texts = {i.filename: _read(archive, i) for i in entries}
-    header = _model(ArchiveHeader, texts.get("archive.json"), "archive.json")
-    if header.format != ARCHIVE_FORMAT:
-        raise _bad("This is not a character archive.")
-    if header.version > ARCHIVE_VERSION:
-        raise _bad("A newer Seneschal made this archive; update Seneschal to import it.")
-    character = _model(ArchivedCharacter, texts.get("character.json"), "character.json")
+    character_text = texts.get("character.json")
+    if character_text is None:
+        raise _bad("This isn't a character archive: it has no character.json.")
+    meta = MetaFile(schema_version=1)
+    if (meta_text := texts.get("meta.json")) is not None:
+        meta = _valid("meta.json", lambda: read_meta(meta_text))
+    licence = texts.get("LICENCE", "")
+    if len(licence.rstrip("\n")) > LICENCE_MAX:
+        raise _bad(f"LICENCE is longer than {LICENCE_MAX} characters.")
+    character = _valid(
+        "character.json", lambda: combine(ArchivedCharacter, character_text, meta, licence)
+    )
     packs = {m.group(1): text for name, text in texts.items() if (m := _ARCHIVE_PACK.match(name))}
     return Archive(character=character, packs=packs)
 
@@ -338,15 +423,15 @@ def _read(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
         raise _bad(f"{info.filename} is not UTF-8 text.") from err
 
 
-def _model[M: BaseModel](model: type[M], text: str | None, name: str) -> M:
-    if text is None:
-        raise _bad(f"The archive has no {name}.")
+def _valid[T](name: str, make: Callable[[], T]) -> T:
     try:
-        return model.model_validate_json(text)
+        return make()
     except ValidationError as err:
         first = err.errors()[0]
         where = ".".join(str(p) for p in first["loc"]) or "it"
         raise _bad(f"{name} is not valid: {where}: {first['msg']}.") from err
+    except ValueError as err:
+        raise _bad(f"{name}: {err}.") from err
 
 
 def _bad(message: str) -> CharacterError:

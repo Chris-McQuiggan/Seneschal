@@ -2,7 +2,7 @@
 // Importing a character archive (design 5.1): the core reads it and says what it holds before
 // anything changes; on a clash the administrator adds a copy or replaces the character.
 import { mdiUpload } from "@mdi/js";
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiUpload } from "../api/client";
 import type { ArchiveSummary, CharacterOut } from "../api/types";
@@ -16,6 +16,18 @@ const summary = ref<ArchiveSummary | null>(null);
 const error = ref("");
 const busy = ref<"" | "new" | "replace">("");
 const open = ref(false);
+
+const credits = computed(() => {
+	const meta = summary.value?.character.meta;
+	if (!meta) return "";
+	const parts = [
+		meta.author ? t("characters.import.author", { author: meta.author }) : "",
+		meta.version
+			? t("characters.import.version", { version: meta.version })
+			: "",
+	];
+	return parts.filter(Boolean).join(" · ");
+});
 
 function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -91,6 +103,16 @@ async function run(mode: "new" | "replace"): Promise<void> {
 					<p v-if="summary.character.description" class="mb-2">
 						{{ summary.character.description }}
 					</p>
+					<p v-if="credits" class="text-body-2" data-test="import-credits">
+						{{ credits }}
+					</p>
+					<p
+						v-if="summary.character.meta?.url"
+						class="text-body-2 text-break"
+						data-test="import-url"
+					>
+						{{ summary.character.meta.url }}
+					</p>
 					<p class="text-body-2" data-test="import-voice">
 						{{
 							t("characters.import.voice", {
@@ -115,6 +137,12 @@ async function run(mode: "new" | "replace"): Promise<void> {
 								: t("characters.import.noPacks")
 						}}
 					</p>
+					<template v-if="summary.character.licence">
+						<p class="text-body-2 mt-2">{{ t("characters.import.licence") }}</p>
+						<pre class="licence" data-test="import-licence">{{
+							summary.character.licence
+						}}</pre>
+					</template>
 					<v-alert
 						v-if="summary.problems.length > 0"
 						type="error"
@@ -180,6 +208,12 @@ async function run(mode: "new" | "replace"): Promise<void> {
 </template>
 
 <style scoped>
+.licence {
+	white-space: pre-wrap;
+	max-height: 10rem;
+	overflow: auto;
+	font-size: 0.8125rem;
+}
 .pre-line :deep(.v-alert__content) {
 	white-space: pre-line;
 }

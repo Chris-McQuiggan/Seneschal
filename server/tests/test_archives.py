@@ -1,10 +1,12 @@
-"""Character archives: export, inspect and import (design 5.1, ADR-019 9)."""
+"""Character folders and archives: meta.json, LICENCE, export, inspect and import (design 5.1,
+ADR-024)."""
 
 from __future__ import annotations
 
 import io
 import json
 import zipfile
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,6 +15,8 @@ from seneschal.core.characters import (
     ARCHIVE_MAX_FILE,
     Character,
     CharacterError,
+    CharacterStore,
+    Meta,
     Permissions,
     copy_name,
     read_archive,
@@ -21,7 +25,7 @@ from seneschal.core.characters import (
 from tests.conftest import VOICE
 from tests.test_admin_api import Api
 
-HEADER = json.dumps({"format": "seneschal.character", "version": 1})
+HEADER = json.dumps({"schema_version": 1})
 PACK = json.dumps({"_default": [{"say": "Imported."}]}, indent="\t") + "\n"
 
 
@@ -44,53 +48,96 @@ def test_round_trip_keeps_everything_but_the_port() -> None:
         port=10705,
         lore="Tends the roses.",
         permissions=Permissions(denied_skills=("skill.maths",)),
+        meta=Meta(author="A. Writer", url="https://example.com/gardener", version="1.2"),
+        licence="CC BY 4.0",
     )
     data = write_archive(character, {"en": PACK})
     with zipfile.ZipFile(io.BytesIO(data)) as z:
-        assert sorted(z.namelist()) == ["archive.json", "character.json", "packs/en.json"]
-        assert "port" not in json.loads(z.read("character.json"))
-        assert json.loads(z.read("archive.json")) == {
-            "format": "seneschal.character",
-            "version": 1,
+        assert sorted(z.namelist()) == [
+            "LICENCE",
+            "character.json",
+            "meta.json",
+            "packs/en.json",
+        ]
+        stored = json.loads(z.read("character.json"))
+        assert not {"port", "meta", "licence"} & stored.keys()
+        assert json.loads(z.read("meta.json")) == {
+            "schema_version": 1,
+            "author": "A. Writer",
+            "url": "https://example.com/gardener",
+            "version": "1.2",
         }
+        assert z.read("LICENCE") == b"CC BY 4.0\n"
     archive = read_archive(data)
     assert archive.character.id == "gardener"
     assert archive.character.lore == "Tends the roses."
     assert archive.character.permissions.denied_skills == ("skill.maths",)
+    assert archive.character.meta == character.meta
+    assert archive.character.licence == "CC BY 4.0"
     assert archive.packs == {"en": PACK}
+
+
+def test_no_meta_json_is_schema_version_1_and_no_credits() -> None:
+    archive = read_archive(make_zip({"character.json": character_json()}))
+    assert archive.character.meta == Meta()
+    assert archive.character.licence == ""
+    data = write_archive(Character(id="plain", name="Plain", port=10701), {})
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        assert sorted(z.namelist()) == ["character.json", "meta.json"]
+        assert json.loads(z.read("meta.json")) == {"schema_version": 1}
 
 
 @pytest.mark.parametrize(
     ("data", "says"),
     [
         (b"not a zip", "not a character archive"),
-        (make_zip({"character.json": character_json()}), "no archive.json"),
-        (make_zip({"archive.json": HEADER}), "no character.json"),
+        (make_zip({"meta.json": HEADER}), "isn't a character archive: it has no character.json"),
         (
-            make_zip({"archive.json": '{"format": "other", "version": 1}'}),
-            "not a character archive",
+            make_zip({"archive.json": HEADER, "character.json": character_json()}),
+            "files a character does not have: archive.json",
+        ),
+        (
+            make_zip({"meta.json": '{"schema_version": 2}', "character.json": character_json()}),
+            "meta.json: schema version 2 needs a newer Seneschal",
+        ),
+        (
+            make_zip({"meta.json": '{"author": "x"}', "character.json": character_json()}),
+            "meta.json is not valid: schema_version",
         ),
         (
             make_zip(
                 {
-                    "archive.json": '{"format": "seneschal.character", "version": 2}',
-                    "character.json": character_json(),
+                    "meta.json": '{"schema_version": 1, "url": "javascript:x"}',
+                    "character.json": "{}",
                 }
             ),
-            "newer Seneschal",
+            "meta.json is not valid: url",
         ),
         (
-            make_zip({"archive.json": HEADER, "character.json": character_json(port=1)}),
+            make_zip({"meta.json": '{"schema_version": 1, "format": "x"}', "character.json": "{}"}),
+            "meta.json is not valid: format",
+        ),
+        (
+            make_zip({"character.json": character_json(meta={"author": "x"})}),
+            "character.json: it has meta, which belong in meta.json and LICENCE",
+        ),
+        (make_zip({"character.json": "[]"}), "character.json: it is not a JSON object"),
+        (
+            make_zip({"character.json": character_json(), "LICENCE": "x" * 70000}),
+            "LICENCE is longer than",
+        ),
+        (
+            make_zip({"meta.json": HEADER, "character.json": character_json(port=1)}),
             "character.json is not valid: port",
         ),
         (
-            make_zip({"archive.json": HEADER, "character.json": character_json(id="../x")}),
+            make_zip({"meta.json": HEADER, "character.json": character_json(id="../x")}),
             "character.json is not valid: id",
         ),
         (
             make_zip(
                 {
-                    "archive.json": HEADER,
+                    "meta.json": HEADER,
                     "character.json": character_json(),
                     "../../etc/passwd": "x",
                     "packs/EN.json": "{}",
@@ -99,15 +146,13 @@ def test_round_trip_keeps_everything_but_the_port() -> None:
             "files a character does not have: ../../etc/passwd, packs/EN.json",
         ),
         (
-            make_zip(
-                {"archive.json": HEADER, "character.json": b"\xff\xfe", "packs/en.json": "{}"}
-            ),
+            make_zip({"meta.json": HEADER, "character.json": b"\xff\xfe", "packs/en.json": "{}"}),
             "not UTF-8",
         ),
         (
             make_zip(
                 {
-                    "archive.json": HEADER,
+                    "meta.json": HEADER,
                     "character.json": character_json(),
                     "packs/en.json": "x" * (ARCHIVE_MAX_FILE + 1),
                 }
@@ -127,8 +172,48 @@ def test_bad_archives_are_refused(data: bytes, says: str) -> None:
     assert says in str(caught.value)
 
 
+def test_the_folder_on_disk_matches_the_archive(tmp_path: Path) -> None:
+    store = CharacterStore(tmp_path)
+    character = Character(
+        id="cook",
+        name="Cook",
+        port=10702,
+        meta=Meta(author="A. Writer"),
+        licence="Shared under CC BY 4.0.",
+    )
+    store.save(character)
+    folder = tmp_path / "cook"
+    assert sorted(p.name for p in folder.iterdir()) == ["LICENCE", "character.json", "meta.json"]
+    assert json.loads((folder / "meta.json").read_text()) == {
+        "schema_version": 1,
+        "author": "A. Writer",
+    }
+    assert store.load() == [character]
+
+    store.save(character.model_copy(update={"licence": "", "meta": Meta()}))
+    assert not (folder / "LICENCE").exists()
+    assert json.loads((folder / "meta.json").read_text()) == {"schema_version": 1}
+
+
+def test_folders_without_meta_json_still_load_and_newer_ones_are_skipped(
+    tmp_path: Path,
+) -> None:
+    old = tmp_path / "old"
+    old.mkdir()
+    (old / "character.json").write_text(json.dumps({"id": "old", "name": "Old", "port": 10701}))
+    newer = tmp_path / "newer"
+    newer.mkdir()
+    (newer / "character.json").write_text(
+        json.dumps({"id": "newer", "name": "Newer", "port": 10702})
+    )
+    (newer / "meta.json").write_text('{"schema_version": 2}')
+    store = CharacterStore(tmp_path)
+    assert [c.id for c in store.load()] == ["old"]
+    assert any("newer" in n and "needs a newer Seneschal" in n for n in store.notices)
+
+
 def test_too_large_in_all() -> None:
-    files: dict[str, str | bytes] = {"archive.json": HEADER, "character.json": character_json()}
+    files: dict[str, str | bytes] = {"meta.json": HEADER, "character.json": character_json()}
     for i in range(6):
         files[f"packs/a{chr(97 + i)}.json"] = "x" * ARCHIVE_MAX_FILE
     with pytest.raises(CharacterError, match="too large"):
@@ -199,7 +284,7 @@ async def test_export_inspect_and_import(api: Api) -> None:
 async def test_imports_that_are_refused(api: Api) -> None:
     bad_pack = make_zip(
         {
-            "archive.json": HEADER,
+            "meta.json": HEADER,
             "character.json": character_json(),
             "packs/en.json": '{"a.b": [{"say": "{x"}]}',
         }
@@ -212,7 +297,7 @@ async def test_imports_that_are_refused(api: Api) -> None:
     assert (status, err["error"]["code"]) == (422, "invalid_archive")
     assert "gardener" not in api.core.known
 
-    good = make_zip({"archive.json": HEADER, "character.json": character_json()})
+    good = make_zip({"meta.json": HEADER, "character.json": character_json()})
     status, err = await upload(api, "/api/admin/character-imports?mode=replace", good)
     assert (status, err["error"]["code"]) == (404, "not_found")
     status, err = await upload(api, "/api/admin/character-imports?mode=merge", good)

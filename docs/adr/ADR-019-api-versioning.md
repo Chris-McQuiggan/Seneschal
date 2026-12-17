@@ -49,8 +49,10 @@ companion service released with the core.
    connects, and the core refuses any other, saying why in the panel.
 8. **Admin API.** Private to the panel bundled with the same release, so it carries no
    compatibility promise; its paths start with `/api/v1/` so a public API can be added later.
-9. **Settings exports, packs and character archives** carry a `version` key; older ones are
-   migrated on import ([ADR-014](ADR-014-admin-panel-and-config.md)).
+9. **Settings exports and character archives** carry a version; older ones are migrated on
+   import ([ADR-014](ADR-014-admin-panel-and-config.md)). Character folders and archives carry
+   one `schema_version`, in `meta.json`, and packs carry none of their own (amended by
+   [ADR-024](ADR-024-character-folders-and-archives.md)).
 10. **External protocols** are tracked, not versioned by us: the core declares the lowest Home
     Assistant version it supports (2027.1) and checks it on connecting, and uses the `wyoming`
     library version that Home Assistant ships.

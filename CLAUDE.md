@@ -2,9 +2,8 @@
 
 ## Project status
 
-Design stage. No implementation yet: see [the status page](docs/status.md). ADRs 001 to 022 and
-the v1 module documents were accepted on 2026-12-16, and ADR-023 on 2026-12-17; a new ADR is `Proposed` until the maintainer
-accepts it.
+[The status page](docs/status.md) says what is built and what is unverified. Each ADR's status
+says whether it is accepted; a new ADR is `Proposed` until the maintainer accepts it.
 
 ## Commands
 

@@ -401,6 +401,12 @@ describe("the Characters page", () => {
 				language: "en",
 				description: "Keeps the house.",
 				voice: { name: "en_GB-x-low" },
+				meta: {
+					author: "A. Writer",
+					url: "https://example.com/alpha",
+					version: "1.2",
+				},
+				licence: "CC BY 4.0",
 			},
 			packs: ["en", "de"],
 			problems: [],
@@ -439,6 +445,15 @@ describe("the Characters page", () => {
 		expect(text).toContain("Voice en_GB-x-low, language en.");
 		expect(text).toContain("No speech server offers this voice yet.");
 		expect(text).toContain("Response packs: en, de.");
+		expect(inDialog('[data-test="import-credits"]').textContent?.trim()).toBe(
+			"By A. Writer · version 1.2",
+		);
+		expect(inDialog('[data-test="import-url"]').textContent).toContain(
+			"https://example.com/alpha",
+		);
+		expect(inDialog('[data-test="import-licence"]').textContent).toBe(
+			"CC BY 4.0",
+		);
 		expect(text).toContain("There is already a character with this ID, Alpha.");
 		inDialog('[data-test="import-new"]').click();
 		await flushPromises();
@@ -452,6 +467,7 @@ describe("the Characters page", () => {
 
 		summary = {
 			...SUMMARY,
+			character: { ...SUMMARY.character, meta: {}, licence: "" },
 			clash: null,
 			packs: [],
 			voice_offered: true,
@@ -462,6 +478,52 @@ describe("the Characters page", () => {
 		expect(after).toContain("This archive cannot be imported:");
 		expect(after).toContain("No response packs");
 		expect(document.querySelector('[data-test="import-new"]')).toBeNull();
+		expect(document.querySelector('[data-test="import-credits"]')).toBeNull();
+		expect(document.querySelector('[data-test="import-licence"]')).toBeNull();
+	});
+
+	it("sets the credits and licence a character is shared with", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": {
+				status: 200,
+				body: [
+					{
+						...ALPHA,
+						character: { ...ALPHA.character, meta: { author: "Old" } },
+					},
+				],
+			},
+			"GET /voices": { status: 200, body: VOICES },
+			"PUT /characters/alpha": { status: 200, body: ALPHA },
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		await wrapper.find('[data-test="edit"]').trigger("click");
+		await flushPromises();
+		inDialog('[data-test="sharing"] button').click();
+		await flushPromises();
+		await type(wrapper, "Author", "A. Writer");
+		await type(wrapper, "Web page", "not a url");
+		expect(document.body.textContent).toContain(
+			"A web address starting with http:// or https://",
+		);
+		await type(wrapper, "Web page", "https://example.com/alpha");
+		await type(wrapper, "Character version", "2");
+		const licence = wrapper
+			.findAllComponents({ name: "VTextarea" })
+			.find((f) => f.props("label") === "Licence");
+		licence?.vm.$emit("update:modelValue", "CC BY 4.0");
+		await flushPromises();
+		inDialog('[data-test="save"]').click();
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+			meta: {
+				author: "A. Writer",
+				url: "https://example.com/alpha",
+				version: "2",
+			},
+			licence: "CC BY 4.0",
+		});
 	});
 
 	it("says when an archive cannot be read", async () => {

@@ -52,7 +52,13 @@ function blank(): CharacterDraft {
 		voice: { name: DEFAULT_VOICE, speaker: null, volume: 1 },
 		lore: "",
 		permissions: { denied_skills: [], denied_tools: [] },
+		meta: { author: "", url: "", version: "" },
+		licence: "",
 	};
+}
+
+function urlRule(value: string): true | string {
+	return !value || /^https?:\/\/\S+$/.test(value) || t("sharing.urlInvalid");
 }
 
 function message(err: unknown): string {
@@ -151,6 +157,12 @@ function edit(out: CharacterOut | null): void {
 			denied_skills: [...(c.permissions?.denied_skills ?? [])],
 			denied_tools: [...(c.permissions?.denied_tools ?? [])],
 		},
+		meta: {
+			author: c.meta?.author ?? "",
+			url: c.meta?.url ?? "",
+			version: c.meta?.version ?? "",
+		},
+		licence: c.licence ?? "",
 	};
 }
 
@@ -489,6 +501,53 @@ onMounted(load);
 											:skills="skills"
 											@update:model-value="(p) => (draft.permissions = p)"
 										/>
+									</v-expansion-panel-text>
+								</v-expansion-panel>
+								<v-expansion-panel
+									:title="t('sharing.title')"
+									data-test="sharing"
+								>
+									<v-expansion-panel-text>
+										<p class="text-body-2 mb-4">{{ t("sharing.intro") }}</p>
+										<v-row v-if="draft.meta">
+											<v-col cols="12" sm="6">
+												<v-text-field
+													v-model="draft.meta.author"
+													:label="t('sharing.author')"
+													maxlength="128"
+													data-test="sharing-author"
+												/>
+											</v-col>
+											<v-col cols="12" sm="6">
+												<v-text-field
+													v-model="draft.meta.version"
+													:label="t('sharing.version')"
+													:hint="t('sharing.versionHint')"
+													maxlength="32"
+												/>
+											</v-col>
+											<v-col cols="12">
+												<v-text-field
+													v-model="draft.meta.url"
+													:label="t('sharing.url')"
+													:rules="[urlRule]"
+													type="url"
+													maxlength="2048"
+													data-test="sharing-url"
+												/>
+											</v-col>
+											<v-col cols="12">
+												<v-textarea
+													v-model="draft.licence"
+													:label="t('sharing.licence')"
+													:hint="t('sharing.licenceHint')"
+													persistent-hint
+													auto-grow
+													rows="2"
+													data-test="sharing-licence"
+												/>
+											</v-col>
+										</v-row>
 									</v-expansion-panel-text>
 								</v-expansion-panel>
 							</v-expansion-panels>
