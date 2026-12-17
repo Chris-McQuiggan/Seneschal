@@ -330,3 +330,37 @@ class IntentRecognizer(Protocol):
         ...
 
     def recognize(self, text: str, context: RequestContext) -> IntentMatch | None: ...
+
+
+class Claim(BaseModel):
+    """A person a request says is speaking: "it's Sam", "this is Sam", "I'm Sam" (design 7.3).
+    Context, never authorisation (ADR-006)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: The person named, from the people offered; None only for an answer that named someone
+    #: who is not among them.
+    person_id: str | None
+    #: The rest of the request, without the claim; empty when the claim was all of it.
+    text: str
+
+
+@runtime_checkable
+class ClaimRecognizer(Protocol):
+    """An `intent` module that also hears claims. Optional: without one, nobody can say who
+    they are."""
+
+    def claim(
+        self,
+        text: str,
+        context: RequestContext,
+        people: Mapping[str, str],
+        *,
+        answer: bool = False,
+    ) -> Claim | None:
+        """The claim in a request, given the people by ID and name; None when there is none.
+
+        With `answer`, the text answers "who's asking?": the name alone counts, and a claim
+        naming someone not among the people gives a Claim without a person.
+        """
+        ...

@@ -149,7 +149,15 @@
 		"start": "Start",
 		"satelliteIntro": "On {satellite}, say the wake word and then the sentence below. Each time, the next sentence is asked for; after {count} the enrolment finishes by itself.",
 		"satelliteProgress": "{count} of {needed} sentences",
-		"satelliteEnded": "The enrolment ended before it finished. Cancel, then start again to try once more."
+		"satelliteEnded": "The enrolment ended before it finished. Cancel, then start again to try once more.",
+		"needs": "What tools need",
+		"needsIntro": "A tool can need to know who is asking: by voice or by name, or by a voice only. A tool that needs a person asks for a name when it has none. This only makes a person harder to impersonate by accident; it never authorises anything.",
+		"needFor": "What {tool} needs",
+		"need": {
+			"none": "Anyone",
+			"any": "A voice or a name",
+			"voice": "A recognised voice"
+		}
 	},
 	"accounts": {
 		"title": "Accounts",

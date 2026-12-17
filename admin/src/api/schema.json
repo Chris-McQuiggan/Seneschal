@@ -2243,6 +2243,33 @@
 			"title": "PersonDraft",
 			"type": "object"
 		},
+		"PersonNeedIn": {
+			"additionalProperties": false,
+			"description": "What a tool needs of a person; null goes back to what the tool declares.",
+			"properties": {
+				"person": {
+					"anyOf": [
+						{
+							"enum": [
+								"none",
+								"any",
+								"voice"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Person"
+				}
+			},
+			"required": [
+				"person"
+			],
+			"title": "PersonNeedIn",
+			"type": "object"
+		},
 		"PersonOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -2888,6 +2915,24 @@
 					"title": "Id",
 					"type": "string"
 				},
+				"person": {
+					"enum": [
+						"none",
+						"any",
+						"voice"
+					],
+					"title": "Person",
+					"type": "string"
+				},
+				"person_default": {
+					"enum": [
+						"none",
+						"any",
+						"voice"
+					],
+					"title": "Person Default",
+					"type": "string"
+				},
 				"read_only": {
 					"title": "Read Only",
 					"type": "boolean"
@@ -2896,7 +2941,9 @@
 			"required": [
 				"id",
 				"description",
-				"read_only"
+				"read_only",
+				"person",
+				"person_default"
 			],
 			"title": "ToolOut",
 			"type": "object"

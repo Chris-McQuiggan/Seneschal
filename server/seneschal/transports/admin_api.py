@@ -25,6 +25,7 @@ from seneschal.api import (
     HomeAssistantError,
     HomeAssistantUnavailable,
     LinePreview,
+    PersonNeed,
     Reference,
     Voice,
     VoiceCheck,
@@ -46,10 +47,12 @@ from seneschal.core.identity import (
 from seneschal.core.packs import CatalogueEntry
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
+    PERSON_NEEDS,
     IdentitySettings,
     PeopleError,
     Person,
     PersonDraft,
+    PersonNeeds,
     Score,
 )
 from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
@@ -388,6 +391,16 @@ class ToolOut(Model):
     id: str
     description: str
     read_only: bool
+    #: What the tool needs of a person (design 7.3): the administrator's choice, or else what
+    #: the tool declares (`person_default`).
+    person: PersonNeed
+    person_default: PersonNeed
+
+
+class PersonNeedIn(Model):
+    """What a tool needs of a person; null goes back to what the tool declares."""
+
+    person: PersonNeed | None
 
 
 class SkillOut(Model):
@@ -546,6 +559,7 @@ class AdminApi:
         r.add_delete(f"{person}/enrolment", self.delete_enrolment)
         r.add_get(f"{person}/scores", self.get_scores)
         r.add_put(f"{PREFIX}/settings/identity", self.put_identity_settings)
+        r.add_put(f"{PREFIX}/tools/{{tool}}/person", self.put_person_need)
 
     # Middleware: headers, origin, session and CSRF.
 
@@ -909,6 +923,23 @@ class AdminApi:
     async def get_scores(self, request: web.Request) -> web.Response:
         return reply(await self.core.people.scores(request.match_info["id"]))
 
+    async def put_person_need(self, request: web.Request) -> web.Response:
+        """Change what a tool needs of a person. Neither a voice nor a name authorises
+        anything (ADR-006): this only makes a person harder to impersonate by accident."""
+        tool_id = request.match_info["tool"]
+        data = await body(request, PersonNeedIn)
+        if tool_id not in self.core.modules.tools():
+            raise ApiError(404, "not_found", "No running skill offers that tool.")
+        tools = dict(self.core.person_needs.tools)
+        if data.person is None:
+            tools.pop(tool_id, None)
+        else:
+            tools[tool_id] = data.person
+        needs = PersonNeeds(tools=tools)
+        await self.core.settings.set(PERSON_NEEDS, needs, self._actor(request))
+        self.core.person_needs = needs
+        return web.Response(status=204)
+
     async def put_identity_settings(self, request: web.Request) -> web.Response:
         data = await body(request, IdentitySettings)
         await self.core.settings.set(IDENTITY_SETTINGS, data, self._actor(request))
@@ -1051,8 +1082,15 @@ class AdminApi:
             manifest = loaded.manifest
             if manifest is None or "skill" not in manifest.kinds:
                 continue
+            needs = self.core.person_needs.tools
             tools = [
-                ToolOut(id=t.id, description=t.description, read_only=t.read_only)
+                ToolOut(
+                    id=t.id,
+                    description=t.description,
+                    read_only=t.read_only,
+                    person=needs.get(t.id, t.person),
+                    person_default=t.person,
+                )
                 for t in manifest.tools
             ]
             found.append(SkillOut(id=module_id, running=loaded.instance is not None, tools=tools))
@@ -1263,6 +1301,7 @@ def json_schemas() -> dict[str, Any]:
         PeopleOut,
         PersonDraft,
         EnrolmentStart,
+        PersonNeedIn,
         SampleOut,
         Score,
         ErrorOut,

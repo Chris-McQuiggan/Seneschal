@@ -19,10 +19,13 @@ import type {
 	PeopleOut,
 	Person,
 	PersonDraft,
+	PersonNeedIn,
 	PersonOut,
 	SampleOut,
 	SatelliteOut,
 	Score,
+	SkillOut,
+	ToolOut,
 } from "../api/types";
 import { formatInstant } from "../format";
 import { RATE, record, type Recording } from "../recorder";
@@ -63,6 +66,13 @@ const settings = ref<IdentitySettings>({ threshold: 0.45, margin: 0.1 });
 const saved = ref(false);
 const exporting = ref<string | null>(null);
 
+// What each tool needs of a person (design 7.3).
+const tools = ref<ToolOut[]>([]);
+const NEEDS = ["none", "any", "voice"] as const;
+const needItems = computed(() =>
+	NEEDS.map((value) => ({ value, title: t(`people.need.${value}`) })),
+);
+
 const ready = computed(() => data.value?.model != null);
 const prompt = computed(() => {
 	const prompts = data.value?.prompts ?? [];
@@ -90,6 +100,32 @@ async function load(): Promise<void> {
 	try {
 		data.value = await api<PeopleOut>("GET", "/people");
 		settings.value = { ...data.value.settings };
+	} catch (err) {
+		error.value = message(err);
+	}
+}
+
+async function loadTools(): Promise<void> {
+	try {
+		const skills = await api<SkillOut[]>("GET", "/skills");
+		tools.value = skills.filter((s) => s.running).flatMap((s) => s.tools);
+	} catch {
+		tools.value = [];
+	}
+}
+
+/** Changes what a tool needs of a person; its own default clears the change. */
+async function setNeed(
+	tool: ToolOut,
+	person: ToolOut["person"],
+): Promise<void> {
+	error.value = "";
+	const body: PersonNeedIn = {
+		person: person === tool.person_default ? null : person,
+	};
+	try {
+		await api<null>("PUT", `/tools/${tool.id}/person`, body);
+		tool.person = person;
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -320,7 +356,9 @@ async function saveSettings(): Promise<void> {
 	}
 }
 
-onMounted(load);
+onMounted(async () => {
+	await Promise.all([load(), loadTools()]);
+});
 onUnmounted(stopPolling);
 </script>
 
@@ -425,6 +463,34 @@ onUnmounted(stopPolling);
 			</tbody>
 		</v-table>
 		<p v-else class="text-body-2 mb-6">{{ t("people.none") }}</p>
+
+		<v-card v-if="tools.length" :title="t('people.needs')" class="mb-6">
+			<v-card-text>
+				<p class="text-body-2 mb-4">{{ t("people.needsIntro") }}</p>
+				<v-table density="compact">
+					<tbody>
+						<tr v-for="tool in tools" :key="tool.id" :data-tool="tool.id">
+							<td>
+								{{ tool.description || tool.id }}
+								<div class="text-caption text-medium-emphasis">
+									{{ tool.id }}
+								</div>
+							</td>
+							<td style="width: 16rem">
+								<v-select
+									:model-value="tool.person"
+									:items="needItems"
+									:aria-label="t('people.needFor', { tool: tool.id })"
+									density="compact"
+									hide-details
+									@update:model-value="setNeed(tool, $event)"
+								/>
+							</td>
+						</tr>
+					</tbody>
+				</v-table>
+			</v-card-text>
+		</v-card>
 
 		<v-card :title="t('people.matching')">
 			<v-card-text>

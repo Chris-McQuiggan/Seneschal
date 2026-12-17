@@ -43,6 +43,8 @@ class Entry:
     #: The request's embedding, kept only while a satellite enrolment is on (design 7.3), and
     #: only as long as the entry.
     embedding: tuple[float, ...] | None = field(default=None, repr=False)
+    #: The two people the voice was too close to call between, when it was (design 7.3).
+    between: tuple[PersonRef, PersonRef] | None = field(default=None, repr=False)
 
 
 class UtteranceLedger:

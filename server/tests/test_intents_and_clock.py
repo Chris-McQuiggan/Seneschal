@@ -25,6 +25,7 @@ from seneschal.modules.intent_templates import (
     IntentTemplatesSettings,
     TemplateIntents,
     coerce,
+    find_claim,
     fit_arguments,
 )
 from seneschal.modules.skill_clock import ClockSkill
@@ -265,3 +266,37 @@ def test_plain_responder_says_the_clock() -> None:
         "It's Wednesday."
     )
     assert plain_reply(Outcome(key="clock.date")) == "Done."
+
+
+PEOPLE = {"p1": "Sam", "p2": "Mary Ann"}
+
+
+@pytest.mark.parametrize(
+    ("text", "answer", "expected"),
+    [
+        ("it's Sam, set a timer for five minutes", False, ("p1", "set a timer for five minutes")),
+        ("Set a timer for 5 minutes, it's Sam.", False, ("p1", "Set a timer for 5 minutes")),
+        ("It\u2019s Sam.", False, ("p1", "")),
+        ("its sam", False, ("p1", "")),
+        ("I'm Mary Ann turn on the lights", False, ("p2", "turn on the lights")),
+        ("turn off the lights this is sam", False, ("p1", "turn off the lights")),
+        ("It's Sam's turn to cook", False, None),
+        ("I'm going to bed", False, None),
+        ("Sam", False, None),
+        ("Sam", True, ("p1", "")),
+        ("It's Robin.", False, None),
+        ("It's Robin.", True, (None, "")),
+        ("it's raining in the kitchen", True, None),
+    ],
+)
+def test_claims_are_heard_around_a_request(
+    text: str, answer: bool, expected: tuple[str | None, str] | None
+) -> None:
+    found = find_claim(text, "en-GB", PEOPLE, answer=answer)
+    assert (None if found is None else (found.person_id, found.text)) == expected
+
+
+def test_claims_need_a_known_language_and_people() -> None:
+    assert find_claim("it's Sam", "fr", PEOPLE) is None
+    assert find_claim("it's Sam", "en", {}) is None
+    assert find_claim("it's Sam", "en", {"p3": "  "}) is None

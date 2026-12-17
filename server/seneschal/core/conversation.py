@@ -4,26 +4,39 @@ The router asks the intent module for a match: a matched sentence runs that tool
 goes to Home Assistant's own agent through `skill.homeassistant`. The character's response packs
 word the outcome, and the plain responder answers where they have no line. Cues are removed
 before the text leaves.
+
+A request may say who is speaking ("it's Sam"): the claim is accepted unless the voice confidently
+matched someone else (design 7.3). A tool that needs a person and lacks one makes the core ask
+"Who's asking?" and keep the tool call, for one turn, as the conversation's pending question
+(design 6.5). Neither a voice nor a claim authorises anything (ADR-006).
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
     DECLINED,
+    Claim,
+    ClaimRecognizer,
     Fact,
     IntentMatch,
     IntentRecognizer,
     ListFact,
     Outcome,
+    PersonNeed,
+    PersonRef,
     RequestContext,
     Responder,
     Skill,
     TextFact,
+    ToolSpec,
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
@@ -40,6 +53,42 @@ INTENT_MODULE = "intent.templates"
 DELEGATE_TOOL = "ha.delegate"
 #: The outcome when a request needs a skill or tool the character may not use (design 5.1).
 NOT_PERMITTED = "character.not_permitted"
+#: How long a question waits for its answer (design 6.5).
+PENDING_S = 30.0
+
+
+class Speakers(Protocol):
+    """Who is speaking (design 7.3): what the core's identity offers a conversation."""
+
+    async def turn(
+        self, character_id: str, text: str, conversation_id: str | None, device_id: str | None
+    ) -> Turn:
+        """The person, from the voice or the conversation; or, during an enrolment through a
+        satellite, what to answer instead."""
+        ...
+
+    def claim(self, conversation_id: str | None, person: PersonRef) -> None:
+        """Keep a claimed person for the conversation's follow-ups."""
+        ...
+
+    async def names(self) -> dict[str, str]:
+        """Everyone's name by ID."""
+        ...
+
+    def ready(self) -> bool:
+        """Whether voices can be recognised now."""
+        ...
+
+
+@dataclass(frozen=True)
+class _Pending:
+    """A tool call waiting for the person to say who they are (design 6.5)."""
+
+    skill: Skill
+    match: IntentMatch
+    context: RequestContext
+    character_id: str
+    at: float
 
 
 class Reply(BaseModel):
@@ -60,14 +109,20 @@ class Conversation:
         modules: ModuleHost,
         room: Callable[[str | None, str | None], Area | None] = lambda _d, _s: None,
         characters: Callable[[], Iterable[Character]] = tuple,
-        turn: Callable[[str, str, str | None, str | None], Awaitable[Turn]] | None = None,
+        *,
+        speakers: Speakers | None = None,
+        needs: Callable[[], Mapping[str, PersonNeed]] = dict,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._modules = modules
         self._room = room
         self._characters = characters
-        #: Who is speaking, from the character, the text, the conversation and the device; or
-        #: what to answer instead, during an enrolment through a satellite (design 7.3).
-        self._turn = turn
+        self._speakers = speakers
+        #: The administrator's changes to what tools need of a person, by tool ID.
+        self._person_needs = needs
+        self._clock = clock
+        #: Questions waiting for their answer, by conversation (or device): one each.
+        self._pending: dict[str, _Pending] = {}
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
 
@@ -82,9 +137,9 @@ class Conversation:
         satellite_id: str | None,
     ) -> Reply:
         turn = Turn()
-        if self._turn is not None:
+        if self._speakers is not None:
             try:
-                turn = await self._turn(character.id, text, conversation_id, device_id)
+                turn = await self._speakers.turn(character.id, text, conversation_id, device_id)
             except Exception:
                 log.exception("the speaker could not be found; treating them as unknown")
         context = RequestContext(
@@ -98,12 +153,138 @@ class Conversation:
             person=turn.person,
             timezone=self.timezone,
         )
-        outcome = turn.outcome or await self._route(character, context)
+        if turn.outcome is not None:
+            return self._reply(turn.outcome, context)
+        key = conversation_id or device_id
+        pending = self._take_pending(key, character.id)
+        claim = await self._claim(text, context, answer=pending is not None)
+        if pending is not None:
+            if claim is not None and not claim.text:
+                return await self._answer(pending, claim, turn)
+            log.info("a pending question was not answered; routing the request afresh")
+        refused: Outcome | None = None
+        if claim is not None and claim.person_id is not None:
+            context, refused = await self._apply_claim(claim, turn, context)
+            if not claim.text:
+                outcome = refused or Outcome(
+                    key="person.claimed",
+                    facts=_named(context.person),
+                    continue_conversation=True,
+                )
+                return self._reply(outcome, context)
+            context = context.model_copy(update={"text": claim.text})
+        outcome = await self._route(character, context, turn, key)
+        return self._reply(outcome, context, before=refused)
+
+    def _reply(
+        self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
+    ) -> Reply:
+        text = markup.plain(self._words(outcome, context))
+        if before is not None:
+            text = f"{markup.plain(self._words(before, context))} {text}"
         return Reply(
-            text=markup.plain(self._words(outcome, context)),
+            text=text,
             continue_conversation=outcome.continue_conversation,
             outcome_key=outcome.key,
         )
+
+    # Saying who you are (design 7.3).
+
+    async def _claim(self, text: str, context: RequestContext, *, answer: bool) -> Claim | None:
+        recognizer = self._modules.instance(INTENT_MODULE)
+        if self._speakers is None or not isinstance(recognizer, ClaimRecognizer):
+            return None
+        try:
+            people = await self._speakers.names()
+            if not people and not answer:
+                return None
+            return recognizer.claim(text, context, people, answer=answer)
+        except Exception:
+            log.exception("claims could not be heard; treating the request as it is")
+            return None
+
+    async def _apply_claim(
+        self, claim: Claim, turn: Turn, context: RequestContext
+    ) -> tuple[RequestContext, Outcome | None]:
+        """The context with the claimed person; or, when the voice confidently matched someone
+        else, the matched person's, and the refusal to say first."""
+        assert self._speakers is not None
+        assert claim.person_id is not None
+        people = await self._speakers.names()
+        claimed = PersonRef(id=claim.person_id, name=people[claim.person_id], source="claimed")
+        voice = turn.person
+        if turn.matched and voice is not None:
+            context = context.model_copy(update={"person": voice})
+            if voice.id == claimed.id:
+                return context, None
+            log.info("a claimed name was refused: the voice matched someone else")
+            refusal = Outcome(
+                key="person.claim_refused",
+                severity="warning",
+                facts={
+                    "person": TextFact(value=voice.name),
+                    "claimed": TextFact(value=claimed.name),
+                },
+            )
+            return context, refusal
+        self._speakers.claim(context.conversation_id, claimed)
+        return context.model_copy(update={"person": claimed}), None
+
+    # Asking back (design 6.5).
+
+    def _take_pending(self, key: str | None, character_id: str) -> _Pending | None:
+        """The conversation's question, if one waits: it lasts one turn either way."""
+        now = self._clock()
+        self._pending = {k: v for k, v in self._pending.items() if now - v.at < PENDING_S}
+        if key is None:
+            return None
+        pending = self._pending.pop(key, None)
+        if pending is None or pending.character_id != character_id:
+            return None
+        return pending
+
+    async def _answer(self, pending: _Pending, claim: Claim, turn: Turn) -> Reply:
+        """Run the waiting tool call for the person named; a name nobody has gets the tool's
+        usual reply for a missing person."""
+        context = pending.context
+        if claim.person_id is None:
+            return self._reply(Outcome(key="person.unknown", severity="warning"), context)
+        context, refused = await self._apply_claim(claim, turn, context)
+        outcome = await self._call(pending.skill, pending.match, context)
+        if outcome.key == DECLINED:
+            outcome = Outcome(key="error.internal", severity="error")
+        return self._reply(outcome, context, before=refused)
+
+    def _needs(
+        self,
+        spec: ToolSpec | None,
+        context: RequestContext,
+        turn: Turn,
+    ) -> Outcome | None:
+        """What to say instead of running a tool that needs a person it lacks; None to run it."""
+        if spec is None:
+            return None
+        need = self._person_needs().get(spec.id, spec.person)
+        person = context.person
+        if need == "none" or (need == "any" and person is not None):
+            return None
+        if need == "voice":
+            if person is not None and person.source == "voice":
+                return None
+            if self._speakers is None or not self._speakers.ready():
+                return Outcome(key="person.voice_unavailable", severity="warning")
+            return Outcome(key="person.unknown", severity="warning")
+        if turn.between is not None:
+            first, second = turn.between
+            return Outcome(
+                key="ask.person_between",
+                facts={
+                    "first": TextFact(value=first.name),
+                    "second": TextFact(value=second.name),
+                },
+                continue_conversation=True,
+            )
+        return Outcome(key="ask.person", continue_conversation=True)
 
     def line(self, character: Character, outcome: Outcome) -> str:
         """Plain text for an outcome outside a request, such as the fallback line."""
@@ -127,7 +308,9 @@ class Conversation:
                 return line
         return plain_reply(outcome, context.timezone)
 
-    async def _route(self, character: Character, context: RequestContext) -> Outcome:
+    async def _route(
+        self, character: Character, context: RequestContext, turn: Turn, key: str | None
+    ) -> Outcome:
         call = self._match(context)
         if call is None:
             return await self._delegate(character, context)
@@ -135,14 +318,29 @@ class Conversation:
         owner = self._owner(match.tool_id)
         if not character.permissions.allows(owner, match.tool_id):
             return self._not_permitted(character, owner, match.tool_id)
+        instead = self._needs(self._spec(match.tool_id), context, turn)
+        if instead is not None and instead.key.startswith("ask."):
+            if key is None or self._speakers is None:
+                return Outcome(key="person.unknown", severity="warning")
+            self._pending[key] = _Pending(skill, match, context, character.id, self._clock())
+        if instead is not None:
+            return instead
+        outcome = await self._call(skill, match, context)
+        if outcome.key == DECLINED:
+            return await self._delegate(character, context)
+        return outcome
+
+    async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:
         try:
             outcome = await skill.run(match.tool_id, match.arguments, context)
         except Exception:
             log.exception("tool %s failed", match.tool_id)
             return Outcome(key="error.internal", severity="error")
-        if outcome.key == DECLINED:
-            return await self._delegate(character, context)
         return outcome
+
+    def _spec(self, tool_id: str) -> ToolSpec | None:
+        owner = self._modules.tools().get(tool_id)
+        return owner[1] if owner else None
 
     def _owner(self, tool_id: str) -> str:
         owner = self._modules.tools().get(tool_id)
@@ -194,3 +392,7 @@ class Conversation:
         except Exception:
             log.exception("delegation failed")
             return Outcome(key="error.internal", severity="error")
+
+
+def _named(person: PersonRef | None) -> dict[str, Fact]:
+    return {} if person is None else {"person": TextFact(value=person.name)}

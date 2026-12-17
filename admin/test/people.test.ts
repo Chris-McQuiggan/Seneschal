@@ -1,5 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VSelect } from "vuetify/components";
 import type { PeopleOut, Person, PersonOut } from "../src/api/types";
 import { resetSession } from "../src/session";
 import PeopleView from "../src/views/PeopleView.vue";
@@ -583,6 +584,46 @@ describe("the People page", () => {
 			margin: 0.1,
 		});
 		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
+	});
+
+	it("sets what each tool needs of a person", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /people": { status: 200, body: people([]) },
+			"GET /skills": {
+				status: 200,
+				body: [
+					{
+						id: "skill.clock",
+						running: true,
+						tools: [
+							{
+								id: "clock.time",
+								description: "Say the time",
+								read_only: true,
+								person: "none",
+								person_default: "none",
+							},
+						],
+					},
+					{ id: "skill.off", running: false, tools: [] },
+				],
+			},
+			"PUT /tools/clock.time/person": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		expect(wrapper.text()).toContain("What tools need");
+		expect(wrapper.find('[data-tool="clock.time"]').text()).toContain(
+			"Say the time",
+		);
+		const select = wrapper.findComponent(VSelect);
+		select.vm.$emit("update:modelValue", "voice");
+		await flushPromises();
+		select.vm.$emit("update:modelValue", "none");
+		await flushPromises();
+		const puts = calls.filter((c) => c.method === "PUT").map((c) => c.body);
+		expect(puts).toEqual([{ person: "voice" }, { person: null }]);
 		wrapper.unmount();
 	});
 
