@@ -1,8 +1,9 @@
 """Characters: personas with a name, a voice and an endpoint (design 5).
 
 Each character lives in `characters/<id>/` in the data directory (ADR-014): `meta.json` (the
-schema version of the folder's layout, and optional credits), `character.json`, an optional
-`LICENCE` and `packs/<locale>.json`. An archive holds the same files. A default character is
+schema version of the folder's layout, and optional credits), `character.json`, `lore.md`, an
+optional `LICENCE` and `packs/<locale>.json`. Structured data is JSON; prose has a file of its own
+(ADR-025). An archive holds the same files. A default character is
 created when there is none, so the core answers out of the box.
 """
 
@@ -60,6 +61,8 @@ class Permissions(BaseModel):
 SCHEMA_VERSION = 1
 #: The longest LICENCE text, in characters.
 LICENCE_MAX = 64 * 1024
+#: The longest lore, in characters.
+LORE_MAX = 20000
 
 
 class Meta(BaseModel):
@@ -90,7 +93,7 @@ class Character(BaseModel):
     pronouns: str = Field(default="", max_length=32)
     description: str = Field(default="", max_length=280)
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-    lore: str = Field(default="", max_length=20000)
+    lore: str = Field(default="", max_length=LORE_MAX)
     permissions: Permissions = Permissions()
     #: Kept in `meta.json`, not `character.json`.
     meta: Meta = Meta()
@@ -110,7 +113,7 @@ class CharacterDraft(BaseModel):
     pronouns: str = Field(default="", max_length=32)
     description: str = Field(default="", max_length=280)
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
-    lore: str = Field(default="", max_length=20000)
+    lore: str = Field(default="", max_length=LORE_MAX)
     permissions: Permissions = Permissions()
     #: Kept in `meta.json`, not `character.json`.
     meta: Meta = Meta()
@@ -186,15 +189,19 @@ class CharacterStore:
 
     @staticmethod
     def _read(directory: Path) -> Character:
-        meta_path, licence_path = directory / "meta.json", directory / "LICENCE"
+        meta_path = directory / "meta.json"
         meta = (
             read_meta(meta_path.read_text(encoding="utf-8"))
             if meta_path.exists()
             else MetaFile(schema_version=1)
         )
-        licence = licence_path.read_text(encoding="utf-8") if licence_path.exists() else ""
+        prose = {
+            field: path.read_text(encoding="utf-8")
+            for field, name in PROSE_FILES.items()
+            if (path := directory / name).exists()
+        }
         text = (directory / "character.json").read_text(encoding="utf-8")
-        return combine(Character, text, meta, licence)
+        return combine(Character, text, meta, prose)
 
     def save(self, character: Character) -> None:
         directory = self.root / character.id
@@ -204,8 +211,9 @@ class CharacterStore:
             tmp = directory / f"{name}.tmp"
             tmp.write_text(text, encoding="utf-8")
             tmp.replace(directory / name)
-        if "LICENCE" not in files:
-            (directory / "LICENCE").unlink(missing_ok=True)
+        for name in PROSE_FILES.values():
+            if name not in files:
+                (directory / name).unlink(missing_ok=True)
 
     def delete(self, character_id: str) -> None:
         """Remove the character's directory and everything in it."""
@@ -275,24 +283,29 @@ ARCHIVE_MAX_FILES = 100
 ARCHIVE_MAX_FILE = 1024**2
 ARCHIVE_MAX_TOTAL = 5 * 1024**2
 _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
-_ARCHIVE_FILES = frozenset({"meta.json", "character.json", "LICENCE"})
+#: Prose fields, each kept in a file of its own (ADR-025), and their longest text.
+PROSE_FILES = {"lore": "lore.md", "licence": "LICENCE"}
+_PROSE_MAX = {"lore": LORE_MAX, "licence": LICENCE_MAX}
+_ALWAYS = frozenset({"lore.md"})
+_ARCHIVE_FILES = frozenset({"meta.json", "character.json", *PROSE_FILES.values()})
 #: The fields kept in files of their own rather than in `character.json`.
-_SPLIT = frozenset({"meta", "licence"})
+_SPLIT = {"meta": "meta.json", **PROSE_FILES}
 
 
 def character_files(data: Mapping[str, object]) -> dict[str, str]:
     """A dumped character as its folder's files (without packs): `meta.json`, `character.json`
-    and, when it has one, `LICENCE`."""
+    and `lore.md`, always, and `LICENCE` when it has one."""
     meta = Meta.model_validate(data.get("meta", {}))
-    licence = data.get("licence", "")
     files = {
         "meta.json": _json(
             {"schema_version": SCHEMA_VERSION, **meta.model_dump(exclude_defaults=True)}
         ),
         "character.json": _json({k: v for k, v in data.items() if k not in _SPLIT}),
     }
-    if isinstance(licence, str) and licence:
-        files["LICENCE"] = licence if licence.endswith("\n") else f"{licence}\n"
+    for field, name in PROSE_FILES.items():
+        text = data.get(field, "")
+        if isinstance(text, str) and (text or name in _ALWAYS):
+            files[name] = text if not text or text.endswith("\n") else f"{text}\n"
     return files
 
 
@@ -307,18 +320,22 @@ def read_meta(text: str) -> MetaFile:
     return meta
 
 
-def combine[M: BaseModel](model: type[M], character: str, meta: Meta, licence: str) -> M:
-    """A character from its files. Schema version 1 needs no migration; a later version
+def combine[M: BaseModel](
+    model: type[M], character: str, meta: Meta, prose: Mapping[str, str]
+) -> M:
+    """A character from its files: `character.json`'s text, `meta.json`, and the prose files'
+    texts by field (`lore`, `licence`). Schema version 1 needs no migration; a later version
     migrates older files here. Raises ValueError (a ValidationError among them)."""
     data = json.loads(character)
     if not isinstance(data, dict):
         raise ValueError("it is not a JSON object")
     fields = cast(dict[str, object], data)
-    stray = sorted(_SPLIT & fields.keys())
+    stray = sorted(_SPLIT.keys() & fields.keys())
     if stray:
-        raise ValueError(f"it has {', '.join(stray)}, which belong in meta.json and LICENCE")
+        raise ValueError("; ".join(f"{field} belongs in {_SPLIT[field]}" for field in stray))
     credits = Meta.model_validate(meta.model_dump(include=set(Meta.model_fields)))
-    return model.model_validate({**fields, "meta": credits, "licence": licence.rstrip("\n")})
+    texts = {field: prose.get(field, "").rstrip("\n") for field in PROSE_FILES}
+    return model.model_validate({**fields, "meta": credits, **texts})
 
 
 class ArchivedCharacter(CharacterDraft):
@@ -402,11 +419,14 @@ def read_archive(data: bytes) -> Archive:
     meta = MetaFile(schema_version=1)
     if (meta_text := texts.get("meta.json")) is not None:
         meta = _valid("meta.json", lambda: read_meta(meta_text))
-    licence = texts.get("LICENCE", "")
-    if len(licence.rstrip("\n")) > LICENCE_MAX:
-        raise _bad(f"LICENCE is longer than {LICENCE_MAX} characters.")
+    prose: dict[str, str] = {}
+    for field, name in PROSE_FILES.items():
+        text = texts.get(name, "")
+        if len(text.rstrip("\n")) > _PROSE_MAX[field]:
+            raise _bad(f"{name} is longer than {_PROSE_MAX[field]} characters.")
+        prose[field] = text
     character = _valid(
-        "character.json", lambda: combine(ArchivedCharacter, character_text, meta, licence)
+        "character.json", lambda: combine(ArchivedCharacter, character_text, meta, prose)
     )
     packs = {m.group(1): text for name, text in texts.items() if (m := _ARCHIVE_PACK.match(name))}
     return Archive(character=character, packs=packs)

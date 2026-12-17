@@ -3,10 +3,10 @@
 How Seneschal and Home Assistant meet: what Home Assistant calls, what Seneschal calls, and the
 permissions each needs. The design ([sections 3, 5.3, 9.1 and 10.1](../seneschal.md)) and
 [ADR-001](../adr/ADR-001-home-assistant-assist-backbone.md) give the reasons. Every Home Assistant
-behaviour the design relies on is listed under [Facts the design relies
-on](#facts-the-design-relies-on), with what it was checked against; other documents link here
-rather than restate them. Home Assistant changes monthly: recheck a fact against current source or
-documentation before building on it.
+behaviour the design relies on is listed under
+[Facts the design relies on](#facts-the-design-relies-on), with what it was checked against; other
+documents link here rather than restate them. Home Assistant changes monthly: recheck a fact against
+current source or documentation before building on it.
 
 ## Requirements
 
@@ -50,10 +50,10 @@ One Assist pipeline per character:
 | Text-to-speech                   | The character endpoint's text-to-speech entity and voice |
 | Prefer handling commands locally | Off; required                                            |
 
-Creating and updating pipelines needs an HA administrator. Seneschal's **Set up in Home
-Assistant** asks an HA administrator to sign in once through Home Assistant's own sign-in, does
-it, and revokes and discards the token (spike S8). The panel also gives the steps to do it by
-hand. Seneschal never deletes a pipeline it did not create.
+Creating and updating pipelines needs an HA administrator. Seneschal's **Set up in Home Assistant**
+asks an HA administrator to sign in once through Home Assistant's own sign-in, does it, and revokes
+and discards the token (spike S8). The panel also gives the steps to do it by hand. Seneschal never
+deletes a pipeline it did not create.
 
 **Prefer handling commands locally** must be off; Seneschal's setup creates pipelines that way.
 If it is switched on, Home Assistant answers the commands its own sentences match before the
@@ -68,26 +68,27 @@ a character with the setting on as misconfigured (design 5.3).
 
 Over the WebSocket API, as the non-admin user unless marked otherwise.
 
-| Purpose                                      | Home Assistant API                                                                           | Admin? | Status                                                   |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------- |
-| Rooms: devices, areas, floors                | Registry list commands and their update events                                               | No     | Checked (S11)                                            |
-| Delegation to HA's own agent                 | `conversation/process` with `agent_id`, `text`, `language`, `device_id`, `satellite_id`      | No     | Checked (S2, S11)                                        |
-| A satellite's timer list and wake words      | `assist_satellite/get_configuration`                                                         | No     | Checked                                                  |
-| Reading timer lists                          | `timer_list/item/subscribe`, `timer_list/item/list` (read permission)                        | No     | Checked                                                  |
-| Starting a timer in another room             | Action `timer_list.create_timer` (control permission)                                        | No     | Checked (S11)                                            |
-| Assigning wake words and characters          | Action `select.select_option` on the satellite's wake word and assistant selects             | No     | Checked with Linux Voice Assistant; S3 on hardware       |
-| Clearing HA's TTS cache                      | Action `tts.clear_cache`, after a character's voice changes                                  | No     | Checked (S2)                                             |
-| Assistant state for displays                 | State changes of `assist_satellite` entities                                                 | No     | —                                                        |
-| Announcements (v2 multi-room ringing)        | Action `assist_satellite.announce`                                                           | No     | —                                                        |
-| Direct tools                                 | Actions in the module's declared domains, within the allowlist and deny list                 | No     | —                                                        |
-| Creating and updating pipelines              | `assist_pipeline/pipeline/create`, `update`                                                  | Yes    | One-time sign-in only                                    |
-| Removing a deleted character's pipeline      | `assist_pipeline/pipeline/delete`, only a pipeline Seneschal made                            | Yes    | One-time sign-in, confirmed by the administrator         |
-| Renaming a character's entities              | REST `POST /api/config/config_entries/entry/{id}/reload`                                     | Yes    | One-time sign-in only; checked with the 2027.1 dev image |
-| Removing a deleted character's Wyoming entry | REST `DELETE /api/config/config_entries/entry/{id}`                                          | Yes    | One-time sign-in, confirmed by the administrator         |
-| Adding a character's Wyoming entry           | `config_entries/get`, `config_entries/flow/progress`; REST `/api/config/config_entries/flow` | Yes    | One-time sign-in only; checked with the 2027.1 dev image |
-| Reading pipelines (the local-handling check) | `assist_pipeline/pipeline/list`, `get`                                                       | No     | Checked (S14)                                            |
-| Restarting HA for new wake words (v2)        | Actions `homeassistant.check_config`, then `homeassistant.restart`                           | Yes    | Sign-in per restart, confirmed by the administrator      |
-| Wake-word files (v2)                         | Home Assistant's `custom_wake_words/` folder; ESPHome Device Builder's folder                | Files  | Home Assistant app (v2) only                             |
+| Purpose                                                         | Home Assistant API                                                                           | Admin? | Status                                                   |
+| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------ | -------------------------------------------------------- |
+| Rooms: devices, areas, floors                                   | Registry list commands and their update events                                               | No     | Checked (S11)                                            |
+| Delegation to HA's own agent                                    | `conversation/process` with `agent_id`, `text`, `language`, `device_id`, `satellite_id`      | No     | Checked (S2, S11)                                        |
+| A satellite's timer list and wake words                         | `assist_satellite/get_configuration`                                                         | No     | Checked                                                  |
+| Reading timer lists                                             | `timer_list/item/subscribe`, `timer_list/item/list` (read permission)                        | No     | Checked                                                  |
+| Starting a timer in another room                                | Action `timer_list.create_timer` (control permission)                                        | No     | Checked (S11)                                            |
+| Assigning wake words and characters                             | Action `select.select_option` on the satellite's wake word and assistant selects             | No     | Checked with Linux Voice Assistant; S3 on hardware       |
+| Clearing HA's TTS cache                                         | Action `tts.clear_cache`, after a character's voice changes                                  | No     | Checked (S2)                                             |
+| Assistant state for displays                                    | State changes of `assist_satellite` entities                                                 | No     | —                                                        |
+| Announcements (v2 multi-room ringing)                           | Action `assist_satellite.announce`                                                           | No     | —                                                        |
+| Direct tools                                                    | Actions in the module's declared domains, within the allowlist and deny list                 | No     | —                                                        |
+| Creating and updating pipelines                                 | `assist_pipeline/pipeline/create`, `update`                                                  | Yes    | One-time sign-in only                                    |
+| Removing a deleted character's pipeline                         | `assist_pipeline/pipeline/delete`, only a pipeline Seneschal made                            | Yes    | One-time sign-in, confirmed by the administrator         |
+| Renaming a character's entities                                 | REST `POST /api/config/config_entries/entry/{id}/reload`                                     | Yes    | One-time sign-in only; checked with the 2027.1 dev image |
+| Removing a deleted character's Wyoming entry                    | REST `DELETE /api/config/config_entries/entry/{id}`                                          | Yes    | One-time sign-in, confirmed by the administrator         |
+| Adding a character's Wyoming entry                              | `config_entries/get`, `config_entries/flow/progress`; REST `/api/config/config_entries/flow` | Yes    | One-time sign-in only; checked with the 2027.1 dev image |
+| Entity states (`ha.state`; the world's weather bridge, ADR-025) | `get_states`                                                                                 | No     | Used by `ha.state`; the weather bridge not yet built     |
+| Reading pipelines (the local-handling check)                    | `assist_pipeline/pipeline/list`, `get`                                                       | No     | Checked (S14)                                            |
+| Restarting HA for new wake words (v2)                           | Actions `homeassistant.check_config`, then `homeassistant.restart`                           | Yes    | Sign-in per restart, confirmed by the administrator      |
+| Wake-word files (v2)                                            | Home Assistant's `custom_wake_words/` folder; ESPHome Device Builder's folder                | Files  | Home Assistant app (v2) only                             |
 
 Home Assistant's `assist_satellite/set_wake_words` command needs an administrator, so Seneschal
 uses the satellite's select entities instead. After setting them it reads the satellite's

@@ -15,6 +15,7 @@ they disagree, fix the disagreement in the documents. Do not resolve it silently
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Core               | The Seneschal service: character endpoints, router, state, APIs and the admin panel, in one process with no ML library. Runs on a Raspberry Pi 4 or larger (section 3.1).                                               |
 | Character          | A persona with a name, lore, a voice, wake words, response packs and an optional avatar (section 5).                                                                                                                    |
+| World              | The setting every character belongs to: shared lore, a calendar of real days and world events, and bridges from real facts to world facts (section 5.5).                                                                |
 | Character endpoint | The Wyoming service the core runs for one character, on its own port: speech-to-text, text-to-speech and a conversation agent. Home Assistant adds one per character (5.3).                                             |
 | Upstream STT       | A Wyoming speech-to-text server the core forwards audio to, such as faster-whisper (section 7.1).                                                                                                                       |
 | Upstream TTS       | A Wyoming text-to-speech server the core asks for a reply's speech, such as Piper, on the core's host or any other (section 7.2).                                                                                       |
@@ -228,7 +229,7 @@ over to the core.
 4. The core builds a **request context**: character (from the endpoint), device and room (from HA's
    registries, section 8), person (from the ledger, waiting up to 300 ms for a pending match, or a
    name the request says, section 7.3), surfaces (the satellite and any display client paired to it,
-   section 10.2), conversation and locale.
+   section 10.2), conversation, locale and the world's state for the day (section 5.5).
 5. The **router** asks the `intent` modules for a match. A match names a tool and its arguments.
    With no match, the text goes to Home Assistant's built-in agent with the same device and
    satellite (section 9.1).
@@ -274,20 +275,21 @@ pinned version ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)).
 
 ([ADR-017](adr/ADR-017-storage.md))
 
-| What                                                                | Where                                                                                                              |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Settings                                                            | SQLite, validated; changed only through the admin panel and the Admin API; exported and imported as JSON (ADR-014) |
-| Secrets (tokens, API keys)                                          | SQLite, encrypted per record with the data key (section 13)                                                        |
-| People, voice profiles and enrolment recordings                     | SQLite, encrypted per record with the data key (section 13)                                                        |
-| Wake-word recordings (v2)                                           | SQLite, encrypted per record with the data key                                                                     |
-| Pairing tokens, admin accounts, sessions                            | SQLite, hashed                                                                                                     |
-| Audit log, request traces, match scores, training jobs              | SQLite, with the retention in section 13                                                                           |
-| Characters (`meta.json`, `character.json`, packs, portrait, avatar) | `characters/<id>/` in the data directory, one directory per character                                              |
-| Wake-word models and reports                                        | `wakewords/<id>/<version>/` in the data directory                                                                  |
-| Utterance ledger                                                    | Memory only                                                                                                        |
+| What                                                                           | Where                                                                                                              |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Settings                                                                       | SQLite, validated; changed only through the admin panel and the Admin API; exported and imported as JSON (ADR-014) |
+| Secrets (tokens, API keys)                                                     | SQLite, encrypted per record with the data key (section 13)                                                        |
+| People, their notes and relationships, voice profiles and enrolment recordings | SQLite, encrypted per record with the data key (section 13)                                                        |
+| Wake-word recordings (v2)                                                      | SQLite, encrypted per record with the data key                                                                     |
+| Pairing tokens, admin accounts, sessions                                       | SQLite, hashed                                                                                                     |
+| Audit log, request traces, match scores, training jobs                         | SQLite, with the retention in section 13                                                                           |
+| World (`meta.json`, `world.json`, lore, calendar, bridges)                     | `world/` in the data directory                                                                                     |
+| Characters (`meta.json`, `character.json`, packs, portrait, avatar)            | `characters/<id>/` in the data directory, one directory per character                                              |
+| Wake-word models and reports                                                   | `wakewords/<id>/<version>/` in the data directory                                                                  |
+| Utterance ledger                                                               | Memory only                                                                                                        |
 
-- **Backups.** The panel exports one archive: a database snapshot (settings and state), characters
-  and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
+- **Backups.** The panel exports one archive: a database snapshot (settings and state), characters,
+  the world and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
   (enrolment recordings, wake-word recordings, voice profiles) is left out unless the
   administrator includes it for that backup; then it is encrypted under the same passphrase.
   Restore validates and migrates, and keeps a safety copy that can be undone. Without voice data,
@@ -443,18 +445,18 @@ and the intent templates it contributed go with it.
 
 ### 5.1 What a character is
 
-| Part           | Contents                                                                                                                            | Source                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Identity       | Name, pronouns, short description, accent colour                                                                                    | Admin panel                               |
-| Lore           | Backstory, personality, speech style, likes and dislikes, relationships with household members and with other characters (Markdown) | Admin panel, or the administrator's files |
-| Voice          | A voice on the upstream TTS servers (any Piper voice, stock or the administrator's own), its speaker and a volume                   | The TTS servers' voices                   |
-| Wake words     | The phrases that call it, assigned per satellite (section 7.4)                                                                      | Stock, imported or trained models         |
-| Response packs | Lines for each outcome, with variants and cues (section 6.2)                                                                        | Admin panel, files, or packs that ship    |
-| Avatar         | A portrait, and optionally a VRM file with its expression and gesture map                                                           | Admin's files                             |
-| Permissions    | Which skills and tools the character may use; defaults to all                                                                       | Admin panel                               |
+| Part           | Contents                                                                                                                                                                                                     | Source                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Identity       | Name, pronouns, short description, accent colour                                                                                                                                                             | Admin panel                               |
+| Lore           | Backstory, personality, speech style, specialty, likes and dislikes, and relationships with the other characters (Markdown, `lore.md`); how it relates to each person is kept with that person (section 5.5) | Admin panel, or the administrator's files |
+| Voice          | A voice on the upstream TTS servers (any Piper voice, stock or the administrator's own), its speaker and a volume                                                                                            | The TTS servers' voices                   |
+| Wake words     | The phrases that call it, assigned per satellite (section 7.4)                                                                                                                                               | Stock, imported or trained models         |
+| Response packs | Lines for each outcome, with variants and cues (section 6.2)                                                                                                                                                 | Admin panel, files, or packs that ship    |
+| Avatar         | A portrait, and optionally a VRM file with its expression and gesture map                                                                                                                                    | Admin's files                             |
+| Permissions    | Which skills and tools the character may use; defaults to all                                                                                                                                                | Admin panel                               |
 
-A character is a directory under the data directory (`characters/<id>/`) with a
-`character.json` and its files, so that a character can be exported, shared and imported as one
+A character is a directory under the data directory (`characters/<id>/`) with a `character.json`,
+its `lore.md` and its other files, so that a character can be exported, shared and imported as one
 archive. The archive names the character's voice but does not contain it: voices live on the TTS
 servers, and Piper's server downloads stock voices by name.
 
@@ -467,27 +469,29 @@ Assistant whatever Seneschal has no sentence for, so it can no longer control th
 Home Assistant's own handling either.
 
 **Archives** are zip files of the character's folder, which holds `meta.json`, `character.json`,
-an optional `LICENCE` and `packs/<locale>.json` ([ADR-024](adr/ADR-024-character-folders-and-archives.md)).
-`meta.json` carries the `schema_version`, which says how the files are laid out, never what they
-say, and optional credits: `author`, `url` and the character's own `version`. A folder or archive
-without `meta.json` has schema version 1; an older one is migrated as it is read, a newer one
-refused. `LICENCE` is the plain-text terms the character is shared under. The archive leaves out
-the port, which belongs to the install, and files Seneschal makes for itself, such as the cached
-fallback audio. Import reads only those files, within size limits, and
-shows what the archive holds before anything changes: its credits and licence, its voice and
-whether a speech server offers it, its packs, and any pack that would not load, which stops the
-import. When a character with the same ID exists, the administrator adds the archive as a new
-character (a new ID, port and, if needed, name) or replaces that character, which keeps its port
-so Home Assistant's setup stays valid, and takes the archive's packs in place of its own. Seneschal ships one default character,
-with an original name, packs and a placeholder portrait the project owns the rights to, speaking
-in a stock Piper voice.
+`lore.md`, an optional `LICENCE` and `packs/<locale>.json`
+([ADR-024](adr/ADR-024-character-folders-and-archives.md)). `meta.json` carries the
+`schema_version`, which says how the files are laid out, never what they say, and optional credits:
+`author`, `url` and the character's own `version`. A folder or archive without `meta.json` has
+schema version 1; an older one is migrated as it is read, a newer one refused. Structured data is
+plain JSON; prose is in files of its own, so ordinary tools can read, check and format it: `lore.md`
+is Markdown, and `LICENCE` the plain-text terms the character is shared under
+([ADR-025](adr/ADR-025-worlds.md)). The archive leaves out the port, which belongs to the install,
+and files Seneschal makes for itself, such as the cached fallback audio. Import reads only those
+files, within size limits, and shows what the archive holds before anything changes: its credits and
+licence, its voice and whether a speech server offers it, its packs, and any pack that would not
+load, which stops the import. When a character with the same ID exists, the administrator adds the
+archive as a new character (a new ID, port and, if needed, name) or replaces that character, which
+keeps its port so Home Assistant's setup stays valid, and takes the archive's packs in place of its
+own. Seneschal ships one default character, with an original name, packs and a placeholder portrait
+the project owns the rights to, speaking in a stock Piper voice.
 
 ### 5.2 Several characters
 
-Characters are independent personas sharing one household: same tools, same people, same rooms.
-Each may refer to the others through its lore. One character per satellite request: the wake
-word decides who answers. A character can be limited to some rooms (a children's character only
-in their rooms) by assigning its wake word only to those satellites.
+Characters are independent personas sharing one household: same tools, same people, same rooms. They
+share one world (section 5.5) and may refer to each other through their lore. One character per
+satellite request: the wake word decides who answers. A character can be limited to some rooms (a
+children's character only in their rooms) by assigning its wake word only to those satellites.
 
 ### 5.3 Characters as pipelines
 
@@ -545,6 +549,42 @@ entry with three entities. Each character is then one Assist pipeline:
 
 The contracts between them (outcomes, tools, reply markup) do not change, which is what makes
 the upgrade a module swap.
+
+### 5.5 Worlds
+
+([ADR-025](adr/ADR-025-worlds.md))
+
+Every character belongs to one **world**, the install's, kept in `world/` in the data directory:
+`meta.json` (as for characters, ADR-024), `world.json`, `lore.md`, `calendar.json`,
+`bridges.json` and an optional `LICENCE`. A world holds nothing about the real household, so it
+exports and imports as a zip archive like a character. Seneschal ships a default world, a manor
+house in a fantasy kingdom whose magic is technology in a simulation the characters know they are
+playing in; the administrator can edit or replace it.
+
+- **Lore** (`lore.md`): the setting, its peoples and its tone, shared by every character. A
+  character's own `lore.md` holds what is its own: its backstory, specialty and personality, and
+  its relationships with the other characters. Read by the LLM (v2).
+- **Calendar**: real days (holidays, household dates) and world events (a simple background story,
+  with arcs over a span of days), each dated by a rule: a fixed day, the nth or last weekday of a
+  month, a day relative to Easter, or one dated day, with an optional length and weekend
+  substitute. The state on any date follows from the rules, so the story repeats each year and
+  nothing is stored. The shipped world carries the UK's bank holidays for one nation (England and
+  Wales by default); the administrator adds other days and events by the same rules.
+- **Bridges**: real facts mapped to world facts, as data: the weather from a Home Assistant
+  `weather` entity the administrator chooses, the season, the time of day and the real days.
+- Each request's context carries `world`: today's real days, world events, arcs and bridged
+  facts, which response packs use from v1 and the LLM from v2.
+- **Person notes**: what every character knows about a person, such as their likes and dislikes.
+  **Relationships**: how one character relates to one person, kept per character and person. Both
+  are personal information, kept with the person, encrypted, and never in archives, logs or
+  telemetry (v2, for the LLM).
+- **Memory** (vx): one store; each memory is shared by every character or held by the one that
+  formed it, concerns the world or the household, and names the people it is about, with their
+  consent.
+- **Guardrails** (v2): per topic, `allow`, `facts_only`, `refer` (to a parent, a doctor, a faith
+  leader) or `decline`; shipped defaults, every rule changeable by the administrator for the
+  household or per character; enforced in the LLM's instructions and by checking each reply, which
+  a pack line replaces if it fails.
 
 ## 6. Replies
 
@@ -716,8 +756,8 @@ core; companion services keep nothing between requests. When the speaker ID serv
 host, only each request's audio and its embedding cross the network, over TLS.
 
 Home Assistant's speech-to-text call and its later conversation call are separate and carry no
-shared identifier (Wyoming's speech-to-text request has no device or satellite). The **utterance
-ledger** joins them ([ADR-006](adr/ADR-006-speaker-identification.md)):
+shared identifier (Wyoming's speech-to-text request has no device or satellite). The
+**utterance ledger** joins them ([ADR-006](adr/ADR-006-speaker-identification.md)):
 
 1. The speech-to-text path records `(character endpoint, normalised transcript, time, person)` as
    soon as the transcript is known, with the person pending until the embedding is matched, and
@@ -1059,6 +1099,9 @@ What Skyhold would need for this is written up in
 - **Voice matching is not authentication.** Recordings and synthetic voices can fool it, and
   anyone can say a name. No tool may treat a person, matched or claimed, as permission. A tool
   that needs proof uses HA's own mechanisms.
+- **Person notes and relationships** (section 5.5) are personal information: encrypted at rest
+  with the data key, kept with the person and deleted with them, and never in a world or character
+  archive, a log or telemetry.
 - **Voice data.** Enrolment recordings, wake-word recordings and voice profiles are biometric data.
   They are encrypted at rest with a data key, itself wrapped by a key kept outside the data
   directory; they stay in the core, can be exported and deleted per person, and are kept only while
@@ -1093,6 +1136,7 @@ What Skyhold would need for this is written up in
 | Request traces (transcripts redacted)           | Database            | 7 days, at most 1,000 requests          |
 | Debug capture (request audio, full transcripts) | Database, encrypted | Off; 24 hours when on                   |
 | Match scores per person                         | Database            | 30 days                                 |
+| Person notes and relationships                  | Database, encrypted | While the person is in Seneschal        |
 | Audit log                                       | Database            | 1 year                                  |
 | Enrolment recordings and voice profiles         | Database, encrypted | While the person is enrolled            |
 | Wake-word recordings (v2)                       | Database, encrypted | Until deleted, or the person is removed |
@@ -1127,9 +1171,10 @@ for every character: it exits when it cannot recover, the container's restart po
 again, and the image's health check (`/healthz`) reports a hung core to the container host. Home
 Assistant's built-in RESTful sensor can poll the health summary (`/api/health`) with a monitoring
 token, so that a dashboard or an automation shows or alerts on a degraded Seneschal
-([ADR-022](adr/ADR-022-observability.md)). A character whose pipeline has **Prefer handling
-commands locally** on is reported as misconfigured, from its pipeline's settings or from
-transcripts that never come back as conversation requests (section 5.3). Metrics and structured logs cover the rest.
+([ADR-022](adr/ADR-022-observability.md)). A character whose pipeline has
+**Prefer handling commands locally** on is reported as misconfigured, from its pipeline's settings
+or from transcripts that never come back as conversation requests (section 5.3). Metrics and
+structured logs cover the rest.
 
 ### 14.3 Performance targets
 
@@ -1161,27 +1206,30 @@ Pi 4 itself works, but much more slowly, and has no target.
 - **v1 (MVP).** For one household first. Built in this order, each step usable on its own:
   1. The core skeleton, module host, settings, storage and health; character endpoints with
      `stt.wyoming` and `tts.wyoming`; HA delegation; one default character answering in its own
-     words and voice; the container images, the compose file with optional upstream speech
-     servers, and the satellite deployment.
-  2. Several characters; template intents and responders with response packs; **Set up in Home
-     Assistant**; wake-word and character assignment per satellite; rooms from devices; the clock
-     and maths skills, with measurement conversions.
+     words and voice; the container images, the compose file with optional upstream speech servers,
+     and the satellite deployment.
+  2. Several characters; template intents and responders with response packs;
+     **Set up in Home Assistant**; wake-word and character assignment per satellite; rooms from
+     devices; the clock and maths skills, with measurement conversions.
   3. Speaker enrolment and identification with the utterance ledger.
   4. Timers over Home Assistant's timer lists (starting in another room, the whole house).
   5. The Surface API at 0.x: display commands, context, offers, and the character's portrait with
      the assistant's state.
-  6. Throughout: the admin panel, settings export and import, and backups.
+  6. The world: the shipped manor world, its calendar with the UK's bank holidays, bridges, and
+     `world` in each request's context for response packs (section 5.5).
+  7. Throughout: the admin panel, settings export and import, and backups.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
   Jellyfin, SparkyFitness); ringing timers in several rooms; the `llm` kind with an LLM responder
-  and tool calling; TOTP for administrators; an optional custom Home Assistant integration for
-  audio agents, once HA offers them in pipeline settings.
+  and tool calling, with the world's lore, person notes and guardrails; TOTP for administrators;
+  an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
+  settings.
 - **vx.** Avatar performances: speech at reply time through Seneschal's own Piper server
   (`tts.piper`), with visemes and cues on one timeline
   ([ADR-016](adr/ADR-016-speech-at-reply-time.md)); full VRM performances (expression and gesture
-  maps, cue validation) for avatar clients; character memory (facts a character keeps about the
-  household, with per-person consent); conversations started by Seneschal (reminders,
-  follow-ups); a second language.
+  maps, cue validation) for avatar clients; character memory (shared and per-character
+  memories of the world and the household, with per-person consent, section 5.5); conversations
+  started by Seneschal (reminders, follow-ups); a second language.
 - **Future.** Sandboxed modules with enforced network declarations;
   third-party modules, with a stable module API; a Debian package and a Python package; a
   character marketplace format.
@@ -1259,3 +1307,8 @@ It holds up no ADR and not the v1 release.
     requests; character endpoints refuse connections from hosts not allowed.
 11. The core installs and upgrades from the container image with the compose file, which can also
     start upstream speech-to-text and text-to-speech servers.
+12. On Christmas Day, asked the date, the default character answers with its Christmas line, which
+    names the day's event at the manor (the feast in the great hall), and with its usual line on an
+    ordinary day. In 2027, when Christmas Day falls on a Saturday, the shipped calendar
+    gives Monday 27 and Tuesday 28 December as the substitute bank holidays. The world exports and
+    imports with nothing about the household in it.

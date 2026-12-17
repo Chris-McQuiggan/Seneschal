@@ -48,7 +48,8 @@ the administrator also edits by hand would give settings two writers.
    `character.json`, response packs, and any later one) is plain JSON (RFC 8259), with no meaning
    in whitespace or indentation, read by the standard library and Pydantic with no extra
    dependency. A format another project defines (ESPHome packages, v2) is written in that
-   project's format.
+   project's format. Clarified by [ADR-025](ADR-025-worlds.md): the rule covers
+   structured data; prose, such as lore, is Markdown in a `.md` file of its own.
 
 4. **Start-up options** needed before the panel can run (the data directory, the panel's address
    and port, the location of the key that wraps the data key) come from environment variables or
