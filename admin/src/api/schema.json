@@ -117,11 +117,25 @@
 					"title": "Language",
 					"type": "string"
 				},
+				"licence": {
+					"default": "",
+					"maxLength": 65536,
+					"title": "Licence",
+					"type": "string"
+				},
 				"lore": {
 					"default": "",
 					"maxLength": 20000,
 					"title": "Lore",
 					"type": "string"
+				},
+				"meta": {
+					"$ref": "#/$defs/Meta",
+					"default": {
+						"author": "",
+						"url": "",
+						"version": ""
+					}
 				},
 				"name": {
 					"maxLength": 64,
@@ -360,11 +374,25 @@
 					"title": "Language",
 					"type": "string"
 				},
+				"licence": {
+					"default": "",
+					"maxLength": 65536,
+					"title": "Licence",
+					"type": "string"
+				},
 				"lore": {
 					"default": "",
 					"maxLength": 20000,
 					"title": "Lore",
 					"type": "string"
+				},
+				"meta": {
+					"$ref": "#/$defs/Meta",
+					"default": {
+						"author": "",
+						"url": "",
+						"version": ""
+					}
 				},
 				"name": {
 					"maxLength": 64,
@@ -437,11 +465,25 @@
 					"title": "Language",
 					"type": "string"
 				},
+				"licence": {
+					"default": "",
+					"maxLength": 65536,
+					"title": "Licence",
+					"type": "string"
+				},
 				"lore": {
 					"default": "",
 					"maxLength": 20000,
 					"title": "Lore",
 					"type": "string"
+				},
+				"meta": {
+					"$ref": "#/$defs/Meta",
+					"default": {
+						"author": "",
+						"url": "",
+						"version": ""
+					}
 				},
 				"name": {
 					"maxLength": 64,
@@ -1302,6 +1344,33 @@
 				"items"
 			],
 			"title": "ListFact",
+			"type": "object"
+		},
+		"Meta": {
+			"additionalProperties": false,
+			"description": "Credits for a character, all optional: kept in `meta.json` beside the schema version.",
+			"properties": {
+				"author": {
+					"default": "",
+					"maxLength": 128,
+					"title": "Author",
+					"type": "string"
+				},
+				"url": {
+					"default": "",
+					"maxLength": 2048,
+					"pattern": "^(https?://\\S+)?$",
+					"title": "Url",
+					"type": "string"
+				},
+				"version": {
+					"default": "",
+					"maxLength": 32,
+					"title": "Version",
+					"type": "string"
+				}
+			},
+			"title": "Meta",
 			"type": "object"
 		},
 		"NewAccount": {

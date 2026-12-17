@@ -30,11 +30,21 @@ export interface ArchivedCharacter {
 	description?: string;
 	id: string;
 	language?: string;
+	licence?: string;
 	lore?: string;
+	meta?: Meta;
 	name: string;
 	permissions?: Permissions;
 	pronouns?: string;
 	voice?: Voice;
+}
+/**
+ * Credits for a character, all optional: kept in `meta.json` beside the schema version.
+ */
+export interface Meta {
+	author?: string;
+	url?: string;
+	version?: string;
 }
 /**
  * What a character may not use (design 5.1). Everything not named here is allowed, so a
@@ -266,12 +276,22 @@ export interface Character {
 	description?: string;
 	id: string;
 	language?: string;
+	licence?: string;
 	lore?: string;
+	meta?: Meta1;
 	name: string;
 	permissions?: Permissions1;
 	port: number;
 	pronouns?: string;
 	voice?: Voice1;
+}
+/**
+ * Credits for a character, all optional: kept in `meta.json` beside the schema version.
+ */
+export interface Meta1 {
+	author?: string;
+	url?: string;
+	version?: string;
 }
 /**
  * What a character may not use (design 5.1). Everything not named here is allowed, so a
@@ -306,11 +326,21 @@ export interface CharacterDraft {
 	accent?: string | null;
 	description?: string;
 	language?: string;
+	licence?: string;
 	lore?: string;
+	meta?: Meta2;
 	name: string;
 	permissions?: Permissions2;
 	pronouns?: string;
 	voice?: Voice2;
+}
+/**
+ * Credits for a character, all optional: kept in `meta.json` beside the schema version.
+ */
+export interface Meta2 {
+	author?: string;
+	url?: string;
+	version?: string;
 }
 /**
  * What a character may not use (design 5.1). Everything not named here is allowed, so a
@@ -479,6 +509,17 @@ export interface LinePreviewOut {
 	spoken?: string | null;
 	text?: string | null;
 	warnings?: string[];
+}
+/**
+ * Credits for a character, all optional: kept in `meta.json` beside the schema version.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Meta".
+ */
+export interface Meta3 {
+	author?: string;
+	url?: string;
+	version?: string;
 }
 export interface NewAccount {
 	name: string;

@@ -274,17 +274,17 @@ pinned version ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)).
 
 ([ADR-017](adr/ADR-017-storage.md))
 
-| What                                                   | Where                                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| Settings                                               | SQLite, validated; changed only through the admin panel and the Admin API; exported and imported as JSON (ADR-014) |
-| Secrets (tokens, API keys)                             | SQLite, encrypted per record with the data key (section 13)                                                        |
-| People, voice profiles and enrolment recordings        | SQLite, encrypted per record with the data key (section 13)                                                        |
-| Wake-word recordings (v2)                              | SQLite, encrypted per record with the data key                                                                     |
-| Pairing tokens, admin accounts, sessions               | SQLite, hashed                                                                                                     |
-| Audit log, request traces, match scores, training jobs | SQLite, with the retention in section 13                                                                           |
-| Characters (`character.json`, packs, portrait, avatar) | `characters/<id>/` in the data directory, one directory per character                                              |
-| Wake-word models and reports                           | `wakewords/<id>/<version>/` in the data directory                                                                  |
-| Utterance ledger                                       | Memory only                                                                                                        |
+| What                                                                | Where                                                                                                              |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Settings                                                            | SQLite, validated; changed only through the admin panel and the Admin API; exported and imported as JSON (ADR-014) |
+| Secrets (tokens, API keys)                                          | SQLite, encrypted per record with the data key (section 13)                                                        |
+| People, voice profiles and enrolment recordings                     | SQLite, encrypted per record with the data key (section 13)                                                        |
+| Wake-word recordings (v2)                                           | SQLite, encrypted per record with the data key                                                                     |
+| Pairing tokens, admin accounts, sessions                            | SQLite, hashed                                                                                                     |
+| Audit log, request traces, match scores, training jobs              | SQLite, with the retention in section 13                                                                           |
+| Characters (`meta.json`, `character.json`, packs, portrait, avatar) | `characters/<id>/` in the data directory, one directory per character                                              |
+| Wake-word models and reports                                        | `wakewords/<id>/<version>/` in the data directory                                                                  |
+| Utterance ledger                                                    | Memory only                                                                                                        |
 
 - **Backups.** The panel exports one archive: a database snapshot (settings and state), characters
   and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
@@ -466,14 +466,19 @@ the names of the other characters that may use it, so a pack can send the person
 Assistant whatever Seneschal has no sentence for, so it can no longer control the house through
 Home Assistant's own handling either.
 
-**Archives** are zip files: `archive.json` (`format` `seneschal.character` and a `version`,
-[ADR-019](adr/ADR-019-api-versioning.md)), `character.json` (the character without its port,
-which belongs to the install) and `packs/<locale>.json`. Import reads only those files, within
-size limits, and shows what the archive holds before anything changes: its voice and whether a
-speech server offers it, its packs, and any pack that would not load, which stops the import. When
-a character with the same ID exists, the administrator adds the archive as a new character (a new
-ID, port and, if needed, name) or replaces that character, which keeps its port so Home
-Assistant's setup stays valid, and takes the archive's packs in place of its own. Seneschal ships one default character,
+**Archives** are zip files of the character's folder, which holds `meta.json`, `character.json`,
+an optional `LICENCE` and `packs/<locale>.json` ([ADR-024](adr/ADR-024-character-folders-and-archives.md)).
+`meta.json` carries the `schema_version`, which says how the files are laid out, never what they
+say, and optional credits: `author`, `url` and the character's own `version`. A folder or archive
+without `meta.json` has schema version 1; an older one is migrated as it is read, a newer one
+refused. `LICENCE` is the plain-text terms the character is shared under. The archive leaves out
+the port, which belongs to the install, and files Seneschal makes for itself, such as the cached
+fallback audio. Import reads only those files, within size limits, and
+shows what the archive holds before anything changes: its credits and licence, its voice and
+whether a speech server offers it, its packs, and any pack that would not load, which stops the
+import. When a character with the same ID exists, the administrator adds the archive as a new
+character (a new ID, port and, if needed, name) or replaces that character, which keeps its port
+so Home Assistant's setup stays valid, and takes the archive's packs in place of its own. Seneschal ships one default character,
 with an original name, packs and a placeholder portrait the project owns the rights to, speaking
 in a stock Piper voice.
 

@@ -212,7 +212,10 @@
 			"problems": "This archive cannot be imported:\n{problems}",
 			"clash": "There is already a character with this ID, {name}. Replace it (it keeps its port, so Home Assistant's setup stays valid) or add this one as {copy}.",
 			"replace": "Replace {name}",
-			"asNew": "Add as {name}"
+			"asNew": "Add as {name}",
+			"author": "By {author}",
+			"version": "version {version}",
+			"licence": "Licence:"
 		}
 	},
 	"responses": {
@@ -290,5 +293,16 @@
 		"notRunning": "{skill} (not running)",
 		"refusal": "Asked for something it may not use, the character refuses in its own words (the character.not_permitted lines on its Responses page), and can name the characters that may.",
 		"unknown": "Also denied, though no running skill offers them: {names}."
+	},
+	"sharing": {
+		"title": "Sharing",
+		"intro": "Credits and terms that travel with the character when it is exported. All optional.",
+		"author": "Author",
+		"version": "Character version",
+		"versionHint": "This character's own revision, such as 1.2",
+		"url": "Web page",
+		"urlInvalid": "A web address starting with http:// or https://",
+		"licence": "Licence",
+		"licenceHint": "The terms it is shared under, as plain text. Saved as LICENCE in the character's folder."
 	}
 }
