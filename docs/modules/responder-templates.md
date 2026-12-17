@@ -42,13 +42,11 @@ Approved
 
 Per character:
 
-Required:
-
-- At least one pack, `packs/<locale>.json` in the character's directory (the default character's
-  packs ship complete).
-
 Optional:
 
+- Packs, `packs/<locale>.json` in the character's directory. The default character's packs ship
+  complete. A character with no pack for a language says the plain responder's lines in it; an
+  administrator can delete every pack to have that.
 - `avoid_repeats`: how many recent variants per outcome to avoid; default 3.
 
 ## Integration
@@ -72,6 +70,25 @@ Optional:
   is `none`.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text
   (the `Responder` protocol in `seneschal.api`), so the module never reads the data directory.
+- **Pack editor**: the module also offers the `PackEditor` protocol in `seneschal.api`. It
+  reports a pack's problems without loading it, and renders each line of one key with given facts,
+  or says why the line would not be said: an empty line, a placeholder or condition error, a
+  missing fact, or a condition that does not hold. The admin panel's **Responses** page, per
+  character, uses it to edit each locale's pack as lines or as JSON. It lists every outcome
+  modules declare (each manifest's `outcomes`, with each fact's type, whether it may be missing,
+  and an example), what each says or falls back to, and previews any key's lines with sample
+  facts, as reply markup and as spoken, in the character's voice. Facts come from each fact's example, else from a sample by type; the administrator can change
+  any of them, or leave one out, to see which lines apply then. Where a tool its manifest marks
+  `read_only` returns the outcome (the clock, the maths tools, `ha.state`), the page can instead
+  fetch real facts by running that tool, and shows the outcome it really returned, which may be
+  another one (`ha.error.no_such_entity`). A tool that changes something is never run for this;
+  for an outcome only such a tool gives (`ha.done`, whose `ha_speech` is Home Assistant's reply to
+  a command), the examples are edited by hand. The module also names every placeholder
+  (`{now}`, `{now:time}`) and condition name (`facts.room.name`, `context.room`, `person.name`)
+  the facts offer, with what each says or compares as, and flags a line or condition that names a
+  fact, field or context name that does not exist, with the likely intended name. A save that
+  would not load is refused with its problems, and a saved pack takes effect at once. A new locale
+  starts empty or from the default character's shipped pack.
 - **Cues** are checked against the character's expression and gesture maps; unknown ones are
   dropped and logged.
 - **Plain responder** (core): a neutral line for every core and built-in outcome key in each
@@ -101,6 +118,8 @@ Sees outcome facts, which may include people's names, in memory only.
 - [x] Conditions cannot execute code; malicious expressions are rejected at load.
 - [x] Every fact type formats correctly in en-GB, tested.
 - [x] Missing keys fall back to `_default`, then to the plain responder.
+- [x] The pack editor previews every line of an outcome with sample facts, and every built-in
+      outcome key is declared with its facts, tested.
 - [ ] The shipped default character has a line for every v1 outcome key, including the question
       outcomes (`ask.room`, `ask.person`, `ask.person_between`) and the refusal of a claimed name
       that contradicts the voice (`person.claim_refused`).

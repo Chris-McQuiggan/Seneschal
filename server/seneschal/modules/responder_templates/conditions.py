@@ -14,6 +14,7 @@ fields (`facts.room.name`). A name that is not there is `none`; ordering against
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -383,3 +384,60 @@ def _eval(node: Node, facts: Mapping[str, Fact], context: RequestContext) -> Val
             return not _truthy(_eval(item, facts, context))
         case Cmp(op=op, left=left, right=right):
             return _compare(op, _eval(left, facts, context), _eval(right, facts, context))
+
+
+#: The names `context.` offers, and the fields `person.` offers.
+CONTEXT_NAMES = ("room", "language", "character", "satellite", "device")
+PERSON_FIELDS = ("id", "name", "source")
+
+
+def literal(value: Value) -> str:
+    """A value as a condition writes it: `"text"`, `2.5`, `true`, `none`, `["a", "b"]`."""
+    if value is None:
+        return "none"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, tuple):
+        return "[" + ", ".join(literal(v) for v in value) + "]"
+    return str(value)
+
+
+def value_of(names: tuple[str, ...], facts: Mapping[str, Fact], context: RequestContext) -> Value:
+    """What a name such as `facts.room.name` or `context.room` gives with these facts."""
+    return _path(names, facts, context)
+
+
+def fact_fields(fact: Fact) -> tuple[str, ...]:
+    """The fields `facts.<name>.<field>` reaches that say more than the fact's own value: a
+    room's `name`, a duration's `ms`, a number's `unit`."""
+    main = _fact_value(fact)
+    return tuple(
+        name
+        for name in type(fact).model_fields
+        if name != "type" and (v := _fact_field(fact, name)) is not None and v != main
+    )
+
+
+def paths(condition: Condition) -> tuple[tuple[str, ...], ...]:
+    """Every name the condition reads, such as `("facts", "room", "name")`, in order."""
+    found: list[tuple[str, ...]] = []
+
+    def walk(node: Node) -> None:
+        match node:
+            case Path(names=names):
+                found.append(names)
+            case Seq(items=items) | And(items=items) | Or(items=items):
+                for n in items:
+                    walk(n)
+            case Not(item=item):
+                walk(item)
+            case Cmp(left=left, right=right):
+                walk(left)
+                walk(right)
+            case Lit():
+                pass
+
+    walk(condition.tree)
+    return tuple(found)

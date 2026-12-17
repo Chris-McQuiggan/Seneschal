@@ -1,42 +1,16 @@
 """Characters changed from the panel while the core runs (design 5, ADR-014)."""
 
 import asyncio
-from collections.abc import AsyncIterator, Sequence
-from pathlib import Path
+from collections.abc import Sequence
 
-import aiohttp
 import pytest
 
 from seneschal.api import ReadyVoice, SpeechUnavailable, Voice
-from seneschal.core import app as core_app
-from seneschal.core.app import Core
 from seneschal.core.characters import DEFAULT_VOICE
 from seneschal.modules.tts_wyoming import WyomingTts
-from tests.fakes.home_assistant import FakeHomeAssistant
+from tests.conftest import VOICE
 from tests.fakes.wyoming_servers import FakeTts
-from tests.test_admin_api import Api, make_config
-
-VOICE = "en_GB-test-medium"
-
-
-@pytest.fixture
-async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[Api]:
-    monkeypatch.setattr(core_app, "PANEL_DIR", None)
-    tts = await FakeTts(voices=(VOICE, "de_DE-other-low")).start()
-    ha = FakeHomeAssistant()
-    await ha.start()
-    ha.handlers["subscribe_events"] = lambda _msg: None
-    ha.handlers["call_service"] = lambda _msg: None
-    core = Core(make_config(tmp_path, ha, tts_servers=(tts.uri,)))
-    await core.start()
-    jar = aiohttp.CookieJar(unsafe=True)
-    async with aiohttp.ClientSession(cookie_jar=jar) as http:
-        a = Api(core, ha, http)
-        await a.set_up()
-        yield a
-    await core.stop()
-    await ha.close()
-    await tts.close()
+from tests.test_admin_api import Api
 
 
 async def reachable(port: int) -> bool:

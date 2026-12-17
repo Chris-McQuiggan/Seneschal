@@ -11,6 +11,7 @@ responder answers.
 
 from __future__ import annotations
 
+import difflib
 import json
 import random
 import re
@@ -23,13 +24,16 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from seneschal.api import (
     MODULE_API_VERSION,
     Health,
+    LinePreview,
     Manifest,
     Module,
     ModuleHost,
     Outcome,
+    Reference,
     RequestContext,
     formatting,
 )
+from seneschal.api.outcome import DateFact, Fact, InstantFact
 from seneschal.modules.responder_templates import conditions
 
 KEY = re.compile(r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
@@ -72,6 +76,50 @@ def _placeholders(line: str) -> frozenset[str]:
     if "{" in stray or "}" in stray:
         raise ValueError("a brace that is not a placeholder: write {{ or }}")
     return frozenset(names)
+
+
+def _specs(fact: Fact) -> tuple[str | None, ...]:
+    """The placeholder formats a fact offers: none, and for times and dates their parts."""
+    if isinstance(fact, InstantFact):
+        return (None, "time", "date", "day")
+    if isinstance(fact, DateFact):
+        return (None, "date", "day")
+    return (None,)
+
+
+def _with_guess(name: str, known: Mapping[str, object] | tuple[str, ...]) -> str:
+    """`name`, and the known name it was likely meant to be."""
+    guess = difflib.get_close_matches(name, list(known), n=1, cutoff=0.6)
+    return f"{name} (did you mean {guess[0]}?)" if guess else name
+
+
+def _condition_warnings(condition: conditions.Condition, outcome: Outcome) -> tuple[str, ...]:
+    """Names in a condition that give nothing whatever the facts: a fact these facts lack, a
+    field the fact does not have, or a context or person name that does not exist."""
+    found: list[str] = []
+    for path in conditions.paths(condition):
+        root, rest = path[0], path[1:]
+        text = ".".join(path)
+        if root == "facts" and rest:
+            fact = outcome.facts.get(rest[0])
+            if fact is None:
+                found.append(f"{text}: no fact {_with_guess(rest[0], outcome.facts)} here, so none")
+            elif len(rest) == 2 and rest[1] not in type(fact).model_fields:
+                fields = [f for f in type(fact).model_fields if f != "type"]
+                found.append(f"{text}: no field {_with_guess(rest[1], tuple(fields))}")
+            elif len(rest) > 2:
+                found.append(f"{text}: too many parts")
+        elif root == "context" and (len(rest) != 1 or rest[0] not in conditions.CONTEXT_NAMES):
+            found.append(
+                f"{text}: no such name; context offers {', '.join(conditions.CONTEXT_NAMES)}"
+            )
+        elif root == "person" and (
+            len(rest) > 1 or (rest and rest[0] not in conditions.PERSON_FIELDS)
+        ):
+            found.append(
+                f"{text}: no such name; person offers {', '.join(conditions.PERSON_FIELDS)}"
+            )
+    return tuple(dict.fromkeys(found))
 
 
 def _no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -178,6 +226,92 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
             self.host.logger.warning("pack problem for character %s: %s", character_id, p)
         self.host.report_health(self.health())
         return tuple(problems)
+
+    def check_pack(self, text: str) -> list[str]:
+        """The problems in a pack's text, as `load_packs` would report them."""
+        return parse_pack(text)[1]
+
+    def preview_lines(
+        self, text: str, key: str, outcome: Outcome, context: RequestContext
+    ) -> list[LinePreview]:
+        """Each line written for `key`, rendered with `outcome`'s facts, or why it would not be
+        used. Problems elsewhere in the pack do not stop the preview."""
+        try:
+            raw: object = json.loads(text, object_pairs_hook=_no_duplicates)
+        except ValueError:
+            return []
+        entries: object = raw.get(key) if isinstance(raw, dict) else None  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+        if not isinstance(entries, list):
+            return []
+        previews: list[LinePreview] = []
+        for group, entry in enumerate(entries):  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
+            try:
+                spec = _VariantFile.model_validate(entry)
+            except ValidationError as err:
+                previews.append(LinePreview(group=group, line=0, source="", reason=_short(err)))
+                continue
+            lines = [spec.say] if isinstance(spec.say, str) else spec.say
+            for n, line in enumerate(lines):
+                previews.append(self._preview(group, n, line, spec.when, outcome, context))
+        return previews
+
+    def _preview(  # noqa: PLR0917 - one line's parts
+        self,
+        group: int,
+        n: int,
+        line: str,
+        when: str | None,
+        outcome: Outcome,
+        context: RequestContext,
+    ) -> LinePreview:
+        base = LinePreview(group=group, line=n, source=line)
+        try:
+            if not line.strip() or len(line) > MAX_LINE:
+                raise ValueError("a line is empty or too long")
+            needs = _placeholders(line)
+            condition = conditions.parse(when) if when else None
+        except (conditions.ConditionError, ValueError) as err:
+            return base.model_copy(update={"reason": str(err)})
+        if condition is not None:
+            base = base.model_copy(update={"warnings": _condition_warnings(condition, outcome)})
+        missing = sorted(needs - outcome.facts.keys())
+        if missing:
+            named = ", ".join(_with_guess(m, outcome.facts) for m in missing)
+            return base.model_copy(update={"reason": f"needs {named}"})
+        if condition is not None and not condition(outcome.facts, context):
+            return base.model_copy(update={"reason": "its condition does not hold"})
+        return base.model_copy(update={"text": self._render(line, outcome, context)})
+
+    def references(self, outcome: Outcome, context: RequestContext) -> list[Reference]:
+        found: list[Reference] = []
+        for name, fact in sorted(outcome.facts.items()):
+            for spec in _specs(fact):
+                text = f"{{{name}:{spec}}}" if spec else f"{{{name}}}"
+                try:
+                    said: str | None = formatting.fact(fact, context.timezone, spec=spec)
+                except (ValueError, KeyError):
+                    said = None
+                found.append(Reference(kind="line", text=text, value=said, fact=name))
+            for path in [("facts", name)] + [
+                ("facts", name, f) for f in conditions.fact_fields(fact)
+            ]:
+                value = conditions.value_of(path, outcome.facts, context)
+                found.append(
+                    Reference(
+                        kind="condition",
+                        text=".".join(path),
+                        value=conditions.literal(value),
+                        fact=name,
+                    )
+                )
+        others = [("context", n) for n in conditions.CONTEXT_NAMES]
+        others += [("person",)] + [("person", f) for f in conditions.PERSON_FIELDS]
+        for path in others:
+            value = conditions.value_of(path, outcome.facts, context)
+            found.append(
+                Reference(kind="condition", text=".".join(path), value=conditions.literal(value))
+            )
+        return found
 
     def health(self) -> Health:
         bad = sorted(c for c, p in self._problems.items() if p)

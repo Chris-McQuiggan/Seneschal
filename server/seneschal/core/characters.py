@@ -158,6 +158,31 @@ class CharacterStore:
                 log.error("%s", note)
         return found
 
+    def save_pack(self, character_id: str, locale: str, text: str) -> None:
+        """Write a pack, replacing any for that locale; the caller has checked both."""
+        if not ID_PATTERN.fullmatch(character_id):
+            raise ValueError(f"not a character ID: {character_id!r}")
+        directory = self.root / character_id / "packs"
+        directory.mkdir(parents=True, exist_ok=True)
+        tmp = directory / f"{locale}.json.tmp"
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(directory / f"{locale}.json")
+
+    def delete_pack(self, character_id: str, locale: str) -> None:
+        if not ID_PATTERN.fullmatch(character_id):
+            raise ValueError(f"not a character ID: {character_id!r}")
+        (self.root / character_id / "packs" / f"{locale}.json").unlink(missing_ok=True)
+
+    @staticmethod
+    def shipped_packs() -> dict[str, str]:
+        """The default character's packs as Seneschal ships them, keyed by locale."""
+        shipped = resources.files("seneschal.core") / "default_character" / "packs"
+        return {
+            item.name.removesuffix(".json"): item.read_text(encoding="utf-8")
+            for item in shipped.iterdir()
+            if item.name.endswith(".json")
+        }
+
     def _install_default_packs(self, character: Character) -> None:
         shipped = resources.files("seneschal.core") / "default_character" / "packs"
         target = self.root / character.id / "packs"

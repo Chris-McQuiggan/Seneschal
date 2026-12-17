@@ -18,12 +18,14 @@ from seneschal.api import (
     DECLINED,
     MODULE_API_VERSION,
     Fact,
+    FactSpec,
     Health,
     Manifest,
     Module,
     ModuleHost,
     NumberFact,
     Outcome,
+    OutcomeSpec,
     RequestContext,
     TextFact,
     ToolSpec,
@@ -132,6 +134,7 @@ class MathsSkill(Module[MathsSettings]):
                 ToolSpec(
                     id="maths.calculate",
                     arguments={"expression": "string"},
+                    read_only=True,
                     outcomes=(
                         "maths.result",
                         "maths.error.not_understood",
@@ -147,6 +150,7 @@ class MathsSkill(Module[MathsSettings]):
                         "to_unit": "string",
                         "ingredient": "string?",
                     },
+                    read_only=True,
                     outcomes=(
                         "maths.converted",
                         "maths.error.not_understood",
@@ -157,13 +161,59 @@ class MathsSkill(Module[MathsSettings]):
                 ),
             ),
             outcomes=(
-                "maths.result",
-                "maths.converted",
-                "maths.error.not_understood",
-                "maths.error.divide_by_zero",
-                "maths.error.too_large",
-                "maths.error.incompatible_units",
-                "maths.error.unknown_ingredient",
+                OutcomeSpec(
+                    key="maths.result",
+                    facts={
+                        "expression": FactSpec(
+                            type="text", example=TextFact(value="twelve times seven")
+                        ),
+                        "result": FactSpec(type="number", example=NumberFact(value="84")),
+                        "spoken": FactSpec(
+                            type="text",
+                            optional=True,
+                            example=TextFact(value="eighty-four"),
+                            description="The result in words, for an exact fraction",
+                        ),
+                        "approximate": FactSpec(
+                            type="text",
+                            optional=True,
+                            example=TextFact(value="true"),
+                            description="Present when the result is rounded",
+                        ),
+                    },
+                ),
+                OutcomeSpec(
+                    key="maths.converted",
+                    facts={
+                        "from": FactSpec(type="number", example=NumberFact(value="2", unit="cups")),
+                        "to": FactSpec(
+                            type="number", example=NumberFact(value="250", unit="grams")
+                        ),
+                        "ingredient": FactSpec(
+                            type="text", optional=True, example=TextFact(value="flour")
+                        ),
+                        "approximate": FactSpec(
+                            type="text",
+                            optional=True,
+                            example=TextFact(value="true"),
+                            description="Present when the result is rounded",
+                        ),
+                    },
+                ),
+                OutcomeSpec(key="maths.error.not_understood"),
+                OutcomeSpec(key="maths.error.divide_by_zero"),
+                OutcomeSpec(key="maths.error.too_large"),
+                OutcomeSpec(
+                    key="maths.error.incompatible_units",
+                    facts={
+                        "from_unit": FactSpec(type="text", example=TextFact(value="litres")),
+                        "to_unit": FactSpec(type="text", example=TextFact(value="metres")),
+                    },
+                ),
+                OutcomeSpec(
+                    key="maths.error.unknown_ingredient",
+                    facts={"ingredient": FactSpec(type="text", example=TextFact(value="saffron"))},
+                ),
             ),
         )
 

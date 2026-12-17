@@ -89,6 +89,9 @@ describe("the Characters page", () => {
 		expect(alpha.text()).toContain("Run Set up in Home Assistant again.");
 		expect(alpha.text()).toContain("no Home Assistant pipeline");
 		expect(alpha.attributes("style")).toContain("border-left");
+		expect(alpha.find('[data-test="responses"]').attributes("href")).toBe(
+			"/characters/alpha/responses",
+		);
 		const bravo = wrapper.find('[data-character="bravo"]');
 		expect(bravo.text()).toContain("Not listening");
 		expect(bravo.text()).toContain("Address in use");

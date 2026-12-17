@@ -71,6 +71,143 @@ export interface AuditEntry {
 		[k: string]: unknown | undefined;
 	};
 }
+/**
+ * An outcome key the pack editor offers, who declares it and the facts it carries.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CatalogueEntry".
+ */
+export interface CatalogueEntry {
+	description?: string;
+	facts: {
+		[k: string]: FactSpec | undefined;
+	};
+	family?: boolean;
+	key: string;
+	source: string;
+	sources?: SourceTool[];
+}
+/**
+ * A fact an outcome carries: its type, whether it may be missing, and an example for the
+ * pack editor's preview (design 6.2); without one the editor makes one up by type.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "FactSpec".
+ */
+export interface FactSpec {
+	description?: string;
+	example?:
+		| (
+				| TextFact
+				| CountFact
+				| NumberFact
+				| DurationFact
+				| InstantFact
+				| DateFact
+				| RoomFact
+				| ListFact
+		  )
+		| null;
+	optional?: boolean;
+	type: "text" | "count" | "number" | "duration" | "instant" | "date" | "room" | "list";
+}
+/**
+ * Free text that a responder may say as it is, such as Home Assistant's own speech.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TextFact".
+ */
+export interface TextFact {
+	type?: "text";
+	value: string;
+}
+/**
+ * A whole number of things ("3 lights").
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CountFact".
+ */
+export interface CountFact {
+	type?: "count";
+	unit?: string | null;
+	value: number;
+}
+/**
+ * A number with an optional unit, kept as a decimal string so that no precision is lost.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "NumberFact".
+ */
+export interface NumberFact {
+	type?: "number";
+	unit?: string | null;
+	value: string;
+}
+/**
+ * A length of time, in milliseconds.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DurationFact".
+ */
+export interface DurationFact {
+	ms: number;
+	type?: "duration";
+}
+/**
+ * A moment, in epoch milliseconds.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "InstantFact".
+ */
+export interface InstantFact {
+	epoch_ms: number;
+	type?: "instant";
+}
+/**
+ * A calendar date in the household's time zone, as an ISO date.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DateFact".
+ */
+export interface DateFact {
+	iso: string;
+	type?: "date";
+}
+/**
+ * A Home Assistant area, by ID and display name.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "RoomFact".
+ */
+export interface RoomFact {
+	area_id: string;
+	name: string;
+	type?: "room";
+}
+/**
+ * Names of several things, such as the entities an action changed.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ListFact".
+ */
+export interface ListFact {
+	items: string[];
+	type?: "list";
+}
+/**
+ * A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
+ * each a name and `string`, or `string?` when it may be left out.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SourceTool".
+ */
+export interface SourceTool {
+	arguments: {
+		[k: string]: string | undefined;
+	};
+	module: string;
+	tool: string;
+}
 export interface Character {
 	accent?: string | null;
 	description?: string;
@@ -251,9 +388,131 @@ export interface HealthSummary {
 	status: "ok" | "degraded" | "down";
 	version: string;
 }
+export interface LinePreviewOut {
+	group: number;
+	line: number;
+	reason?: string | null;
+	source: string;
+	spoken?: string | null;
+	text?: string | null;
+	warnings?: string[];
+}
 export interface NewAccount {
 	name: string;
 	password: string;
+}
+export interface PackIn {
+	text: string;
+}
+/**
+ * A response pack's text, and the problems that would keep lines from loading.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PackOut".
+ */
+export interface PackOut {
+	locale: string;
+	problems: string[];
+	text: string;
+}
+export interface PackPreviewIn {
+	facts?: {
+		/**
+		 * This interface was referenced by `undefined`'s JSON-Schema definition
+		 * via the `patternProperty` "^[a-z_][a-z0-9_]*$".
+		 */
+		[k: string]:
+			| TextFact
+			| CountFact
+			| NumberFact
+			| DurationFact
+			| InstantFact
+			| DateFact
+			| RoomFact
+			| ListFact
+			| null
+			| undefined;
+	};
+	key: string;
+	optional?: boolean;
+	text: string;
+}
+export interface PackPreviewOut {
+	facts: {
+		[k: string]:
+			| TextFact
+			| CountFact
+			| NumberFact
+			| DurationFact
+			| InstantFact
+			| DateFact
+			| RoomFact
+			| ListFact
+			| undefined;
+	};
+	lines: LinePreviewOut[];
+	references: Reference[];
+	timezone: string;
+}
+/**
+ * A way a pack can use one of an outcome's facts, or the request's context, and what it
+ * gives with the facts at hand.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Reference".
+ */
+export interface Reference {
+	fact?: string | null;
+	kind: "line" | "condition";
+	text: string;
+	value: string | null;
+}
+/**
+ * A read-only tool to run for real facts, and its arguments.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PackSampleIn".
+ */
+export interface PackSampleIn {
+	arguments?: {
+		[k: string]: string | undefined;
+	};
+	tool: string;
+}
+/**
+ * What the tool really returned: its outcome key, which may not be the one asked about,
+ * and its facts.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PackSampleOut".
+ */
+export interface PackSampleOut {
+	facts: {
+		[k: string]:
+			| TextFact
+			| CountFact
+			| NumberFact
+			| DurationFact
+			| InstantFact
+			| DateFact
+			| RoomFact
+			| ListFact
+			| undefined;
+	};
+	key: string;
+	severity: string;
+}
+/**
+ * A character's packs, the outcomes a pack can word, and the locales Seneschal ships the
+ * default character's lines in, to start a pack from.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PacksOut".
+ */
+export interface PacksOut {
+	outcomes: CatalogueEntry[];
+	packs: PackOut[];
+	shipped: string[];
 }
 export interface PasswordChange {
 	current: string;

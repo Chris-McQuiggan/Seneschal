@@ -132,6 +132,7 @@ async def test_cookie_and_headers(api: Api) -> None:
         assert cookie["samesite"] == "Strict"
         assert r.headers["Cache-Control"] == "no-store"
         assert "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+        assert "media-src 'self' blob:;" in r.headers["Content-Security-Policy"]
         assert r.headers["X-Content-Type-Options"] == "nosniff"
 
 

@@ -147,6 +147,52 @@
 			"title": "AuditEntry",
 			"type": "object"
 		},
+		"CatalogueEntry": {
+			"additionalProperties": false,
+			"description": "An outcome key the pack editor offers, who declares it and the facts it carries.",
+			"properties": {
+				"description": {
+					"default": "",
+					"title": "Description",
+					"type": "string"
+				},
+				"facts": {
+					"additionalProperties": {
+						"$ref": "#/$defs/FactSpec"
+					},
+					"title": "Facts",
+					"type": "object"
+				},
+				"family": {
+					"default": false,
+					"title": "Family",
+					"type": "boolean"
+				},
+				"key": {
+					"title": "Key",
+					"type": "string"
+				},
+				"source": {
+					"title": "Source",
+					"type": "string"
+				},
+				"sources": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/SourceTool"
+					},
+					"title": "Sources",
+					"type": "array"
+				}
+			},
+			"required": [
+				"key",
+				"source",
+				"facts"
+			],
+			"title": "CatalogueEntry",
+			"type": "object"
+		},
 		"Character": {
 			"additionalProperties": false,
 			"properties": {
@@ -579,6 +625,61 @@
 			"title": "CoreSettingsOut",
 			"type": "object"
 		},
+		"CountFact": {
+			"additionalProperties": false,
+			"description": "A whole number of things (\"3 lights\").",
+			"properties": {
+				"type": {
+					"const": "count",
+					"default": "count",
+					"title": "Type",
+					"type": "string"
+				},
+				"unit": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Unit"
+				},
+				"value": {
+					"title": "Value",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "CountFact",
+			"type": "object"
+		},
+		"DateFact": {
+			"additionalProperties": false,
+			"description": "A calendar date in the household's time zone, as an ISO date.",
+			"properties": {
+				"iso": {
+					"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+					"title": "Iso",
+					"type": "string"
+				},
+				"type": {
+					"const": "date",
+					"default": "date",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"iso"
+			],
+			"title": "DateFact",
+			"type": "object"
+		},
 		"DeletedOut": {
 			"additionalProperties": false,
 			"description": "A deleted character Home Assistant may still have.",
@@ -629,6 +730,27 @@
 			"title": "DevicesOut",
 			"type": "object"
 		},
+		"DurationFact": {
+			"additionalProperties": false,
+			"description": "A length of time, in milliseconds.",
+			"properties": {
+				"ms": {
+					"title": "Ms",
+					"type": "integer"
+				},
+				"type": {
+					"const": "duration",
+					"default": "duration",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"ms"
+			],
+			"title": "DurationFact",
+			"type": "object"
+		},
 		"ErrorBody": {
 			"additionalProperties": false,
 			"properties": {
@@ -659,6 +781,91 @@
 				"error"
 			],
 			"title": "ErrorOut",
+			"type": "object"
+		},
+		"FactSpec": {
+			"additionalProperties": false,
+			"description": "A fact an outcome carries: its type, whether it may be missing, and an example for the\npack editor's preview (design 6.2); without one the editor makes one up by type.",
+			"properties": {
+				"description": {
+					"default": "",
+					"title": "Description",
+					"type": "string"
+				},
+				"example": {
+					"anyOf": [
+						{
+							"discriminator": {
+								"mapping": {
+									"count": "#/$defs/CountFact",
+									"date": "#/$defs/DateFact",
+									"duration": "#/$defs/DurationFact",
+									"instant": "#/$defs/InstantFact",
+									"list": "#/$defs/ListFact",
+									"number": "#/$defs/NumberFact",
+									"room": "#/$defs/RoomFact",
+									"text": "#/$defs/TextFact"
+								},
+								"propertyName": "type"
+							},
+							"oneOf": [
+								{
+									"$ref": "#/$defs/TextFact"
+								},
+								{
+									"$ref": "#/$defs/CountFact"
+								},
+								{
+									"$ref": "#/$defs/NumberFact"
+								},
+								{
+									"$ref": "#/$defs/DurationFact"
+								},
+								{
+									"$ref": "#/$defs/InstantFact"
+								},
+								{
+									"$ref": "#/$defs/DateFact"
+								},
+								{
+									"$ref": "#/$defs/RoomFact"
+								},
+								{
+									"$ref": "#/$defs/ListFact"
+								}
+							]
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Example"
+				},
+				"optional": {
+					"default": false,
+					"title": "Optional",
+					"type": "boolean"
+				},
+				"type": {
+					"enum": [
+						"text",
+						"count",
+						"number",
+						"duration",
+						"instant",
+						"date",
+						"room",
+						"list"
+					],
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"type"
+			],
+			"title": "FactSpec",
 			"type": "object"
 		},
 		"HaSetupFinish": {
@@ -836,6 +1043,119 @@
 			"title": "HealthSummary",
 			"type": "object"
 		},
+		"InstantFact": {
+			"additionalProperties": false,
+			"description": "A moment, in epoch milliseconds.",
+			"properties": {
+				"epoch_ms": {
+					"title": "Epoch Ms",
+					"type": "integer"
+				},
+				"type": {
+					"const": "instant",
+					"default": "instant",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"epoch_ms"
+			],
+			"title": "InstantFact",
+			"type": "object"
+		},
+		"LinePreviewOut": {
+			"additionalProperties": false,
+			"properties": {
+				"group": {
+					"title": "Group",
+					"type": "integer"
+				},
+				"line": {
+					"title": "Line",
+					"type": "integer"
+				},
+				"reason": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Reason"
+				},
+				"source": {
+					"title": "Source",
+					"type": "string"
+				},
+				"spoken": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Spoken"
+				},
+				"text": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Text"
+				},
+				"warnings": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Warnings",
+					"type": "array"
+				}
+			},
+			"required": [
+				"group",
+				"line",
+				"source"
+			],
+			"title": "LinePreviewOut",
+			"type": "object"
+		},
+		"ListFact": {
+			"additionalProperties": false,
+			"description": "Names of several things, such as the entities an action changed.",
+			"properties": {
+				"items": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Items",
+					"type": "array"
+				},
+				"type": {
+					"const": "list",
+					"default": "list",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"title": "ListFact",
+			"type": "object"
+		},
 		"NewAccount": {
 			"additionalProperties": false,
 			"properties": {
@@ -855,6 +1175,364 @@
 				"password"
 			],
 			"title": "NewAccount",
+			"type": "object"
+		},
+		"NumberFact": {
+			"additionalProperties": false,
+			"description": "A number with an optional unit, kept as a decimal string so that no precision is lost.",
+			"properties": {
+				"type": {
+					"const": "number",
+					"default": "number",
+					"title": "Type",
+					"type": "string"
+				},
+				"unit": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Unit"
+				},
+				"value": {
+					"title": "Value",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "NumberFact",
+			"type": "object"
+		},
+		"PackIn": {
+			"additionalProperties": false,
+			"properties": {
+				"text": {
+					"maxLength": 1000000,
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"text"
+			],
+			"title": "PackIn",
+			"type": "object"
+		},
+		"PackOut": {
+			"additionalProperties": false,
+			"description": "A response pack's text, and the problems that would keep lines from loading.",
+			"properties": {
+				"locale": {
+					"title": "Locale",
+					"type": "string"
+				},
+				"problems": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Problems",
+					"type": "array"
+				},
+				"text": {
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"locale",
+				"text",
+				"problems"
+			],
+			"title": "PackOut",
+			"type": "object"
+		},
+		"PackPreviewIn": {
+			"additionalProperties": false,
+			"properties": {
+				"facts": {
+					"maxProperties": 100,
+					"patternProperties": {
+						"^[a-z_][a-z0-9_]*$": {
+							"anyOf": [
+								{
+									"discriminator": {
+										"mapping": {
+											"count": "#/$defs/CountFact",
+											"date": "#/$defs/DateFact",
+											"duration": "#/$defs/DurationFact",
+											"instant": "#/$defs/InstantFact",
+											"list": "#/$defs/ListFact",
+											"number": "#/$defs/NumberFact",
+											"room": "#/$defs/RoomFact",
+											"text": "#/$defs/TextFact"
+										},
+										"propertyName": "type"
+									},
+									"oneOf": [
+										{
+											"$ref": "#/$defs/TextFact"
+										},
+										{
+											"$ref": "#/$defs/CountFact"
+										},
+										{
+											"$ref": "#/$defs/NumberFact"
+										},
+										{
+											"$ref": "#/$defs/DurationFact"
+										},
+										{
+											"$ref": "#/$defs/InstantFact"
+										},
+										{
+											"$ref": "#/$defs/DateFact"
+										},
+										{
+											"$ref": "#/$defs/RoomFact"
+										},
+										{
+											"$ref": "#/$defs/ListFact"
+										}
+									]
+								},
+								{
+									"type": "null"
+								}
+							]
+						}
+					},
+					"title": "Facts",
+					"type": "object"
+				},
+				"key": {
+					"pattern": "^(_default|[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+)$",
+					"title": "Key",
+					"type": "string"
+				},
+				"optional": {
+					"default": true,
+					"title": "Optional",
+					"type": "boolean"
+				},
+				"text": {
+					"maxLength": 1000000,
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"key",
+				"text"
+			],
+			"title": "PackPreviewIn",
+			"type": "object"
+		},
+		"PackPreviewOut": {
+			"additionalProperties": false,
+			"properties": {
+				"facts": {
+					"additionalProperties": {
+						"discriminator": {
+							"mapping": {
+								"count": "#/$defs/CountFact",
+								"date": "#/$defs/DateFact",
+								"duration": "#/$defs/DurationFact",
+								"instant": "#/$defs/InstantFact",
+								"list": "#/$defs/ListFact",
+								"number": "#/$defs/NumberFact",
+								"room": "#/$defs/RoomFact",
+								"text": "#/$defs/TextFact"
+							},
+							"propertyName": "type"
+						},
+						"oneOf": [
+							{
+								"$ref": "#/$defs/TextFact"
+							},
+							{
+								"$ref": "#/$defs/CountFact"
+							},
+							{
+								"$ref": "#/$defs/NumberFact"
+							},
+							{
+								"$ref": "#/$defs/DurationFact"
+							},
+							{
+								"$ref": "#/$defs/InstantFact"
+							},
+							{
+								"$ref": "#/$defs/DateFact"
+							},
+							{
+								"$ref": "#/$defs/RoomFact"
+							},
+							{
+								"$ref": "#/$defs/ListFact"
+							}
+						]
+					},
+					"title": "Facts",
+					"type": "object"
+				},
+				"lines": {
+					"items": {
+						"$ref": "#/$defs/LinePreviewOut"
+					},
+					"title": "Lines",
+					"type": "array"
+				},
+				"references": {
+					"items": {
+						"$ref": "#/$defs/Reference"
+					},
+					"title": "References",
+					"type": "array"
+				},
+				"timezone": {
+					"title": "Timezone",
+					"type": "string"
+				}
+			},
+			"required": [
+				"facts",
+				"lines",
+				"timezone",
+				"references"
+			],
+			"title": "PackPreviewOut",
+			"type": "object"
+		},
+		"PackSampleIn": {
+			"additionalProperties": false,
+			"description": "A read-only tool to run for real facts, and its arguments.",
+			"properties": {
+				"arguments": {
+					"additionalProperties": {
+						"maxLength": 1000,
+						"type": "string"
+					},
+					"maxProperties": 20,
+					"title": "Arguments",
+					"type": "object"
+				},
+				"tool": {
+					"maxLength": 200,
+					"title": "Tool",
+					"type": "string"
+				}
+			},
+			"required": [
+				"tool"
+			],
+			"title": "PackSampleIn",
+			"type": "object"
+		},
+		"PackSampleOut": {
+			"additionalProperties": false,
+			"description": "What the tool really returned: its outcome key, which may not be the one asked about,\nand its facts.",
+			"properties": {
+				"facts": {
+					"additionalProperties": {
+						"discriminator": {
+							"mapping": {
+								"count": "#/$defs/CountFact",
+								"date": "#/$defs/DateFact",
+								"duration": "#/$defs/DurationFact",
+								"instant": "#/$defs/InstantFact",
+								"list": "#/$defs/ListFact",
+								"number": "#/$defs/NumberFact",
+								"room": "#/$defs/RoomFact",
+								"text": "#/$defs/TextFact"
+							},
+							"propertyName": "type"
+						},
+						"oneOf": [
+							{
+								"$ref": "#/$defs/TextFact"
+							},
+							{
+								"$ref": "#/$defs/CountFact"
+							},
+							{
+								"$ref": "#/$defs/NumberFact"
+							},
+							{
+								"$ref": "#/$defs/DurationFact"
+							},
+							{
+								"$ref": "#/$defs/InstantFact"
+							},
+							{
+								"$ref": "#/$defs/DateFact"
+							},
+							{
+								"$ref": "#/$defs/RoomFact"
+							},
+							{
+								"$ref": "#/$defs/ListFact"
+							}
+						]
+					},
+					"title": "Facts",
+					"type": "object"
+				},
+				"key": {
+					"title": "Key",
+					"type": "string"
+				},
+				"severity": {
+					"title": "Severity",
+					"type": "string"
+				}
+			},
+			"required": [
+				"key",
+				"severity",
+				"facts"
+			],
+			"title": "PackSampleOut",
+			"type": "object"
+		},
+		"PacksOut": {
+			"additionalProperties": false,
+			"description": "A character's packs, the outcomes a pack can word, and the locales Seneschal ships the\ndefault character's lines in, to start a pack from.",
+			"properties": {
+				"outcomes": {
+					"items": {
+						"$ref": "#/$defs/CatalogueEntry"
+					},
+					"title": "Outcomes",
+					"type": "array"
+				},
+				"packs": {
+					"items": {
+						"$ref": "#/$defs/PackOut"
+					},
+					"title": "Packs",
+					"type": "array"
+				},
+				"shipped": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Shipped",
+					"type": "array"
+				}
+			},
+			"required": [
+				"packs",
+				"outcomes",
+				"shipped"
+			],
+			"title": "PacksOut",
 			"type": "object"
 		},
 		"PasswordChange": {
@@ -902,6 +1580,54 @@
 				"voice"
 			],
 			"title": "PreviewIn",
+			"type": "object"
+		},
+		"Reference": {
+			"additionalProperties": false,
+			"description": "A way a pack can use one of an outcome's facts, or the request's context, and what it\ngives with the facts at hand.",
+			"properties": {
+				"fact": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Fact"
+				},
+				"kind": {
+					"enum": [
+						"line",
+						"condition"
+					],
+					"title": "Kind",
+					"type": "string"
+				},
+				"text": {
+					"title": "Text",
+					"type": "string"
+				},
+				"value": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Value"
+				}
+			},
+			"required": [
+				"kind",
+				"text",
+				"value"
+			],
+			"title": "Reference",
 			"type": "object"
 		},
 		"RemovalResult": {
@@ -953,6 +1679,32 @@
 				"pipeline"
 			],
 			"title": "RemovalResult",
+			"type": "object"
+		},
+		"RoomFact": {
+			"additionalProperties": false,
+			"description": "A Home Assistant area, by ID and display name.",
+			"properties": {
+				"area_id": {
+					"title": "Area Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"type": {
+					"const": "room",
+					"default": "room",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"area_id",
+				"name"
+			],
+			"title": "RoomFact",
 			"type": "object"
 		},
 		"RoomOverride": {
@@ -1231,6 +1983,55 @@
 				"assistant"
 			],
 			"title": "Slot",
+			"type": "object"
+		},
+		"SourceTool": {
+			"additionalProperties": false,
+			"description": "A read-only tool that can fetch real facts for an outcome, and the arguments it takes:\neach a name and `string`, or `string?` when it may be left out.",
+			"properties": {
+				"arguments": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Arguments",
+					"type": "object"
+				},
+				"module": {
+					"title": "Module",
+					"type": "string"
+				},
+				"tool": {
+					"title": "Tool",
+					"type": "string"
+				}
+			},
+			"required": [
+				"tool",
+				"module",
+				"arguments"
+			],
+			"title": "SourceTool",
+			"type": "object"
+		},
+		"TextFact": {
+			"additionalProperties": false,
+			"description": "Free text that a responder may say as it is, such as Home Assistant's own speech.",
+			"properties": {
+				"type": {
+					"const": "text",
+					"default": "text",
+					"title": "Type",
+					"type": "string"
+				},
+				"value": {
+					"title": "Value",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "TextFact",
 			"type": "object"
 		},
 		"TlsOut": {

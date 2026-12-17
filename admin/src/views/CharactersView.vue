@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { mdiDelete, mdiPencil, mdiPlay, mdiCheckCircleOutline } from "@mdi/js";
+import {
+	mdiCheckCircleOutline,
+	mdiDelete,
+	mdiMessageTextOutline,
+	mdiPencil,
+	mdiPlay,
+} from "@mdi/js";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, apiBlob } from "../api/client";
@@ -299,6 +305,14 @@ onMounted(load);
 				{{ t("characters.check.button") }}
 			</v-btn>
 			<v-spacer />
+			<v-btn
+				:prepend-icon="mdiMessageTextOutline"
+				variant="text"
+				:to="{ name: 'responses', params: { id: out.character.id } }"
+				data-test="responses"
+			>
+				{{ t("characters.responses") }}
+			</v-btn>
 			<v-btn
 				:prepend-icon="mdiPencil"
 				variant="text"

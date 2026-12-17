@@ -1,0 +1,157 @@
+"""The outcomes a pack can word, and sample facts for the pack editor's preview (design 6.2).
+
+The catalogue joins the outcomes every module declares in its manifest with the core's own. A
+key ending in `.*` is a family: its lines go on the parent key (`ha.error.*` on `ha.error`),
+which every member falls back to.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+
+from pydantic import BaseModel, ConfigDict
+from whenever import Instant, TimeDelta
+
+from seneschal.api import (
+    CountFact,
+    DateFact,
+    DurationFact,
+    Fact,
+    FactSpec,
+    InstantFact,
+    ListFact,
+    Manifest,
+    NumberFact,
+    OutcomeSpec,
+    RoomFact,
+    TextFact,
+)
+
+LOCALE_PATTERN = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
+DEFAULT_KEY = "_default"
+SAMPLE_ROOM = RoomFact(area_id="kitchen", name="Kitchen")
+
+#: Outcomes the core itself produces, outside any module.
+CORE_OUTCOMES = (
+    OutcomeSpec(key="error.internal", description="Something went wrong inside Seneschal"),
+    OutcomeSpec(key="stt.unavailable", description="No speech-to-text server could hear it"),
+    OutcomeSpec(
+        key="voice.unavailable",
+        description="The fallback line, said when no TTS server can speak",
+    ),
+)
+
+
+class SourceTool(BaseModel):
+    """A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
+    each a name and `string`, or `string?` when it may be left out."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tool: str
+    module: str
+    arguments: dict[str, str]
+
+
+class CatalogueEntry(BaseModel):
+    """An outcome key the pack editor offers, who declares it and the facts it carries."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    key: str
+    source: str
+    family: bool = False
+    description: str = ""
+    facts: dict[str, FactSpec]
+    #: Read-only tools that return this outcome, to fetch real facts with; empty when only a
+    #: request that changes something, or none at all, gives them.
+    sources: tuple[SourceTool, ...] = ()
+
+
+def _sources(key: str, family: bool, manifests: Iterable[Manifest]) -> tuple[SourceTool, ...]:
+    found: list[SourceTool] = []
+    for manifest in manifests:
+        for tool in manifest.tools:
+            gives = any(o == key or (family and o.startswith(f"{key}.")) for o in tool.outcomes)
+            simple = all(t in {"string", "string?"} for t in tool.arguments.values())
+            if tool.read_only and gives and simple:
+                arguments = {name: str(t) for name, t in tool.arguments.items()}
+                found.append(SourceTool(tool=tool.id, module=manifest.id, arguments=arguments))
+    return tuple(found)
+
+
+def catalogue(manifests: Iterable[Manifest]) -> list[CatalogueEntry]:
+    """Every outcome the core and its modules declare, once each, sorted by key."""
+    manifests = list(manifests)
+    found: dict[str, CatalogueEntry] = {}
+    sources = [("core", CORE_OUTCOMES)] + [(m.id, m.outcomes) for m in manifests]
+    for source, specs in sources:
+        for spec in specs:
+            family = spec.key.endswith(".*")
+            key = spec.key.removesuffix(".*")
+            found.setdefault(
+                key,
+                CatalogueEntry(
+                    key=key,
+                    source=source,
+                    family=family,
+                    description=spec.description,
+                    facts=dict(spec.facts),
+                    sources=_sources(key, family, manifests),
+                ),
+            )
+    return sorted(found.values(), key=lambda e: e.key)
+
+
+def sample_fact(name: str, spec: FactSpec, now: Instant, timezone: str) -> Fact:
+    """The spec's example, or a made-up value of its type."""
+    if spec.example is not None:
+        return spec.example
+    match spec.type:
+        case "text":
+            return TextFact(value=name.replace("_", " "))
+        case "count":
+            return CountFact(value=3)
+        case "number":
+            return NumberFact(value="2.5")
+        case "duration":
+            return DurationFact.of(TimeDelta(minutes=5, seconds=30))
+        case "instant":
+            return InstantFact.of(now)
+        case "date":
+            return DateFact.of(now.to_tz(timezone).date())  # pyright: ignore[reportUnknownMemberType]
+        case "room":
+            return SAMPLE_ROOM
+        case "list":
+            return ListFact(items=("the kitchen light", "the hall light"))
+
+
+def sample_facts(
+    entry: CatalogueEntry | None,
+    now: Instant,
+    timezone: str,
+    *,
+    optional: bool = True,
+) -> dict[str, Fact]:
+    """Facts for previewing an outcome: every required fact, and the optional ones too unless
+    `optional` is false."""
+    if entry is None:
+        return {}
+    return {
+        name: sample_fact(name, spec, now, timezone)
+        for name, spec in entry.facts.items()
+        if optional or not spec.optional
+    }
+
+
+def fallback_of(key: str, pack_keys: Iterable[str]) -> str | None:
+    """The key whose lines an outcome would use from a pack: itself, its nearest parent, then
+    `_default`; None when the pack has none of them."""
+    keys = set(pack_keys)
+    parts = key.split(".")
+    for i in range(len(parts), 1, -1):  # as the responder falls back: never to one word
+        candidate = ".".join(parts[:i])
+        if candidate in keys:
+            return candidate
+    return DEFAULT_KEY if DEFAULT_KEY in keys else None

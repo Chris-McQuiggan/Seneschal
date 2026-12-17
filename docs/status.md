@@ -111,7 +111,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   voice** on a character asks every server that offers its voice to speak it, so each has it
   downloaded and loaded, and shows each server's result. Seneschal also readies every character's voice on start,
   when a character's voice changes, and when a server that could not be reached comes back.
-  Not yet: response packs, permissions, import and export, portraits.
+  **Responses**, per character, edits each locale's response pack, as lines grouped with their
+  condition and weight or as JSON. Every outcome the modules declare is listed with its facts and
+  what it says or falls back to. Each line previews, as markup and as spoken, and plays in the
+  character's voice, with sample facts the administrator can change or leave out, or with real
+  facts fetched by running a read-only tool (never one that changes anything). The page lists
+  every name a line or condition can use, with what it gives, and flags misspelt names. A pack
+  that would not load is not saved; a saved one is used at once. A new locale starts empty or
+  from Seneschal's shipped lines; a character with no pack for a language says the plain lines.
+  Not yet: permissions, import and export, portraits.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
   dependency register, and every entry and package Seneschal ships (26 Python packages from
