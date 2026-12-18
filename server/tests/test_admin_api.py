@@ -1,7 +1,6 @@
 """The Admin API over HTTPS against a running core (ADR-014, ADR-023)."""
 
 import asyncio
-import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -19,16 +18,11 @@ from seneschal.core.rooms import Area
 from seneschal.core.satellites import Satellites
 from seneschal.transports.admin_api import COOKIE
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
+from tests.ports import free_port
 from tests.test_ha_setup import Home, entities
 from tests.test_satellites import FakeHa
 
 PASSWORD = "correct horse battery"
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
 
 
 class Api:

@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -24,12 +23,7 @@ from seneschal.core.conversation import Reply
 from seneschal.transports.character_endpoint import CharacterEndpoint, chime, parse_networks
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
 from tests.fakes.wyoming_servers import FakeStt, FakeTts, tone
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
+from tests.ports import free_port
 
 
 class Env:
