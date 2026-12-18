@@ -77,6 +77,15 @@
 		"announceAddresses": "Addresses to announce",
 		"announceAddressesHint": "Leave empty to announce this host's own addresses."
 	},
+	"monitoring": {
+		"title": "Monitoring",
+		"about": "Home Assistant's RESTful sensor, or another monitor, can read Seneschal's health from {url} with a monitoring token. A token opens nothing else.",
+		"name": "Who uses the token",
+		"nameHint": "For example, Home Assistant's health sensor.",
+		"issue": "Make a token",
+		"showOnce": "The token for {name}, shown only now. Send it as this header:",
+		"confirmRevoke": "Revoke the token for {name}? Whatever uses it can no longer read Seneschal's health."
+	},
 	"backup": {
 		"title": "Backup and restore",
 		"about": "One archive of the settings, the characters, the world and people's names. Home Assistant's token and every other secret are encrypted with the passphrase. Voice profiles are left out, so people enrol again after a restore.",
