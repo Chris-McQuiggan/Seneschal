@@ -154,6 +154,13 @@ async def test_pipeline_sequence(env: Env) -> None:
     transcript = Transcript.from_event(out[-1]).text
     assert transcript == "turn on the kitchen light"
     assert env.stt.audio_bytes == len(audio)
+    # The audio is one trace: listening, with speech-to-text inside it (ADR-022).
+    await env.core.tracing.flush()
+    listen = next(t for t in await env.core.tracing.recent() if t.name == "listen")
+    assert listen.character == "alpha"
+    names = [(s.name, s.parent_id) for s in await env.core.tracing.spans(listen.trace_id)]
+    root = (await env.core.tracing.spans(listen.trace_id))[0].span_id
+    assert names == [("listen", None), ("stt", root)]
 
     conv = Transcript(text=transcript, language="en").event()
     assert conv.data is not None

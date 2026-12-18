@@ -48,19 +48,25 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   built. Checked in the core's container image. A line logged during a request carries its
   `trace_id` and `span_id`.
 - Request traces (ADR-022 point 1): each request through a character endpoint is an OpenTelemetry
-  trace with spans for `stt`, `conversation` (with `speaker`, `intent`, `tool` or `delegate`, and
-  `respond`) and `tts`, each written to the database every two seconds by the core's own span
+  trace with spans for `listen` (with `stt` and `speaker_id`), `conversation` (with `speaker`,
+  `intent`, `tool` or `delegate`, and `respond`) and `tts`, each written to the database every two seconds by the core's own span
   processor and shown on the panel's **Traces** page. Only allow-listed attributes are kept
   (character, module, tool, outcome, route, fallback, error type): no transcript, name or score.
   Kept for 7 days, at most 1,000 requests. Home Assistant reaches speech-to-text, conversation and
-  text-to-speech on separate connections, so a spoken request is three traces, not one; the
-  speaker ID service's work is not traced yet.
+  text-to-speech on separate connections, so a spoken request is three traces, not one. The
+  speaker ID service gets the `listen` span's trace context with each stream and sends back its
+  own spans, `speaker_id.embed` and `speaker_id.model`, over its connection; the core takes only
+  those names, for traces it handed out, with the same attribute allowlist. The voice match's span
+  says known, unknown or too short, never who. The two hosts' clocks are not reconciled, so the
+  service's spans can look shifted against the core's when they differ.
 - Metrics (ADR-022 point 2): `/metrics` for Prometheus, off until turned on in the panel's
   **Monitoring** card, to a monitoring token. Recorded from the request spans: each step's
   duration (`seneschal_step_duration_seconds`), requests by character and outcome kind
-  (`seneschal_requests_total`), fallback lines spoken (`seneschal_fallbacks_total`), and each
-  health component's state (`seneschal_component_state`). Not yet: speaker ID results, upstream
-  server availability by server, companion reconnections. Not checked against a real Prometheus.
+  (`seneschal_requests_total`), fallback lines spoken (`seneschal_fallbacks_total`), speaker ID
+  results (`seneschal_speaker_results_total`, by known, unknown or too short), companion services
+  welcomed (`seneschal_companion_connections_total`, by kind: more than one is a reconnection), and
+  each health component's state (`seneschal_component_state`). Not yet: upstream server
+  availability by server. Not checked against a real Prometheus.
 - OTLP export (ADR-022 points 1 and 5): given an OTLP/HTTP address in the **Monitoring** card, the
   core pushes spans as they finish and metrics every minute, from the next start. A span leaves
   with only the allow-listed attributes, no events and no status description, so an exception's
@@ -297,7 +303,7 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: the panel's other pages, and the speaker ID service's spans and metrics (ADR-022).
+Not yet: the panel's other pages.
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses

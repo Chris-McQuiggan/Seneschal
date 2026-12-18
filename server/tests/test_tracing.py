@@ -6,8 +6,11 @@ import json
 import logging
 from pathlib import Path
 
+import pytest
 import seneschal_telemetry as telemetry
+from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 
+import seneschal_wire as wire
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.storage import Database
 from seneschal.core.tracing import ATTRIBUTES, TRACES_KEPT, Tracing, log_context
@@ -55,6 +58,45 @@ async def test_attributes_outside_the_allowlist_are_dropped(tmp_path: Path) -> N
     (summary,) = await tracing.recent()
     (span,) = await tracing.spans(summary.trace_id)
     assert span.attributes == {"seneschal.character": "alpha"}
+    tracing.shutdown()
+    await db.close()
+
+
+class Failing(SpanProcessor):
+    def on_end(self, span: ReadableSpan) -> None:
+        raise RuntimeError("broken")
+
+
+async def test_a_companion_services_known_spans_are_taken(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    db = Database(tmp_path / "seneschal.db", MIGRATIONS)
+    await db.open()
+    tracing = Tracing(db)
+    tracing.add_processor(Failing())
+    trace_id = "a" * 32
+
+    def span(name: str, parent: str | None, error: bool = False) -> wire.WireSpan:
+        return wire.WireSpan(
+            trace_id=trace_id,
+            span_id=("b" if parent is None else "c") * 16,
+            parent_id=parent,
+            name=name,
+            start_ns=1_000_000_000,
+            end_ns=1_002_000_000,
+            error=error,
+            attributes={"seneschal.outcome": "speaker_id.embedded", "score": 0.9},
+        )
+
+    spans = (span("speaker_id.embed", None, error=True), span("made.up", "b" * 16))
+    assert tracing.ingest(wire.SPEAKER_ID, spans) == 1
+    assert "a span processor failed" in caplog.text
+    await tracing.flush()
+    (only,) = await tracing.spans(trace_id)
+    assert only.name == "speaker_id.embed"
+    assert only.attributes == {"seneschal.outcome": "speaker_id.embedded"}
+    assert only.status == "error"
+    assert only.duration_us == 2000
     tracing.shutdown()
     await db.close()
 
