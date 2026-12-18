@@ -1071,6 +1071,51 @@
 			"title": "DevicesOut",
 			"type": "object"
 		},
+		"DisplayCommandOut": {
+			"additionalProperties": false,
+			"description": "A voice command a display client declared.",
+			"properties": {
+				"description": {
+					"title": "Description",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"sentences": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Sentences",
+					"type": "array"
+				},
+				"unavailable": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Unavailable"
+				},
+				"voice": {
+					"title": "Voice",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"id",
+				"description",
+				"sentences",
+				"voice",
+				"unavailable"
+			],
+			"title": "DisplayCommandOut",
+			"type": "object"
+		},
 		"DisplayCreated": {
 			"additionalProperties": false,
 			"description": "A new display client's pairing, with its token: shown this once and never again.",
@@ -1133,6 +1178,13 @@
 						"type": "string"
 					},
 					"title": "Capabilities",
+					"type": "array"
+				},
+				"commands": {
+					"items": {
+						"$ref": "#/$defs/DisplayCommandOut"
+					},
+					"title": "Commands",
 					"type": "array"
 				},
 				"connected": {
@@ -1200,6 +1252,9 @@
 				"software": {
 					"title": "Software",
 					"type": "string"
+				},
+				"voice": {
+					"$ref": "#/$defs/DisplayVoice"
 				}
 			},
 			"required": [
@@ -1213,7 +1268,9 @@
 				"software",
 				"address",
 				"connected_ms",
-				"refusal"
+				"refusal",
+				"commands",
+				"voice"
 			],
 			"title": "DisplayOut",
 			"type": "object"
@@ -1253,6 +1310,29 @@
 				"last_used_ms"
 			],
 			"title": "DisplayPairing",
+			"type": "object"
+		},
+		"DisplayVoice": {
+			"additionalProperties": false,
+			"description": "What Seneschal does with a display client's voice commands and presence.",
+			"properties": {
+				"disabled_commands": {
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 64,
+					"title": "Disabled Commands",
+					"type": "array"
+				},
+				"speaking_offset_ms": {
+					"default": 0,
+					"maximum": 5000,
+					"minimum": 0,
+					"title": "Speaking Offset Ms",
+					"type": "integer"
+				}
+			},
+			"title": "DisplayVoice",
 			"type": "object"
 		},
 		"DisplaysOut": {

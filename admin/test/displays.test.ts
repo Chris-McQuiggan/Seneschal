@@ -30,6 +30,8 @@ function entry(extra: Partial<DisplayOut> = {}): DisplayOut {
 		address: null,
 		connected_ms: null,
 		refusal: null,
+		commands: [],
+		voice: { disabled_commands: [], speaking_offset_ms: 0 },
 		...extra,
 	};
 }
@@ -151,5 +153,54 @@ describe("the Display clients page", () => {
 		await flushPromises();
 		expect(second.text()).toContain("Name too long.");
 		second.unmount();
+	});
+
+	it("switches a command off for voice and sets the speaking delay", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": {
+				status: 200,
+				body: displays([
+					entry({
+						connected: true,
+						instance: "kitchen",
+						capabilities: ["display", "avatar"],
+						commands: [
+							{
+								id: "go_home",
+								description: "Go to the home screen",
+								sentences: ["go home"],
+								voice: true,
+								unavailable: null,
+							},
+							{
+								id: "close",
+								description: "",
+								sentences: ["close that"],
+								voice: true,
+								unavailable: "Nothing is open.",
+							},
+						],
+					}),
+				]),
+			},
+			"PUT /displays/1/voice": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const card = wrapper.find('[data-voice="1"]');
+		expect(card.text()).toContain("Voice on Kitchen display");
+		expect(card.text()).toContain("Go to the home screen");
+		expect(card.text()).toContain("Not now: Nothing is open.");
+		await card.find('[data-command="go_home"] input').setValue(false);
+		await card.find('input[type="number"]').setValue("250");
+		const save = card.findAll("button").find((b) => b.text() === "Save");
+		await save?.trigger("click");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+			disabled_commands: ["go_home"],
+			speaking_offset_ms: 250,
+		});
+		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
 	});
 });

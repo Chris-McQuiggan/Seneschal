@@ -323,3 +323,42 @@ def test_messages_are_checked() -> None:
         surface.ListValue.model_validate({"value": "v", "names": [" "]})
     with pytest.raises(ValueError, match="validation error"):
         surface.CommandResult.model_validate({"status": "done", "reason": {"en": "x" * 301}})
+
+
+async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Screen) -> None:
+    await kitchen.display.set_availability({"close": {"en": "Nothing is open."}})
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    commands = {c["id"]: c for c in entry["commands"]}
+    assert commands["recipes.open"]["sentences"] == ["open {recipe}"]
+    assert commands["recipes.open"]["description"] == "Open a recipe"
+    assert commands["close"]["unavailable"] == "Nothing is open."
+    assert all(c["voice"] for c in commands.values())
+    assert entry["voice"] == {"disabled_commands": [], "speaking_offset_ms": 0}
+
+    pairing = entry["pairing"]["id"]
+    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250}
+    status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
+    assert status == 204
+    assert "display.kitchen.go_home" not in house.core.modules.tools()
+    assert (await say(house, "go home", "dev-ka")).outcome_key == "ha.done"
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    assert entry["voice"] == voice
+    assert not next(c for c in entry["commands"] if c["id"] == "go_home")["voice"]
+
+    # Switching everything back on leaves no settings behind.
+    back: dict[str, object] = {"disabled_commands": [], "speaking_offset_ms": 0}
+    await house.call("PUT", f"/api/admin/displays/{pairing}/voice", back)
+    assert "display.kitchen.go_home" in house.core.modules.tools()
+
+    status, _ = await house.call("PUT", "/api/admin/displays/999/voice", back)
+    assert status == 404
+    await pair(house, "Hall display")
+    _, listed = await house.call("GET", "/api/admin/displays")
+    idle = next(d for d in listed["displays"] if d["pairing"]["name"] == "Hall display")
+    assert idle["commands"] == []
+    status, problem = await house.call(
+        "PUT", f"/api/admin/displays/{idle['pairing']['id']}/voice", back
+    )
+    assert (status, problem["error"]["code"]) == (409, "not_connected")
