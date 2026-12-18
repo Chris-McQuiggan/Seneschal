@@ -67,6 +67,7 @@ from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
 from seneschal.core.displays import DisplayPairings
+from seneschal.core.entity_states import SATELLITES, WEATHER, DomainStates
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
@@ -88,7 +89,6 @@ from seneschal.core.people import (
 )
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
-from seneschal.core.satellite_states import SatelliteStates
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
@@ -162,7 +162,10 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.satellite_states = SatelliteStates(self.ha)
+        self.satellite_states = DomainStates(self.ha, SATELLITES)
+        self.weather_states = DomainStates(
+            self.ha, WEATHER, lambda: bool(self.world.world and self.world.world.weather_entities())
+        )
         self.activity = Followers[Activity]()
         self.modules = ModuleHost(
             self.settings,
@@ -219,8 +222,10 @@ class Core:
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
+        self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
+        self.weather_states.attach()
         self.pipelines.attach()
         await self.ha.start()
         await self.ha.configure(await self._ha_config())
@@ -232,7 +237,6 @@ class Core:
                 code_file,
                 code_file,
             )
-        self.world.load()
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
@@ -305,7 +309,9 @@ class Core:
 
     def _world_state(self, timezone: str) -> WorldState | None:
         world = self.world.world
-        return world.state(Instant.now(), timezone) if world is not None else None
+        if world is None:
+            return None
+        return world.state(Instant.now(), timezone, self.weather_states.states)
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -812,7 +818,12 @@ class Core:
             components[f"character.{cid}"] = Health.down(problem)
         if self.announcer is not None and self.announcer.problem:
             components["announcement"] = Health.degraded(self.announcer.problem)
-        components["world"] = Health.down(self.world.problem) if self.world.problem else Health.ok()
+        if self.world.problem:
+            components["world"] = Health.down(self.world.problem)
+        elif self.weather_states.problem:
+            components["world"] = Health.degraded(self.weather_states.problem)
+        else:
+            components["world"] = Health.ok()
         if self.db.read_only:
             components["database"] = Health.degraded("read-only: from a newer Seneschal")
         else:
