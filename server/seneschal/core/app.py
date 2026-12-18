@@ -307,6 +307,11 @@ class Core:
         recognizer.load_sentences(sources, tools)
         self._load_lists()
 
+    def spawn_weather_follow(self) -> None:
+        """Follow the weather if a changed world now wants it (on every connection, too)."""
+        if not self.weather_states.following:
+            self._spawn(self.weather_states.follow())
+
     def _world_state(self, timezone: str) -> WorldState | None:
         world = self.world.world
         if world is None:
