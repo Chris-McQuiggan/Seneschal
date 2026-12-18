@@ -801,10 +801,11 @@ their fitness account. Each tool declares what it needs (section 4.2):
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `none` (default) | Runs for anyone; the person, if known, only shapes the wording                                                                                          |
 | `any`            | Needs a person, matched or claimed. With none, the core asks: "Is that Sam or Alex?" between two close matches, otherwise "Who's asking?" (section 6.5) |
-| `voice`          | Needs a voice match; a claim is not enough. For tools that read someone's private data, where the household wants that. With none, `unknown_person`     |
+| `voice`          | Needs a voice match; a claim is not enough. For tools that read someone's private data, where the household wants that. With none, `person.unknown`     |
 
-A tool that needs a person gets `unknown_person` when none is known after asking. The
-administrator can change any tool's `person` setting. Neither a voice match nor a claimed name
+A tool that needs a person gets `person.unknown` (`unknown_person` in ADR-006) when none is known
+after asking, or `person.voice_unavailable` for a `voice` tool while the speaker ID service is
+down. The administrator can change any tool's `person` setting. Neither a voice match nor a claimed name
 authorises anything: `voice` only makes a person harder to impersonate by accident or in fun
 (section 13).
 

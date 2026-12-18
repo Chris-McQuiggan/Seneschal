@@ -15,6 +15,7 @@ be left out. Anything else is not matched, so the request goes to Home Assistant
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from typing import Any, cast
 
@@ -24,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from seneschal.api import (
     MODULE_API_VERSION,
     ArgumentValue,
+    Claim,
     Health,
     IntentMatch,
     Manifest,
@@ -34,6 +36,15 @@ from seneschal.api import (
 )
 
 SECTIONS = ("intents", "lists", "expansion_rules")
+#: How a person says who they are, per locale, before a name (design 7.3). An apostrophe also
+#: matches a typographic one, and may be left out, as speech-to-text sometimes does.
+CLAIM_PHRASES: dict[str, tuple[str, ...]] = {
+    "en": ("it's", "it is", "this is", "i'm", "i am"),
+}
+_GAP = r"[\s,.;:!?\-]"
+_END = r"[\s.!?]*$"
+#: A name not among the people, in an answer: one or two words.
+_ANY_NAME = r"[^\W\d_][\w'\u2019\-]*(?:\s+[^\W\d_][\w'\u2019\-]*)?"
 
 
 class IntentTemplatesSettings(BaseModel):
@@ -91,6 +102,44 @@ def fit_arguments(spec: ToolSpec, slots: Mapping[str, object]) -> dict[str, Argu
             return None
         out[name] = value
     return out
+
+
+def _phrases(locale: str) -> str | None:
+    phrases = CLAIM_PHRASES.get(locale.replace("_", "-").split("-")[0].lower())
+    if phrases is None:
+        return None
+    return "|".join(re.escape(p).replace("'", "['\u2019]?") for p in phrases)
+
+
+def find_claim(
+    text: str, language: str, people: Mapping[str, str], *, answer: bool = False
+) -> Claim | None:
+    """A claim before or after a request ("it's Sam, set a timer", "set a timer, it's Sam"), or,
+    with `answer`, a name alone. Only the names of `people` (ID to name) are claims."""
+    phrases = _phrases(language)
+    if phrases is None:
+        return None
+    ids = {" ".join(name.casefold().split()): pid for pid, name in people.items() if name.strip()}
+    if ids:
+        names = "|".join(
+            r"\s+".join(re.escape(w) for w in n.split()) for n in sorted(ids, key=len, reverse=True)
+        )
+        name = rf"(?P<name>{names})(?![\w'\u2019])"
+        patterns = [
+            rf"^\s*(?:{phrases})\s+{name}{_GAP}*(?P<rest>.*?)\s*$",
+            rf"^(?P<rest>.*?){_GAP}+(?:{phrases})\s+{name}{_END}",
+        ]
+        if answer:
+            patterns.insert(0, rf"^\s*{name}{_END}")
+        for pattern in patterns:
+            found = re.match(pattern, text, re.IGNORECASE | re.DOTALL)
+            if found is not None:
+                pid = ids[" ".join(found["name"].casefold().split())]
+                rest = (found.groupdict().get("rest") or "").strip()
+                return Claim(person_id=pid, text=rest)
+    if answer and re.match(rf"^\s*(?:{phrases})\s+{_ANY_NAME}{_END}", text, re.IGNORECASE):
+        return Claim(person_id=None, text="")
+    return None
 
 
 def _check(intents: Intents) -> None:
@@ -207,3 +256,13 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             self.host.logger.info("sentence for %s matched with unfit arguments", spec.id)
             return None
         return IntentMatch(tool_id=spec.id, arguments=arguments)
+
+    def claim(
+        self,
+        text: str,
+        context: RequestContext,
+        people: Mapping[str, str],
+        *,
+        answer: bool = False,
+    ) -> Claim | None:
+        return find_claim(text, context.language, people, answer=answer)

@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant
 
+from seneschal.api import PersonNeed
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets
 
@@ -38,6 +39,19 @@ class IdentitySettings(BaseModel):
     threshold: float = Field(default=0.45, ge=0.0, le=1.0)
     #: How far the best person must be ahead of the second.
     margin: float = Field(default=0.1, ge=0.0, le=1.0)
+
+
+#: Where the administrator's changes to what tools need of a person are kept.
+PERSON_NEEDS = "person_needs"
+
+
+class PersonNeeds(BaseModel):
+    """The administrator's changes to what each tool needs of a person (design 7.3), by tool ID;
+    a tool not named keeps what it declares."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    tools: dict[str, PersonNeed] = Field(default_factory=dict[str, PersonNeed], max_length=1000)
 
 
 class Person(BaseModel):
@@ -97,6 +111,8 @@ class Match:
     best_id: str | None
     score: float
     margin: float
+    #: The runner-up, when there is one.
+    second_id: str | None = None
 
 
 def normalised(vector: Sequence[float]) -> tuple[float, ...]:
@@ -131,10 +147,10 @@ def best_match(
     if not scored:
         return Match(None, None, 0.0, 0.0)
     best, best_id = scored[0]
-    second = scored[1][0] if len(scored) > 1 else -1.0
+    second, second_id = scored[1] if len(scored) > 1 else (-1.0, None)
     margin = min(best - second, 2.0)
     accepted = best >= settings.threshold and margin >= settings.margin
-    return Match(best_id if accepted else None, best_id, best, margin)
+    return Match(best_id if accepted else None, best_id, best, margin, second_id)
 
 
 def _pack(vector: Sequence[float]) -> bytes:

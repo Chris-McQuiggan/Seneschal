@@ -97,6 +97,6 @@ Sees transcripts, in memory only.
 - [x] Matches produce validated tool arguments; invalid ones are rejected, not guessed.
 - [ ] A client's sentences appear when it pairs and go when it disconnects.
 - [x] A wildcard template passes free text to the tool, validated like any argument.
-- [ ] A claim before or after a sentence sets the claimed person without changing the match; an
+- [x] A claim before or after a sentence sets the claimed person without changing the match; an
       unenrolled name is not a claim.
 - [ ] With a question pending, an answer fills it, and anything else is routed as a new request.

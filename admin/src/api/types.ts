@@ -770,6 +770,15 @@ export interface PersonDraft {
 	child?: boolean;
 	name: string;
 }
+/**
+ * What a tool needs of a person; null goes back to what the tool declares.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PersonNeedIn".
+ */
+export interface PersonNeedIn {
+	person: ("none" | "any" | "voice") | null;
+}
 export interface PreviewIn {
 	language?: string;
 	text: string;
@@ -861,6 +870,8 @@ export interface SkillOut {
 export interface ToolOut {
 	description: string;
 	id: string;
+	person: "none" | "any" | "voice";
+	person_default: "none" | "any" | "voice";
 	read_only: boolean;
 }
 export interface TlsOut {

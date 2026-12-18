@@ -17,6 +17,8 @@ from seneschal.api.manifest import (
 from seneschal.api.module import (
     ArgumentValue,
     AudioFormat,
+    Claim,
+    ClaimRecognizer,
     HomeAssistant,
     HomeAssistantError,
     HomeAssistantUnavailable,
@@ -63,6 +65,8 @@ __all__ = [
     "MODULE_API_VERSION",
     "ArgumentValue",
     "AudioFormat",
+    "Claim",
+    "ClaimRecognizer",
     "CountFact",
     "DateFact",
     "DurationFact",

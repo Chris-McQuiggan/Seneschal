@@ -73,7 +73,13 @@ from seneschal.core.packs import (
     catalogue,
     sample_facts,
 )
-from seneschal.core.people import IDENTITY_SETTINGS, IdentitySettings, People
+from seneschal.core.people import (
+    IDENTITY_SETTINGS,
+    PERSON_NEEDS,
+    IdentitySettings,
+    People,
+    PersonNeeds,
+)
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
@@ -137,6 +143,7 @@ class Core:
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
         self.identity_settings = IdentitySettings()
+        self.person_needs = PersonNeeds()
         self.identity = Identity(
             self.people, self.companions, lambda: self.identity_settings, self._spawn
         )
@@ -156,7 +163,8 @@ class Core:
             self.modules,
             self.rooms.room_for,
             lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
-            self.identity.turn,
+            speakers=self.identity,
+            needs=lambda: self.person_needs.tools,
         )
         self.fallback = FallbackLines(
             config.data_dir / "characters",
@@ -183,6 +191,7 @@ class Core:
             self.announcer = Announcer(list(self.core_settings.announce_addresses) or None)
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
+        self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.rooms.attach()
         self.pipelines.attach()
         await self.ha.start()

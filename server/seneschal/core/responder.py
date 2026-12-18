@@ -33,6 +33,12 @@ PLAIN_LINES: dict[str, str] = {
     "enrolment.next": "Thank you. Next, please say: {prompt}",
     "enrolment.again": "Sorry, I didn't get that. Please say: {prompt}",
     "enrolment.done": "Thank you, {person}. I'll know your voice now.",
+    "person.claimed": "Hello, {person}.",
+    "person.claim_refused": "You sound like {person} to me, not {claimed}.",
+    "person.unknown": "Sorry, I need to know who you are for that.",
+    "person.voice_unavailable": "Sorry, I can't recognise voices just now.",
+    "ask.person": "Who's asking?",
+    "ask.person_between": "Is that {first} or {second}?",
 }
 
 GENERIC_ERROR = "Sorry, something went wrong."

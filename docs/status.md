@@ -151,7 +151,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   person's name as `{person}`, and the default character's pack does. Match scores are kept for 30
   days and shown per person. A profile made with another speaker model matches nobody and is marked
   for enrolling again. Tested end to end with a stand-in speaker model through a character
-  endpoint. Not yet: saying who you are.
+  endpoint.
 - Enrolment through a satellite, export and child confirmation (roadmap step 3, third part). The
   People page can start an enrolment through an online satellite: the person says the wake word and
   the sentence shown, the reply asks for the next, and after five the profile is made by itself.
@@ -161,6 +161,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   administrator's password each time, and the audit log records that it was confirmed. The page
   downloads everything kept about a person, as JSON: their details, voice profile and match
   scores. Tested end to end with a stand-in speaker model; not tried on a real satellite.
+- Saying who you are, and asking (roadmap step 3, last part). "It's Sam", "this is Sam" or "I'm
+  Sam", before or after a request, names the speaker when the voice does not; a voice that
+  confidently matched someone else is kept, and the character says so first. A claim lasts for the
+  conversation's follow-ups and never feeds a voice profile. A tool that needs a person (`any`)
+  and has none asks "Who's asking?", or "Is that Sam or Alex?" when the voice was too close to
+  call, and runs once answered; the question waits 30 seconds and one turn. A `voice` tool takes
+  no claim. The People page sets what each tool needs. No shipped tool needs a person yet; the
+  administrator can make one need it. Tested end to end with a stand-in speaker model; English
+  claims only. Not yet: asking for a room.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
@@ -170,7 +179,7 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: claimed names, the panel's other pages, the monitoring
+Not yet: the panel's other pages, the monitoring
 endpoints and OpenTelemetry.
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one

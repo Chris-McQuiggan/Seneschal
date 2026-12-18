@@ -213,5 +213,41 @@
 				"That's beyond what I'm allowed to do, I'm afraid."
 			]
 		}
+	],
+	"person.claimed": [
+		{
+			"say": [
+				"Good to hear you, {person}.",
+				"[nod] Hello, {person}."
+			]
+		}
+	],
+	"person.claim_refused": [
+		{
+			"say": "Forgive me, but you sound like {person}, not {claimed}."
+		}
+	],
+	"person.unknown": [
+		{
+			"say": "I'm afraid I must know who's asking, for that."
+		}
+	],
+	"person.voice_unavailable": [
+		{
+			"say": "I'm afraid I can't tell voices apart just now."
+		}
+	],
+	"ask.person": [
+		{
+			"say": [
+				"Who's asking?",
+				"And whom do I have the pleasure of helping?"
+			]
+		}
+	],
+	"ask.person_between": [
+		{
+			"say": "Is that {first} or {second}?"
+		}
 	]
 }

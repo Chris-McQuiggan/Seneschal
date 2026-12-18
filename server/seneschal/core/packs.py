@@ -101,6 +101,48 @@ ENROLMENT_OUTCOMES = (
 )
 
 
+def _name(example: str, description: str) -> FactSpec:
+    return FactSpec(type="text", example=TextFact(value=example), description=description)
+
+
+#: Saying who you are, and asking (design 6.5, 7.3).
+PERSON_OUTCOMES = (
+    OutcomeSpec(
+        key="person.claimed",
+        description="Someone said who they are, and nothing else",
+        facts={"person": _name("Sam", "Who they said they are")},
+    ),
+    OutcomeSpec(
+        key="person.claim_refused",
+        description=(
+            "Someone said they are one person, but their voice is another's; said before the "
+            "request's own reply, which is for the person the voice matched"
+        ),
+        facts={
+            "person": _name("Alex", "Who the voice matched"),
+            "claimed": _name("Sam", "Who they said they are"),
+        },
+    ),
+    OutcomeSpec(
+        key="person.unknown",
+        description="The request needs to know who is speaking, and nobody it could be was named",
+    ),
+    OutcomeSpec(
+        key="person.voice_unavailable",
+        description="The request needs a voice it knows, and voices cannot be recognised now",
+    ),
+    OutcomeSpec(key="ask.person", description="Asks who is speaking; the request waits"),
+    OutcomeSpec(
+        key="ask.person_between",
+        description="Asks which of two people is speaking; the request waits",
+        facts={
+            "first": _name("Sam", "The person the voice was most like"),
+            "second": _name("Alex", "The person it was next most like"),
+        },
+    ),
+)
+
+
 class SourceTool(BaseModel):
     """A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
     each a name and `string`, or `string?` when it may be left out."""
@@ -143,7 +185,7 @@ def catalogue(manifests: Iterable[Manifest]) -> list[CatalogueEntry]:
     """Every outcome the core and its modules declare, once each, sorted by key."""
     manifests = list(manifests)
     found: dict[str, CatalogueEntry] = {}
-    sources = [("core", CORE_OUTCOMES + ENROLMENT_OUTCOMES)] + [
+    sources = [("core", CORE_OUTCOMES + ENROLMENT_OUTCOMES + PERSON_OUTCOMES)] + [
         (m.id, m.outcomes) for m in manifests
     ]
     for source, specs in sources:

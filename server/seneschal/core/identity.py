@@ -110,6 +110,10 @@ class Turn:
 
     person: PersonRef | None = None
     outcome: Outcome | None = None
+    #: True when this request's own voice matched the person, rather than a follow-up's.
+    matched: bool = False
+    #: The two people the voice was too close to call between, when it was.
+    between: tuple[PersonRef, PersonRef] | None = None
 
 
 @dataclass(frozen=True)
@@ -180,7 +184,7 @@ class Identity:
         try:
             embedding = await stream.close()
             if embedding.vector is not None:
-                person = await self.identify(embedding.vector)
+                person, entry.between = await self._identify(embedding.vector)
             if embedding.vector is not None and self._satellite_enrolling():
                 entry.embedding = embedding.vector
         except (CompanionUnavailable, SecretsLocked, ValueError) as err:
@@ -189,16 +193,30 @@ class Identity:
             UtteranceLedger.resolve(entry, person)
 
     async def identify(self, vector: tuple[float, ...]) -> PersonRef | None:
+        return (await self._identify(vector))[0]
+
+    async def _identify(
+        self, vector: tuple[float, ...]
+    ) -> tuple[PersonRef | None, tuple[PersonRef, PersonRef] | None]:
+        """The person the voice matched; or, when it was like two people but too close to call
+        between them, those two (design 7.3: "Is that Sam or Alex?")."""
         model = self._model()
         if model is None:
-            return None
+            return None, None
         profiles = await self.people.profiles(model)
-        match: Match = best_match(vector, profiles, self._settings())
+        settings = self._settings()
+        match: Match = best_match(vector, profiles, settings)
         await self.people.record_score(match)
-        if match.person_id is None:
-            return None
-        name = next(p.name for p in profiles if p.person_id == match.person_id)
-        return PersonRef(id=match.person_id, name=name, source="voice")
+        names = {p.person_id: p.name for p in profiles}
+        if match.person_id is not None:
+            return PersonRef(id=match.person_id, name=names[match.person_id], source="voice"), None
+        if match.best_id is None or match.second_id is None or match.score < settings.threshold:
+            return None, None
+        first, second = match.best_id, match.second_id
+        return None, (
+            PersonRef(id=first, name=names[first], source="voice"),
+            PersonRef(id=second, name=names[second], source="voice"),
+        )
 
     async def person_for(
         self, character_id: str, text: str, conversation_id: str | None
@@ -218,7 +236,25 @@ class Identity:
         person = None
         if entry is not None and entry.person.done() and not entry.person.cancelled():
             person = entry.person.result()
-        return Turn(person=self._follow_up(person, conversation_id))
+        between = entry.between if entry is not None and person is None else None
+        return Turn(
+            person=self._follow_up(person, conversation_id),
+            matched=person is not None,
+            between=between,
+        )
+
+    def claim(self, conversation_id: str | None, person: PersonRef) -> None:
+        """A person the speaker said they are: kept for the conversation's follow-ups, like a
+        voice match (design 7.3). Never a sample for a voice profile."""
+        self._follow_up(person, conversation_id)
+
+    async def names(self) -> dict[str, str]:
+        """Everyone's name by ID, for hearing claims."""
+        return {p.id: p.name for p in await self.people.all()}
+
+    def ready(self) -> bool:
+        """Whether voices can be recognised now."""
+        return self._model() is not None
 
     def _follow_up(self, person: PersonRef | None, conversation_id: str | None) -> PersonRef | None:
         now = self._clock()

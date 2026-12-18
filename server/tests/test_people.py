@@ -21,6 +21,7 @@ from seneschal.core import app as core_app
 from seneschal.core.app import Core
 from seneschal.core.characters import Character, CharacterStore
 from seneschal.core.config import CoreConfig, Seed
+from seneschal.core.conversation import PENDING_S
 from seneschal.core.identity import (
     MIN_SAMPLES,
     PROMPTS,
@@ -776,3 +777,128 @@ async def test_a_person_can_take_away_what_is_kept_about_them(world: World) -> N
     assert len(exported["match_scores"]) == 1
     _, audit = await api.call("GET", "/api/admin/audit")
     assert "person.export" in json.dumps(audit)
+
+
+# Saying who you are, and asking (design 6.5, 7.3).
+
+
+async def enrolled(world: World, name: str, voice: int) -> str:
+    status, person = await world.api.call("POST", "/api/admin/people", {"name": name})
+    assert status == 201, person
+    for _ in range(MIN_SAMPLES):
+        await world.upload(person["id"], bytes([voice]) * 6400)
+    status, _ = await world.api.call("POST", f"/api/admin/people/{person['id']}/enrolment")
+    assert status == 200
+    return person["id"]
+
+
+async def needs(world: World, tool: str, person: str | None) -> int:
+    status, _ = await world.api.call("PUT", f"/api/admin/tools/{tool}/person", {"person": person})
+    return status
+
+
+async def test_a_claimed_name_is_used_unless_the_voice_says_otherwise(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    status, _ = await world.api.call("POST", "/api/admin/people", {"name": "Alex"})
+    assert status == 201
+
+    # An unknown voice may say who it is, before or after the request; follow-ups keep it.
+    assert await world.say(5, "it's Alex, turn on the light", "c1") == "Done, Alex."
+    assert await world.say(5, "and the fan", "c1") == "Done, Alex."
+    assert await world.say(5, "Turn off the light. This is Sam.", "c2") == "Done, Sam."
+    # A voice that confidently matched someone else is not overruled, and says so.
+    reply = await world.say(1, "I'm Alex, turn on the light", "c3")
+    assert reply == "You sound like Sam to me, not Alex. Done, Sam."
+    # A claim alone is greeted; a name nobody has is no claim, so the whole request goes on.
+    assert await world.say(5, "it's Alex", "c4") == "Hello, Alex."
+    assert await world.say(1, "it's Sam", "c5") == "Hello, Sam."
+    delegated: list[str] = []
+    world.api.ha.handlers["conversation/process"] = lambda msg: (
+        delegated.append(str(msg["text"]))
+        or {"response": {"response_type": "action_done", "speech": {"plain": {"speech": ""}}}}
+    )
+    await world.say(5, "it's Robin, open the garage", "c6")
+    assert delegated == ["it's Robin, open the garage"]
+    await world.say(5, "it's Alex, open the garage", "c7")
+    assert delegated[-1] == "open the garage"
+
+
+async def test_a_tool_that_needs_a_person_asks_who_is_speaking(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    assert await needs(world, "nothing.here", "any") == 404
+    assert await needs(world, "clock.time", "any") == 204
+    _, skills = await world.api.call("GET", "/api/admin/skills")
+    tools = {t["id"]: t for s in skills for t in s["tools"]}
+    assert (tools["clock.time"]["person"], tools["clock.time"]["person_default"]) == ("any", "none")
+
+    # A known voice just gets the answer.
+    assert (await world.say(1, "what time is it", "c1")).startswith("It's")
+    # An unknown voice is asked, and the answer runs the request.
+    assert await world.say(5, "what time is it", "c2") == "Who's asking?"
+    assert (await world.say(5, "it's Sam", "c2")).startswith("It's")
+    # A name alone answers too; a name nobody has gets the usual reply for a missing person.
+    assert await world.say(5, "what time is it", "c3") == "Who's asking?"
+    assert (await world.say(5, "Sam.", "c3")).startswith("It's")
+    assert await world.say(5, "what time is it", "c4") == "Who's asking?"
+    assert await world.say(5, "It's Robin.", "c4") == "Sorry, I need to know who you are for that."
+    # Anything else drops the question and is a new request; the question is asked once.
+    assert await world.say(5, "what time is it", "c5") == "Who's asking?"
+    assert await world.say(5, "turn on the light", "c5") == "Done."
+    assert await world.say(5, "Sam", "c5") != "Who's asking?"
+
+    assert await needs(world, "clock.time", None) == 204
+    assert (await world.say(5, "what time is it", "c6")).startswith("It's")
+
+
+async def test_a_voice_between_two_people_is_asked_which(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    await enrolled(world, "Alex", 2)
+    await needs(world, "clock.time", "any")
+    status, _ = await world.api.call(
+        "PUT", "/api/admin/settings/identity", {"threshold": 0.05, "margin": 0.99}
+    )
+    assert status == 200
+    assert await world.say(1, "what time is it", "c1") == "Is that Sam or Alex?"
+    assert (await world.say(1, "Alex", "c1")).startswith("It's")
+
+
+async def test_a_tool_that_needs_a_voice_takes_no_claim(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    await needs(world, "clock.time", "voice")
+    assert (await world.say(1, "what time is it", "c1")).startswith("It's")
+    missing = "Sorry, I need to know who you are for that."
+    assert await world.say(5, "what time is it, it's Sam", "c2") == missing
+    assert await world.say(5, "what time is it", "c3") == missing
+    await world.service.set_status(wire.Status(state="down", reason="loading", model="m"))
+    for _ in range(100):
+        if world.core.identity.current_model() is None:
+            break
+        await asyncio.sleep(0.02)
+    reply = await world.say(5, "what time is it", "c4")
+    assert reply == "Sorry, I can't recognise voices just now."
+
+
+async def test_a_question_waits_only_so_long_and_needs_somewhere_to_wait(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await enrolled(world, "Sam", 1)
+    await needs(world, "clock.time", "any")
+    conversation = world.core.conversation
+    character = world.core.known["alpha"]
+    reply = await conversation.handle(
+        character,
+        "what time is it",
+        language="en",
+        conversation_id=None,
+        device_id=None,
+        satellite_id=None,
+    )
+    assert reply.outcome_key == "person.unknown"
+
+    now = [1000.0]
+    monkeypatch.setattr(conversation, "_clock", lambda: now[0])
+    assert await world.say(5, "what time is it", "c1") == "Who's asking?"
+    now[0] += PENDING_S + 1
+    assert await world.say(5, "Sam", "c1") != "Who's asking?"
+    assert await world.say(5, "what time is it", "c1") == "Who's asking?"
+    assert (await world.say(5, "Sam", "c1")).startswith("It's")
