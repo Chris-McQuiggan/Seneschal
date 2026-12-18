@@ -64,8 +64,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 - **Targeting.** The client the request names ("on the kitchen screen", by its name or its room's
   name with "screen" or "display"); else the client paired with the requesting satellite; else
   the one in the request's room; with no room known (a typed request), the only client that has
-  the command. Several candidates give `display.ambiguous`, which lists them, so that the person
-  can name one.
+  the command. Several candidates give `display.ambiguous`, which lists them and asks which
+  (design 6.5): the answer may give a display's name, its room's name, or the room's name with
+  "screen" or "display".
 - **Invocation.** The tool sends `command.invoke` with the arguments; the client checks it against
   its own rules and returns a result: done with facts, shown, or refused.
 - **Context.** The client's reported context fills arguments such as the target of "close that":
@@ -104,15 +105,13 @@ from clients are held in memory.
 
 ## Future work
 
-- Asking which display, when several could, and taking the answer as a pending question.
 - Commands that need a known person (for example personal media), with the person passed as an
   argument only when the client declares it needs one.
 
 ## Definition of done
 
 - [x] Declared commands become tools and sentences, and disappear on disconnect.
-- [ ] Targeting follows the order above, with ambiguity asked about. (The order is built;
-      ambiguity names the candidates but is not yet a pending question.)
+- [x] Targeting follows the order above, with ambiguity asked about.
 - [x] A client's refusal is spoken as such and nothing else happens.
 - [x] Offers are accepted only on the targeted client.
 - [x] Command, availability and list updates take effect before the next request, stale updates

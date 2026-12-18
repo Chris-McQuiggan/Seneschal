@@ -164,19 +164,31 @@ async def test_targeting(house: Api, kitchen: Screen) -> None:
     # No client in the room; several with no room known.
     reply = await say(house, "go home", "dev-attic")
     assert reply.outcome_key == "display.no_client"
-    reply = await say(house, "go home")
+    reply = await say(house, "go home", conversation="c-typed")
     assert reply.outcome_key == "display.ambiguous"
     assert "Hall display" in reply.text
     assert "Kitchen display" in reply.text
+    assert reply.continue_conversation
+    # The answer names one, and the command goes there.
+    reply = await say(house, "the kitchen one", conversation="c-typed")
+    assert reply.outcome_key == "display.done"
+    assert len(kitchen.invoked) == 3
+    reply = await say(house, "go home", conversation="c-typed")
+    reply = await say(house, "on the Hall display", conversation="c-typed")
+    assert len(hall.invoked) == 3
+    # Anything else is a new request.
+    await say(house, "go home", conversation="c-typed")
+    reply = await say(house, "what's the weather", conversation="c-typed")
+    assert reply.outcome_key == "ha.done"
     # A command a named client lacks.
     await hall.display.declare((), ["go_home"])
     await wait_for(lambda: "display.hall.go_home" not in house.core.modules.tools())
     reply = await say(house, "go home on the hall display", "dev-ka")
     assert reply.outcome_key == "display.no_client"
-    assert (len(kitchen.invoked), len(hall.invoked)) == (2, 2)
+    assert (len(kitchen.invoked), len(hall.invoked)) == (3, 3)
     reply = await say(house, "go home")
     assert reply.outcome_key == "display.done"
-    assert len(kitchen.invoked) == 3
+    assert len(kitchen.invoked) == 4
 
 
 async def test_offers_are_accepted_on_the_targeted_client(house: Api, kitchen: Screen) -> None:
