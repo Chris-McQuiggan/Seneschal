@@ -2228,6 +2228,62 @@
 			"title": "Meta",
 			"type": "object"
 		},
+		"MonitoringToken": {
+			"additionalProperties": false,
+			"description": "A monitoring token as the panel sees it: never the token itself.",
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"last_used_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Used Ms"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"created_ms",
+				"last_used_ms"
+			],
+			"title": "MonitoringToken",
+			"type": "object"
+		},
+		"MonitoringTokenCreated": {
+			"additionalProperties": false,
+			"description": "A new monitoring token: shown this once and never again.",
+			"properties": {
+				"monitoring_token": {
+					"$ref": "#/$defs/MonitoringToken"
+				},
+				"token": {
+					"title": "Token",
+					"type": "string"
+				}
+			},
+			"required": [
+				"monitoring_token",
+				"token"
+			],
+			"title": "MonitoringTokenCreated",
+			"type": "object"
+		},
 		"NewAccount": {
 			"additionalProperties": false,
 			"properties": {
@@ -2263,6 +2319,22 @@
 				"name"
 			],
 			"title": "NewDisplay",
+			"type": "object"
+		},
+		"NewMonitoringToken": {
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "NewMonitoringToken",
 			"type": "object"
 		},
 		"NewPairing": {

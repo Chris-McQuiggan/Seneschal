@@ -43,6 +43,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   core) and **Restart Seneschal** on the Health page. Voice profiles are
   included only when the administrator ticks **Include voice profiles** for that backup; they
   stay sealed with the data key, which the passphrase wraps.
+- Monitoring (ADR-022 points 4 and 6): `/api/health` serves the health summary to a bearer
+  monitoring token (200, or 503 while the health is `down`), made on the **General** page, shown
+  once, kept hashed and revocable; the
+  panel's session does not open it and the token opens nothing else. A token's last use is
+  written at most once a minute. Not checked against Home Assistant's RESTful sensor.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
@@ -270,8 +275,8 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: the panel's other pages, the monitoring
-endpoints and OpenTelemetry.
+Not yet: the panel's other pages, `/metrics` and OpenTelemetry (traces, metrics and structured
+logs, ADR-022).
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses
