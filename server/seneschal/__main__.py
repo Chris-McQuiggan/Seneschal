@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import sys
 
 from seneschal.core.app import run
@@ -20,7 +21,10 @@ def main() -> None:
         level=config.log_level,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    asyncio.run(run(config))
+    if asyncio.run(run(config)):
+        # A restart the administrator asked for, such as to finish a restore: the same process,
+        # started afresh, in a container or not.
+        os.execv(sys.executable, [sys.executable, "-m", "seneschal", *sys.argv[1:]])
 
 
 if __name__ == "__main__":
