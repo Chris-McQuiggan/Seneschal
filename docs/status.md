@@ -222,10 +222,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   calendar that cannot be read leaves the last holidays read, and the world degraded. Bridges map
   the season (in the hemisphere of Home Assistant's latitude, or the one the `world` settings
   name), the time of day, real days and world events to world facts, and, in their format, where
-  the sun is and the moon's phase; `world` carries the next sunrise and sunset for packs. Holiday IDs come from the
-  calendar's event names, with no code for any language. Each request's context
-  carries `world`, which pack conditions read. Not yet: the HA reads for the weather, sun and moon
-  bridges, the panel's world pages, and world archives.
+  the sun is and the moon's phase; `world` carries the next sunrise and sunset for packs. Holiday
+  IDs come from the calendar's event names, with no code for any language. Each request's context
+  carries `world`, which pack conditions read. The weather bridge follows Home Assistant's
+  `weather` entities (one `subscribe_entities` subscription, only while a bridge names one), and
+  the sun and moon bridges and sunrise and sunset follow the entities they name (`entity_ids`). An
+  entity not in Home Assistant gives nothing; one that is there with no value degrades the world.
+  Not yet: the panel's world pages, and world archives.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an

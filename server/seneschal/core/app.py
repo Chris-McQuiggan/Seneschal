@@ -74,6 +74,13 @@ from seneschal.core.displays import (
     DisplayPairings,
     Remembered,
 )
+from seneschal.core.entity_states import (
+    NO_VALUE,
+    SATELLITES,
+    WEATHER,
+    DomainStates,
+    EntityStates,
+)
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
@@ -96,13 +103,12 @@ from seneschal.core.people import (
 )
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
-from seneschal.core.satellite_states import SatelliteStates
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
-from seneschal.core.world import WORLD_SETTINGS, WorldSettings, WorldStore
+from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.surface_display import PresenceSettings
@@ -177,7 +183,16 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.satellite_states = SatelliteStates(self.ha)
+        self.satellite_states = DomainStates(self.ha, SATELLITES)
+        #: The weather, and the sun and moon entities, the world's bridges read.
+        self.weather_states, self.sky_states = (
+            DomainStates(
+                self.ha,
+                WEATHER,
+                lambda: bool(self.world.world and self.world.world.weather_entities()),
+            ),
+            EntityStates(self.ha, self._sky_entities),
+        )
         self.holidays = HolidayCalendar(
             self.ha,
             lambda: self.world.world.calendar_file.holidays if self.world.world else None,
@@ -242,8 +257,11 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
+        self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
+        self.weather_states.attach()
+        self.sky_states.attach()
         self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
@@ -256,7 +274,6 @@ class Core:
                 code_file,
                 code_file,
             )
-        self.world.load()
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
@@ -349,9 +366,38 @@ class Core:
         return world.state(
             Instant.now(),
             timezone,
-            holidays=self.holidays.days,
+            {**self.weather_states.states, **self.sky_states.states},
+            self.holidays.days,
             hemisphere=self.world_settings.resolve(self.latitude),
+            suns=self._suns(),
         )
+
+    def _sky_entities(self) -> list[str]:
+        """The sun and moon entities the world reads: its sun and moon bridges', and the sun
+        entity for sunrise and sunset."""
+        world = self.world.world
+        if world is None:
+            return []
+        return sorted({world.sun_entity(), *world.entities("sun"), *world.entities("moon")})
+
+    def _suns(self) -> dict[str, Sun]:
+        sky = self.sky_states
+        found = {e: read_sun(s, sky.attributes.get(e, {})) for e, s in sky.states.items()}
+        return {e: sun for e, sun in found.items() if sun is not None}
+
+    def _world_problems(self) -> list[str]:
+        """What is wrong with what the world reads from Home Assistant. An entity that is not
+        in Home Assistant is no problem; one that is there with no value is."""
+        world = self.world.world
+        named: set[str] = set(world.weather_entities()) if world else set()
+        quiet = sorted(
+            e for e, s in self.weather_states.states.items() if e in named and s in NO_VALUE
+        )
+        quiet += self.sky_states.without_value()
+        problems = [self.weather_states.problem, self.sky_states.problem, self.holidays.problem]
+        if quiet:
+            problems.append(f"no value from {', '.join(quiet)}")
+        return [p for p in problems if p]
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -935,8 +981,8 @@ class Core:
             components["announcement"] = Health.degraded(self.announcer.problem)
         if self.world.problem:
             components["world"] = Health.down(self.world.problem)
-        elif self.holidays.problem:
-            components["world"] = Health.degraded(self.holidays.problem)
+        elif problems := self._world_problems():
+            components["world"] = Health.degraded("; ".join(problems))
         else:
             components["world"] = Health.ok()
         if self.db.read_only:

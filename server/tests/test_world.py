@@ -3,7 +3,9 @@ Assistant and the bridges from real facts to world facts."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -560,6 +562,158 @@ async def test_the_core_loads_the_world(api: Api) -> None:
         satellite_id=None,
     )
     assert reply.text
+
+
+async def test_the_weather_bridge_follows_home_assistant(api: Api) -> None:
+    core = api.core
+    # The shipped world has no weather bridge, so the core does not follow the weather.
+    assert not core.weather_states.following
+    assert not [m for m in api.ha.received if m.get("include") == {"domains": ["weather"]}]
+
+    folder = core.config.data_dir / "world"
+    (folder / "bridges.json").write_text(FILES["bridges.json"], encoding="utf-8")
+    assert core.world.load() is not None
+    api.ha.handlers["subscribe_entities"] = lambda _m: None
+    await core.weather_states.follow()
+    assert core.weather_states.following
+    await api.ha.push_to(
+        "subscribe_entities",
+        {"a": {"weather.home": {"s": "rainy"}, "weather.away": {"s": "sunny"}}},
+    )
+    for _ in range(100):
+        if core.weather_states.states.get("weather.home") == "rainy":
+            break
+        await asyncio.sleep(0.01)
+    state = core._world_state("UTC")  # pyright: ignore[reportPrivateUsage]
+    assert state is not None
+    assert state.facts["sky"] == "rain"
+
+    assert core.health().components["world"].state == "ok"
+    # A named weather entity that is there with no value is a problem.
+    await api.ha.push_to("subscribe_entities", {"c": {"weather.home": {"+": {"s": "unavailable"}}}})
+    await until(lambda: core.weather_states.states.get("weather.home") == "unavailable")
+    world = core.health().components["world"]
+    assert world.state == "degraded"
+    assert "no value from weather.home" in (world.reason or "")
+
+    api.ha.handlers.pop("subscribe_entities")
+    await core.weather_states.follow()
+    assert core.health().components["world"].state == "degraded"
+
+
+async def until(check: Callable[[], bool]) -> None:
+    for _ in range(200):
+        if check():
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("not in time")
+
+
+def sky_subscriptions(api: Api) -> list[object]:
+    return [m["entity_ids"] for m in api.ha.received if "entity_ids" in m]
+
+
+async def test_the_sun_and_moon_follow_home_assistant(api: Api) -> None:
+    core = api.core
+    # The shipped world's sun and moon bridges name the integrations' usual entities.
+    await until(lambda: bool(sky_subscriptions(api)))
+    assert sky_subscriptions(api) == [["sensor.moon_phase", "sun.sun"]]
+    # Neither is in Home Assistant yet: no facts, no times, and nothing wrong.
+    state = core._world_state("UTC")  # pyright: ignore[reportPrivateUsage]
+    assert state is not None
+    assert "sun" not in state.facts
+    assert "moon" not in state.facts
+    assert state.sunset_ms is None
+    assert core.health().components["world"].state == "ok"
+
+    setting = "2027-12-21T15:55:00+00:00"
+    await api.ha.push_to(
+        "subscribe_entities",
+        {
+            "a": {
+                "sun.sun": {
+                    "s": "below_horizon",
+                    "a": {"elevation": -3.0, "rising": False, "next_setting": setting},
+                },
+                "sensor.moon_phase": {"s": "full_moon", "a": {}},
+                "sensor.other": {"s": "1"},
+            }
+        },
+    )
+    await until(lambda: "sun.sun" in core.sky_states.states)
+    assert "sensor.other" not in core.sky_states.states
+    state = core._world_state("UTC")  # pyright: ignore[reportPrivateUsage]
+    assert state is not None
+    assert state.facts["sun"] == "dusk"
+    assert state.facts["moon"] == "full_moon"
+    assert state.sunset_ms == Instant.from_utc(2027, 12, 21, 15, 55).timestamp(unit="millisecond")
+
+    # Changes, and an attribute that goes away.
+    await api.ha.push_to(
+        "subscribe_entities",
+        {
+            "c": {
+                "sun.sun": {
+                    "+": {"s": "above_horizon", "a": {"elevation": 10.0}},
+                    "-": {"a": ["next_setting"]},
+                },
+                "sensor.moon_phase": {"+": {"s": "unavailable"}},
+                "sensor.other": {"+": {"s": "2"}},
+            }
+        },
+    )
+    await until(lambda: core.sky_states.states.get("sun.sun") == "above_horizon")
+    state = core._world_state("UTC")  # pyright: ignore[reportPrivateUsage]
+    assert state is not None
+    assert state.facts["sun"] == "day"
+    assert "moon" not in state.facts
+    assert state.sunset_ms is None
+    # There, with no value: a problem. Gone from Home Assistant: no problem.
+    world = core.health().components["world"]
+    assert world.state == "degraded"
+    assert "no value from sensor.moon_phase" in (world.reason or "")
+    await api.ha.push_to("subscribe_entities", {"r": ["sensor.moon_phase"]})
+    await until(lambda: "sensor.moon_phase" not in core.sky_states.states)
+    assert core.health().components["world"].state == "ok"
+
+
+async def test_a_sensor_named_later_is_followed_on_its_own(api: Api) -> None:
+    core = api.core
+    await until(lambda: bool(sky_subscriptions(api)))
+    # A moon sensor under another name: followed on its own, the others are not asked again.
+    bridges = {
+        "bridges": [
+            {"source": "moon", "entity_id": "sensor.mondphase", "map": {"full_moon": {"m": "x"}}}
+        ]
+    }
+    (core.config.data_dir / "world" / "bridges.json").write_text(
+        json.dumps(bridges), encoding="utf-8"
+    )
+    assert core.world.load() is not None
+    # Home Assistant sends the states straight after the subscription's result.
+    api.ha.first_events["subscribe_entities"] = lambda _m: {
+        "a": {"sensor.mondphase": {"s": "full_moon", "a": {}}}
+    }
+    await core.sky_states.follow()
+    api.ha.first_events.clear()
+    await until(lambda: "sensor.mondphase" in core.sky_states.states)
+    assert sky_subscriptions(api)[-1] == ["sensor.mondphase"]
+    await core.sky_states.follow()
+    assert len(sky_subscriptions(api)) == 2
+
+    # A refused subscription is a problem; a new connection follows what is named then.
+    api.ha.handlers.pop("subscribe_entities")
+    bridges["bridges"][0]["entity_id"] = "sensor.moon_2"
+    (core.config.data_dir / "world" / "bridges.json").write_text(
+        json.dumps(bridges), encoding="utf-8"
+    )
+    assert core.world.load() is not None
+    await core.sky_states.follow()
+    assert "cannot follow sensor.moon_2" in (core.health().components["world"].reason or "")
+    api.ha.handlers["subscribe_entities"] = lambda _m: None
+    await api.ha.drop_connections()
+    await until(lambda: sky_subscriptions(api)[-1] == ["sensor.moon_2", "sun.sun"])
+    assert core.sky_states.problem == ""
 
 
 async def test_holidays_come_from_home_assistant(api: Api) -> None:

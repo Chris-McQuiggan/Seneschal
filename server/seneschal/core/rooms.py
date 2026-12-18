@@ -32,7 +32,7 @@ from seneschal.api import (
     SatellitePlace,
     SatelliteState,
 )
-from seneschal.core.satellite_states import SatelliteStates
+from seneschal.core.entity_states import DomainStates
 
 log = logging.getLogger(__name__)
 
@@ -277,7 +277,7 @@ def _satellites(entities: list[dict[str, object]]) -> dict[str, SatelliteEntitie
 class RoomPlaces:
     """The rooms and satellites as modules see them (`seneschal.api.Places`)."""
 
-    def __init__(self, rooms: Rooms, states: SatelliteStates | None = None) -> None:
+    def __init__(self, rooms: Rooms, states: DomainStates | None = None) -> None:
         self._rooms = rooms
         self._states = states
 
