@@ -40,6 +40,7 @@ from seneschal.api import (
     Skill,
     TextFact,
     ToolSpec,
+    WorldState,
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
@@ -131,6 +132,7 @@ class Conversation:
         speakers: Speakers | None = None,
         needs: Callable[[], Mapping[str, PersonNeed]] = dict,
         areas: Callable[[], Mapping[str, str]] = dict,
+        world: Callable[[str], WorldState | None] = lambda _tz: None,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._modules = modules
@@ -141,6 +143,8 @@ class Conversation:
         self._person_needs = needs
         #: Home Assistant's areas, ID to name, for answers that give a room.
         self._areas = areas
+        #: The world today, in a time zone.
+        self._world = world
         self._clock = clock
         #: Questions waiting for their answer, by conversation (or device): one each.
         self._pending: dict[str, _Pending] = {}
@@ -206,6 +210,7 @@ class Conversation:
             area_id=area.id if (area := self._room(device_id, satellite_id)) else None,
             person=turn.person,
             timezone=self.timezone,
+            world=self._world_now(),
         )
         if turn.outcome is not None:
             return self._reply(turn.outcome, context)
@@ -241,6 +246,13 @@ class Conversation:
             context = context.model_copy(update={"text": claim.text})
         outcome = await self._route(character, context, turn, key)
         return self._reply(outcome, context, before=refused)
+
+    def _world_now(self) -> WorldState | None:
+        try:
+            return self._world(self.timezone)
+        except Exception:
+            log.exception("the world's state could not be worked out")
+            return None
 
     def _reply(
         self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
