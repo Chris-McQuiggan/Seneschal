@@ -1988,6 +1988,7 @@
 			"title": "InstantFact",
 			"type": "object"
 		},
+		"JsonValue": {},
 		"LinePreviewOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -3259,6 +3260,106 @@
 				"csrf"
 			],
 			"title": "SessionOut",
+			"type": "object"
+		},
+		"SettingsChange": {
+			"additionalProperties": false,
+			"properties": {
+				"after": {
+					"$ref": "#/$defs/JsonValue"
+				},
+				"before": {
+					"$ref": "#/$defs/JsonValue"
+				},
+				"path": {
+					"title": "Path",
+					"type": "string"
+				},
+				"section": {
+					"title": "Section",
+					"type": "string"
+				}
+			},
+			"required": [
+				"section",
+				"path",
+				"before",
+				"after"
+			],
+			"title": "SettingsChange",
+			"type": "object"
+		},
+		"SettingsCheckIn": {
+			"additionalProperties": false,
+			"description": "A settings export to compare with the settings in use.",
+			"properties": {
+				"document": {
+					"$ref": "#/$defs/JsonValue"
+				}
+			},
+			"required": [
+				"document"
+			],
+			"title": "SettingsCheckIn",
+			"type": "object"
+		},
+		"SettingsCheckOut": {
+			"additionalProperties": false,
+			"description": "What an import would change, and the settings it was compared with: pass `base` back\nto apply it.",
+			"properties": {
+				"base": {
+					"title": "Base",
+					"type": "string"
+				},
+				"changes": {
+					"items": {
+						"$ref": "#/$defs/SettingsChange"
+					},
+					"title": "Changes",
+					"type": "array"
+				}
+			},
+			"required": [
+				"base",
+				"changes"
+			],
+			"title": "SettingsCheckOut",
+			"type": "object"
+		},
+		"SettingsImportIn": {
+			"additionalProperties": false,
+			"properties": {
+				"base": {
+					"maxLength": 64,
+					"title": "Base",
+					"type": "string"
+				},
+				"document": {
+					"$ref": "#/$defs/JsonValue"
+				}
+			},
+			"required": [
+				"document",
+				"base"
+			],
+			"title": "SettingsImportIn",
+			"type": "object"
+		},
+		"SettingsImported": {
+			"additionalProperties": false,
+			"properties": {
+				"sections": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Sections",
+					"type": "array"
+				}
+			},
+			"required": [
+				"sections"
+			],
+			"title": "SettingsImported",
 			"type": "object"
 		},
 		"SetupReport": {

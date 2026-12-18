@@ -28,6 +28,7 @@ from seneschal.api import (
     HomeAssistantUnavailable,
     IntentRecognizer,
     LinePreview,
+    NoSettings,
     Outcome,
     PackEditor,
     ReadyVoice,
@@ -92,6 +93,7 @@ from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
+from seneschal.core.settings_export import Section
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
 from seneschal.core.world import WorldStore
@@ -410,6 +412,49 @@ class Core:
             log.error("Home Assistant's token cannot be read: %s", err)
             return None
         return HomeAssistantConfig(url=self.core_settings.ha_url, token=token) if token else None
+
+    def settings_sections(self) -> dict[str, Section]:
+        """The settings the administrator owns, for export and import (ADR-014 point 3): the
+        core's own sections and each loaded module's. Setup state and secrets are not here."""
+
+        async def core(value: BaseModel, actor: str) -> None:
+            assert isinstance(value, CoreSettings)
+            await self.settings.set(CORE_SETTINGS, value, actor)
+            await self.apply_core_settings(value)
+
+        async def rooms(value: BaseModel, actor: str) -> None:
+            assert isinstance(value, RoomSettings)
+            await self.settings.set(ROOM_SETTINGS, value, actor)
+            self.rooms.set_overrides(value)
+
+        async def identity(value: BaseModel, actor: str) -> None:
+            assert isinstance(value, IdentitySettings)
+            await self.settings.set(IDENTITY_SETTINGS, value, actor)
+            self.identity_settings = value
+
+        async def needs(value: BaseModel, actor: str) -> None:
+            assert isinstance(value, PersonNeeds)
+            await self.settings.set(PERSON_NEEDS, value, actor)
+            self.person_needs = value
+
+        sections = {
+            CORE_SETTINGS: Section(CoreSettings, core),
+            ROOM_SETTINGS: Section(RoomSettings, rooms),
+            IDENTITY_SETTINGS: Section(IdentitySettings, identity),
+            PERSON_NEEDS: Section(PersonNeeds, needs),
+        }
+        for module_id, loaded in self.modules.modules.items():
+            if loaded.cls is None or loaded.cls.settings_model is NoSettings:
+                continue
+
+            async def configure(value: BaseModel, actor: str, module_id: str = module_id) -> None:
+                await self.modules.configure(module_id, value, actor)
+
+            sections[settings_key(module_id)] = Section(loaded.cls.settings_model, configure)
+        return sections
+
+    async def current_settings(self, sections: dict[str, Section]) -> dict[str, BaseModel]:
+        return {key: await self.settings.get(key, s.model) for key, s in sections.items()}
 
     async def apply_core_settings(self, settings: CoreSettings) -> None:
         """Put changed core settings to use without a restart."""

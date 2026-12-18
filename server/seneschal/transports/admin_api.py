@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 import seneschal_surface as surface
 from aiohttp import web
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from pydantic.json_schema import models_json_schema
 from whenever import Instant
 
@@ -67,6 +67,13 @@ from seneschal.core.satellites import (
     AssignmentResult,
     SatelliteError,
     SatelliteOut,
+)
+from seneschal.core.settings_export import (
+    SettingsImportError,
+    changes,
+    document,
+    fingerprint,
+    parse,
 )
 from seneschal.core.vault import SecretsLocked
 from seneschal.core.world import (
@@ -297,6 +304,38 @@ class WorldIn(Model):
     licence: str = Field(default="", max_length=LICENCE_MAX)
     calendar: CalendarFile = CalendarFile()
     bridges: BridgesFile = BridgesFile()
+
+
+class SettingsCheckIn(Model):
+    """A settings export to compare with the settings in use."""
+
+    document: JsonValue
+
+
+class SettingsChange(Model):
+    section: str
+    #: Dotted path within the section; empty for the whole section.
+    path: str
+    before: JsonValue
+    after: JsonValue
+
+
+class SettingsCheckOut(Model):
+    """What an import would change, and the settings it was compared with: pass `base` back
+    to apply it."""
+
+    base: str
+    changes: list[SettingsChange]
+
+
+class SettingsImportIn(Model):
+    document: JsonValue
+    base: str = Field(max_length=64)
+
+
+class SettingsImported(Model):
+    #: The sections that changed.
+    sections: list[str]
 
 
 class WorldOut(Model):
@@ -626,8 +665,6 @@ class AdminApi:
         r.add_post(f"{PREFIX}/session", self.post_session)
         r.add_delete(f"{PREFIX}/session", self.delete_session)
         r.add_get(f"{PREFIX}/health", self.get_health)
-        r.add_get(f"{PREFIX}/settings/core", self.get_core_settings)
-        r.add_put(f"{PREFIX}/settings/core", self.put_core_settings)
         r.add_get(f"{PREFIX}/accounts", self.get_accounts)
         r.add_post(f"{PREFIX}/accounts", self.post_account)
         r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
@@ -658,6 +695,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/companions", self.get_companions)
         self._add_displays(r)
         self._add_world(r)
+        self._add_settings(r)
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         self._add_people(r)
@@ -679,6 +717,13 @@ class AdminApi:
         r.add_post(f"{PREFIX}/world/reset", self.post_world_reset)
         r.add_get(f"{PREFIX}/world/export", self.get_world_export)
         r.add_post(f"{PREFIX}/world/import", self.post_world_import)
+
+    def _add_settings(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/settings/core", self.get_core_settings)
+        r.add_put(f"{PREFIX}/settings/core", self.put_core_settings)
+        r.add_get(f"{PREFIX}/settings/export", self.get_settings_export)
+        r.add_post(f"{PREFIX}/settings/import/check", self.post_settings_check)
+        r.add_post(f"{PREFIX}/settings/import", self.post_settings_import)
 
     def _add_displays(self, r: web.UrlDispatcher) -> None:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
@@ -1064,6 +1109,56 @@ class AdminApi:
             raise ApiError(422, "invalid_archive", str(err)) from err
         self.core.world.save(world)
         return await self._world_changed(self._actor(request), "world.import")
+
+    async def get_settings_export(self, request: web.Request) -> web.Response:
+        """Every settings section as one JSON file, without secrets (ADR-014 point 3)."""
+        current = await self.core.current_settings(self.core.settings_sections())
+        await self.core.audit.record(self._actor(request), "settings.export", {})
+        text = json.dumps(document(current), indent=2, ensure_ascii=False) + "\n"
+        return web.Response(
+            text=text,
+            content_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="seneschal-settings.json"'},
+        )
+
+    async def _settings_import(
+        self, raw: JsonValue
+    ) -> tuple[dict[str, BaseModel], dict[str, BaseModel], str]:
+        sections = self.core.settings_sections()
+        try:
+            incoming = parse(raw, sections)
+        except SettingsImportError as err:
+            raise ApiError(422, "invalid_settings", str(err)) from err
+        current = await self.core.current_settings(sections)
+        return incoming, current, fingerprint(current)
+
+    async def post_settings_check(self, request: web.Request) -> web.Response:
+        """Validate an export as a whole and show what importing it would change."""
+        data = await body(request, SettingsCheckIn)
+        incoming, current, base = await self._settings_import(data.document)
+        found = [
+            SettingsChange(section=c.section, path=c.path, before=c.before, after=c.after)  # pyright: ignore[reportArgumentType]
+            for c in changes(current, incoming)
+        ]
+        return reply(SettingsCheckOut(base=base, changes=found))
+
+    async def post_settings_import(self, request: web.Request) -> web.Response:
+        """Apply an import the administrator checked, if the settings have not changed since."""
+        data = await body(request, SettingsImportIn)
+        incoming, current, base = await self._settings_import(data.document)
+        if data.base != base:
+            raise ApiError(
+                409,
+                "settings_changed",
+                "The settings changed after the import was checked; check it again.",
+            )
+        sections = self.core.settings_sections()
+        changed = sorted(k for k, v in incoming.items() if v != current[k])
+        actor = self._actor(request)
+        for key in changed:
+            await sections[key].apply(incoming[key], actor)
+        await self.core.audit.record(actor, "settings.import", {"sections": changed})
+        return reply(SettingsImported(sections=changed))
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
         """Which of a display's commands voice may use, and its speaking offset. The display
@@ -1714,6 +1809,10 @@ def json_schemas() -> dict[str, Any]:
         DisplayVoice,
         WorldIn,
         WorldOut,
+        SettingsCheckIn,
+        SettingsCheckOut,
+        SettingsImportIn,
+        SettingsImported,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

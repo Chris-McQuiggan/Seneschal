@@ -18,6 +18,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   log. Retention runs hourly: expired sessions, match scores past 30 days and audit entries past a
   year are deleted. The retention periods are fixed; design 13 says each is configurable, which is
   not built.
+- Settings export and import (ADR-014 point 3, roadmap step 7): **Export settings** on the
+  panel's **General** page downloads every settings section, the core's and each module's, as one
+  JSON file with a `version` and no secrets. **Import settings** validates the file as a whole,
+  naming the first problem, and shows a table of what would change; **Apply** changes only the
+  sections that differ, and is refused if the settings changed after the check. Each changed
+  section is put to use at once, and a module restarts with its new settings. Version 1 is the
+  only format, so no migration exists yet.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
