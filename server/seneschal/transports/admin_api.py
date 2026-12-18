@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from urllib.parse import urlparse
 
+import seneschal_surface as surface
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.json_schema import models_json_schema
@@ -36,6 +37,7 @@ from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
+from seneschal.core.displays import DisplayError, DisplayPairing, NewDisplay
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
 from seneschal.core.identity import (
     MAX_SAMPLES,
@@ -229,6 +231,37 @@ class PairingCreated(Model):
     """A new pairing, with its token: shown this once and never again."""
 
     pairing: Pairing
+    token: str
+    fingerprint: str | None
+
+
+class DisplayOut(Model):
+    """A paired display client, and what it said of itself when it last connected."""
+
+    pairing: DisplayPairing
+    connected: bool
+    instance: str | None
+    name: str | None
+    satellite_device_id: str | None
+    area_id: str | None
+    capabilities: list[str]
+    software: str
+    address: str | None
+    connected_ms: int | None
+    refusal: str | None
+
+
+class DisplaysOut(Model):
+    displays: list[DisplayOut]
+    #: The Surface API version this core speaks.
+    protocol: str
+    fingerprint: str | None
+
+
+class DisplayCreated(Model):
+    """A new display client's pairing, with its token: shown this once and never again."""
+
+    pairing: DisplayPairing
     token: str
     fingerprint: str | None
 
@@ -543,6 +576,7 @@ class AdminApi:
         r.add_post(f"{PREFIX}/ha-setup/start", self.post_ha_setup_start)
         r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
         r.add_get(f"{PREFIX}/companions", self.get_companions)
+        self._add_displays(r)
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         self._add_people(r)
@@ -557,6 +591,11 @@ class AdminApi:
     async def change_password(self, _request: web.Request) -> web.Response:
         """Password managers open this to change a password (ADR-023 10)."""
         raise web.HTTPFound(CHANGE_PASSWORD_PAGE)
+
+    def _add_displays(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/displays", self.get_displays)
+        r.add_post(f"{PREFIX}/displays", self.post_display)
+        r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}", self.delete_display)
 
     def _add_people(self, r: web.UrlDispatcher) -> None:
         person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
@@ -790,6 +829,64 @@ class AdminApi:
                 fingerprint=cert.fingerprint if cert else None,
             )
         )
+
+    # Display clients (design 12).
+
+    async def get_displays(self, _request: web.Request) -> web.Response:
+        core = self.core
+        out: list[DisplayOut] = []
+        for pairing in await core.display_pairings.all():
+            display = core.displays.connected.get(pairing.id)
+            hello = display.hello if display else None
+            out.append(
+                DisplayOut(
+                    pairing=pairing,
+                    connected=display is not None,
+                    instance=hello.instance if hello else None,
+                    name=hello.name if hello else None,
+                    satellite_device_id=hello.satellite_device_id if hello else None,
+                    area_id=hello.area_id if hello else None,
+                    capabilities=list(hello.capabilities) if hello else [],
+                    software=hello.software if hello else "",
+                    address=display.address if display else None,
+                    connected_ms=display.connected_ms if display else None,
+                    refusal=core.displays.refusals.get(pairing.id),
+                )
+            )
+        cert = core.certificate
+        return reply(
+            DisplaysOut(
+                displays=out,
+                protocol=surface.PROTOCOL,
+                fingerprint=cert.fingerprint if cert else None,
+            )
+        )
+
+    async def post_display(self, request: web.Request) -> web.Response:
+        data = await body(request, NewDisplay)
+        pairing, token = await self.core.display_pairings.issue(data.name)
+        await self.core.audit.record(
+            self._actor(request), "display.pair", {"pairing": pairing.id, "name": data.name}
+        )
+        cert = self.core.certificate
+        return reply(
+            DisplayCreated(
+                pairing=pairing, token=token, fingerprint=cert.fingerprint if cert else None
+            ),
+            status=201,
+        )
+
+    async def delete_display(self, request: web.Request) -> web.Response:
+        try:
+            pairing = await self.core.display_pairings.revoke(int(request.match_info["id"]))
+        except DisplayError as err:
+            raise ApiError(404, err.code, str(err)) from err
+        await self.core.displays.disconnect(pairing.id)
+        self.core.displays.refusals.pop(pairing.id, None)
+        await self.core.audit.record(
+            self._actor(request), "display.unpair", {"pairing": pairing.id, "name": pairing.name}
+        )
+        return web.Response(status=204)
 
     async def post_pairing(self, request: web.Request) -> web.Response:
         data = await body(request, NewPairing)
@@ -1345,6 +1442,9 @@ def json_schemas() -> dict[str, Any]:
         CompanionsOut,
         NewPairing,
         PairingCreated,
+        DisplaysOut,
+        NewDisplay,
+        DisplayCreated,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

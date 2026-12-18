@@ -184,6 +184,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   Devices page chooses which satellite holds the timers of a room with several; otherwise the first
   by name does.
 
+- Display clients (roadmap step 5, first part): the Surface API at 0.1 in
+  [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
+  reference client. A display client paired on the panel's **Display clients** page connects
+  over WSS with its token, pinning the core's certificate, and says who and where it is and what it
+  can do; another version, or a second connection on one pairing, is refused with the reason.
+  Revoking a pairing disconnects its client. Tested through the reference client; no real display
+  client exists yet. Not yet: voice commands, offers and the assistant's presence.
+
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
 audio request (transcript, delegation, speech) and text requests through a real Assist pipeline;

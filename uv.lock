@@ -14,6 +14,7 @@ resolution-markers = [
 members = [
     "seneschal",
     "seneschal-speaker-id",
+    "seneschal-surface",
     "seneschal-wire",
     "seneschal-workspace",
 ]
@@ -1412,6 +1413,7 @@ dependencies = [
     { name = "cryptography" },
     { name = "hassil" },
     { name = "pydantic" },
+    { name = "seneschal-surface" },
     { name = "seneschal-wire" },
     { name = "whenever" },
     { name = "wyoming" },
@@ -1425,6 +1427,7 @@ requires-dist = [
     { name = "cryptography", specifier = ">=46" },
     { name = "hassil", specifier = ">=3.13.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "seneschal-surface", editable = "protocol/surface" },
     { name = "seneschal-wire", editable = "wire" },
     { name = "whenever", specifier = ">=0.11.0" },
     { name = "wyoming", specifier = ">=1.12.0" },
@@ -1450,6 +1453,21 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "seneschal-wire", editable = "wire" },
     { name = "sherpa-onnx", specifier = "==2.0.4" },
+]
+
+[[package]]
+name = "seneschal-surface"
+version = "0.1.0"
+source = { editable = "protocol/surface" }
+dependencies = [
+    { name = "aiohttp" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "aiohttp", specifier = ">=3.14.5" },
+    { name = "pydantic", specifier = ">=2.14.4" },
 ]
 
 [[package]]

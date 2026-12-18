@@ -1071,6 +1071,224 @@
 			"title": "DevicesOut",
 			"type": "object"
 		},
+		"DisplayCreated": {
+			"additionalProperties": false,
+			"description": "A new display client's pairing, with its token: shown this once and never again.",
+			"properties": {
+				"fingerprint": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Fingerprint"
+				},
+				"pairing": {
+					"$ref": "#/$defs/DisplayPairing"
+				},
+				"token": {
+					"title": "Token",
+					"type": "string"
+				}
+			},
+			"required": [
+				"pairing",
+				"token",
+				"fingerprint"
+			],
+			"title": "DisplayCreated",
+			"type": "object"
+		},
+		"DisplayOut": {
+			"additionalProperties": false,
+			"description": "A paired display client, and what it said of itself when it last connected.",
+			"properties": {
+				"address": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Address"
+				},
+				"area_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Area Id"
+				},
+				"capabilities": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Capabilities",
+					"type": "array"
+				},
+				"connected": {
+					"title": "Connected",
+					"type": "boolean"
+				},
+				"connected_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Connected Ms"
+				},
+				"instance": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Instance"
+				},
+				"name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Name"
+				},
+				"pairing": {
+					"$ref": "#/$defs/DisplayPairing"
+				},
+				"refusal": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Refusal"
+				},
+				"satellite_device_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Satellite Device Id"
+				},
+				"software": {
+					"title": "Software",
+					"type": "string"
+				}
+			},
+			"required": [
+				"pairing",
+				"connected",
+				"instance",
+				"name",
+				"satellite_device_id",
+				"area_id",
+				"capabilities",
+				"software",
+				"address",
+				"connected_ms",
+				"refusal"
+			],
+			"title": "DisplayOut",
+			"type": "object"
+		},
+		"DisplayPairing": {
+			"additionalProperties": false,
+			"description": "A display client's pairing as the panel sees it: never its token.",
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"last_used_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Used Ms"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"created_ms",
+				"last_used_ms"
+			],
+			"title": "DisplayPairing",
+			"type": "object"
+		},
+		"DisplaysOut": {
+			"additionalProperties": false,
+			"properties": {
+				"displays": {
+					"items": {
+						"$ref": "#/$defs/DisplayOut"
+					},
+					"title": "Displays",
+					"type": "array"
+				},
+				"fingerprint": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Fingerprint"
+				},
+				"protocol": {
+					"title": "Protocol",
+					"type": "string"
+				}
+			},
+			"required": [
+				"displays",
+				"protocol",
+				"fingerprint"
+			],
+			"title": "DisplaysOut",
+			"type": "object"
+		},
 		"DurationFact": {
 			"additionalProperties": false,
 			"description": "A length of time, in milliseconds.",
@@ -1599,6 +1817,22 @@
 				"password"
 			],
 			"title": "NewAccount",
+			"type": "object"
+		},
+		"NewDisplay": {
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "NewDisplay",
 			"type": "object"
 		},
 		"NewPairing": {

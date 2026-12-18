@@ -1,0 +1,194 @@
+{
+	"$defs": {
+		"Envelope": {
+			"description": "One JSON-RPC 2.0 message: a request (method and id), a notification (method, no id), or\na response (id with result or error).",
+			"properties": {
+				"error": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/RpcError"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"id": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Id"
+				},
+				"jsonrpc": {
+					"const": "2.0",
+					"title": "Jsonrpc",
+					"type": "string"
+				},
+				"method": {
+					"anyOf": [
+						{
+							"maxLength": 64,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Method"
+				},
+				"params": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Params"
+				},
+				"result": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Result"
+				}
+			},
+			"required": [
+				"jsonrpc"
+			],
+			"title": "Envelope",
+			"type": "object"
+		},
+		"Hello": {
+			"description": "A client's first message: who it is, where, and what it can do.",
+			"properties": {
+				"area_id": {
+					"anyOf": [
+						{
+							"maxLength": 128,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Area Id"
+				},
+				"capabilities": {
+					"default": [],
+					"items": {
+						"enum": [
+							"display",
+							"avatar",
+							"media"
+						],
+						"type": "string"
+					},
+					"maxItems": 3,
+					"title": "Capabilities",
+					"type": "array"
+				},
+				"instance": {
+					"pattern": "^[a-z][a-z0-9_]{0,31}$",
+					"title": "Instance",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				},
+				"protocol": {
+					"pattern": "^\\d+\\.\\d+$",
+					"title": "Protocol",
+					"type": "string"
+				},
+				"satellite_device_id": {
+					"anyOf": [
+						{
+							"maxLength": 128,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Satellite Device Id"
+				},
+				"software": {
+					"default": "",
+					"maxLength": 100,
+					"title": "Software",
+					"type": "string"
+				}
+			},
+			"required": [
+				"protocol",
+				"instance",
+				"name"
+			],
+			"title": "Hello",
+			"type": "object"
+		},
+		"RpcError": {
+			"properties": {
+				"code": {
+					"title": "Code",
+					"type": "integer"
+				},
+				"message": {
+					"maxLength": 1000,
+					"title": "Message",
+					"type": "string"
+				}
+			},
+			"required": [
+				"code",
+				"message"
+			],
+			"title": "RpcError",
+			"type": "object"
+		},
+		"Welcome": {
+			"description": "The core's answer to [Hello].",
+			"properties": {
+				"core": {
+					"title": "Core",
+					"type": "string"
+				},
+				"protocol": {
+					"title": "Protocol",
+					"type": "string"
+				}
+			},
+			"required": [
+				"protocol",
+				"core"
+			],
+			"title": "Welcome",
+			"type": "object"
+		}
+	},
+	"title": "Seneschal Surface API 0.1"
+}

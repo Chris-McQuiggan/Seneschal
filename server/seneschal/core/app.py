@@ -63,6 +63,7 @@ from seneschal.core.characters import (
 from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
+from seneschal.core.displays import DisplayPairings
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.identity import Identity
@@ -95,6 +96,7 @@ from seneschal.transports.announce import Announcer
 from seneschal.transports.character_endpoint import CharacterEndpoint, Network, parse_networks
 from seneschal.transports.companion import Companions
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
+from seneschal.transports.surface import Displays
 
 log = logging.getLogger(__name__)
 
@@ -140,6 +142,8 @@ class Core:
         self.accounts = Accounts(self.db, config.data_dir)
         self.pairings = Pairings(self.db)
         self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
+        self.display_pairings = DisplayPairings(self.db)
+        self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
@@ -233,6 +237,7 @@ class Core:
         for endpoint in self.endpoints:
             await endpoint.stop()
         await self.companions.close()
+        await self.displays.close()
         if self._http is not None:
             await self._http.cleanup()
         await self.modules.stop_all()
@@ -804,6 +809,7 @@ class Core:
         app = web.Application(client_max_size=1024**2)
         app.router.add_get("/healthz", self._healthz)
         self.companions.add_to(app)
+        self.displays.add_to(app)
         AdminApi(self, PANEL_DIR).add_to(app)
         self._http = web.AppRunner(app, access_log=None)
         await self._http.setup()

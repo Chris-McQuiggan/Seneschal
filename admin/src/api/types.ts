@@ -492,6 +492,53 @@ export interface DevicesOut {
 	};
 }
 /**
+ * A new display client's pairing, with its token: shown this once and never again.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayCreated".
+ */
+export interface DisplayCreated {
+	fingerprint: string | null;
+	pairing: DisplayPairing;
+	token: string;
+}
+/**
+ * A display client's pairing as the panel sees it: never its token.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayPairing".
+ */
+export interface DisplayPairing {
+	created_ms: number;
+	id: number;
+	last_used_ms: number | null;
+	name: string;
+}
+/**
+ * A paired display client, and what it said of itself when it last connected.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayOut".
+ */
+export interface DisplayOut {
+	address: string | null;
+	area_id: string | null;
+	capabilities: string[];
+	connected: boolean;
+	connected_ms: number | null;
+	instance: string | null;
+	name: string | null;
+	pairing: DisplayPairing;
+	refusal: string | null;
+	satellite_device_id: string | null;
+	software: string;
+}
+export interface DisplaysOut {
+	displays: DisplayOut[];
+	fingerprint: string | null;
+	protocol: string;
+}
+/**
  * Start an enrolment: in the browser, or through a satellite (its device ID). A child's
  * needs the administrator's own password, to confirm it (design 7.3).
  *
@@ -587,6 +634,9 @@ export interface Meta3 {
 export interface NewAccount {
 	name: string;
 	password: string;
+}
+export interface NewDisplay {
+	name: string;
 }
 export interface NewPairing {
 	kind: "speaker_id";
