@@ -3,15 +3,23 @@
 The administrator pairs each display client in the panel: its token is shown once, kept hashed,
 and revocable. A display client is not a companion service: there may be any number of them, and
 each says who and where it is when it connects.
+
+What a pairing's client last said of itself (its hello and its commands) is remembered, so that
+the panel can show it and set its voice settings while it is offline. It is forgotten when the
+administrator says so, when the pairing is revoked, or after `DisplayMemory.forget_after_days`
+without a connection.
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 import sqlite3
+from collections.abc import Iterable
 
-from pydantic import BaseModel, ConfigDict, Field
+import seneschal_surface as surface
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 from whenever import Instant
 
 from seneschal.core.storage import Database
@@ -40,6 +48,36 @@ class NewDisplay(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=64)
+
+
+#: The modules that hold display clients' voice settings, by instance name.
+DISPLAY_MODULE = "skill.display"
+PRESENCE_MODULE = "surface.display"
+#: The settings key of `DisplayMemory`.
+DISPLAY_MEMORY = "displays"
+
+
+class DisplayMemory(BaseModel):
+    """How long Seneschal remembers a display client that has not connected."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: Days without a connection before a display client is forgotten; None: never.
+    forget_after_days: int | None = Field(default=30, ge=1, le=3650)
+
+
+class Remembered(BaseModel):
+    """What a pairing's client last said of itself, and when it was last connected."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    pairing_id: int
+    hello: surface.Hello
+    commands: tuple[surface.Command, ...]
+    seen_ms: int
+
+
+_COMMANDS = TypeAdapter(tuple[surface.Command, ...])
 
 
 class DisplayError(Exception):
@@ -97,9 +135,64 @@ class DisplayPairings:
         return [_pairing(r) for r in rows]
 
     async def revoke(self, pairing_id: int) -> DisplayPairing:
+        await self.forget(pairing_id)
         rows = await self._write(
             f"DELETE FROM display_pairings WHERE id = ? RETURNING {_COLUMNS}", (pairing_id,)
         )
         if not rows:
             raise DisplayError("not_found", "No such display client.")
         return _pairing(rows[0])
+
+    # What each pairing's client last said of itself.
+
+    async def remember(
+        self,
+        pairing_id: int,
+        hello: surface.Hello,
+        commands: Iterable[surface.Command] | None,
+    ) -> None:
+        """Note a client's hello and commands, as connected now; with `commands` None (a
+        client that has not declared since it connected), keep the commands remembered."""
+        listed = None
+        if commands is not None:
+            ordered = sorted(commands, key=lambda c: c.id)
+            listed = json.dumps([c.model_dump(mode="json") for c in ordered])
+        await self._write(
+            "INSERT INTO display_seen (pairing_id, hello, commands, seen_ms) "
+            "SELECT id, ?, coalesce(?, '[]'), ? FROM display_pairings WHERE id = ? "
+            "ON CONFLICT (pairing_id) DO UPDATE SET hello = excluded.hello, "
+            "commands = coalesce(?, commands), seen_ms = excluded.seen_ms",
+            (hello.model_dump_json(), listed, _now_ms(), pairing_id, listed),
+        )
+
+    async def remembered(self) -> dict[int, Remembered]:
+        """Each pairing's remembered client; one whose record no longer reads is left out."""
+        rows = await self._db.query(
+            "SELECT pairing_id, hello, commands, seen_ms FROM display_seen ORDER BY pairing_id"
+        )
+        found: dict[int, Remembered] = {}
+        for row in rows:
+            try:
+                found[int(str(row[0]))] = Remembered(
+                    pairing_id=int(str(row[0])),
+                    hello=surface.Hello.model_validate_json(str(row[1])),
+                    commands=_COMMANDS.validate_json(str(row[2])),
+                    seen_ms=int(str(row[3])),
+                )
+            except ValidationError:
+                continue
+        return found
+
+    async def forget(self, pairing_id: int) -> Remembered | None:
+        """Forget a pairing's client; what was remembered, if anything."""
+        found = (await self.remembered()).get(pairing_id)
+        await self._write("DELETE FROM display_seen WHERE pairing_id = ?", (pairing_id,))
+        return found
+
+    async def seen_before(self, cutoff_ms: int) -> list[int]:
+        """The pairings whose client was last connected before `cutoff_ms`."""
+        rows = await self._db.query(
+            "SELECT pairing_id FROM display_seen WHERE seen_ms < ? ORDER BY pairing_id",
+            (cutoff_ms,),
+        )
+        return [int(str(r[0])) for r in rows]

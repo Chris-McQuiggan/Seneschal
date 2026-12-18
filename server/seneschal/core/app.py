@@ -10,7 +10,7 @@ import logging
 import signal
 import socket
 import wave
-from collections.abc import AsyncIterator, Coroutine, Mapping
+from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping
 from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlparse
@@ -65,7 +65,14 @@ from seneschal.core.characters import (
 from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
-from seneschal.core.displays import DisplayPairings
+from seneschal.core.displays import (
+    DISPLAY_MEMORY,
+    DISPLAY_MODULE,
+    PRESENCE_MODULE,
+    DisplayMemory,
+    DisplayPairings,
+    Remembered,
+)
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
@@ -93,14 +100,16 @@ from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.modules.skill_display import DisplaySettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
+from seneschal.modules.surface_display import PresenceSettings
 from seneschal.modules.tts_wyoming import WyomingTtsSettings
 from seneschal.transports.admin_api import AdminApi
 from seneschal.transports.announce import Announcer
 from seneschal.transports.character_endpoint import CharacterEndpoint, Network, parse_networks
 from seneschal.transports.companion import Companions
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
-from seneschal.transports.surface import Displays
+from seneschal.transports.surface import Display, Displays
 
 log = logging.getLogger(__name__)
 
@@ -317,11 +326,86 @@ class Core:
 
     def _displays_changed(self, change: str) -> None:
         """A display client's commands change the tools and sentences; its lists change only
-        the lists, so no sentences are recompiled."""
+        the lists, so no sentences are recompiled. A client that connects, goes or changes its
+        commands is remembered for the panel."""
         if change == "commands":
             self._load_sentences()
         elif change == "lists":
             self._load_lists()
+        if change in {"commands", "connection"}:
+            for display in self.displays.clients():
+                self._spawn(self._remember_display(display))
+
+    async def _remember_display(self, display: Display) -> None:
+        """Note what a client says of itself, for the panel while it is offline."""
+        declared = bool(display.commands) or "commands.update" in display.seqs
+        await self.display_pairings.remember(
+            display.pairing.id, display.hello, display.commands.values() if declared else None
+        )
+
+    async def display_voice(self) -> tuple[DisplaySettings, PresenceSettings]:
+        """The display clients' voice settings, by instance name: commands voice may not use,
+        and speaking offsets."""
+        return (
+            await self.settings.get(settings_key(DISPLAY_MODULE), DisplaySettings),
+            await self.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
+        )
+
+    async def set_display_voice(
+        self, instance: str, disabled: Iterable[str], offset_ms: int, actor: str
+    ) -> None:
+        """A client's voice settings; empty ones are removed rather than kept. Raises KeyError
+        when a module is not installed."""
+        commands, presence = await self.display_voice()
+        off = dict(commands.disabled_commands)
+        off[instance] = tuple(sorted(set(disabled)))
+        if not off[instance]:
+            del off[instance]
+        offsets = dict(presence.speaking_offset_ms)
+        offsets[instance] = offset_ms
+        if not offsets[instance]:
+            del offsets[instance]
+        if off != commands.disabled_commands:
+            await self.modules.configure(
+                DISPLAY_MODULE, commands.model_copy(update={"disabled_commands": off}), actor
+            )
+        if offsets != presence.speaking_offset_ms:
+            await self.modules.configure(
+                PRESENCE_MODULE,
+                presence.model_copy(update={"speaking_offset_ms": offsets}),
+                actor,
+            )
+
+    async def forget_display(self, pairing_id: int, actor: str) -> Remembered | None:
+        """Forget a pairing's offline client, and its voice settings unless another pairing's
+        client has the same instance name."""
+        found = await self.display_pairings.forget(pairing_id)
+        if found is None:
+            return None
+        instance = found.hello.instance
+        others = {r.hello.instance for r in (await self.display_pairings.remembered()).values()}
+        others |= {d.hello.instance for d in self.displays.clients()}
+        if instance not in others:
+            installed = {DISPLAY_MODULE, PRESENCE_MODULE} <= self.modules.modules.keys()
+            if installed:
+                await self.set_display_voice(instance, (), 0, actor)
+        await self.audit.record(
+            actor, "display.forget", {"pairing": pairing_id, "instance": instance}
+        )
+        return found
+
+    async def forget_old_displays(self) -> None:
+        """Forget clients not connected for longer than the administrator allows."""
+        memory = await self.settings.get(DISPLAY_MEMORY, DisplayMemory)
+        if memory.forget_after_days is None:
+            return
+        cutoff = Instant.now().subtract(hours=24 * memory.forget_after_days)
+        live = set(self.displays.connected)
+        for pairing_id in await self.display_pairings.seen_before(
+            cutoff.timestamp(unit="millisecond")
+        ):
+            if pairing_id not in live:
+                await self.forget_display(pairing_id, "retention")
 
     def _core_lists(self, locales: set[str]) -> dict[str, str]:
         """The lists the core fills from Home Assistant (design 8): `area`, each area's name
@@ -887,8 +971,9 @@ class Core:
             try:
                 await self.accounts.prune()
                 await self.people.prune_scores()
+                await self.forget_old_displays()
             except Exception:
-                log.exception("expired sessions or match scores could not be removed")
+                log.exception("expired sessions, match scores or displays could not be removed")
             await asyncio.sleep(3600)
 
     async def _healthz(self, _request: web.Request) -> web.Response:

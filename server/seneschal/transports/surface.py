@@ -34,8 +34,9 @@ CALL_TIMEOUT_S = 5.0
 #: that a reconnect does not send its sentences to Home Assistant meanwhile.
 GRACE_S = 60.0
 
-#: What changed: commands (and so tools and sentences), lists, or anything read at call time.
-type Change = Literal["commands", "lists", "state"]
+#: What changed: commands (and so tools and sentences), lists, anything else read at call time
+#: (availability, context, offers), or a client connecting or going.
+type Change = Literal["commands", "lists", "state", "connection"]
 
 
 class Refusal(Exception):
@@ -281,7 +282,7 @@ class Displays:
                 if display.commands:
                     self.gone[pairing.id] = display
                     asyncio.get_running_loop().call_later(GRACE_S, self.forget, pairing.id, display)
-                self._changed("state")
+                self._changed("connection")
             log.info("display client %s disconnected", display.hello.instance)
             for callback in self.on_disconnect:
                 await self._safely(callback, display)
@@ -324,7 +325,7 @@ class Displays:
             display.carry_over(earlier)
         self.connected[pairing.id] = display
         self.refusals.pop(pairing.id, None)
-        self._changed("state")
+        self._changed("connection")
         welcome = surface.Welcome(protocol=surface.PROTOCOL, core=__version__)
         await ws.send_str(surface.result(message.id, welcome))
         log.info("display client %s connected", hello.instance)

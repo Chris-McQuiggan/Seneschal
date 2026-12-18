@@ -30,12 +30,19 @@ function entry(extra: Partial<DisplayOut> = {}): DisplayOut {
 		address: null,
 		connected_ms: null,
 		refusal: null,
+		commands: [],
+		voice: { disabled_commands: [], speaking_offset_ms: 0 },
 		...extra,
 	};
 }
 
 function displays(list: DisplayOut[]): DisplaysOut {
-	return { displays: list, protocol: "0.1", fingerprint: "AB:CD" };
+	return {
+		displays: list,
+		memory: { forget_after_days: 30 },
+		protocol: "0.1",
+		fingerprint: "AB:CD",
+	};
 }
 
 beforeEach(() => {
@@ -151,5 +158,105 @@ describe("the Display clients page", () => {
 		await flushPromises();
 		expect(second.text()).toContain("Name too long.");
 		second.unmount();
+	});
+
+	it("switches a command off for voice and sets the speaking delay", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": {
+				status: 200,
+				body: displays([
+					entry({
+						connected: true,
+						instance: "kitchen",
+						capabilities: ["display", "avatar"],
+						commands: [
+							{
+								id: "go_home",
+								description: "Go to the home screen",
+								sentences: ["go home"],
+								voice: true,
+								unavailable: null,
+							},
+							{
+								id: "close",
+								description: "",
+								sentences: ["close that"],
+								voice: true,
+								unavailable: "Nothing is open.",
+							},
+						],
+					}),
+				]),
+			},
+			"PUT /displays/1/voice": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const card = wrapper.find('[data-voice="1"]');
+		expect(card.text()).toContain("Voice on Kitchen display");
+		expect(card.text()).toContain("Go to the home screen");
+		expect(card.text()).toContain("Not now: Nothing is open.");
+		await card.find('[data-command="go_home"] input').setValue(false);
+		await card.find('input[type="number"]').setValue("250");
+		const save = card.findAll("button").find((b) => b.text() === "Save");
+		await save?.trigger("click");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+			disabled_commands: ["go_home"],
+			speaking_offset_ms: 250,
+		});
+		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
+	});
+
+	it("shows an offline display it remembers, forgets it, and sets how long", async () => {
+		vi.stubGlobal("confirm", () => true);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": {
+				status: 200,
+				body: displays([
+					entry({
+						instance: "kitchen",
+						last_seen_ms: 5,
+						commands: [
+							{
+								id: "go_home",
+								description: "Go to the home screen",
+								sentences: ["go home"],
+								voice: true,
+								unavailable: null,
+							},
+						],
+					}),
+				]),
+			},
+			"DELETE /displays/1/remembered": { status: 204 },
+			"PUT /displays/memory": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const card = wrapper.find('[data-voice="1"]');
+		expect(card.text()).toContain("Offline");
+		expect(card.text()).toContain("Go to the home screen");
+		await card.find('[data-test="forget"]').trigger("click");
+		await flushPromises();
+		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+
+		const memory = wrapper.find('[data-test="memory"]');
+		await memory.find('input[type="number"]').setValue("90");
+		await memory.find("button").trigger("click");
+		await flushPromises();
+		expect(calls.find((c) => c.path === "/displays/memory")?.body).toEqual({
+			forget_after_days: 90,
+		});
+		await memory.find('input[type="checkbox"]').setValue(true);
+		await memory.find("button").trigger("click");
+		await flushPromises();
+		expect(
+			calls.filter((c) => c.path === "/displays/memory").at(-1)?.body,
+		).toEqual({
+			forget_after_days: null,
+		});
+		wrapper.unmount();
 	});
 });

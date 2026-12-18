@@ -390,3 +390,109 @@ def test_messages_are_checked() -> None:
         surface.ListValue.model_validate({"value": "v", "names": [" "]})
     with pytest.raises(ValueError, match="validation error"):
         surface.CommandResult.model_validate({"status": "done", "reason": {"en": "x" * 301}})
+
+
+async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Screen) -> None:
+    await kitchen.display.set_availability({"close": {"en": "Nothing is open."}})
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    commands = {c["id"]: c for c in entry["commands"]}
+    assert commands["recipes.open"]["sentences"] == ["open {recipe}"]
+    assert commands["recipes.open"]["description"] == "Open a recipe"
+    assert commands["close"]["unavailable"] == "Nothing is open."
+    assert all(c["voice"] for c in commands.values())
+    assert entry["voice"] == {"disabled_commands": [], "speaking_offset_ms": 0}
+
+    pairing = entry["pairing"]["id"]
+    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250}
+    status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
+    assert status == 204
+    assert "display.kitchen.go_home" not in house.core.modules.tools()
+    assert (await say(house, "go home", "dev-ka")).outcome_key == "ha.done"
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    assert entry["voice"] == voice
+    assert not next(c for c in entry["commands"] if c["id"] == "go_home")["voice"]
+
+    # Switching everything back on leaves no settings behind.
+    back: dict[str, object] = {"disabled_commands": [], "speaking_offset_ms": 0}
+    await house.call("PUT", f"/api/admin/displays/{pairing}/voice", back)
+    assert "display.kitchen.go_home" in house.core.modules.tools()
+
+    status, _ = await house.call("PUT", "/api/admin/displays/999/voice", back)
+    assert status == 404
+    await pair(house, "Hall display")
+    _, listed = await house.call("GET", "/api/admin/displays")
+    idle = next(d for d in listed["displays"] if d["pairing"]["name"] == "Hall display")
+    assert idle["commands"] == []
+    status, problem = await house.call(
+        "PUT", f"/api/admin/displays/{idle['pairing']['id']}/voice", back
+    )
+    assert (status, problem["error"]["code"]) == (409, "not_connected")
+
+
+async def test_offline_displays_are_remembered_until_forgotten(house: Api, kitchen: Screen) -> None:
+    core = house.core
+    pairing = next(iter(core.displays.connected))
+    await kitchen.display.close()
+    await wait_for(lambda: pairing in core.displays.gone)
+    core.displays.forget(pairing, core.displays.gone[pairing])
+
+    # Offline and past its grace period, the panel still shows it and sets its voice.
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    assert (entry["connected"], entry["instance"]) == (False, "kitchen")
+    assert entry["last_seen_ms"] is not None
+    assert {c["id"] for c in entry["commands"]} == {"go_home", "recipes.open", "close"}
+    assert listed["memory"] == {"forget_after_days": 30}
+    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 300}
+    status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
+    assert status == 204
+    commands, presence = await core.display_voice()
+    assert commands.disabled_commands == {"kitchen": ("go_home",)}
+    assert presence.speaking_offset_ms == {"kitchen": 300}
+
+    # Never forgotten when the administrator says never; after the days given otherwise,
+    # with its voice settings.
+    await core.db.transaction(
+        lambda conn: conn.execute("UPDATE display_seen SET seen_ms = 0").rowcount
+    )
+    status, _ = await house.call("PUT", "/api/admin/displays/memory", {"forget_after_days": None})
+    assert status == 204
+    await core.forget_old_displays()
+    assert pairing in await core.display_pairings.remembered()
+    status, _ = await house.call("PUT", "/api/admin/displays/memory", {"forget_after_days": 0})
+    assert status == 422
+    status, _ = await house.call("PUT", "/api/admin/displays/memory", {"forget_after_days": 7})
+    assert status == 204
+    assert pairing not in await core.display_pairings.remembered()
+    commands, presence = await core.display_voice()
+    assert (commands.disabled_commands, presence.speaking_offset_ms) == ({}, {})
+    _, audit = await house.call("GET", "/api/admin/audit")
+    assert "display.forget" in str(audit)
+    _, listed = await house.call("GET", "/api/admin/displays")
+    assert listed["displays"][0]["last_seen_ms"] is None
+    assert listed["displays"][0]["commands"] == []
+
+
+async def test_the_administrator_forgets_a_display(house: Api, kitchen: Screen) -> None:
+    core = house.core
+    pairing = next(iter(core.displays.connected))
+    status, problem = await house.call("DELETE", f"/api/admin/displays/{pairing}/remembered")
+    assert (status, problem["error"]["code"]) == (409, "connected")
+    hello = core.displays.connected[pairing].hello
+    await kitchen.display.close()
+    await wait_for(lambda: pairing not in core.displays.connected)
+    # A client that reconnects and has not declared yet keeps the commands remembered.
+    await core.display_pairings.remember(pairing, hello, None)
+    remembered = (await core.display_pairings.remembered())[pairing]
+    assert len(remembered.commands) == len(COMMANDS)
+    status, _ = await house.call("DELETE", f"/api/admin/displays/{pairing}/remembered")
+    assert status == 204
+    status, _ = await house.call("DELETE", f"/api/admin/displays/{pairing}/remembered")
+    assert status == 404
+    # Revoking a pairing forgets its client too.
+    await core.display_pairings.remember(pairing, hello, ())
+    status, _ = await house.call("DELETE", f"/api/admin/displays/{pairing}")
+    assert status in {200, 204}
+    assert await core.display_pairings.remembered() == {}
