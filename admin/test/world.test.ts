@@ -16,7 +16,7 @@ const WORLD: WorldIn = {
 	lore: "# The Manor\n",
 	licence: "",
 	calendar: {
-		uk_bank_holidays: "england_wales",
+		holidays: "calendar.holidays",
 		entries: [
 			{
 				id: "fair",
@@ -48,7 +48,7 @@ function out(
 		today: world
 			? {
 					date: "2027-12-25",
-					days: ["uk.christmas_day"],
+					days: ["holiday.christmas_day"],
 					events: [],
 					facts: { grounds: "snow" },
 				}
@@ -58,13 +58,15 @@ function out(
 					{
 						date: "2027-12-27",
 						days: [],
-						days_off: ["uk.christmas_day"],
+						days_off: ["holiday.christmas_day"],
 						events: [],
 					},
 				]
 			: [],
-		names: { "uk.christmas_day": "Christmas Day", fair: "Harvest fair" },
+		names: { "holiday.christmas_day": "Christmas Day", fair: "Harvest fair" },
 		weather: { "weather.home": "rainy" },
+		calendars: ["calendar.holidays"],
+		holidays_problem: problem ? null : "cannot read the holidays",
 	};
 }
 
@@ -83,6 +85,9 @@ describe("the World page", () => {
 		const { wrapper } = await mountAt("/world", WorldView);
 		const today = wrapper.find('[data-test="today"]').text();
 		expect(today).toContain("2027-12-25: Christmas Day");
+		expect(wrapper.find('[data-test="holidays-problem"]').text()).toContain(
+			"cannot read the holidays",
+		);
 		expect(today).toContain("grounds = snow");
 		expect(wrapper.find('[data-test="coming"]').text()).toContain("day off");
 		const fair = wrapper.find('[data-entry="fair"]').text();
@@ -120,7 +125,7 @@ describe("the World page", () => {
 		await wrapper.find('[data-test="save"]').trigger("click");
 		await flushPromises();
 		const sent = calls.find((c) => c.method === "PUT")?.body as WorldIn;
-		expect(sent.calendar?.uk_bank_holidays).toBe("england_wales");
+		expect(sent.calendar?.holidays).toBe("calendar.holidays");
 		expect(sent.calendar?.entries?.map((e) => e.id)).toEqual([
 			"fair",
 			"midwinter",

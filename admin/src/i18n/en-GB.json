@@ -518,13 +518,8 @@
 		"lore": "Lore",
 		"loreIntro": "The setting, its peoples and its tone, shared by every character, in Markdown. Read by the LLM from v2.",
 		"calendar": "Calendar",
-		"bankHolidays": "UK bank holidays",
-		"nation": {
-			"none": "None",
-			"england_wales": "England and Wales",
-			"scotland": "Scotland",
-			"northern_ireland": "Northern Ireland"
-		},
+		"holidays": "Holidays from",
+		"holidaysHint": "A Home Assistant calendar, such as one from the Holiday integration: each of its events is a real day and a day off.",
 		"kind": "Kind",
 		"kinds": {
 			"real": "Real day",
@@ -571,7 +566,7 @@
 		"easterHint": "Negative for before it: Good Friday is -2.",
 		"on": "Date",
 		"lengthDays": "Length in days",
-		"dayOffLabel": "A day off (a bank holiday)",
+		"dayOffLabel": "A day off (a holiday)",
 		"substitute": "On a weekend, also the next weekday off",
 		"keep": "Keep",
 		"bridges": "Bridges",

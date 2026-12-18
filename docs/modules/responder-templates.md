@@ -71,7 +71,7 @@ Optional:
   `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`, `satellite`
   and `device`; `person` is the person's ID, with `name` and `source`. `world` (design 5.5) offers
   today's real days, days off and world events as lists of calendar IDs (`world.days`,
-  `world.days_off`, `world.events`: `'uk.christmas_day' in world.days`), an entry's day number
+  `world.days_off`, `world.events`: `'holiday.christmas_day' in world.days`), an entry's day number
   (`world.day.harvest_fair`), the date (`world.date`), and each bridged fact by name
   (`world.season`). A missing name is `none`.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text

@@ -20,14 +20,14 @@ class PersonRef(BaseModel):
 class WorldState(BaseModel):
     """The world on the day of a request (design 5.5, ADR-025): the real days and world events
     that are on, each one's day number, the days off, and the facts the world's bridges give.
-    IDs are the calendar's (`uk.christmas_day`)."""
+    IDs are the calendar's (`harvest_fair`), or the holiday calendar's (`holiday.christmas_day`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     #: The local date, ISO.
     date: str
     days: tuple[str, ...] = ()
-    #: Bank holidays observed today, weekend substitutes included.
+    #: Holidays observed today, weekend substitutes included.
     days_off: tuple[str, ...] = ()
     events: tuple[str, ...] = ()
     #: For each day and event that is on, which of its days today is, from 1.

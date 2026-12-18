@@ -433,7 +433,7 @@
 		},
 		"CalendarFile": {
 			"additionalProperties": false,
-			"description": "`calendar.json`: the UK's bank holidays for one nation, if any, and the world's own\nentries.",
+			"description": "`calendar.json`: the Home Assistant calendar whose events are the household's holidays,\nif any (such as the Holiday integration's), and the world's own entries.",
 			"properties": {
 				"entries": {
 					"default": [],
@@ -444,14 +444,10 @@
 					"title": "Entries",
 					"type": "array"
 				},
-				"uk_bank_holidays": {
+				"holidays": {
 					"anyOf": [
 						{
-							"enum": [
-								"england_wales",
-								"scotland",
-								"northern_ireland"
-							],
+							"pattern": "^calendar\\.[a-z0-9_]+$",
 							"type": "string"
 						},
 						{
@@ -459,7 +455,7 @@
 						}
 					],
 					"default": null,
-					"title": "Uk Bank Holidays"
+					"title": "Holidays"
 				}
 			},
 			"title": "CalendarFile",
@@ -1653,7 +1649,7 @@
 		},
 		"Entry": {
 			"additionalProperties": false,
-			"description": "A calendar entry: a real day (a holiday, a household date) or a world event, on a date\nrule, lasting `length` days. A real day with `substitute` is also a day off on the next\nweekday that is not already one, when it falls on a weekend, as the UK's rules give.",
+			"description": "A calendar entry: a real day (a household date, a local holiday) or a world event, on a\ndate rule, lasting `length` days. A real day with `substitute` is also a day off on the next\nweekday that is not already one, when it falls on a weekend.",
 			"properties": {
 				"date": {
 					"$ref": "#/$defs/DateRule"
@@ -4242,7 +4238,7 @@
 					"$ref": "#/$defs/CalendarFile",
 					"default": {
 						"entries": [],
-						"uk_bank_holidays": null
+						"holidays": null
 					}
 				},
 				"info": {
@@ -4336,12 +4332,32 @@
 			"additionalProperties": false,
 			"description": "The world, today in it and the coming weeks; or, for a world that does not load, why.",
 			"properties": {
+				"calendars": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Calendars",
+					"type": "array"
+				},
 				"coming": {
 					"items": {
 						"$ref": "#/$defs/WorldDayOut"
 					},
 					"title": "Coming",
 					"type": "array"
+				},
+				"holidays_problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Holidays Problem"
 				},
 				"names": {
 					"additionalProperties": {
@@ -4402,7 +4418,7 @@
 		},
 		"WorldState": {
 			"additionalProperties": false,
-			"description": "The world on the day of a request (design 5.5, ADR-025): the real days and world events\nthat are on, each one's day number, the days off, and the facts the world's bridges give.\nIDs are the calendar's (`uk.christmas_day`).",
+			"description": "The world on the day of a request (design 5.5, ADR-025): the real days and world events\nthat are on, each one's day number, the days off, and the facts the world's bridges give.\nIDs are the calendar's (`harvest_fair`), or the holiday calendar's (`holiday.christmas_day`).",
 			"properties": {
 				"date": {
 					"title": "Date",

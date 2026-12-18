@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict
-from whenever import Instant
+from whenever import Date, Instant
 
 from seneschal import __version__
 from seneschal.api import (
@@ -69,10 +69,11 @@ from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
 from seneschal.core.displays import DisplayPairings
-from seneschal.core.entity_states import SATELLITES, WEATHER, DomainStates
+from seneschal.core.entity_states import CALENDARS, SATELLITES, WEATHER, DomainStates
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
+from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
 from seneschal.core.metrics import (
     CONTENT_TYPE,
@@ -185,6 +186,13 @@ class Core:
         self.weather_states = DomainStates(
             self.ha, WEATHER, lambda: bool(self.world.world and self.world.world.weather_entities())
         )
+        #: The calendars the world may take its holidays from, for the panel to offer.
+        self.calendar_states = DomainStates(self.ha, CALENDARS)
+        self.holidays = HolidayCalendar(
+            self.ha,
+            lambda: self.world.world.calendar_file.holidays if self.world.world else None,
+            self._today,
+        )
         self.activity = Followers[Activity]()
         self.modules = ModuleHost(
             self.settings,
@@ -253,6 +261,8 @@ class Core:
         self.rooms.attach()
         self.satellite_states.attach()
         self.weather_states.attach()
+        self.calendar_states.attach()
+        self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
         await self.ha.configure(await self._ha_config())
@@ -349,16 +359,22 @@ class Core:
             self._compiled = (recognizer, compiled)
         self._load_lists()
 
-    def spawn_weather_follow(self) -> None:
-        """Follow the weather if a changed world now wants it (on every connection, too)."""
+    async def world_changed(self) -> None:
+        """Follow the weather if a changed world now wants it (on every connection, too), and
+        read the holidays if it names another calendar."""
         if not self.weather_states.following:
             self._spawn(self.weather_states.follow())
+        if self.ha.connected:
+            await self.holidays.refresh_if_stale()
+
+    def _today(self) -> Date:
+        return Instant.now().to_tz(self.conversation.timezone).date()  # pyright: ignore[reportUnknownMemberType]
 
     def _world_state(self, timezone: str) -> WorldState | None:
         world = self.world.world
         if world is None:
             return None
-        return world.state(Instant.now(), timezone, self.weather_states.states)
+        return world.state(Instant.now(), timezone, self.weather_states.states, self.holidays.days)
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -967,8 +983,10 @@ class Core:
             components["announcement"] = Health.degraded(self.announcer.problem)
         if self.world.problem:
             components["world"] = Health.down(self.world.problem)
-        elif self.weather_states.problem:
-            components["world"] = Health.degraded(self.weather_states.problem)
+        elif self.weather_states.problem or self.holidays.problem:
+            components["world"] = Health.degraded(
+                "; ".join(p for p in (self.weather_states.problem, self.holidays.problem) if p)
+            )
         else:
             components["world"] = Health.ok()
         if self.db.read_only:
@@ -1043,7 +1061,8 @@ class Core:
         self.paired_kinds = {p.kind for p in await self.pairings.all() if in_use(p)}
 
     async def _housekeeping(self) -> None:
-        """Hourly: retention (design 13, ADR-017 point 8) and the daily snapshot (point 7)."""
+        """Hourly: retention (design 13, ADR-017 point 8), the daily snapshot (point 7) and
+        the day's holidays."""
         while True:
             await self.housekeep()
             await asyncio.sleep(3600)
@@ -1057,6 +1076,8 @@ class Core:
                 log.exception("request traces could not be written")
 
     async def housekeep(self) -> None:
+        if self.ha.connected:
+            await self.holidays.refresh_if_stale()
         if not self.db.read_only:
             try:
                 await self.accounts.prune()

@@ -1,5 +1,6 @@
 """Entities' states in one Home Assistant domain, followed as they change: voice satellites'
-for display clients (design 11), and weather entities' for the world's bridges (design 5.5).
+for display clients (design 11), weather entities' for the world's bridges, and calendars' for
+the world's holidays to come from (design 5.5).
 
 One `subscribe_entities` subscription for the domain, made again on every connection: a non-admin
 user may make it, and sees the states it may read.
@@ -18,6 +19,7 @@ log = logging.getLogger(__name__)
 
 SATELLITES = "assist_satellite"
 WEATHER = "weather"
+CALENDARS = "calendar"
 
 
 class _Ha(Protocol):

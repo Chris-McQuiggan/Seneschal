@@ -9,7 +9,6 @@ import { api, apiBlob, apiUpload } from "../api/client";
 import type { Bridge, Entry, WorldIn, WorldOut } from "../api/types";
 
 type RuleKind = "fixed" | "weekday" | "easter" | "on";
-type Nation = "england_wales" | "scotland" | "northern_ireland";
 type Source = Bridge["source"];
 type Weekday =
 	| "monday"
@@ -48,7 +47,7 @@ interface BridgeForm {
 const { t } = useI18n();
 const data = ref<WorldOut | null>(null);
 const draft = ref<WorldIn | null>(null);
-const nation = ref<Nation | "none">("none");
+const holidays = ref<string | null>(null);
 const bridges = ref<BridgeForm[]>([]);
 const entry = ref<EntryForm | null>(null);
 const error = ref("");
@@ -156,7 +155,7 @@ function take(out: WorldOut): void {
 	data.value = out;
 	const world = out.world;
 	draft.value = world ? (JSON.parse(JSON.stringify(world)) as WorldIn) : null;
-	nation.value = world?.calendar?.uk_bank_holidays ?? "none";
+	holidays.value = world?.calendar?.holidays ?? null;
 	bridges.value = (world?.bridges?.bridges ?? []).map(toForm);
 }
 
@@ -179,7 +178,7 @@ async function save(): Promise<void> {
 		const body: WorldIn = {
 			...world,
 			calendar: {
-				uk_bank_holidays: nation.value === "none" ? null : nation.value,
+				holidays: holidays.value?.trim() || null,
 				entries: entries.value,
 			},
 			bridges: { bridges: bridges.value.map(fromForm) },
@@ -444,24 +443,26 @@ onMounted(load);
 
 			<v-card :title="t('world.calendar')" class="mb-6" data-test="calendar">
 				<v-card-text>
-					<v-select
-						v-model="nation"
-						:items="[
-							{ value: 'none', title: t('world.nation.none') },
-							{
-								value: 'england_wales',
-								title: t('world.nation.england_wales'),
-							},
-							{ value: 'scotland', title: t('world.nation.scotland') },
-							{
-								value: 'northern_ireland',
-								title: t('world.nation.northern_ireland'),
-							},
-						]"
-						:label="t('world.bankHolidays')"
+					<v-combobox
+						v-model="holidays"
+						:items="data.calendars"
+						:label="t('world.holidays')"
+						:hint="t('world.holidaysHint')"
+						persistent-hint
+						clearable
 						style="max-width: 24rem"
-						data-test="nation"
+						data-test="holidays"
 					/>
+					<v-alert
+						v-if="data.holidays_problem"
+						type="warning"
+						variant="tonal"
+						density="compact"
+						class="my-2"
+						data-test="holidays-problem"
+					>
+						{{ data.holidays_problem }}
+					</v-alert>
 					<v-table v-if="entries.length" density="compact">
 						<thead>
 							<tr>

@@ -14,8 +14,7 @@ import json
 import logging
 import shutil
 import zipfile
-from collections.abc import Iterable, Mapping
-from functools import lru_cache
+from collections.abc import Iterable, Mapping, Sequence
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, Literal
@@ -128,16 +127,16 @@ class DateRule(_Model):
 
 
 class Entry(_Model):
-    """A calendar entry: a real day (a holiday, a household date) or a world event, on a date
-    rule, lasting `length` days. A real day with `substitute` is also a day off on the next
-    weekday that is not already one, when it falls on a weekend, as the UK's rules give."""
+    """A calendar entry: a real day (a household date, a local holiday) or a world event, on a
+    date rule, lasting `length` days. A real day with `substitute` is also a day off on the next
+    weekday that is not already one, when it falls on a weekend."""
 
     id: str = Field(pattern=_ID, max_length=64)
     kind: Literal["real", "world"]
     name: str = Field(min_length=1, max_length=100)
     date: DateRule
     length: int = Field(default=1, ge=1, le=366)
-    #: Whether it is a day off (a bank holiday); only real days are.
+    #: Whether it is a day off (a holiday); only real days are.
     day_off: bool = False
     substitute: bool = False
 
@@ -150,28 +149,42 @@ class Entry(_Model):
         return self
 
 
-Nation = Literal["england_wales", "scotland", "northern_ireland"]
+#: The prefix of the IDs of days from the holiday calendar (`holiday.christmas_day`).
+HOLIDAY_PREFIX = "holiday."
 
 
 class CalendarFile(_Model):
-    """`calendar.json`: the UK's bank holidays for one nation, if any, and the world's own
-    entries."""
+    """`calendar.json`: the Home Assistant calendar whose events are the household's holidays,
+    if any (such as the Holiday integration's), and the world's own entries."""
 
-    uk_bank_holidays: Nation | None = None
+    holidays: str | None = Field(default=None, pattern=r"^calendar\.[a-z0-9_]+$")
     entries: tuple[Entry, ...] = Field(default=(), max_length=1000)
 
     @model_validator(mode="after")
     def _unique(self) -> CalendarFile:
-        ids = [e.id for e in self.all_entries()]
+        ids = [e.id for e in self.entries]
         doubled = sorted({i for i in ids if ids.count(i) > 1})
         if doubled:
             raise ValueError(f"entry IDs used twice: {', '.join(doubled)}")
+        taken = sorted(i for i in ids if i.startswith(HOLIDAY_PREFIX))
+        if taken:
+            raise ValueError(
+                f"IDs starting '{HOLIDAY_PREFIX}' are the holiday calendar's: {', '.join(taken)}"
+            )
         return self
 
-    def all_entries(self) -> tuple[Entry, ...]:
-        if self.uk_bank_holidays is None:
-            return self.entries
-        return (*uk_bank_holidays(self.uk_bank_holidays), *self.entries)
+
+class HolidayDay(_Model):
+    """A holiday on one day, from the holiday calendar: its ID, which of its days this is, and
+    whether it is only the day off for one on a weekend (`Boxing Day (observed)`)."""
+
+    id: str
+    number: int = 1
+    observed: bool = False
+
+
+#: The holiday calendar's days that Seneschal has read, by date.
+type Holidays = Mapping[Date, Sequence[HolidayDay]]
 
 
 # Bridges (ADR-025 6).
@@ -237,66 +250,6 @@ def _weekend(day: Date) -> bool:
     return day.day_of_week() in {Weekday.SATURDAY, Weekday.SUNDAY}
 
 
-def _entry(id_: str, name: str, rule: DateRule, *, substitute: bool = False) -> Entry:
-    return Entry(
-        id=f"uk.{id_}", kind="real", name=name, date=rule, day_off=True, substitute=substitute
-    )
-
-
-def _fixed(month: int, day: int) -> DateRule:
-    return DateRule(fixed=Fixed(month=month, day=day))
-
-
-def _monday(month: int, nth: int) -> DateRule:
-    return DateRule(weekday=NthWeekday(month=month, weekday="monday", nth=nth))
-
-
-@lru_cache(maxsize=3)
-def uk_bank_holidays(nation: Nation) -> tuple[Entry, ...]:
-    """The UK's regular bank holidays for one nation, from GOV.UK's list. One-off bank
-    holidays (for a coronation, say) are not regular: add them as dated days."""
-    common = [
-        _entry("new_years_day", "New Year's Day", _fixed(1, 1), substitute=True),
-        _entry("good_friday", "Good Friday", DateRule(easter=-2)),
-        _entry("early_may", "Early May bank holiday", _monday(5, 1)),
-        _entry("spring", "Spring bank holiday", _monday(5, -1)),
-        _entry("christmas_day", "Christmas Day", _fixed(12, 25), substitute=True),
-        _entry("boxing_day", "Boxing Day", _fixed(12, 26), substitute=True),
-    ]
-    if nation == "scotland":
-        extra = [
-            _entry("second_january", "2nd January", _fixed(1, 2), substitute=True),
-            _entry("summer", "Summer bank holiday", _monday(8, 1)),
-            _entry("st_andrews_day", "St Andrew's Day", _fixed(11, 30), substitute=True),
-        ]
-    else:
-        extra = [
-            _entry("easter_monday", "Easter Monday", DateRule(easter=1)),
-            _entry("summer", "Summer bank holiday", _monday(8, -1)),
-        ]
-        if nation == "northern_ireland":
-            extra += [
-                _entry("st_patricks_day", "St Patrick's Day", _fixed(3, 17), substitute=True),
-                _entry(
-                    "battle_of_the_boyne",
-                    "Battle of the Boyne (Orangemen's Day)",
-                    _fixed(7, 12),
-                    substitute=True,
-                ),
-            ]
-    extra += [e for nations, e in _ONE_OFF if nation in nations]
-    return tuple(common + extra)
-
-
-#: One-off bank holidays GOV.UK announces, from 2026 on.
-_ONE_OFF: tuple[tuple[tuple[Nation, ...], Entry], ...] = (
-    (
-        ("scotland",),
-        _entry("world_cup_2026", "World Cup bank holiday", DateRule(on="2026-06-15")),
-    ),
-)
-
-
 class Year:
     """One year of a calendar: each entry's days, and the days off with their substitutes."""
 
@@ -328,7 +281,7 @@ class Year:
 
 class Calendar:
     def __init__(self, file: CalendarFile) -> None:
-        self._entries = file.all_entries()
+        self._entries = file.entries
         self._kinds = {e.id: e.kind for e in self._entries}
         self._years: dict[int, Year] = {}
 
@@ -338,12 +291,21 @@ class Calendar:
             found = self._years[year] = Year(self._entries, year)
         return found
 
-    def on(self, day: Date) -> tuple[list[str], list[str], dict[str, int], list[str]]:
+    def on(
+        self, day: Date, holidays: Holidays | None = None
+    ) -> tuple[list[str], list[str], dict[str, int], list[str]]:
         """What is on: real days, world events, each one's day number (1 on its first day),
-        and the days off (bank holidays observed, substitutes included)."""
+        and the days off (holidays observed, substitutes included), with the holiday
+        calendar's days merged in."""
         real: list[str] = []
         events: list[str] = []
         numbers: dict[str, int] = {}
+        off_today = list(self._year(day.year).days_off.get(day, []))
+        for holiday in (holidays or {}).get(day, ()):
+            off_today.append(holiday.id)
+            if not holiday.observed:
+                real.append(holiday.id)
+                numbers[holiday.id] = holiday.number
         for entry_id, spans in self._year(day.year).spans.items():
             for start, length in spans:
                 offset = day.to_stdlib().toordinal() - start.to_stdlib().toordinal()
@@ -351,8 +313,7 @@ class Calendar:
                     (real if self._kinds[entry_id] == "real" else events).append(entry_id)
                     numbers[entry_id] = offset + 1
                     break
-        off = sorted(set(self._year(day.year).days_off.get(day, [])))
-        return sorted(real), sorted(events), numbers, off
+        return sorted(set(real)), sorted(events), numbers, sorted(set(off_today))
 
 
 def season(day: Date) -> str:
@@ -394,13 +355,18 @@ class World:
         return sorted({b.entity_id for b in self.bridges_file.bridges if b.entity_id})
 
     def state(
-        self, now: Instant, timezone: str, weather: Mapping[str, str] | None = None
+        self,
+        now: Instant,
+        timezone: str,
+        weather: Mapping[str, str] | None = None,
+        holidays: Holidays | None = None,
     ) -> WorldState:
         """The world now, in the household's time zone; `weather` gives each weather entity's
-        condition, as Home Assistant last reported it."""
+        condition, as Home Assistant last reported it, and `holidays` the holiday calendar's
+        days."""
         local = now.to_tz(timezone)  # pyright: ignore[reportUnknownMemberType]
         day = local.date()
-        real, events, numbers, off = self.calendar.on(day)
+        real, events, numbers, off = self.calendar.on(day, holidays)
         values: dict[RealSource, list[str]] = {
             "season": [season(day)],
             "time_of_day": [time_of_day(local.hour)],

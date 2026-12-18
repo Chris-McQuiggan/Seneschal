@@ -395,10 +395,14 @@ class WorldOut(Model):
     problem: str | None
     today: WorldState | None
     coming: list[WorldDayOut]
-    #: The names of the calendar's entries, the UK's bank holidays included, by ID.
+    #: The names of the calendar's entries, and of the holidays read from Home Assistant, by ID.
     names: dict[str, str]
     #: Home Assistant's weather entities and their conditions, while the core follows them.
     weather: dict[str, str]
+    #: Home Assistant's calendars, for the world's holidays to come from.
+    calendars: list[str] = []
+    #: Why the holidays could not be read, if they could not.
+    holidays_problem: str | None = None
 
 
 class DisplayOut(Model):
@@ -1091,13 +1095,14 @@ class AdminApi:
             return WorldOut(
                 world=None, problem=store.problem, today=None, coming=[], names={}, weather={}
             )
+        holidays = self.core.holidays
         timezone = self.core.conversation.timezone
         now = Instant.now()
         coming: list[WorldDayOut] = []
         start = now.to_tz(timezone).date()  # pyright: ignore[reportUnknownMemberType]
         for n in range(1, COMING_DAYS + 1):
             day = start.add(days=n)
-            real, events, _numbers, off = world.calendar.on(day)
+            real, events, _numbers, off = world.calendar.on(day, holidays.days)
             if real or events or off:
                 coming.append(
                     WorldDayOut(date=day.format_iso(), days=real, days_off=off, events=events)
@@ -1112,10 +1117,12 @@ class AdminApi:
                 bridges=world.bridges_file,
             ),
             problem=None,
-            today=world.state(now, timezone, self.core.weather_states.states),
+            today=world.state(now, timezone, self.core.weather_states.states, holidays.days),
             coming=coming,
-            names={e.id: e.name for e in world.calendar_file.all_entries()},
+            names={**holidays.names, **{e.id: e.name for e in world.calendar_file.entries}},
             weather=dict(sorted(self.core.weather_states.states.items())),
+            calendars=sorted(self.core.calendar_states.states),
+            holidays_problem=holidays.problem or None,
         )
 
     async def get_world(self, _request: web.Request) -> web.Response:
@@ -1123,7 +1130,7 @@ class AdminApi:
 
     async def _world_changed(self, actor: str, action: str) -> web.Response:
         await self.core.audit.record(actor, action, {})
-        self.core.spawn_weather_follow()
+        await self.core.world_changed()
         return reply(self._world_out())
 
     async def put_world(self, request: web.Request) -> web.Response:

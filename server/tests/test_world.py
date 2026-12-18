@@ -1,20 +1,23 @@
-"""The world (design 5.5, ADR-025): its files, its calendar's rules, the UK's bank holidays and
-the bridges from real facts to world facts."""
+"""The world (design 5.5, ADR-025): its files, its calendar's rules, the holidays read from Home
+Assistant and the bridges from real facts to world facts."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 from pathlib import Path
+from typing import cast
 
 import pytest
 from whenever import Date, Instant, Weekday
 
 from seneschal.api import RequestContext, WorldState
+from seneschal.core.holidays import read_events
 from seneschal.core.world import (
     BridgesFile,
     Calendar,
     CalendarFile,
+    HolidayDay,
     WorldError,
     WorldStore,
     easter,
@@ -26,16 +29,6 @@ from seneschal.core.world import (
 from seneschal.modules.responder_templates import conditions
 from tests.test_admin_api import Api
 from tests.test_archives import upload
-
-#: GOV.UK's bank holidays (www.gov.uk/bank-holidays), as month-day.
-ENGLAND_AND_WALES = {
-    2026: ["01-01", "04-03", "04-06", "05-04", "05-25", "08-31", "12-25", "12-28"],
-    2027: ["01-01", "03-26", "03-29", "05-03", "05-31", "08-30", "12-27", "12-28"],
-}
-SCOTLAND_2026 = [
-    "01-01", "01-02", "04-03", "05-04", "05-25", "06-15", "08-03", "11-30", "12-25", "12-28",
-]  # fmt: skip
-NORTHERN_IRELAND_2026_EXTRA = ["03-17", "07-13"]
 
 
 def days_off(calendar: Calendar, year: int) -> list[str]:
@@ -61,19 +54,113 @@ def test_easter_and_weekdays() -> None:
     assert nth_weekday(2027, 2, Weekday.MONDAY, 5) is None
 
 
-def test_the_uk_bank_holidays() -> None:
-    england = Calendar(CalendarFile(uk_bank_holidays="england_wales"))
-    for year, expected in ENGLAND_AND_WALES.items():
-        assert days_off(england, year) == expected
-    assert days_off(Calendar(CalendarFile(uk_bank_holidays="scotland")), 2026) == SCOTLAND_2026
-    ni = days_off(Calendar(CalendarFile(uk_bank_holidays="northern_ireland")), 2026)
-    assert sorted(ni) == sorted(ENGLAND_AND_WALES[2026] + NORTHERN_IRELAND_2026_EXTRA)
-    # Christmas is still Christmas on its own day, a Saturday in 2027; the day off moves.
-    real, _, _, off = england.on(Date(2027, 12, 25))
-    assert real == ["uk.christmas_day"]
+#: The Holiday integration's events at the end of 2027, as `calendar.get_events` gives them.
+EVENTS_2027 = [
+    {"start": "2027-12-25", "end": "2027-12-26", "summary": "Christmas Day", "location": "X"},
+    {"start": "2027-12-26", "end": "2027-12-27", "summary": "Boxing Day"},
+    {"start": "2027-12-27", "end": "2027-12-28", "summary": "Christmas Day (observed)"},
+    {"start": "2027-12-28", "end": "2027-12-29", "summary": "Boxing Day (observed)"},
+]
+
+
+def test_substitute_days_off() -> None:
+    """The administrator's own days off, with weekend substitutes as in many countries."""
+    calendar = Calendar(
+        CalendarFile.model_validate(
+            {
+                "entries": [
+                    {
+                        "id": e,
+                        "kind": "real",
+                        "name": e,
+                        "date": {"fixed": {"month": 12, "day": d}},
+                        "day_off": True,
+                        "substitute": True,
+                    }
+                    for e, d in (("first", 25), ("second", 26))
+                ]
+                + [
+                    {
+                        "id": "spring",
+                        "kind": "real",
+                        "name": "Spring",
+                        "date": {"weekday": {"month": 5, "weekday": "monday", "nth": -1}},
+                        "day_off": True,
+                    }
+                ]
+            }
+        )
+    )
+    assert days_off(calendar, 2027) == ["05-31", "12-27", "12-28"]
+    # The day is still on its own date, a Saturday in 2027; the day off moves.
+    real, _, _, off = calendar.on(Date(2027, 12, 25))
+    assert real == ["first"]
     assert off == []
-    assert england.on(Date(2027, 12, 27))[3] == ["uk.christmas_day"]
-    assert england.on(Date(2027, 12, 28))[3] == ["uk.boxing_day"]
+    assert calendar.on(Date(2027, 12, 27))[3] == ["first"]
+    assert calendar.on(Date(2027, 12, 28))[3] == ["second"]
+    assert days_off(calendar, 2026) == ["05-25", "12-25", "12-28"]
+
+
+def test_holidays_from_home_assistant() -> None:
+    days, names = read_events(EVENTS_2027)
+    assert names == {"holiday.christmas_day": "Christmas Day", "holiday.boxing_day": "Boxing Day"}
+    assert days[Date(2027, 12, 27)] == [HolidayDay(id="holiday.christmas_day", observed=True)]
+    calendar = Calendar(CalendarFile())
+    # On its own date it is a real day, and a day off; its substitute is only a day off.
+    assert calendar.on(Date(2027, 12, 25), days) == (
+        ["holiday.christmas_day"],
+        [],
+        {"holiday.christmas_day": 1},
+        ["holiday.christmas_day"],
+    )
+    assert calendar.on(Date(2027, 12, 28), days) == ([], [], {}, ["holiday.boxing_day"])
+    assert calendar.on(Date(2027, 12, 29), days) == ([], [], {}, [])
+
+
+def test_events_are_read_with_care() -> None:
+    days, names = read_events(
+        [
+            # Several days, timed, ending at midnight: 1 to 3 August.
+            {
+                "start": "2027-08-01T00:00:00+01:00",
+                "end": "2027-08-04T00:00:00+01:00",
+                "summary": "Festival week",
+            },
+            # Timed, ending in the afternoon: that day too.
+            {"start": "2027-09-01T09:00:00", "end": "2027-09-02T17:00:00", "summary": "2nd fair"},
+            # No end.
+            {"start": "2027-10-01", "summary": "Saint Someone's Day"},
+            # Too long to be a holiday, or not an event at all.
+            {"start": "2027-01-01", "end": "2027-12-31", "summary": "The year"},
+            {"start": "soon", "summary": "Bad"},
+            {"start": "2027-13-01", "summary": "Bad"},
+            {"start": "2027-01-01", "summary": "  "},
+            {"start": "2027-01-01", "summary": "!!!"},
+            "not an event",
+        ]
+    )
+    assert [h.number for h in days[Date(2027, 8, 3)]] == [3]
+    assert Date(2027, 8, 4) not in days
+    assert [h.id for h in days[Date(2027, 9, 2)]] == ["holiday.day_2nd_fair"]
+    assert names["holiday.saint_someones_day"] == "Saint Someone's Day"
+    assert "holiday.the_year" not in names
+    assert names["holiday.day"] == "!!!"
+    assert read_events(None) == ({}, {})
+    with pytest.raises(ValueError, match="holiday calendar"):
+        CalendarFile.model_validate(
+            {
+                "entries": [
+                    {
+                        "id": "holiday.mine",
+                        "kind": "real",
+                        "name": "Mine",
+                        "date": {"fixed": {"month": 1, "day": 1}},
+                    }
+                ]
+            }
+        )
+    with pytest.raises(ValueError, match="pattern"):
+        CalendarFile.model_validate({"holidays": "weather.home"})
 
 
 def test_world_events_and_arcs_repeat_each_year() -> None:
@@ -135,7 +222,7 @@ FILES = {
     "world.json": json.dumps({"id": "manor", "name": "The Manor"}),
     "calendar.json": json.dumps(
         {
-            "uk_bank_holidays": "england_wales",
+            "holidays": "calendar.holidays",
             "entries": [
                 {
                     "id": "feast",
@@ -151,7 +238,7 @@ FILES = {
             "bridges": [
                 {"source": "season", "map": {"winter": {"grounds": "snow"}}},
                 {"source": "time_of_day", "map": {"evening": {"lamps": "lit"}}},
-                {"source": "day", "map": {"uk.christmas_day": {"hall": "feasting"}}},
+                {"source": "day", "map": {"holiday.christmas_day": {"hall": "feasting"}}},
                 {"source": "event", "map": {"feast": {"cooks": "busy"}}},
                 {
                     "source": "weather",
@@ -168,13 +255,14 @@ def test_the_state_of_the_world() -> None:
     world = read_world(FILES)
     assert world.weather_entities() == ["weather.home"]
     evening = Instant.from_utc(2027, 12, 25, 18)
-    state = world.state(evening, "Europe/London", {"weather.home": "rainy"})
+    holidays, _names = read_events(EVENTS_2027)
+    state = world.state(evening, "Europe/London", {"weather.home": "rainy"}, holidays)
     assert state == WorldState(
         date="2027-12-25",
-        days=("uk.christmas_day",),
-        days_off=(),
+        days=("holiday.christmas_day",),
+        days_off=("holiday.christmas_day",),
         events=("feast",),
-        event_day={"uk.christmas_day": 1, "feast": 1},
+        event_day={"holiday.christmas_day": 1, "feast": 1},
         facts={
             "grounds": "snow",
             "lamps": "lit",
@@ -191,8 +279,8 @@ def test_the_state_of_the_world() -> None:
     # Packs read it in conditions.
     context = RequestContext(character_id="c", language="en", text="", world=state)
     for source, expected in [
-        ("'uk.christmas_day' in world.days", True),
-        ("world.days_off == []", True),
+        ("'holiday.christmas_day' in world.days", True),
+        ("world.days_off == ['holiday.christmas_day']", True),
         ("world.day.feast == 1", True),
         ("world.sky == 'rain'", True),
         ("world.date", "2027-12-25"),
@@ -206,7 +294,7 @@ def test_the_state_of_the_world() -> None:
         else:
             assert value == expected
     bare = RequestContext(character_id="c", language="en", text="")
-    assert not conditions.parse("'uk.christmas_day' in world.days")({}, bare)
+    assert not conditions.parse("'holiday.christmas_day' in world.days")({}, bare)
 
 
 @pytest.mark.parametrize(
@@ -238,14 +326,14 @@ def test_the_state_of_the_world() -> None:
             {
                 "calendar.json": json.dumps(
                     {
-                        "uk_bank_holidays": "england_wales",
                         "entries": [
                             {
-                                "id": "uk.good_friday",
+                                "id": "good_friday",
                                 "kind": "real",
-                                "name": "Again",
+                                "name": n,
                                 "date": {"easter": -2},
                             }
+                            for n in ("Once", "Again")
                         ],
                     }
                 )
@@ -332,10 +420,10 @@ def test_the_store_seeds_the_shipped_world(tmp_path: Path) -> None:
     world = store.load()
     assert world is not None
     assert world.info.id == "manor"
-    assert world.calendar_file.uk_bank_holidays == "england_wales"
+    assert world.calendar_file.holidays is None
     assert "placeholder" in world.lore
     state = world.state(Instant.from_utc(2027, 12, 28, 9), "Europe/London")
-    assert state.days_off == ("uk.boxing_day",)
+    assert state.days_off == ()
     assert state.facts == {"season": "winter", "time_of_day": "morning"}
     # A file the administrator broke is reported, and nothing else stops.
     (tmp_path / "world" / "calendar.json").write_text("{", encoding="utf-8")
@@ -394,13 +482,13 @@ async def test_the_world_page(api: Api) -> None:
     assert status == 200
     assert out["problem"] is None
     assert out["world"]["info"] == {"id": "manor", "name": "The Manor"}
-    assert out["names"]["uk.christmas_day"] == "Christmas Day"
+    assert out["names"] == {}
+    assert out["calendars"] == []
     assert out["today"]["facts"]["season"] in {"winter", "spring", "summer", "autumn"}
     assert all(day["date"] > out["today"]["date"] for day in out["coming"])
 
     edited = dict(out["world"])
     edited["calendar"] = {
-        "uk_bank_holidays": "scotland",
         "entries": [
             {
                 "id": "fair",
@@ -415,7 +503,6 @@ async def test_the_world_page(api: Api) -> None:
     edited["licence"] = "CC BY 4.0"
     status, out = await api.call("PUT", "/api/admin/world", edited)
     assert status == 200, out
-    assert out["names"]["uk.st_andrews_day"] == "St Andrew's Day"
     folder = api.core.config.data_dir / "world"
     assert (folder / "lore.md").read_text(encoding="utf-8") == "# A different manor\n"
     assert (folder / "LICENCE").exists()
@@ -457,3 +544,44 @@ async def test_the_world_page(api: Api) -> None:
     assert out["problem"].startswith("world.json")
     exported = await api.http.get(f"{api.base}/api/admin/world/export", ssl=False)
     assert exported.status == 409
+
+
+async def test_holidays_come_from_home_assistant(api: Api) -> None:
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
+    asked: list[dict[str, object]] = []
+
+    def get_events(message: dict[str, object]) -> object:
+        asked.append(message)
+        target = message["target"]
+        assert isinstance(target, dict)
+        entity = cast("dict[str, str]", target)["entity_id"]
+        start = Instant.now().format_iso()[:10]
+        return {
+            "response": {
+                entity: {
+                    "events": [{"start": start, "end": start, "summary": "Saint Andrew's Day"}]
+                }
+            }
+        }
+
+    api.ha.handlers["call_service"] = get_events
+    edited = dict(out["world"])
+    edited["calendar"] = {"holidays": "calendar.holidays", "entries": []}
+    status, out = await api.call("PUT", "/api/admin/world", edited)
+    assert status == 200, out
+    assert out["names"]["holiday.saint_andrews_day"] == "Saint Andrew's Day"
+    assert out["holidays_problem"] is None
+    assert asked[0]["domain"] == "calendar"
+    assert asked[0]["service"] == "get_events"
+    assert asked[0]["return_response"] is True
+    # Read once a day, and again for another calendar.
+    read = len(asked)
+    assert read in {2, 3}
+    await api.core.housekeep()
+    assert len(asked) == read
+    api.ha.handlers.pop("call_service")
+    await api.core.holidays.refresh()
+    assert api.core.health().components["world"].state == "degraded"
+    status, out = await api.call("GET", "/api/admin/world")
+    assert "calendar.holidays" in out["holidays_problem"]

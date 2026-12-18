@@ -184,8 +184,8 @@ export interface BridgesFile {
 	bridges?: Bridge[];
 }
 /**
- * `calendar.json`: the UK's bank holidays for one nation, if any, and the world's own
- * entries.
+ * `calendar.json`: the Home Assistant calendar whose events are the household's holidays,
+ * if any (such as the Holiday integration's), and the world's own entries.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "CalendarFile".
@@ -195,12 +195,12 @@ export interface CalendarFile {
 	 * @maxItems 1000
 	 */
 	entries?: Entry[];
-	uk_bank_holidays?: ("england_wales" | "scotland" | "northern_ireland") | null;
+	holidays?: string | null;
 }
 /**
- * A calendar entry: a real day (a holiday, a household date) or a world event, on a date
- * rule, lasting `length` days. A real day with `substitute` is also a day off on the next
- * weekday that is not already one, when it falls on a weekend, as the UK's rules give.
+ * A calendar entry: a real day (a household date, a local holiday) or a world event, on a
+ * date rule, lasting `length` days. A real day with `substitute` is also a day off on the next
+ * weekday that is not already one, when it falls on a weekend.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "Entry".
@@ -1271,15 +1271,15 @@ export interface BridgesFile1 {
 	bridges?: Bridge[];
 }
 /**
- * `calendar.json`: the UK's bank holidays for one nation, if any, and the world's own
- * entries.
+ * `calendar.json`: the Home Assistant calendar whose events are the household's holidays,
+ * if any (such as the Holiday integration's), and the world's own entries.
  */
 export interface CalendarFile1 {
 	/**
 	 * @maxItems 1000
 	 */
 	entries?: Entry[];
-	uk_bank_holidays?: ("england_wales" | "scotland" | "northern_ireland") | null;
+	holidays?: string | null;
 }
 /**
  * `world.json`.
@@ -1319,7 +1319,9 @@ export interface WorldMeta1 {
  * via the `definition` "WorldOut".
  */
 export interface WorldOut {
+	calendars?: string[];
 	coming: WorldDayOut[];
+	holidays_problem?: string | null;
 	names: {
 		[k: string]: string | undefined;
 	};
@@ -1333,7 +1335,7 @@ export interface WorldOut {
 /**
  * The world on the day of a request (design 5.5, ADR-025): the real days and world events
  * that are on, each one's day number, the days off, and the facts the world's bridges give.
- * IDs are the calendar's (`uk.christmas_day`).
+ * IDs are the calendar's (`harvest_fair`), or the holiday calendar's (`holiday.christmas_day`).
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "WorldState".

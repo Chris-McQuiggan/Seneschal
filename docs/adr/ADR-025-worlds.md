@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-17; accepted 2026-12-17
+Date: 2026-12-17; accepted 2026-12-17; point 5 amended by the maintainer on 2026-12-18: the
+holidays come from a Home Assistant calendar, not rules of Seneschal's own
 
 ## Context
 
@@ -46,12 +47,18 @@ read. Lore is read only by the LLM (design 5.4), and character memory is vx.
    the nth or last weekday of a month (the last Monday in May), a day relative to Easter (Good
    Friday is Easter Sunday minus two days), or one dated day; with an optional length in days and a
    substitute day when it falls on a weekend: the next weekday that is not already a holiday in the
-   calendar, as the UK's rules give (Christmas Day 2027, a Saturday, is replaced by Monday 27
-   December and Boxing Day, a Sunday, by Tuesday 28 December). Arcs are world events that run over a
+   calendar (a day on Saturday 25 December 2027 is replaced by Monday 27 December, and one on Sunday
+   26 December by Tuesday 28 December). Arcs are world events that run over a
    span of days each year (a harvest fair building up over a week). The state on any date is worked
    out from the rules alone, so the story repeats each year, needs no LLM and stores nothing.
-   - The shipped world carries the UK's official bank holidays for one nation (England and Wales,
-     Scotland or Northern Ireland; England and Wales by default), and no other real days.
+   - The household's holidays come from a Home Assistant calendar the world names, such as the one
+     HA's Holiday integration makes for a country and region, read with `calendar.get_events`.
+     Each event is a real day and a day off with the ID `holiday.<its name>`; the integration's
+     weekend substitutes ("Boxing Day (observed)") are days off under the holiday's ID. One-off
+     holidays come with the integration's updates, so Seneschal keeps no holiday rules of its own
+     and needs no other service. The shipped world names no calendar, and carries no real days.
+     (Amended 2026-12-18. The first version carried the UK's bank holidays for one nation as
+     rules, which missed one-off holidays until a Seneschal release added them.)
    - The administrator adds real days of their own (birthdays, other holidays, other countries')
      and world events through the same rules.
 6. **Bridges** turn real facts into world facts: the weather from a Home Assistant `weather`

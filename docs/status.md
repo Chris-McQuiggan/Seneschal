@@ -262,12 +262,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - The world (roadmap step 6, first part): `world/` in the data directory, seeded with a placeholder
   manor whose lore is still to be written, loaded and checked file by file, its problems on the
   health page. The calendar works out each day from its rules (fixed days, nth or last weekdays,
-  days from Easter, dated days, lengths, and weekend substitutes as the UK's rules give), with
-  the UK's bank holidays for one nation: checked against GOV.UK's list for 2021 to 2029, which
-  differs only by one-off holidays. Bridges map the season, the time of day, real days and world
+  days from Easter, dated days, lengths, and weekend substitutes), with the household's holidays
+  read once a day from the Home Assistant calendar the world names (`calendar.get_events`), such as
+  the Holiday integration's, which includes one-off holidays; checked live against the Holiday
+  integration in the 2027.1 development image, and its weekend substitutes become days off. A
+  calendar that cannot be read leaves the last holidays read, and the world degraded. Bridges map the season, the time of day, real days and world
   events to world facts. Each request's context carries `world`, which pack conditions read. The weather bridge follows Home Assistant's `weather` entities
   (one `subscribe_entities` subscription, only while a bridge names one). The **World** page edits the world's name, credits, lore,
-  calendar (the UK nation, and days and events by rule) and bridges, shows today and the coming
+  calendar (the holiday calendar, and days and events by rule) and bridges, shows today and the coming
   60 days, exports and imports the world as an archive, and restores the shipped world. A world
   whose files stop loading leaves the last one in use, with the problem on the page and the
   health page.
@@ -300,7 +302,7 @@ and spike S14 tests hidden request tokens between pipeline stages.
 
 Revised on 2026-12-17: a character's folder and its archive share one layout with a schema version
 in `meta.json` (ADR-024). Characters share one world (ADR-025, design 5.5): shared lore, a calendar
-with the UK's bank holidays and a repeating background story, and bridges from real facts, for
+with holidays from Home Assistant and a repeating background story, and bridges from real facts, for
 response packs in v1 (roadmap step 6); person notes, relationships and guardrails with the LLM in
 v2; memory in vx; none of it built yet. Prose such as lore is Markdown in files of its own: a
 character's lore is in `lore.md`, which is built.
