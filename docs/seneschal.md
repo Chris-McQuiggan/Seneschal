@@ -568,12 +568,16 @@ playing in; the administrator can edit or replace it.
   with arcs over a span of days), each dated by a rule: a fixed day, the nth or last weekday of a
   month, a day relative to Easter, or one dated day, with an optional length and weekend
   substitute. The state on any date follows from the rules, so the story repeats each year and
-  nothing is stored. The shipped world carries the UK's bank holidays for one nation (England and
-  Wales by default); the administrator adds other days and events by the same rules.
+  nothing is stored. The household's holidays come from a Home Assistant calendar the world names,
+  such as the Holiday integration's, read once a day; the administrator adds other days and events
+  by the rules.
 - **Bridges**: real facts mapped to world facts, as data: the weather from a Home Assistant
-  `weather` entity the administrator chooses, the season, the time of day and the real days.
+  `weather` entity the administrator chooses, the season (in the home's hemisphere, from Home
+  Assistant's latitude unless a setting names one), the time of day, the real days, and where the
+  sun is and the moon's phase from the HA entities the bridges name (Sun and Moon integrations).
+  A missing entity gives no facts and breaks nothing.
 - Each request's context carries `world`: today's real days, world events, arcs and bridged
-  facts, which response packs use from v1 and the LLM from v2.
+  facts, and the next sunrise and sunset from HA's Sun integration while it reports them, which response packs use from v1 and the LLM from v2.
 - **Person notes**: what every character knows about a person, such as their likes and dislikes.
   **Relationships**: how one character relates to one person, kept per character and person. Both
   are personal information, kept with the person, encrypted, and never in archives, logs or
@@ -1229,7 +1233,7 @@ Pi 4 itself works, but much more slowly, and has no target.
   4. Timers over Home Assistant's timer lists (starting in another room, the whole house).
   5. The Surface API at 0.x: display commands, context, offers, and the character's portrait with
      the assistant's state.
-  6. The world: the shipped manor world, its calendar with the UK's bank holidays, bridges, and
+  6. The world: the shipped manor world, its calendar with holidays from Home Assistant, bridges, and
      `world` in each request's context for response packs (section 5.5).
   7. Throughout: the admin panel, settings export and import, and backups.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
@@ -1323,6 +1327,6 @@ It holds up no ADR and not the v1 release.
     start upstream speech-to-text and text-to-speech servers.
 12. On Christmas Day, asked the date, the default character answers with its Christmas line, which
     names the day's event at the manor (the feast in the great hall), and with its usual line on an
-    ordinary day. In 2027, when Christmas Day falls on a Saturday, the shipped calendar
-    gives Monday 27 and Tuesday 28 December as the substitute bank holidays. The world exports and
+    ordinary day. In 2027, when Christmas Day falls on a Saturday, a world reading HA's Holiday
+    calendar for England gives Monday 27 and Tuesday 28 December as days off. The world exports and
     imports with nothing about the household in it.

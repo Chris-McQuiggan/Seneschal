@@ -58,18 +58,25 @@ Optional:
   instants, rooms, counts, numbers, quantities with units). A variant is used only when every
   placeholder has a fact; `{{` and `}}` write literal braces. `{person}` says the name of the person
   speaking, so a line can address them; a line that says it is used only when the speaker is known,
-  and an outcome's own `person` fact comes first. `{name:time}`, `{name:date}` and `{name:day}` say
+  and an outcome's own `person` fact comes first. `{sunrise}` and `{sunset}` are the world's next
+  sunrise and sunset in the same way (`The sun sets at {sunset:time}.`), used only while Home
+  Assistant's Sun integration reports them. `{name:time}`, `{name:date}` and `{name:day}` say
   only the clock time, the date or the day of the week of an instant or a date. A key with no usable
   line falls back to its parent key (`ha.error.timeout` to `ha.error`), then to `_default`. Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
   6.3).
-- **Conditions**: a small expression language over `facts`, `context` and `person`: comparisons,
+- **Conditions**: a small expression language over `facts`, `context`, `person` and `world`:
+  comparisons,
   `and`, `or`, `not`, `in`, attribute access and literals. No calls, loops or assignment. Parsed
   when the pack loads; errors are shown in the panel. In a comparison a fact stands for its value: a
   duration in seconds, an instant in epoch milliseconds, a room by its area ID, a list by its items;
-  `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`, `satellite`,
-  `device` and, once worlds are built, `world` (design 5.5); `person` is the person's ID, with
-  `name` and `source`. A missing name is `none`.
+  `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`, `satellite`
+  and `device`; `person` is the person's ID, with `name` and `source`. `world` (design 5.5) offers
+  today's real days, days off and world events as lists of calendar IDs (`world.days`,
+  `world.days_off`, `world.events`: `'holiday.christmas_day' in world.days`), an entry's day number
+  (`world.day.harvest_fair`), the date (`world.date`), the next sunrise and sunset as instants
+  (`world.sunset == none` while unknown), and each bridged fact by name (`world.season`,
+  `world.sun`, `world.moon`). A missing name is `none`.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text
   (the `Responder` protocol in `seneschal.api`), so the module never reads the data directory.
 - **Pack editor**: the module also offers the `PackEditor` protocol in `seneschal.api`. It

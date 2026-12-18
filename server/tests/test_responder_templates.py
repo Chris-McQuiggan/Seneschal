@@ -23,6 +23,7 @@ from seneschal.api import (
     Responder,
     RoomFact,
     TextFact,
+    WorldState,
 )
 from seneschal.api import formatting as fmt
 from seneschal.core import markup
@@ -293,6 +294,28 @@ def test_conditions_choose_the_line() -> None:
     d = DurationFact(ms=90_000)
     assert say(r, "timer.started", duration=d, room=here) == "one and a half minutes on the clock."
     assert say(r, "timer.started", duration=d, room=there) == "one and a half minutes in the hall."
+
+
+def test_lines_say_the_next_sunrise_and_sunset_when_known() -> None:
+    """`{sunset}` is the world's next sunset while Home Assistant reports it; without it, the
+    line is skipped, and an outcome's own fact of the name comes first."""
+    r = responder(
+        {
+            "a.b": [
+                {"say": "The sun sets at {sunset:time}."},
+                {"when": "world.sunset == none", "say": "No sun today."},
+            ]
+        }
+    )
+    sunset = Instant.from_utc(2027, 12, 21, 15, 55).timestamp(unit="millisecond")
+    known = CTX.model_copy(update={"world": WorldState(date="2027-12-21", sunset_ms=sunset)})
+    assert say(r, "a.b", known) == "The sun sets at 3:55 pm."
+    unknown = CTX.model_copy(update={"world": WorldState(date="2027-12-21")})
+    for _ in range(5):
+        assert say(r, "a.b", unknown) == "No sun today."
+    own = InstantFact.of(Instant.from_utc(2027, 12, 21, 16, 30))
+    assert say(r, "a.b", known, sunset=own) == "The sun sets at 4:30 pm."
+    assert cond.parse("world.sunset > 0")({}, known)
 
 
 def test_placeholders_need_their_facts_and_braces_escape() -> None:

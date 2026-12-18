@@ -122,14 +122,24 @@ def _condition_warnings(condition: conditions.Condition, outcome: Outcome) -> tu
     return tuple(dict.fromkeys(found))
 
 
-def _with_person(outcome: Outcome, context: RequestContext) -> Outcome:
+def _with_context(outcome: Outcome, context: RequestContext) -> Outcome:
     """The outcome with the speaker's name as `{person}`, when the core knows who is speaking,
     so that a line can address them; a line that says `{person}` is skipped when no one is
-    known. A fact of the outcome's own called `person` comes first."""
-    if context.person is None or "person" in outcome.facts:
+    known. The next sunrise and sunset are `{sunrise}` and `{sunset}` in the same way, while
+    Home Assistant reports them. A fact of the outcome's own of the same name comes first."""
+    extra: dict[str, Fact] = {}
+    if context.person is not None:
+        extra["person"] = TextFact(value=context.person.name)
+    world = context.world
+    if world is not None:
+        for name in conditions.WORLD_TIMES:
+            ms = getattr(world, f"{name}_ms")
+            if ms is not None:
+                extra[name] = InstantFact(epoch_ms=ms)
+    extra = {k: v for k, v in extra.items() if k not in outcome.facts}
+    if not extra:
         return outcome
-    facts = {**outcome.facts, "person": TextFact(value=context.person.name)}
-    return outcome.model_copy(update={"facts": facts})
+    return outcome.model_copy(update={"facts": {**outcome.facts, **extra}})
 
 
 def _no_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -284,7 +294,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         context: RequestContext,
     ) -> LinePreview:
         base = LinePreview(group=group, line=n, source=line)
-        outcome = _with_person(outcome, context)
+        outcome = _with_context(outcome, context)
         try:
             if not line.strip() or len(line) > MAX_LINE:
                 raise ValueError("a line is empty or too long")
@@ -326,6 +336,10 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
                 )
         others = [("context", n) for n in conditions.CONTEXT_NAMES]
         others += [("person",)] + [("person", f) for f in conditions.PERSON_FIELDS]
+        others += [("world", n) for n in (*conditions.WORLD_LISTS, "date", *conditions.WORLD_TIMES)]
+        if context.world is not None:
+            others += [("world", f) for f in sorted(context.world.facts)]
+            others += [("world", "day", *e.split(".")) for e in sorted(context.world.event_day)]
         for path in others:
             value = conditions.value_of(path, outcome.facts, context)
             found.append(
@@ -355,7 +369,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         if found is None:
             return None
         locale, pack = found
-        outcome = _with_person(outcome, context)
+        outcome = _with_context(outcome, context)
         for key in _fallback_keys(outcome.key):
             if key == "_default" and _own_speech(outcome):
                 # Whatever did the work said something: better than the pack's catch-all.

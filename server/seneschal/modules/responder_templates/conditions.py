@@ -1,5 +1,5 @@
 """The `when` language of response packs (design 6.2): a safe expression over `facts`,
-`context` and `person`.
+`context`, `person` and `world`.
 
 Comparisons, `and`, `or`, `not`, `in`, `not in`, attribute access, parentheses and literals
 (strings, numbers, `true`, `false`, `none`, lists). There are no calls, no indexing, no
@@ -35,7 +35,7 @@ from seneschal.api import (
 
 MAX_LENGTH = 500
 MAX_DEPTH = 32
-ROOTS = ("facts", "context", "person")
+ROOTS = ("facts", "context", "person", "world")
 
 type Value = str | int | float | Decimal | bool | tuple[Value, ...] | None
 
@@ -221,7 +221,9 @@ class _Parser:
             return Seq(tuple(items))
         if tok.kind == "name":
             if tok.text not in ROOTS:
-                raise ConditionError(f"unknown name {tok.text!r}: use facts, context or person")
+                raise ConditionError(
+                    f"unknown name {tok.text!r}: use facts, context, person or world"
+                )
             names = [tok.text]
             while self.at("."):
                 self.take()
@@ -306,6 +308,27 @@ def _context_value(context: RequestContext, names: tuple[str, ...]) -> Value:
     return allowed[names[0]]()
 
 
+def _world_value(context: RequestContext, names: tuple[str, ...]) -> Value:
+    """`world.days`, `world.days_off`, `world.events` (tuples of IDs), `world.date`,
+    `world.sunrise` and `world.sunset` (the next ones, in epoch milliseconds), `world.day.<id>`
+    (an entry's day number) and `world.<fact>` (a bridged fact)."""
+    world = context.world
+    if world is None or not names:
+        return None
+    first, rest = names[0], names[1:]
+    if first in WORLD_LISTS and not rest:
+        return tuple(getattr(world, first))
+    if first == "date" and not rest:
+        return world.date
+    if first in WORLD_TIMES and not rest:
+        return getattr(world, f"{first}_ms")
+    if first == "day":
+        return world.event_day.get(".".join(rest)) if rest else None
+    if not rest:
+        return world.facts.get(first)
+    return None
+
+
 def _person_value(context: RequestContext, names: tuple[str, ...]) -> Value:
     person = context.person
     if not names:
@@ -330,6 +353,8 @@ def _path(names: tuple[str, ...], facts: Mapping[str, Fact], context: RequestCon
         return None
     if root == "context":
         return _context_value(context, rest)
+    if root == "world":
+        return _world_value(context, rest)
     return _person_value(context, rest)
 
 
@@ -389,6 +414,10 @@ def _eval(node: Node, facts: Mapping[str, Fact], context: RequestContext) -> Val
 #: The names `context.` offers, and the fields `person.` offers.
 CONTEXT_NAMES = ("room", "language", "character", "satellite", "device")
 PERSON_FIELDS = ("id", "name", "source")
+#: The lists `world.` offers; `world.date`, `world.day.<id>` and `world.<fact>` too.
+WORLD_LISTS = ("days", "days_off", "events")
+#: The instants `world.` offers, in epoch milliseconds, and as `{sunrise}` and `{sunset}` in lines.
+WORLD_TIMES = ("sunrise", "sunset")
 
 
 def literal(value: Value) -> str:

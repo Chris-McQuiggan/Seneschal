@@ -50,7 +50,7 @@ async def env(tmp_path: Path) -> AsyncIterator[Env]:
         },
         "conversation_id": msg["conversation_id"],
     }
-    ha.handlers["get_config"] = lambda _msg: {"time_zone": "Europe/London"}
+    ha.handlers["get_config"] = lambda _msg: {"time_zone": "Europe/London", "latitude": -33.9}
     ha.handlers["config/area_registry/list"] = lambda _msg: [
         {"area_id": "kitchen", "name": "Kitchen", "floor_id": "ground"}
     ]
@@ -294,6 +294,8 @@ async def test_learns_home_assistants_time_zone(env: Env) -> None:
             break
         await asyncio.sleep(0.02)
     assert env.core.conversation.timezone == "Europe/London"
+    # The home's latitude gives the hemisphere for the seasons.
+    assert env.core.latitude == -33.9
 
 
 async def test_template_sentence_runs_the_tool_not_home_assistant(env: Env) -> None:
