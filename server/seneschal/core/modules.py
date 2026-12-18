@@ -12,7 +12,17 @@ from typing import cast
 
 from pydantic import BaseModel, ValidationError
 
-from seneschal.api import MODULE_API_VERSION, Health, HomeAssistant, Manifest, Module, ToolSpec
+from seneschal.api import (
+    MODULE_API_VERSION,
+    AreaRef,
+    Health,
+    HomeAssistant,
+    Manifest,
+    Module,
+    Places,
+    SatellitePlace,
+    ToolSpec,
+)
 from seneschal.core.settings import SettingsStore
 
 log = logging.getLogger(__name__)
@@ -20,6 +30,16 @@ log = logging.getLogger(__name__)
 ENTRY_POINT_GROUP = "seneschal.modules"
 
 type ModuleClass = type[Module[BaseModel]]
+
+
+class NoPlaces:
+    """Places before the core knows any."""
+
+    def areas(self) -> list[AreaRef]:
+        return []
+
+    def satellites(self) -> list[SatellitePlace]:
+        return []
 
 
 @dataclass
@@ -50,6 +70,7 @@ class _Host:
 
     module: LoadedModule
     ha: HomeAssistant
+    where: Places
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -58,6 +79,10 @@ class _Host:
     @property
     def home_assistant(self) -> HomeAssistant:
         return self.ha
+
+    @property
+    def places(self) -> Places:
+        return self.where
 
     def report_health(self, health: Health) -> None:
         self.module.reported = health
@@ -70,9 +95,15 @@ def settings_key(module_id: str) -> str:
 class ModuleHost:
     """Loads, starts and stops modules; one module's failure never stops another."""
 
-    def __init__(self, settings: SettingsStore, home_assistant: HomeAssistant) -> None:
+    def __init__(
+        self,
+        settings: SettingsStore,
+        home_assistant: HomeAssistant,
+        places: Places | None = None,
+    ) -> None:
         self._settings = settings
         self._ha = home_assistant
+        self._places = places or NoPlaces()
         self.modules: dict[str, LoadedModule] = {}
 
     def discover(self, points: list[EntryPoint] | None = None) -> None:
@@ -129,7 +160,7 @@ class ModuleHost:
             return
         try:
             settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
-            instance = loaded.cls(_Host(loaded, self._ha), settings)
+            instance = loaded.cls(_Host(loaded, self._ha, self._places), settings)
             await instance.start()
         except Exception as err:
             loaded.problem = f"failed to start: {type(err).__name__}: {err}"

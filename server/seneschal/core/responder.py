@@ -38,6 +38,11 @@ PLAIN_LINES: dict[str, str] = {
     "person.unknown": "Sorry, I need to know who you are for that.",
     "person.voice_unavailable": "Sorry, I can't recognise voices just now.",
     "ask.person": "Who's asking?",
+    "ask.room": "Which room?",
+    "timer.started": "A {duration} timer is running in {room}.",
+    "timer.no_timer_list": "Sorry, nothing in {room} can hold a timer.",
+    "timer.failed": "Sorry, I couldn't start the timer in {room}.",
+    "room.unknown": "Sorry, I don't know that room.",
     "ask.person_between": "Is that {first} or {second}?",
 }
 

@@ -14,10 +14,11 @@ matched someone else (design 7.3). A tool that needs a person and lacks one make
 from __future__ import annotations
 
 import logging
+import re
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -41,6 +42,7 @@ from seneschal.api import (
 from seneschal.core import markup
 from seneschal.core.characters import Character
 from seneschal.core.identity import Turn
+from seneschal.core.ledger import normalise
 from seneschal.core.modules import ModuleHost
 from seneschal.core.responder import plain_reply
 from seneschal.core.rooms import Area
@@ -82,13 +84,21 @@ class Speakers(Protocol):
 
 @dataclass(frozen=True)
 class _Pending:
-    """A tool call waiting for the person to say who they are (design 6.5)."""
+    """A tool call waiting for a value the household can give in a word (design 6.5): who is
+    speaking, or the room (filled in as the tool's `room` argument)."""
 
     skill: Skill
     match: IntentMatch
     context: RequestContext
     character_id: str
     at: float
+    need: Literal["person", "room"] = "person"
+
+
+#: Words around a room given as an answer ("the kitchen", "in the kitchen"). English, like v1.
+_ROOM_LEAD = re.compile(r"^(?:(?:it s|its|it is)\s+)?(?:in\s+)?(?:the\s+)?")
+#: An answer that names a room nobody has is at most this many words.
+_ROOM_WORDS = 3
 
 
 class Reply(BaseModel):
@@ -112,6 +122,7 @@ class Conversation:
         *,
         speakers: Speakers | None = None,
         needs: Callable[[], Mapping[str, PersonNeed]] = dict,
+        areas: Callable[[], Mapping[str, str]] = dict,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._modules = modules
@@ -120,6 +131,8 @@ class Conversation:
         self._speakers = speakers
         #: The administrator's changes to what tools need of a person, by tool ID.
         self._person_needs = needs
+        #: Home Assistant's areas, ID to name, for answers that give a room.
+        self._areas = areas
         self._clock = clock
         #: Questions waiting for their answer, by conversation (or device): one each.
         self._pending: dict[str, _Pending] = {}
@@ -157,6 +170,12 @@ class Conversation:
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
         pending = self._take_pending(key, character.id)
+        if pending is not None and pending.need == "room":
+            answered = await self._answer_room(pending, text)
+            if answered is not None:
+                return answered
+            pending = None
+            log.info("a pending question was not answered; routing the request afresh")
         claim = await self._claim(text, context, answer=pending is not None)
         if pending is not None:
             if claim is not None and not claim.text:
@@ -255,6 +274,25 @@ class Conversation:
             outcome = Outcome(key="error.internal", severity="error")
         return self._reply(outcome, context, before=refused)
 
+    async def _answer_room(self, pending: _Pending, text: str) -> Reply | None:
+        """Run the waiting tool call in the room named; None when the text is not an answer."""
+        said = _ROOM_LEAD.sub("", normalise(text))
+        areas = {normalise(name): area_id for area_id, name in self._areas().items()}
+        area_id = areas.get(said)
+        if area_id is None:
+            if not said or len(said.split()) > _ROOM_WORDS or said == normalise(text):
+                return None
+            outcome = Outcome(
+                key="room.unknown", severity="warning", facts={"room": TextFact(value=said)}
+            )
+            return self._reply(outcome, pending.context)
+        arguments = {**pending.match.arguments, "room": area_id}
+        match = pending.match.model_copy(update={"arguments": arguments})
+        outcome = await self._call(pending.skill, match, pending.context)
+        if outcome.key in {DECLINED, "ask.room"}:
+            outcome = Outcome(key="error.internal", severity="error")
+        return self._reply(outcome, pending.context)
+
     def _needs(
         self,
         spec: ToolSpec | None,
@@ -328,6 +366,13 @@ class Conversation:
         outcome = await self._call(skill, match, context)
         if outcome.key == DECLINED:
             return await self._delegate(character, context)
+        if outcome.key == "ask.room":
+            if key is None:
+                return Outcome(key="room.unknown", severity="warning")
+            self._pending[key] = _Pending(
+                skill, match, context, character.id, self._clock(), need="room"
+            )
+            return outcome.model_copy(update={"continue_conversation": True})
         return outcome
 
     async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:

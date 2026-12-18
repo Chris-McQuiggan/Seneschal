@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from seneschal.api import Health
+from seneschal.core.modules import NoPlaces
 
 
 class FakeHa:
@@ -43,6 +44,10 @@ class FakeHost:
     @property
     def home_assistant(self) -> FakeHa:
         return self.ha
+
+    @property
+    def places(self) -> NoPlaces:
+        return NoPlaces()
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)

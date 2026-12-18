@@ -24,7 +24,13 @@ from typing import Protocol, cast
 
 from pydantic import BaseModel, ConfigDict
 
-from seneschal.api import Health, HomeAssistantError, HomeAssistantUnavailable
+from seneschal.api import (
+    AreaRef,
+    Health,
+    HomeAssistantError,
+    HomeAssistantUnavailable,
+    SatellitePlace,
+)
 
 log = logging.getLogger(__name__)
 
@@ -108,6 +114,8 @@ class Rooms:
         self._loaded = False
         self.problem = ""
         self._pending: asyncio.Task[None] | None = None
+        #: Called when the areas' names change, so sentences naming rooms can follow.
+        self.on_areas_changed: Callable[[], None] = lambda: None
 
     def attach(self) -> None:
         """List the registries, and follow their changes, on every connection."""
@@ -145,6 +153,7 @@ class Rooms:
             self.problem = f"registries unavailable: {err}"
             log.warning("could not read Home Assistant's registries: %s", err)
             return False
+        before = self.areas
         self.areas = {
             a: Area(a, _text(row, "name") or a, _text(row, "floor_id"))
             for row in areas
@@ -175,6 +184,11 @@ class Rooms:
         self.satellites = _satellites(listed)
         self._loaded = True
         self.problem = ""
+        if self.areas != before:
+            try:
+                self.on_areas_changed()
+            except Exception:
+                log.exception("following the areas' new names failed")
         log.info(
             "rooms: %d areas, %d devices with an area", len(self.areas), len(self._device_area)
         )
@@ -203,6 +217,23 @@ class Rooms:
         if area_id is None and satellite is not None:
             area_id = self._entity_area.get(satellite.entity_id)
         return self.areas.get(area_id) if area_id else None
+
+    def area_refs(self) -> list[AreaRef]:
+        """Every area, for modules (`seneschal.api.Places`)."""
+        return [AreaRef(id=a.id, name=a.name) for a in self.areas.values()]
+
+    def satellite_places(self) -> list[SatellitePlace]:
+        """Every satellite with the room Seneschal gives it, overrides included, by name."""
+        found = [
+            SatellitePlace(
+                device_id=device_id,
+                entity_id=s.entity_id,
+                name=self.device_names.get(device_id, device_id),
+                area_id=room.id if (room := self.room_for(device_id, s.entity_id)) else None,
+            )
+            for device_id, s in self.satellites.items()
+        ]
+        return sorted(found, key=lambda p: (p.name.casefold(), p.device_id))
 
     def set_overrides(self, settings: RoomSettings) -> None:
         self.overrides = dict(settings.overrides)
@@ -239,3 +270,16 @@ def _satellites(entities: list[dict[str, object]]) -> dict[str, SatelliteEntitie
         ):
             satellite.selects.setdefault(key, entity_id)
     return found
+
+
+class RoomPlaces:
+    """The rooms and satellites as modules see them (`seneschal.api.Places`)."""
+
+    def __init__(self, rooms: Rooms) -> None:
+        self._rooms = rooms
+
+    def areas(self) -> list[AreaRef]:
+        return self._rooms.area_refs()
+
+    def satellites(self) -> list[SatellitePlace]:
+        return self._rooms.satellite_places()

@@ -133,6 +133,22 @@ PERSON_OUTCOMES = (
     ),
     OutcomeSpec(key="ask.person", description="Asks who is speaking; the request waits"),
     OutcomeSpec(
+        key="ask.room",
+        description="Asks which room the request is for; the request waits (design 6.5, 8)",
+    ),
+    OutcomeSpec(
+        key="room.unknown",
+        description="A room was needed, and the one given is not a room Seneschal knows",
+        facts={
+            "room": FactSpec(
+                type="text",
+                optional=True,
+                example=TextFact(value="attic"),
+                description="What was said; missing when nothing could be asked",
+            )
+        },
+    ),
+    OutcomeSpec(
         key="ask.person_between",
         description="Asks which of two people is speaking; the request waits",
         facts={

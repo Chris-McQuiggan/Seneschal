@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import io
+import json
 import logging
 import signal
 import socket
@@ -81,7 +82,7 @@ from seneschal.core.people import (
     PersonNeeds,
 )
 from seneschal.core.pipelines import PipelineCheck
-from seneschal.core.rooms import ROOM_SETTINGS, Rooms, RoomSettings
+from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
@@ -149,8 +150,9 @@ class Core:
         )
         self.core_settings = CoreSettings()
         self.ha = HomeAssistantClient(None)
-        self.modules = ModuleHost(self.settings, self.ha)
         self.rooms = Rooms(self.ha)
+        self.rooms.on_areas_changed = self._load_sentences
+        self.modules = ModuleHost(self.settings, self.ha, RoomPlaces(self.rooms))
         self.ha_setup = HaSetup(self.settings, lambda: self.core_settings.ha_url)
         self.pipelines = PipelineCheck(
             self.ha,
@@ -165,6 +167,7 @@ class Core:
             lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
             speakers=self.identity,
             needs=lambda: self.person_needs.tools,
+            areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
         )
         self.fallback = FallbackLines(
             config.data_dir / "characters",
@@ -268,8 +271,20 @@ class Core:
             return
         sources = self.modules.sentences()
         sources.update(self._custom_sentences())
+        sources["core"] = self._core_lists({loc for s in sources.values() for loc in s})
         tools = {tool: spec for tool, (_mid, spec) in self.modules.tools().items()}
         recognizer.load_sentences(sources, tools)
+
+    def _core_lists(self, locales: set[str]) -> dict[str, str]:
+        """The lists the core fills from Home Assistant (design 8): `area`, each area's name
+        giving its ID. Empty until the registries are read."""
+        values = [
+            {"in": name, "out": area.id}
+            for area in sorted(self.rooms.areas.values(), key=lambda a: a.id)
+            for name in {area.name, area.name.casefold()}
+        ]
+        text = json.dumps({"lists": {"area": {"values": values}}})
+        return dict.fromkeys(sorted(locales), text)
 
     def _custom_sentences(self) -> dict[str, dict[str, str]]:
         """The administrator's sentences, `sentences/<locale>/*.json` in the data directory."""
