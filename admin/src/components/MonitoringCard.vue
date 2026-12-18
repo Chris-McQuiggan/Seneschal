@@ -34,6 +34,7 @@ async function load(): Promise<void> {
 			api<MonitoringToken[]>("GET", "/monitoring-tokens"),
 			api<MonitoringSettings>("GET", "/settings/monitoring"),
 		]);
+		otlp.value = settings.value?.otlp_endpoint ?? "";
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -71,9 +72,36 @@ async function revoke(token: MonitoringToken): Promise<void> {
 	}
 }
 
+const otlp = ref("");
+const otlpSaved = ref(false);
+
+async function saveSettings(body: MonitoringSettings): Promise<void> {
+	error.value = "";
+	try {
+		settings.value = await api<MonitoringSettings>(
+			"PUT",
+			"/settings/monitoring",
+			body,
+		);
+		otlp.value = settings.value.otlp_endpoint ?? "";
+	} catch (err) {
+		error.value = message(err);
+		throw err;
+	}
+}
+
+async function saveOtlp(): Promise<void> {
+	otlpSaved.value = false;
+	await saveSettings({ ...settings.value, otlp_endpoint: otlp.value.trim() });
+	otlpSaved.value = true;
+}
+
 async function setPrometheus(on: boolean | null): Promise<void> {
 	error.value = "";
-	const body: MonitoringSettings = { prometheus: on === true };
+	const body: MonitoringSettings = {
+		...settings.value,
+		prometheus: on === true,
+	};
 	try {
 		settings.value = await api<MonitoringSettings>(
 			"PUT",
@@ -106,8 +134,29 @@ onMounted(load);
 					data-test="prometheus"
 					@update:model-value="setPrometheus"
 				/>
+				<v-form
+					v-if="settings"
+					class="d-flex align-start ga-4 mb-4"
+					@submit.prevent="saveOtlp().catch(() => {})"
+				>
+					<v-text-field
+						v-model="otlp"
+						:label="t('monitoring.otlp')"
+						:hint="t('monitoring.otlpHint')"
+						persistent-hint
+						placeholder="http://collector.example:4318"
+						spellcheck="false"
+						data-test="otlp"
+					/>
+					<v-btn type="submit" class="mt-2" data-test="save-otlp">{{
+						t("common.save")
+					}}</v-btn>
+				</v-form>
+				<p v-if="otlpSaved" class="text-success mb-4" data-test="otlp-saved">
+					{{ t("monitoring.otlpSaved") }}
+				</p>
 				<v-table
-					v-if="tokens.length"
+					v-if="tokens?.length"
 					density="compact"
 					class="mb-4"
 					data-test="monitoring-tokens"
@@ -121,7 +170,7 @@ onMounted(load);
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="token in tokens" :key="token.id">
+						<tr v-for="token in tokens ?? []" :key="token.id">
 							<td>{{ token.name }}</td>
 							<td>{{ formatInstant(token.created_ms) }}</td>
 							<td>
@@ -144,7 +193,11 @@ onMounted(load);
 						</tr>
 					</tbody>
 				</v-table>
-				<v-form class="d-flex align-start ga-4" @submit.prevent="issue">
+				<v-form
+					class="d-flex align-start ga-4"
+					data-test="token-form"
+					@submit.prevent="issue"
+				>
 					<v-text-field
 						v-model="name"
 						:label="t('monitoring.name')"

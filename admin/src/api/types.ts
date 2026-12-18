@@ -779,6 +779,7 @@ export interface Meta3 {
  * via the `definition` "MonitoringSettings".
  */
 export interface MonitoringSettings {
+	otlp_endpoint?: string;
 	prometheus?: boolean;
 }
 /**

@@ -19,7 +19,7 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
     status, _ = await scrape(api, token)
     assert status == 404
     status, settings = await api.call("GET", "/api/admin/settings/monitoring")
-    assert settings == {"prometheus": False}
+    assert settings == {"prometheus": False, "otlp_endpoint": ""}
     status, _ = await api.call("PUT", "/api/admin/settings/monitoring", {"prometheus": True})
     assert status == 200
     status, _ = await scrape(api, None)

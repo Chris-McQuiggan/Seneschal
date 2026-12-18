@@ -2178,6 +2178,13 @@
 			"additionalProperties": false,
 			"description": "Monitoring the administrator turns on (ADR-022); everything is off by default.",
 			"properties": {
+				"otlp_endpoint": {
+					"default": "",
+					"maxLength": 500,
+					"pattern": "^(https?://[^\\s]+)?$",
+					"title": "Otlp Endpoint",
+					"type": "string"
+				},
 				"prometheus": {
 					"default": false,
 					"title": "Prometheus",
