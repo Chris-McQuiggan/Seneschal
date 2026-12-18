@@ -95,6 +95,7 @@ from seneschal.core.settings_export import (
     document,
     fingerprint,
 )
+from seneschal.core.tracing import SpanOut, TraceSummary
 from seneschal.core.vault import SecretsLocked
 from seneschal.core.world import (
     LICENCE_MAX,
@@ -821,6 +822,8 @@ class AdminApi:
         r.add_post(f"{PREFIX}/restart", self.post_restart)
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
+        r.add_get(f"{PREFIX}/traces", self.get_traces)
+        r.add_get(f"{PREFIX}/traces/{{id:[0-9a-f]{{32}}}}", self.get_trace)
         r.add_post(f"{PREFIX}/monitoring-tokens", self.post_monitoring_token)
         r.add_delete(f"{PREFIX}/monitoring-tokens/{{id:\\d+}}", self.delete_monitoring_token)
         r.add_get(f"{PREFIX}/backup/restore", self.get_restore)
@@ -1516,6 +1519,18 @@ class AdminApi:
         )
         return web.Response(status=204)
 
+    async def get_traces(self, _request: web.Request) -> web.Response:
+        """The latest requests' traces (ADR-022 point 1), newest first."""
+        await self.core.tracing.flush()
+        return reply(await self.core.tracing.recent())
+
+    async def get_trace(self, request: web.Request) -> web.Response:
+        await self.core.tracing.flush()
+        spans = await self.core.tracing.spans(request.match_info["id"])
+        if not spans:
+            raise ApiError(404, "not_found", "No such trace; it may have passed its retention.")
+        return reply(spans)
+
     async def get_monitoring_tokens(self, _request: web.Request) -> web.Response:
         return reply(await self.core.monitoring_tokens.all())
 
@@ -2144,6 +2159,8 @@ def json_schemas() -> dict[str, Any]:
         MonitoringToken,
         NewMonitoringToken,
         MonitoringTokenCreated,
+        TraceSummary,
+        SpanOut,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

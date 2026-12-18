@@ -118,6 +118,7 @@ from seneschal.core.settings import (
 )
 from seneschal.core.settings_export import Section
 from seneschal.core.storage import Database
+from seneschal.core.tracing import Tracing
 from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
@@ -161,6 +162,8 @@ def worst(states: list[Health]) -> Literal["ok", "degraded", "down"]:
     return ("ok", "degraded", "down")[level]
 
 
+#: How often finished spans are written to the trace store.
+TRACE_FLUSH_S = 2.0
 #: How long the pack editor waits for a read-only tool's real facts.
 SAMPLE_TIMEOUT_S = 10.0
 
@@ -186,6 +189,7 @@ class Core:
         self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
         self.display_pairings = DisplayPairings(self.db)
         self.monitoring_tokens = MonitoringTokens(self.db)
+        self.tracing = Tracing(self.db)
         self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
@@ -246,6 +250,7 @@ class Core:
             needs=lambda: self.person_needs.tools,
             areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
             world=self._world_state,
+            tracer=self.tracing.tracer,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -333,6 +338,11 @@ class Core:
         await self.rooms.close()
         await self.pipelines.close()
         await self.ha.stop()
+        self.tracing.shutdown()
+        try:
+            await self.tracing.flush()
+        except Exception:
+            log.exception("request traces could not be written")
         await self.db.close()
 
     def _spawn(self, work: Coroutine[object, object, None]) -> None:
@@ -745,6 +755,7 @@ class Core:
             speech=self._speech,
             fallback=self.fallback.audio,
             listen=lambda c, fmt: self.identity.listen(c.id, fmt),
+            tracer=self.tracing.tracer,
         )
         try:
             await endpoint.start()
@@ -1175,6 +1186,7 @@ class Core:
         )
         await site.start()
         self._spawn(self._housekeeping())
+        self._spawn(self._flush_traces())
 
     async def _pair_locally(self) -> None:
         """Pair the companion services on this host through the shared directory (design 4.3)."""
@@ -1209,6 +1221,14 @@ class Core:
         self.people.scores_kept_days = settings.match_scores_days
         self.db.snapshots_kept = settings.snapshots
 
+    async def _flush_traces(self) -> None:
+        while True:
+            await asyncio.sleep(TRACE_FLUSH_S)
+            try:
+                await self.tracing.flush()
+            except Exception:
+                log.exception("request traces could not be written")
+
     async def housekeep(self) -> None:
         if self.ha.connected:
             await self.holidays.refresh_if_stale()
@@ -1218,6 +1238,7 @@ class Core:
                 await self.people.prune_scores()
                 await self.audit.prune(self.retention.audit_days)
                 await self.forget_old_displays()
+                await self.tracing.prune(self.retention.traces_days, self.retention.traces_kept)
             except Exception:
                 log.exception("data past its retention could not be removed")
         try:

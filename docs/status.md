@@ -17,8 +17,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   snapshot with the last 7 kept by default. Settings validated on read and write, every change in
   the audit log. Retention runs hourly: expired sessions, and match scores and audit entries past
   their periods (30 days and a year by default), are deleted. The `retention` settings, on the
-  General page, set the audit log's and match scores' periods and how many snapshots are kept,
-  each of which may also be kept forever.
+  General page, set the audit log's, match scores' and request traces' periods, and how many
+  request traces and snapshots are kept, each of which may also be kept forever.
 - Settings export and import (ADR-014 point 3, roadmap step 7): **Export settings** on the
   panel's **General** page downloads every settings section, the core's and each module's, as one
   JSON file with a `version` and no secrets. **Import settings** is a dry run first: each section
@@ -52,7 +52,17 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   standard output, or text with `SENESCHAL_LOG_FORMAT=text`, following
   [the log schema](../protocol/telemetry/README.md) (0.1), which allows no other field. Both test
   suites check every line they log against it. Lines carry no trace or span ID until tracing is
-  built. Checked in the core's container image.
+  built. Checked in the core's container image. A line logged during a request carries its
+  `trace_id` and `span_id`.
+- Request traces (ADR-022 point 1): each request through a character endpoint is an OpenTelemetry
+  trace with spans for `stt`, `conversation` (with `speaker`, `intent`, `tool` or `delegate`, and
+  `respond`) and `tts`, each written to the database every two seconds by the core's own span
+  processor and shown on the panel's **Traces** page. Only allow-listed attributes are kept
+  (character, module, tool, outcome, route, fallback, error type): no transcript, name or score.
+  Kept for 7 days and at most 1,000 requests by default, both set in the `retention` settings and
+  each of which may be never. Home Assistant reaches speech-to-text, conversation and
+  text-to-speech on separate connections, so a spoken request is three traces, not one; the
+  speaker ID service's work is not traced yet.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
@@ -280,7 +290,8 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: the panel's other pages, `/metrics` and OpenTelemetry (traces and metrics, ADR-022).
+Not yet: the panel's other pages, metrics with `/metrics`, OTLP export, and the speaker ID
+service's spans (ADR-022).
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses

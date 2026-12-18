@@ -35,7 +35,13 @@ async def test_retention_is_configurable(api: Api) -> None:
     housekeeping."""
     status, out = await api.call("GET", "/api/admin/settings/retention")
     assert status == 200
-    assert out == {"audit_days": 365, "match_scores_days": 30, "snapshots": 7}
+    assert out == {
+        "audit_days": 365,
+        "match_scores_days": 30,
+        "traces_days": 7,
+        "traces_kept": 1000,
+        "snapshots": 7,
+    }
     status, problem = await api.call(
         "PUT", "/api/admin/settings/retention", {"audit_days": 0, "snapshots": 7}
     )
@@ -72,11 +78,18 @@ async def test_retention_is_configurable(api: Api) -> None:
 
 
 async def test_retention_can_keep_everything(api: Api) -> None:
-    """The administrator may keep the audit log, the match scores and the snapshots forever."""
+    """The administrator may keep the audit log, the match scores, the request traces and the
+    snapshots forever."""
     status, out = await api.call(
         "PUT",
         "/api/admin/settings/retention",
-        {"audit_days": None, "match_scores_days": None, "snapshots": None},
+        {
+            "audit_days": None,
+            "match_scores_days": None,
+            "traces_days": None,
+            "traces_kept": None,
+            "snapshots": None,
+        },
     )
     assert status == 200, out
     core = api.core
@@ -84,10 +97,16 @@ async def test_retention_can_keep_everything(api: Api) -> None:
         "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
         (1, "admin", "ancient", "{}"),
     )
+    await core.db.execute(
+        "INSERT INTO trace_spans (trace_id, span_id, parent_id, name, start_ms, duration_us, "
+        "status, attributes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        ("a" * 32, "b" * 16, None, "conversation", 1, 1, "ok", "{}"),
+    )
     for _ in range(9):
         await core.db.snapshot()
         await asyncio.sleep(0.002)  # snapshots are named by the millisecond
     await core.housekeep()
     assert "ancient" in [r[2] for r in await core.audit.recent(500)]
+    assert await core.db.query("SELECT 1 FROM trace_spans WHERE start_ms = 1")
     assert len(list(core.db.snapshot_dir.glob("seneschal-*.db"))) >= 9
     await core.people.prune_scores()

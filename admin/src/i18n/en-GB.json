@@ -12,6 +12,7 @@
 			"displays": "Display clients",
 			"general": "General",
 			"accounts": "Accounts",
+			"traces": "Traces",
 			"audit": "Audit log"
 		}
 	},
@@ -24,7 +25,8 @@
 		"name": "Name",
 		"password": "Password",
 		"loading": "Loading…",
-		"retry": "Try again"
+		"retry": "Try again",
+		"close": "Close"
 	},
 	"firstAccount": {
 		"title": "Create the first administrator",
@@ -235,6 +237,18 @@
 		"new": "New password",
 		"changed": "Your password has changed. Sign in again with the new one.",
 		"confirmDelete": "Delete the account {name}?"
+	},
+	"traces": {
+		"title": "Traces",
+		"about": "The latest requests and how long each step took, kept for 7 days, at most 1,000 of them. They hold no transcripts and no names.",
+		"refresh": "Refresh",
+		"none": "No requests yet.",
+		"when": "When",
+		"step": "Request",
+		"character": "Character",
+		"outcome": "Outcome",
+		"took": "Took",
+		"error": "error"
 	},
 	"audit": {
 		"title": "Audit log",
@@ -607,6 +621,8 @@
 		"intro": "How long Seneschal keeps what it stores. Older data is removed at the next hourly housekeeping.",
 		"audit": "Audit log",
 		"scores": "Voice match scores",
+		"traces": "Request traces",
+		"tracesKept": "Newest request traces kept",
 		"snapshots": "Daily database snapshots kept",
 		"days": "days",
 		"never": "Never delete",
