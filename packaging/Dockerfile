@@ -24,6 +24,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY server/ server/
 COPY wire/ wire/
+COPY protocol/ protocol/
 COPY speaker-id/pyproject.toml speaker-id/pyproject.toml
 COPY --from=panel /src/server/seneschal/panel server/seneschal/panel
 RUN uv sync --frozen --no-dev --package seneschal --no-editable

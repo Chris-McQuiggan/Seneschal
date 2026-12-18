@@ -11,7 +11,7 @@ dependencies = [
     "cryptography>=46",
     "hassil>=3.13.1",
     "pydantic>=2.14.4",
-    "seneschal-surface",
+    "seneschal-surface-sdk",
     "seneschal-wire",
     "whenever>=0.11.0",
     "wyoming>=1.12.0",
@@ -33,7 +33,7 @@ seneschal = "seneschal.__main__:main"
 "skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
 
 [tool.uv.sources]
-seneschal-surface = { workspace = true }
+seneschal-surface-sdk = { workspace = true }
 seneschal-wire = { workspace = true }
 
 [build-system]
