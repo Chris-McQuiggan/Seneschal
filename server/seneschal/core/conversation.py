@@ -20,6 +20,8 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode, Tracer
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
@@ -134,8 +136,11 @@ class Conversation:
         areas: Callable[[], Mapping[str, str]] = dict,
         world: Callable[[str], WorldState | None] = lambda _tz: None,
         clock: Callable[[], float] = time.monotonic,
+        tracer: Tracer | None = None,
     ) -> None:
         self._modules = modules
+        #: Each request is a trace, each step a span (ADR-022 point 1).
+        self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._room = room
         self._characters = characters
         self._speakers = speakers
@@ -173,14 +178,20 @@ class Conversation:
             )
 
         self.activity.emit(event("thinking"))
-        reply = await self._handle(
-            character,
-            text,
-            language=language,
-            conversation_id=conversation_id,
-            device_id=device_id,
-            satellite_id=satellite_id,
-        )
+        with self._tracer.start_as_current_span(
+            "conversation", attributes={"seneschal.character": character.id}
+        ) as span:
+            reply = await self._handle(
+                character,
+                text,
+                language=language,
+                conversation_id=conversation_id,
+                device_id=device_id,
+                satellite_id=satellite_id,
+            )
+            span.set_attribute("seneschal.outcome", reply.outcome_key)
+            if reply.outcome_key.startswith("error."):
+                span.set_status(StatusCode.ERROR)
         self.activity.emit(event("answered"))
         return reply
 
@@ -196,10 +207,11 @@ class Conversation:
     ) -> Reply:
         turn = Turn()
         if self._speakers is not None:
-            try:
-                turn = await self._speakers.turn(character.id, text, conversation_id, device_id)
-            except Exception:
-                log.exception("the speaker could not be found; treating them as unknown")
+            with self._tracer.start_as_current_span("speaker"):
+                try:
+                    turn = await self._speakers.turn(character.id, text, conversation_id, device_id)
+                except Exception:
+                    log.exception("the speaker could not be found; treating them as unknown")
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
@@ -257,9 +269,12 @@ class Conversation:
     def _reply(
         self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
     ) -> Reply:
-        text = markup.plain(self._words(outcome, context)) if outcome.speakable else ""
-        if before is not None:
-            text = f"{markup.plain(self._words(before, context))} {text}".strip()
+        with self._tracer.start_as_current_span(
+            "respond", attributes={"seneschal.outcome": outcome.key}
+        ):
+            text = markup.plain(self._words(outcome, context)) if outcome.speakable else ""
+            if before is not None:
+                text = f"{markup.plain(self._words(before, context))} {text}".strip()
         return Reply(
             text=text,
             continue_conversation=outcome.continue_conversation,
@@ -428,7 +443,9 @@ class Conversation:
     async def _route(
         self, character: Character, context: RequestContext, turn: Turn, key: str | None
     ) -> Outcome:
-        call = self._match(context)
+        with self._tracer.start_as_current_span("intent") as span:
+            call = self._match(context)
+            span.set_attribute("seneschal.route", "delegate" if call is None else "tool")
         if call is None:
             return await self._delegate(character, context)
         skill, match = call
@@ -466,12 +483,22 @@ class Conversation:
         return outcome
 
     async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:
-        try:
-            outcome = await skill.run(match.tool_id, match.arguments, context)
-        except Exception:
-            log.exception("tool %s failed", match.tool_id)
-            return Outcome(key="error.internal", severity="error")
-        return outcome
+        with self._tracer.start_as_current_span(
+            "tool",
+            attributes={
+                "seneschal.tool": match.tool_id,
+                "seneschal.module": self._owner(match.tool_id),
+            },
+        ) as span:
+            try:
+                outcome = await skill.run(match.tool_id, match.arguments, context)
+            except Exception as err:
+                log.exception("tool %s failed", match.tool_id)
+                span.set_status(StatusCode.ERROR)
+                span.set_attribute("error.type", type(err).__qualname__)
+                return Outcome(key="error.internal", severity="error")
+            span.set_attribute("seneschal.outcome", outcome.key)
+            return outcome
 
     def _spec(self, tool_id: str) -> ToolSpec | None:
         owner = self._modules.tools().get(tool_id)
@@ -522,11 +549,18 @@ class Conversation:
         skill = self._modules.instance(DELEGATE_MODULE)
         if not isinstance(skill, Skill):
             return Outcome(key="ha.unavailable", severity="error")
-        try:
-            return await skill.run(DELEGATE_TOOL, {"text": context.text}, context)
-        except Exception:
-            log.exception("delegation failed")
-            return Outcome(key="error.internal", severity="error")
+        with self._tracer.start_as_current_span(
+            "delegate", attributes={"seneschal.module": DELEGATE_MODULE}
+        ) as span:
+            try:
+                outcome = await skill.run(DELEGATE_TOOL, {"text": context.text}, context)
+            except Exception as err:
+                log.exception("delegation failed")
+                span.set_status(StatusCode.ERROR)
+                span.set_attribute("error.type", type(err).__qualname__)
+                return Outcome(key="error.internal", severity="error")
+            span.set_attribute("seneschal.outcome", outcome.key)
+            return outcome
 
 
 def _named(person: PersonRef | None) -> dict[str, Fact]:

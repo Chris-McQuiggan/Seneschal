@@ -45,7 +45,16 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   standard output, or text with `SENESCHAL_LOG_FORMAT=text`, following
   [the log schema](../protocol/telemetry/README.md) (0.1), which allows no other field. Both test
   suites check every line they log against it. Lines carry no trace or span ID until tracing is
-  built. Checked in the core's container image.
+  built. Checked in the core's container image. A line logged during a request carries its
+  `trace_id` and `span_id`.
+- Request traces (ADR-022 point 1): each request through a character endpoint is an OpenTelemetry
+  trace with spans for `stt`, `conversation` (with `speaker`, `intent`, `tool` or `delegate`, and
+  `respond`) and `tts`, each written to the database every two seconds by the core's own span
+  processor and shown on the panel's **Traces** page. Only allow-listed attributes are kept
+  (character, module, tool, outcome, route, fallback, error type): no transcript, name or score.
+  Kept for 7 days, at most 1,000 requests. Home Assistant reaches speech-to-text, conversation and
+  text-to-speech on separate connections, so a spoken request is three traces, not one; the
+  speaker ID service's work is not traced yet.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
@@ -267,7 +276,8 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: the panel's other pages, `/metrics` and OpenTelemetry (traces and metrics, ADR-022).
+Not yet: the panel's other pages, metrics with `/metrics`, OTLP export, and the speaker ID
+service's spans (ADR-022).
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses
