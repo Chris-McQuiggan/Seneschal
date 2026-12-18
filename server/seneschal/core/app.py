@@ -75,6 +75,7 @@ from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.identity import Identity
 from seneschal.core.modules import ModuleHost, settings_key
+from seneschal.core.monitoring import MonitoringTokens
 from seneschal.core.packs import (
     LOCALE_PATTERN,
     SAMPLE_ROOM,
@@ -152,6 +153,7 @@ class Core:
         self.pairings = Pairings(self.db)
         self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
         self.display_pairings = DisplayPairings(self.db)
+        self.monitoring_tokens = MonitoringTokens(self.db)
         self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
@@ -962,6 +964,7 @@ class Core:
             return
         app = web.Application(client_max_size=1024**2)
         app.router.add_get("/healthz", self._healthz)
+        app.router.add_get("/api/health", self._api_health)
         self.companions.add_to(app)
         self.displays.add_to(app)
         AdminApi(self, PANEL_DIR).add_to(app)
@@ -1014,6 +1017,22 @@ class Core:
         else:
             if taken is not None:
                 log.info("database snapshot %s taken", taken.name)
+
+    async def _api_health(self, request: web.Request) -> web.Response:
+        """The health summary for monitoring, such as Home Assistant's RESTful sensor; it needs a
+        monitoring token as a bearer token (ADR-022 points 4 and 6)."""
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not await self.monitoring_tokens.check(token.strip()):
+            return web.json_response(
+                {"error": {"code": "unauthorised", "message": "Send a monitoring token."}},
+                status=401,
+                headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
+            )
+        return web.Response(
+            text=self.health().model_dump_json(),
+            content_type="application/json",
+            headers={"Cache-Control": "no-store"},
+        )
 
     async def _healthz(self, _request: web.Request) -> web.Response:
         """Liveness for the container's health check: the loop answers and the database is

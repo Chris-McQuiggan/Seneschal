@@ -772,11 +772,36 @@ export interface Meta3 {
 	url?: string;
 	version?: string;
 }
+/**
+ * A monitoring token as the panel sees it: never the token itself.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "MonitoringToken".
+ */
+export interface MonitoringToken {
+	created_ms: number;
+	id: number;
+	last_used_ms: number | null;
+	name: string;
+}
+/**
+ * A new monitoring token: shown this once and never again.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "MonitoringTokenCreated".
+ */
+export interface MonitoringTokenCreated {
+	monitoring_token: MonitoringToken;
+	token: string;
+}
 export interface NewAccount {
 	name: string;
 	password: string;
 }
 export interface NewDisplay {
+	name: string;
+}
+export interface NewMonitoringToken {
 	name: string;
 }
 export interface NewPairing {
