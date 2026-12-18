@@ -3,6 +3,7 @@ Assistant and the bridges from real facts to world facts."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import cast
@@ -444,6 +445,35 @@ async def test_the_core_loads_the_world(api: Api) -> None:
         satellite_id=None,
     )
     assert reply.text
+
+
+async def test_the_weather_bridge_follows_home_assistant(api: Api) -> None:
+    core = api.core
+    # The shipped world has no weather bridge, so the core does not follow the weather.
+    assert not core.weather_states.following
+    assert not [m for m in api.ha.received if m.get("include") == {"domains": ["weather"]}]
+
+    folder = core.config.data_dir / "world"
+    (folder / "bridges.json").write_text(FILES["bridges.json"], encoding="utf-8")
+    assert core.world.load() is not None
+    api.ha.handlers["subscribe_entities"] = lambda _m: None
+    await core.weather_states.follow()
+    assert core.weather_states.following
+    await api.ha.push_to(
+        "subscribe_entities",
+        {"a": {"weather.home": {"s": "rainy"}, "weather.away": {"s": "sunny"}}},
+    )
+    for _ in range(100):
+        if core.weather_states.states.get("weather.home") == "rainy":
+            break
+        await asyncio.sleep(0.01)
+    state = core._world_state("UTC")  # pyright: ignore[reportPrivateUsage]
+    assert state is not None
+    assert state.facts["sky"] == "rain"
+
+    api.ha.handlers.pop("subscribe_entities")
+    await core.weather_states.follow()
+    assert core.health().components["world"].state == "degraded"
 
 
 async def test_holidays_come_from_home_assistant(api: Api) -> None:

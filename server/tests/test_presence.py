@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 import pytest
 from seneschal_surface.client import SurfaceClient
 
-from seneschal.core.satellite_states import SatelliteStates
+from seneschal.core.entity_states import SATELLITES, DomainStates
 from seneschal.modules.surface_display import PresenceSettings
 from tests.test_admin_api import Api
 from tests.test_surface import client, pair, wait_for
@@ -122,7 +122,7 @@ async def test_satellite_events() -> None:
         def on_connect(self, _callback: object) -> None:
             pass
 
-    followed = SatelliteStates(Ha())  # type: ignore[arg-type]
+    followed = DomainStates(Ha(), SATELLITES)  # type: ignore[arg-type]
     seen: list[tuple[str, str]] = []
     followed.followers.follow(lambda s: seen.append((s.entity_id, s.state)))
     followed._event({"a": {KITCHEN: {"s": "idle"}, "light.x": {"s": "on"}}})  # pyright: ignore[reportPrivateUsage]

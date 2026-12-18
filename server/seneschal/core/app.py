@@ -74,6 +74,7 @@ from seneschal.core.displays import (
     DisplayPairings,
     Remembered,
 )
+from seneschal.core.entity_states import SATELLITES, WEATHER, DomainStates
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
@@ -96,7 +97,6 @@ from seneschal.core.people import (
 )
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
-from seneschal.core.satellite_states import SatelliteStates
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
@@ -172,7 +172,10 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.satellite_states = SatelliteStates(self.ha)
+        self.satellite_states = DomainStates(self.ha, SATELLITES)
+        self.weather_states = DomainStates(
+            self.ha, WEATHER, lambda: bool(self.world.world and self.world.world.weather_entities())
+        )
         self.holidays = HolidayCalendar(
             self.ha,
             lambda: self.world.world.calendar_file.holidays if self.world.world else None,
@@ -236,8 +239,10 @@ class Core:
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
+        self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
+        self.weather_states.attach()
         self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
@@ -250,7 +255,6 @@ class Core:
                 code_file,
                 code_file,
             )
-        self.world.load()
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
@@ -337,7 +341,7 @@ class Core:
         world = self.world.world
         if world is None:
             return None
-        return world.state(Instant.now(), timezone, holidays=self.holidays.days)
+        return world.state(Instant.now(), timezone, self.weather_states.states, self.holidays.days)
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -921,8 +925,10 @@ class Core:
             components["announcement"] = Health.degraded(self.announcer.problem)
         if self.world.problem:
             components["world"] = Health.down(self.world.problem)
-        elif self.holidays.problem:
-            components["world"] = Health.degraded(self.holidays.problem)
+        elif self.weather_states.problem or self.holidays.problem:
+            components["world"] = Health.degraded(
+                "; ".join(p for p in (self.weather_states.problem, self.holidays.problem) if p)
+            )
         else:
             components["world"] = Health.ok()
         if self.db.read_only:
