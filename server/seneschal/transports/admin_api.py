@@ -65,6 +65,7 @@ from seneschal.core.identity import (
     SATELLITE_SAMPLES,
     EnrolmentState,
 )
+from seneschal.core.metrics import MONITORING_SETTINGS, MonitoringSettings
 from seneschal.core.modules import settings_key
 from seneschal.core.monitoring import MonitoringToken, NewMonitoringToken
 from seneschal.core.packs import CatalogueEntry
@@ -823,6 +824,8 @@ class AdminApi:
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
+        r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
+        r.add_put(f"{PREFIX}/settings/monitoring", self.put_monitoring_settings)
         r.add_get(f"{PREFIX}/traces/{{id:[0-9a-f]{{32}}}}", self.get_trace)
         r.add_post(f"{PREFIX}/monitoring-tokens", self.post_monitoring_token)
         r.add_delete(f"{PREFIX}/monitoring-tokens/{{id:\\d+}}", self.delete_monitoring_token)
@@ -1519,6 +1522,15 @@ class AdminApi:
         )
         return web.Response(status=204)
 
+    async def get_monitoring_settings(self, _request: web.Request) -> web.Response:
+        return reply(self.core.monitoring_settings)
+
+    async def put_monitoring_settings(self, request: web.Request) -> web.Response:
+        data = await body(request, MonitoringSettings)
+        await self.core.settings.set(MONITORING_SETTINGS, data, self._actor(request))
+        await self.core.settings_sections()[MONITORING_SETTINGS].use(data)
+        return reply(data)
+
     async def get_traces(self, _request: web.Request) -> web.Response:
         """The latest requests' traces (ADR-022 point 1), newest first."""
         await self.core.tracing.flush()
@@ -2161,6 +2173,7 @@ def json_schemas() -> dict[str, Any]:
         MonitoringTokenCreated,
         TraceSummary,
         SpanOut,
+        MonitoringSettings,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,
