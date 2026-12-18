@@ -72,7 +72,7 @@ async def say(
         known = api.core.rooms.satellites.get(device)
         satellite = known.entity_id if known else None
     return await api.core.conversation.handle(
-        api.core.known["seneschal"],
+        api.core.known["isabeau"],
         text,
         language="en",
         conversation_id=conversation,

@@ -16,11 +16,11 @@ from tests.test_permissions import ask
 
 
 async def test_a_request_is_a_trace_with_its_steps(api: Api) -> None:
-    reply = await ask(api, "seneschal", "what is two plus two")
+    reply = await ask(api, "isabeau", "what is two plus two")
     status, traces = await api.call("GET", "/api/admin/traces")
     assert status == 200
     request = next(t for t in traces if t["name"] == "conversation")
-    assert request["character"] == "seneschal"
+    assert request["character"] == "isabeau"
     assert request["outcome"] == reply.outcome_key
     assert request["status"] in {"ok", "unset"}
     status, spans = await api.call("GET", f"/api/admin/traces/{request['trace_id']}")

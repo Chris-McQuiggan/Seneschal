@@ -28,10 +28,10 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
     assert status == 401
     status, _ = await scrape(api, "wrong")
     assert status == 401
-    await ask(api, "seneschal", "what is two plus two")
+    await ask(api, "isabeau", "what is two plus two")
     status, text = await scrape(api, token)
     assert status == 200
-    assert 'seneschal_requests_total{character="seneschal",outcome="maths"' in text
+    assert 'seneschal_requests_total{character="isabeau",outcome="maths"' in text
     assert 'seneschal_step_duration_seconds_count{step="tool"} 1.0' in text
     assert 'component="home_assistant",state="ok"' in text
     names = {

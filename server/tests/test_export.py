@@ -48,7 +48,7 @@ async def test_spans_leave_the_core_cut_to_the_allowlist(api: Api) -> None:
         ) as span:
             span.add_event("exception", {"exception.message": "it was Ada"})
             span.set_status(StatusCode.ERROR, "it was Ada")
-        await ask(api, "seneschal", "what is two plus two")
+        await ask(api, "isabeau", "what is two plus two")
         await asyncio.to_thread(core.tracing.provider.force_flush)
         await asyncio.to_thread(core.metrics.shutdown)
         assert core.health().components["export"].state == "ok"

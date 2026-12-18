@@ -6,10 +6,10 @@ import pytest
 from pydantic import ValidationError
 
 from seneschal.core.characters import (
-    DEFAULT_CHARACTER,
     Character,
     CharacterDraft,
     CharacterStore,
+    default_character,
     free_port,
     new_id,
 )
@@ -46,11 +46,11 @@ def test_store_deletes_a_character(tmp_path: Path) -> None:
     assert store.ids() == []
     store.load()
     store.save(Character(id="bravo", name="Bravo", port=10701))
-    assert store.ids() == ["bravo", DEFAULT_CHARACTER.id]
+    assert store.ids() == ["bravo", default_character().id]
     store.delete("bravo")
     store.delete("bravo")  # already gone
     for bad in ("..", "../x", ".", ""):
         with pytest.raises(ValueError, match="not a character ID"):
             store.delete(bad)  # never outside the characters directory
-    assert store.ids() == [DEFAULT_CHARACTER.id]
+    assert store.ids() == [default_character().id]
     assert tmp_path.exists()

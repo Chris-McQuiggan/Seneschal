@@ -394,6 +394,13 @@
 			"author": "By {author}",
 			"version": "version {version}",
 			"licence": "Licence:"
+		},
+		"portraitOf": "Portrait of {name}",
+		"cast": {
+			"title": "More of the manor's cast",
+			"intro": "Characters that come with Seneschal, each with a voice, lore, response packs and a portrait.",
+			"add": "Add",
+			"added": "{name} is here. Run Set up in Home Assistant to give them a pipeline and wake word."
 		}
 	},
 	"responses": {
