@@ -32,6 +32,8 @@ describe("monitoring tokens", () => {
 		const calls = fakeCore({
 			...SIGNED_IN,
 			"GET /monitoring-tokens": () => ({ status: 200, body: tokens }),
+			"GET /settings/monitoring": { status: 200, body: { prometheus: false } },
+			"PUT /settings/monitoring": { status: 200, body: { prometheus: true } },
 			"POST /monitoring-tokens": () => {
 				tokens = [SENSOR];
 				return {
@@ -46,6 +48,12 @@ describe("monitoring tokens", () => {
 		});
 		const { wrapper } = await mountAt("/general", MonitoringCard);
 		expect(wrapper.text()).toContain("/api/health");
+		await wrapper.find('[data-test="prometheus"] input').setValue(true);
+		await flushPromises();
+		expect(
+			calls.find((c) => c.path === "/settings/monitoring" && c.method === "PUT")
+				?.body,
+		).toEqual({ prometheus: true });
 		await wrapper
 			.find('[data-test="monitoring-name"] input')
 			.setValue("HA sensor");

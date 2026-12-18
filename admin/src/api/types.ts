@@ -786,6 +786,15 @@ export interface Meta3 {
 	version?: string;
 }
 /**
+ * Monitoring the administrator turns on (ADR-022); everything is off by default.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "MonitoringSettings".
+ */
+export interface MonitoringSettings {
+	prometheus?: boolean;
+}
+/**
  * A monitoring token as the panel sees it: never the token itself.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
