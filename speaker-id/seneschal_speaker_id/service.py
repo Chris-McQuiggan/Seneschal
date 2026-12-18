@@ -3,6 +3,11 @@
 It connects out over WSS with the core's certificate pinned, says hello with its version and
 health, then answers the core's embedding requests. It reconnects with backoff from 1 s to 60 s,
 and keeps no audio or embedding once it has answered (design 13).
+
+When the core sends a stream with its trace context, the service times its own work and sends
+the spans back once it has answered (ADR-022 1): `speaker_id.embed` from the stream's opening to
+its answer, and `speaker_id.model` for the model's part. They carry the outcome and an error's
+type, never audio, a vector or anything about the speaker.
 """
 
 from __future__ import annotations
@@ -10,6 +15,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import secrets
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -30,10 +37,56 @@ MAX_STREAM_BYTES = 30 * 48000 * 2 * 2
 MAX_STREAMS = 16
 
 
+EMBEDDED = "speaker_id.embedded"
+TOO_SHORT = "speaker_id.too_short"
+
+
 @dataclass
 class _Stream:
     spec: wire.OpenStream
     audio: bytearray = field(default_factory=bytearray)
+    opened_ns: int = field(default_factory=time.time_ns)
+
+
+@dataclass
+class _Trace:
+    """The spans one stream's answer makes, under the core's span."""
+
+    trace_id: str
+    parent_id: str
+    #: The stream's own span, the parent of the spans inside it.
+    root_id: str = field(default_factory=lambda: secrets.token_hex(8))
+    spans: list[wire.WireSpan] = field(default_factory=list[wire.WireSpan])
+
+    @classmethod
+    def of(cls, traceparent: str | None) -> _Trace | None:
+        if traceparent is None:
+            return None
+        _version, trace_id, parent_id, _flags = traceparent.split("-")
+        return cls(trace_id, parent_id)
+
+    def add(
+        self, name: str, start_ns: int, outcome: str | None = None, error: str | None = None
+    ) -> None:
+        """A span inside the stream's, or the stream's own when it is `speaker_id.embed`."""
+        root = name == "speaker_id.embed"
+        attributes: dict[str, wire.AttributeValue] = {}
+        if outcome is not None:
+            attributes["seneschal.outcome"] = outcome
+        if error is not None:
+            attributes["error.type"] = error
+        self.spans.append(
+            wire.WireSpan(
+                trace_id=self.trace_id,
+                span_id=self.root_id if root else secrets.token_hex(8),
+                parent_id=self.parent_id if root else self.root_id,
+                name=name,
+                start_ns=start_ns,
+                end_ns=max(start_ns, time.time_ns()),
+                error=error is not None,
+                attributes=attributes,
+            )
+        )
 
 
 class SpeakerIdService:
@@ -46,6 +99,7 @@ class SpeakerIdService:
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._streams: dict[int, _Stream] = {}
         self._lock = asyncio.Lock()
+        self._spans: list[wire.WireSpan] = []
         self.connected = asyncio.Event()
 
     async def set_status(self, status: wire.Status) -> None:
@@ -94,6 +148,7 @@ class SpeakerIdService:
             finally:
                 self._ws = None
                 self._streams.clear()
+                self._spans.clear()
                 self.connected.clear()
 
     async def _serve(self, ws: aiohttp.ClientWebSocketResponse) -> bool:
@@ -146,6 +201,10 @@ class SpeakerIdService:
             reply = wire.error(message.id, wire.INVALID_PARAMS, str(err))
         if message.id is not None and reply is not None:
             await ws.send_str(reply)
+        spans, self._spans = self._spans, []
+        if spans:
+            with contextlib.suppress(ConnectionError, RuntimeError):
+                await ws.send_str(wire.notification("spans", wire.Spans(spans=tuple(spans))))
 
     async def _dispatch(self, message: wire.Envelope) -> str | None:
         if message.method == "embed.open":
@@ -166,20 +225,46 @@ class SpeakerIdService:
         return wire.error(message.id, wire.METHOD_NOT_FOUND, f"no method {message.method}")
 
     async def _embed(self, id_: int, stream: _Stream) -> str:
+        trace = _Trace.of(stream.spec.traceparent)
+        reply, outcome, error = await self._answer(id_, stream, trace)
+        if trace is not None:
+            trace.add("speaker_id.embed", stream.opened_ns, outcome, error)
+            self._spans.extend(trace.spans)
+        return reply
+
+    async def _answer(
+        self, id_: int, stream: _Stream, trace: _Trace | None
+    ) -> tuple[str, str | None, str | None]:
+        """The reply, with the outcome or the error type for the stream's span."""
         embedder = self._embedder()
         if embedder is None:
-            return wire.error(id_, wire.NOT_READY, self.status.reason or "no model yet")
+            reply = wire.error(id_, wire.NOT_READY, self.status.reason or "no model yet")
+            return reply, None, "not_ready"
         audio, stream.audio = bytes(stream.audio), bytearray()
         try:
             async with self._lock:
-                vector, speech_ms = await asyncio.to_thread(
-                    embedder.embed, audio, stream.spec.rate, stream.spec.channels
-                )
+                started = time.time_ns()
+                try:
+                    vector, speech_ms = await asyncio.to_thread(
+                        embedder.embed, audio, stream.spec.rate, stream.spec.channels
+                    )
+                except Exception as err:
+                    if trace is not None:
+                        trace.add("speaker_id.model", started, error=type(err).__name__)
+                    raise
+                if trace is not None:
+                    trace.add("speaker_id.model", started)
         except Exception as err:
             log.error("embedding failed: %s", type(err).__name__)
-            return wire.error(id_, wire.INTERNAL_ERROR, "embedding failed")
+            return (
+                wire.error(id_, wire.INTERNAL_ERROR, "embedding failed"),
+                None,
+                type(err).__name__,
+            )
         finally:
             del audio
         if vector is None:
-            return wire.result(id_, wire.Embedding(too_short=True, speech_ms=speech_ms))
-        return wire.result(id_, wire.Embedding(vector=tuple(vector), speech_ms=speech_ms))
+            reply = wire.result(id_, wire.Embedding(too_short=True, speech_ms=speech_ms))
+            return reply, TOO_SHORT, None
+        reply = wire.result(id_, wire.Embedding(vector=tuple(vector), speech_ms=speech_ms))
+        return reply, EMBEDDED, None

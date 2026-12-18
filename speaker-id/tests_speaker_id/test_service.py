@@ -256,6 +256,69 @@ async def test_a_stream_keeps_no_more_than_its_cap(monkeypatch: pytest.MonkeyPat
     assert embedder.seen == [b"abc"]
 
 
+TRACE = "0af7651916cd43dd8448eb211c80319c"
+PARENT = "b7ad6b7169203331"
+
+
+async def traced(svc: SpeakerIdService) -> list[str]:
+    socket = Socket()
+    spec = wire.OpenStream(stream=3, rate=16000, traceparent=f"00-{TRACE}-{PARENT}-01")
+    await svc._on_text(socket, wire.request(1, "embed.open", spec))  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    svc._on_audio(wire.audio_frame(3, b"abcd"))  # pyright: ignore[reportPrivateUsage]
+    await svc._on_text(socket, close(3))  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    return socket.sent
+
+
+async def test_a_traced_stream_sends_its_spans_after_its_answer() -> None:
+    sent = await traced(make_service(CountingEmbedder()))
+    assert len(sent) == 3
+    assert wire.result_of(wire.Embedding, wire.parse(sent[1])).vector == (1.0,)
+    note = wire.parse(sent[2])
+    assert note.method == "spans"
+    assert note.id is None
+    spans = {span.name: span for span in wire.params(wire.Spans, note).spans}
+    embed, model = spans["speaker_id.embed"], spans["speaker_id.model"]
+    assert embed.trace_id == model.trace_id == TRACE
+    assert embed.parent_id == PARENT
+    assert model.parent_id == embed.span_id
+    assert embed.start_ns <= model.start_ns <= model.end_ns <= embed.end_ns
+    assert embed.attributes == {"seneschal.outcome": "speaker_id.embedded"}
+    assert model.attributes == {}
+    assert not embed.error
+
+
+class ShortEmbedder:
+    def embed(self, pcm: bytes, rate: int, channels: int) -> tuple[list[float] | None, int]:
+        return None, 200
+
+
+@pytest.mark.parametrize(
+    ("embedder", "names", "attributes"),
+    [
+        (ShortEmbedder(), 2, {"seneschal.outcome": "speaker_id.too_short"}),
+        (CountingEmbedder(fail=True), 2, {"error.type": "RuntimeError"}),
+        (None, 1, {"error.type": "not_ready"}),
+    ],
+)
+async def test_spans_say_how_a_stream_ended(
+    embedder: Any, names: int, attributes: dict[str, str]
+) -> None:
+    sent = await traced(make_service(embedder))
+    spans = wire.params(wire.Spans, wire.parse(sent[-1])).spans
+    assert len(spans) == names
+    embed = next(span for span in spans if span.name == "speaker_id.embed")
+    assert embed.attributes == attributes
+    assert embed.error == ("error.type" in attributes)
+
+
+async def test_an_untraced_stream_sends_no_spans() -> None:
+    svc = make_service(CountingEmbedder())
+    socket = Socket()
+    await svc._on_text(socket, open_(4))  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    await svc._on_text(socket, close(4))  # type: ignore[arg-type]  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert len(socket.sent) == 2
+
+
 async def test_a_cancelled_stream_is_dropped_without_an_answer() -> None:
     svc = make_service(CountingEmbedder())
     await ask(svc, open_(1))
@@ -375,6 +438,10 @@ def test_wire_messages_are_checked() -> None:
     long = wire.parse(wire.error(1, wire.INTERNAL_ERROR, "x" * 2000))
     assert long.error is not None
     assert len(long.error.message) == 1000
+    with pytest.raises(ValueError, match="pattern"):
+        wire.OpenStream(stream=1, rate=16000, traceparent="not-a-trace")
+    with pytest.raises(ValueError, match="ends before it starts"):
+        wire.WireSpan(trace_id="0" * 32, span_id="0" * 16, name="x", start_ns=2, end_ns=1)
     # Fields a reader does not know are ignored (ADR-019 3).
     hello = wire.parse(
         json.dumps(

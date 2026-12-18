@@ -2,9 +2,11 @@
 on, to a monitoring token.
 
 They are recorded from the request spans as they end, so that what is measured is what is traced:
-how long each step takes, requests per character and per outcome kind, and fallback lines used;
-and each health component's state, read when scraped. Metric names start with `seneschal_` and
-are 0.x (ADR-019). No metric has a person label, and none records a room (ADR-022 point 5).
+how long each step takes, requests per character and per outcome kind, fallback lines used, and
+speaker ID results (known, unknown, too short); companion service connections as they are
+welcomed; and each health component's state, read when scraped. Metric names start with
+`seneschal_` and are 0.x (ADR-019). No metric has a person label, and none records a room
+(ADR-022 point 5).
 """
 
 from __future__ import annotations
@@ -27,6 +29,12 @@ CONTENT_TYPE = CONTENT_TYPE_LATEST
 #: Seconds: from a fast template match to a slow upstream server.
 BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0)
 STATES = ("ok", "degraded", "down")
+#: A speaker_id span's outcome, as its result label.
+SPEAKER_RESULTS = {
+    "speaker.known": "known",
+    "speaker.unknown": "unknown",
+    "speaker.too_short": "too_short",
+}
 
 
 class MonitoringSettings(BaseModel):
@@ -67,6 +75,14 @@ class Metrics:
             "seneschal.fallbacks",
             description="Times a character's fallback line was spoken instead of speech",
         )
+        self.speaker_results = meter.create_counter(
+            "seneschal.speaker.results",
+            description="Speaker ID results: known, unknown or too short, never who",
+        )
+        self.companion_connections = meter.create_counter(
+            "seneschal.companion.connections",
+            description="Companion services welcomed, by kind: more than one is a reconnection",
+        )
         meter.create_observable_gauge(
             "seneschal.component.state",
             callbacks=[self._observe],
@@ -106,5 +122,9 @@ class MetricsProcessor(SpanProcessor):
             outcome = attributes.get("seneschal.outcome")
             kind = outcome.split(".", 1)[0] if isinstance(outcome, str) else "none"
             self._metrics.requests.add(1, {"character": character, "outcome": kind})
+        if span.name == "speaker_id":
+            outcome = attributes.get("seneschal.outcome")
+            if isinstance(outcome, str) and outcome in SPEAKER_RESULTS:
+                self._metrics.speaker_results.add(1, {"result": SPEAKER_RESULTS[outcome]})
         if span.name == "tts" and attributes.get("seneschal.fallback") is True:
             self._metrics.fallbacks.add(1, {"character": character})

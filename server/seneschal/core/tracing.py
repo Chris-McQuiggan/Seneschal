@@ -9,6 +9,10 @@ are kept: never a transcript, a person's name or ID, a match score, a secret or 
 The tracer provider belongs to the core, not to OpenTelemetry's global state, so that more than one
 core can run in a process (as the tests do). The current span still travels in OpenTelemetry's
 context, which is how a log line learns its trace (`log_context`).
+
+A companion service's spans arrive over its connection (`ingest`) and reach the same processors
+as the core's own, under the companion service's name. Only the span names it is known to send
+are taken, so that it cannot widen what is kept or measured.
 """
 
 from __future__ import annotations
@@ -17,15 +21,18 @@ import json
 import logging
 import sqlite3
 import threading
+from collections.abc import Sequence
 from typing import Literal
 
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
-from opentelemetry.trace import StatusCode, Tracer
+from opentelemetry.trace import SpanContext, StatusCode, TraceFlags, Tracer
+from opentelemetry.trace.status import Status
 from pydantic import BaseModel, ConfigDict
 from whenever import Instant
 
+import seneschal_wire as wire
 from seneschal import __version__
 from seneschal.core.settings import DAY_MS
 from seneschal.core.storage import Database
@@ -44,6 +51,10 @@ ATTRIBUTES = frozenset(
         "error.type",
     }
 )
+#: The spans each kind of companion service may send.
+COMPANION_SPANS: dict[wire.Kind, frozenset[str]] = {
+    wire.SPEAKER_ID: frozenset({"speaker_id.embed", "speaker_id.model"})
+}
 #: The default retention: days, and the newest requests kept.
 TRACES_DAYS = 7
 TRACES_KEPT = 1000
@@ -87,6 +98,25 @@ def _status(code: StatusCode) -> Literal["ok", "error", "unset"]:
     if code is StatusCode.ERROR:
         return "error"
     return "ok" if code is StatusCode.OK else "unset"
+
+
+def _readable(span: wire.WireSpan, resource: Resource) -> ReadableSpan:
+    flags = TraceFlags(TraceFlags.SAMPLED)
+    trace_id = int(span.trace_id, 16)
+    return ReadableSpan(
+        name=span.name,
+        context=SpanContext(trace_id, int(span.span_id, 16), is_remote=True, trace_flags=flags),
+        parent=(
+            None
+            if span.parent_id is None
+            else SpanContext(trace_id, int(span.parent_id, 16), is_remote=True, trace_flags=flags)
+        ),
+        resource=resource,
+        attributes={k: v for k, v in span.attributes.items() if k in ATTRIBUTES},
+        status=Status(StatusCode.ERROR if span.error else StatusCode.UNSET),
+        start_time=span.start_ns,
+        end_time=span.end_ns,
+    )
 
 
 class StoreProcessor(SpanProcessor):
@@ -135,8 +165,40 @@ class Tracing:
         self.provider = TracerProvider(
             resource=Resource.create({"service.name": "seneschal", "service.version": __version__})
         )
-        self.provider.add_span_processor(self.processor)
+        self._processors: list[SpanProcessor] = []
+        self.add_processor(self.processor)
         self.tracer: Tracer = self.provider.get_tracer("seneschal", __version__)
+        self._resources: dict[wire.Kind, Resource] = {}
+
+    def add_processor(self, processor: SpanProcessor) -> None:
+        """A processor for the core's spans and the companion services' alike."""
+        self.provider.add_span_processor(processor)
+        self._processors.append(processor)
+
+    def ingest(self, kind: wire.Kind, spans: Sequence[wire.WireSpan]) -> int:
+        """Hand a companion service's finished spans to the processors; returns how many."""
+        names = COMPANION_SPANS.get(kind, frozenset[str]())
+        resource = self._resources.get(kind)
+        if resource is None:
+            resource = Resource.create(
+                {
+                    "service.name": f"seneschal-{kind.replace('_', '-')}",
+                    "service.version": __version__,
+                }
+            )
+            self._resources[kind] = resource
+        taken = 0
+        for span in spans:
+            if span.name not in names:
+                continue
+            readable = _readable(span, resource)
+            for processor in self._processors:
+                try:
+                    processor.on_end(readable)
+                except Exception:
+                    log.exception("a span processor failed")
+            taken += 1
+        return taken
 
     async def flush(self) -> int:
         """Write the finished spans; returns how many."""

@@ -17,7 +17,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from typing import NamedTuple, Protocol, cast
 
 from opentelemetry import trace
-from opentelemetry.trace import StatusCode, Tracer
+from opentelemetry.trace import Span, StatusCode, Tracer
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.event import Event, async_read_event, async_write_event
@@ -263,6 +263,9 @@ class _Connection:
         self._stt: SttSession | None = None
         self._listener: Listener | None = None
         self._listening = False
+        #: The request's audio, from its first frame to its transcript: speech-to-text and
+        #: speaker ID are its children.
+        self._listen_span: Span | None = None
         self._language: str | None = None
         self._fmt = AudioFormat(rate=16000, width=2, channels=1)
 
@@ -281,6 +284,7 @@ class _Connection:
         if AudioStart.is_type(event.type):
             start = AudioStart.from_event(event)
             self._fmt = AudioFormat(rate=start.rate, width=start.width, channels=start.channels)
+            self._start_listening()
             await self._open_stt()
             return True
         if AudioChunk.is_type(event.type):
@@ -291,18 +295,22 @@ class _Connection:
                 fmt = AudioFormat(rate=chunk.rate, width=chunk.width, channels=chunk.channels)
                 await self._stt.feed(chunk.audio, fmt)
                 if not self._listening:
-                    await self._open_listener(fmt)
+                    with trace.use_span(self._start_listening(), end_on_exit=False):
+                        await self._open_listener(fmt)
                 if self._listener is not None:
                     await self._listener.feed(chunk.audio)
             return True
         if AudioStop.is_type(event.type):
-            text = await self._finish_stt()
-            listener, self._listener = self._listener, None
-            if listener is not None:
-                if text:
-                    listener.heard(text)  # before Home Assistant can ask the conversation
-                else:
-                    await listener.abort()
+            span = self._start_listening()
+            with trace.use_span(span, end_on_exit=False):
+                text = await self._finish_stt()
+                listener, self._listener = self._listener, None
+                if listener is not None:
+                    if text:
+                        listener.heard(text)  # before Home Assistant can ask the conversation
+                    else:
+                        await listener.abort()
+            self._end_listening()
             await self.write(Transcript(text=text).event())
             return False
         if Transcript.is_type(event.type):
@@ -312,6 +320,19 @@ class _Connection:
             await self._synthesize(Synthesize.from_event(event).text)
             return False
         return True
+
+    def _start_listening(self) -> Span:
+        if self._listen_span is None:
+            tracer = self._endpoint._tracer  # pyright: ignore[reportPrivateUsage]
+            self._listen_span = tracer.start_span(
+                "listen", attributes={"seneschal.character": self._endpoint.character.id}
+            )
+        return self._listen_span
+
+    def _end_listening(self) -> None:
+        span, self._listen_span = self._listen_span, None
+        if span is not None:
+            span.end()
 
     async def _open_stt(self) -> None:
         if self._stt is not None:
@@ -428,6 +449,7 @@ class _Connection:
         await self.write(AudioStop().event())
 
     async def close(self) -> None:
+        self._end_listening()
         if self._listener is not None:
             with contextlib.suppress(Exception):
                 await self._listener.abort()
