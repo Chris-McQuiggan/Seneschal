@@ -129,6 +129,9 @@ class WyomingTts(Module[WyomingTtsSettings]):
                 await self._probe
             self._probe = None
 
+    def server_states(self) -> dict[str, bool]:
+        return {uri: uri not in self._failures for uri in self.settings.servers}
+
     def health(self) -> Health:
         if not self.settings.servers:
             return Health.down("no text-to-speech server is configured")
