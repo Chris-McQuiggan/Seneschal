@@ -25,6 +25,7 @@ from pydantic import BaseModel, ConfigDict
 from seneschal.api import (
     DECLINED,
     Activity,
+    Ask,
     Claim,
     ClaimRecognizer,
     Fact,
@@ -94,13 +95,18 @@ class _Pending:
     context: RequestContext
     character_id: str
     at: float
-    need: Literal["person", "room"] = "person"
+    need: Literal["person", "room", "choice"] = "person"
+    #: For `choice`: the question the tool's outcome asked.
+    ask: Ask | None = None
 
 
 #: Words around a room given as an answer ("the kitchen", "in the kitchen"). English, like v1.
 _ROOM_LEAD = re.compile(r"^(?:(?:it s|its|it is)\s+)?(?:in\s+)?(?:the\s+)?")
 #: An answer that names a room nobody has is at most this many words.
 _ROOM_WORDS = 3
+#: Words around a choice given as an answer ("the kitchen one", "on the hall display").
+_CHOICE_LEAD = re.compile(r"^(?:(?:it s|its|it is)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?")
+_CHOICE_TAIL = re.compile(r"\s+(?:one|please)$")
 
 
 class Reply(BaseModel):
@@ -205,6 +211,12 @@ class Conversation:
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
         pending = self._take_pending(key, character.id)
+        if pending is not None and pending.need == "choice":
+            answered = await self._answer_choice(pending, text)
+            if answered is not None:
+                return answered
+            pending = None
+            log.info("a pending question was not answered; routing the request afresh")
         if pending is not None and pending.need == "room":
             answered = await self._answer_room(pending, text)
             if answered is not None:
@@ -328,6 +340,26 @@ class Conversation:
             outcome = Outcome(key="error.internal", severity="error")
         return self._reply(outcome, pending.context)
 
+    async def _answer_choice(self, pending: _Pending, text: str) -> Reply | None:
+        """Run the waiting tool call with the choice named; None when the text names none."""
+        ask = pending.ask
+        if ask is None:
+            return None
+        said = _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(text)))
+        choices = {
+            _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(spoken))): value
+            for spoken, value in ask.choices.items()
+        }
+        value = choices.get(said)
+        if value is None:
+            return None
+        arguments = {**pending.match.arguments, ask.argument: value}
+        match = pending.match.model_copy(update={"arguments": arguments})
+        outcome = await self._call(pending.skill, match, pending.context)
+        if outcome.key == DECLINED or outcome.ask is not None:
+            outcome = Outcome(key="error.internal", severity="error")
+        return self._reply(outcome, pending.context)
+
     def _needs(
         self,
         spec: ToolSpec | None,
@@ -406,6 +438,17 @@ class Conversation:
                 return Outcome(key="room.unknown", severity="warning")
             self._pending[key] = _Pending(
                 skill, match, context, character.id, self._clock(), need="room"
+            )
+            return outcome.model_copy(update={"continue_conversation": True})
+        if outcome.ask is not None and key is not None:
+            self._pending[key] = _Pending(
+                skill,
+                match,
+                context,
+                character.id,
+                self._clock(),
+                need="choice",
+                ask=outcome.ask,
             )
             return outcome.model_copy(update={"continue_conversation": True})
         return outcome

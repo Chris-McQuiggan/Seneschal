@@ -27,6 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal.api import (
     MODULE_API_VERSION,
+    Ask,
     Command,
     CommandResult,
     CountFact,
@@ -438,8 +439,7 @@ class DisplaySkill(Module[DisplaySettings]):
             return self._one([c for c in able if self._area(c) == context.area_id])
         return self._one(able)
 
-    @staticmethod
-    def _one(candidates: Sequence[DisplayClient]) -> DisplayClient | Outcome:
+    def _one(self, candidates: Sequence[DisplayClient]) -> DisplayClient | Outcome:
         if not candidates:
             return Outcome(key="display.no_client", severity="warning")
         if len(candidates) > 1:
@@ -448,8 +448,24 @@ class DisplaySkill(Module[DisplaySettings]):
                 key="display.ambiguous",
                 severity="warning",
                 facts={"displays": ListFact(items=names)},
+                ask=self._which(candidates),
             )
         return candidates[0]
+
+    def _which(self, candidates: Sequence[DisplayClient]) -> Ask | None:
+        """The question "which display?": each candidate by its name, its room's name, and
+        its room's name with "screen" or "display". A room with two candidates names neither."""
+        areas = {a.id: a.name for a in self.host.places.areas()}
+        rooms = [areas.get(self._area(c) or "") for c in candidates]
+        choices: dict[str, str] = {}
+        for client, room in zip(candidates, rooms, strict=True):
+            choices[client.name] = client.instance
+            if room and rooms.count(room) == 1:
+                for spoken in (room, f"{room} screen", f"{room} display"):
+                    choices.setdefault(spoken, client.instance)
+        if len(set(choices.values())) < 2:
+            return None
+        return Ask(argument=DISPLAY_ARG, choices=choices)
 
     def _result(
         self,

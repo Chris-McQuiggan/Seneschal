@@ -199,11 +199,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   characters already word, or its own, which the Responses page offers for wording. Stale updates
   are dropped and limits enforced. A client
   that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
-  reference client. Not yet: asking which display when several could (the reply names them).
-  The **Display clients** page lists a client's commands, with their sentences and whether they
-  are available now, and switches any off for voice, while it is connected or remembered: what a
-  client last declared is kept for the panel, forgotten when the administrator says so, when its
-  pairing is revoked, or after 30 days without connecting (configurable, or never).
+  reference client. When several displays could, the character asks which, and the answer ("the
+  hall one") sends it there. The **Display clients** page lists a client's commands, with their
+  sentences and whether they are available now, and switches any off for voice, while it is
+  connected or remembered: what a client last declared is kept for the panel, forgotten when the
+  administrator says so, when its pairing is revoked, or after 30 days without connecting
+  (configurable, or never).
 - The assistant's presence (`surface.display`): display clients paired with a satellite are told
   which character is answering there (`avatar` clients) and what the assistant is doing (`avatar`
   and `media` clients), from the satellite's state in Home Assistant and the core's own work,

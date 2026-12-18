@@ -692,7 +692,9 @@ first upstream TTS server that has the character's voice, streaming the audio ba
 ### 6.5 Asking back
 
 When a tool needs something the request context lacks and the household can supply in a word, the
-core asks for it instead of failing: a room (section 8) or the person (section 7.3).
+core asks for it instead of failing: a room (section 8) or the person (section 7.3). A tool may
+also ask the person to choose between a few things it names, such as which of two displays
+(section 12): its outcome carries the choices and the argument the answer fills.
 
 - The core returns a question outcome (`ask.room`, `ask.person`, or `ask.person_between` with the
   two closest people as facts), which the character's responder words like any other line, and
@@ -701,7 +703,7 @@ core asks for it instead of failing: a room (section 8) or the person (section 7
   30 seconds and one turn. One question at a time per satellite; a request is asked about at most
   once for each missing value, so it never loops.
 - The next turn in that conversation is first matched against the answer's sentences ("the
-  kitchen"; "Sam", "it's Sam"). A valid answer fills in the value and the tool runs. Anything else
+  kitchen"; "Sam", "it's Sam"; "the hall one"). A valid answer fills in the value and the tool runs. Anything else
   drops the pending question and is routed as a new request, so "never mind" or a different
   request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
