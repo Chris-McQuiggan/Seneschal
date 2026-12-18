@@ -24,6 +24,7 @@ services:
       SENESCHAL_STT_SERVERS: ${SENESCHAL_STT_SERVERS:-}
       SENESCHAL_TTS_SERVERS: ${SENESCHAL_TTS_SERVERS:-}
       SENESCHAL_LOG_LEVEL: ${SENESCHAL_LOG_LEVEL:-INFO}
+      SENESCHAL_LOG_FORMAT: ${SENESCHAL_LOG_FORMAT:-json}
       # Where the core pairs the speaker ID service on this host, at every start.
       SENESCHAL_PAIRING_DIR: /pairing
     secrets:
@@ -70,6 +71,7 @@ services:
       SENESCHAL_CORE_URL: wss://seneschal:8765
       SENESCHAL_THREADS: ${SPEAKER_ID_THREADS:-2}
       SENESCHAL_LOG_LEVEL: ${SENESCHAL_LOG_LEVEL:-INFO}
+      SENESCHAL_LOG_FORMAT: ${SENESCHAL_LOG_FORMAT:-json}
     volumes:
       - seneschal-pairing:/pairing:ro
       # The speaker model, downloaded on first start and checked.

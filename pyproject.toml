@@ -1,6 +1,7 @@
 # Workspace root: repository tooling. The Python packages are workspace members with their own
 # pyproject.toml: server/ (the core), wire/ (the companion wire format), protocol/surface/ (the
-# Surface API) and speaker-id/ (the speaker ID service) now; piper/ (vx) and trainer/ (v2) later.
+# Surface API), protocol/telemetry/ (the log schema) and speaker-id/ (the speaker ID service) now;
+# piper/ (vx) and trainer/ (v2) later.
 [project]
 name = "seneschal-workspace"
 version = "0"
@@ -25,7 +26,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["server", "wire", "speaker-id", "protocol/surface"]
+members = ["server", "wire", "speaker-id", "protocol/surface", "protocol/telemetry"]
 
 # Markdown: rumdl checks structure and formats (`uv run rumdl fmt .`).
 # Rule reference: https://rumdl.dev/
@@ -75,6 +76,7 @@ include = [
     "server/tests",
     "wire/seneschal_wire",
     "protocol/surface/seneschal_surface",
+    "protocol/telemetry/seneschal_telemetry",
     "speaker-id/seneschal_speaker_id",
     "speaker-id/tests_speaker_id",
     "scripts",
