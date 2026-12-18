@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import BackupCard from "../components/BackupCard.vue";
 import CompanionsCard from "../components/CompanionsCard.vue";
+import MonitoringCard from "../components/MonitoringCard.vue";
 import RetentionCard from "../components/RetentionCard.vue";
 import SettingsTransferCard from "../components/SettingsTransferCard.vue";
 import type {
@@ -160,6 +161,7 @@ onMounted(load);
 	<RetentionCard />
 	<SettingsTransferCard @applied="load" />
 	<BackupCard />
+	<MonitoringCard />
 	<v-card v-if="tlsInfo?.fingerprint" :title="t('general.certificate')">
 		<v-card-text>
 			<p class="text-body-2 mb-2">
