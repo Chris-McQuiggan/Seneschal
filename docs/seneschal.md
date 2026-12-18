@@ -1046,9 +1046,9 @@ client says what it can do.
   a match invokes the command on the client, which checks it against its own rules and returns a
   result. The client decides which commands voice may use; Seneschal never reaches a client any
   other way.
-- **Targeting.** A command goes to the client paired with the requesting satellite, else to the
-  client in the request's room, else to the one the request names ("on the kitchen screen"). With
-  several candidates the character asks.
+- **Targeting.** A command goes to the client the request names ("on the kitchen screen"), else
+  to the client paired with the requesting satellite, else to the client in the request's room.
+  With several candidates the character asks.
 - **Context.** The client reports what it is showing, so that "close that" resolves to its own
   close command with the right target.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without

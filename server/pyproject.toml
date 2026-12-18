@@ -31,6 +31,7 @@ seneschal = "seneschal.__main__:main"
 "skill.clock" = "seneschal.modules.skill_clock:ClockSkill"
 "skill.maths" = "seneschal.modules.skill_maths:MathsSkill"
 "skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
+"skill.display" = "seneschal.modules.skill_display:DisplaySkill"
 
 [tool.uv.sources]
 seneschal-surface = { workspace = true }

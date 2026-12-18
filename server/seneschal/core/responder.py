@@ -44,7 +44,25 @@ PLAIN_LINES: dict[str, str] = {
     "timer.failed": "Sorry, I couldn't start the timer in {room}.",
     "room.unknown": "Sorry, I don't know that room.",
     "ask.person_between": "Is that {first} or {second}?",
+    "display.done": "Done.",
+    "display.refused": "Sorry, {display} won't: {reason}",
+    "display.not_here": "Sorry, not now: {reason}",
+    "display.no_client": "Sorry, there's no display here that can do that.",
+    "display.ambiguous": "Which display: {displays}?",
+    "display.no_offer": "Sorry, nothing like that is on offer.",
+    "display.unavailable": "Sorry, {display} isn't answering.",
 }
+
+#: Lines for outcomes whose usual line needs an optional fact the outcome lacks.
+BARE_LINES: dict[str, str] = {
+    "display.refused": "Sorry, the display won't do that.",
+    "display.not_here": "Sorry, that doesn't apply to what's on screen.",
+    "display.unavailable": "Sorry, the display isn't answering.",
+}
+
+#: Facts carrying the words of whatever did the work (Home Assistant, a display client), for
+#: an outcome no line covers.
+_OWN_SPEECH = ("ha_speech", "display_speech")
 
 GENERIC_ERROR = "Sorry, something went wrong."
 GENERIC_INFO = "Done."
@@ -52,9 +70,14 @@ GENERIC_INFO = "Done."
 
 def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
     """Words for an outcome: Home Assistant's own speech where it has some, else a neutral line."""
-    speech = outcome.facts.get("ha_speech")
-    if isinstance(speech, TextFact) and speech.value.strip() and outcome.key != "ha.unavailable":
-        return speech.value.strip()
+    for name in _OWN_SPEECH:
+        speech = outcome.facts.get(name)
+        if (
+            isinstance(speech, TextFact)
+            and speech.value.strip()
+            and outcome.key != "ha.unavailable"
+        ):
+            return speech.value.strip()
     line = PLAIN_LINES.get(outcome.key)
     if line is None:
         prefix = outcome.key.rsplit(".", 1)[0]
@@ -64,4 +87,7 @@ def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
     try:
         return formatting.render(line, outcome.facts, timezone)
     except KeyError:
+        bare = BARE_LINES.get(outcome.key)
+        if bare is not None:
+            return bare
         return GENERIC_ERROR if outcome.severity == "error" else GENERIC_INFO

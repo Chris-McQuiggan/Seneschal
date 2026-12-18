@@ -12,13 +12,16 @@ import asyncio
 import contextlib
 import itertools
 import logging
-from collections.abc import Awaitable, Callable
+import time
+from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Literal
 
 import seneschal_surface as surface
 from aiohttp import WSMsgType, web
 from whenever import Instant
 
 from seneschal import __version__
+from seneschal.api import DisplayUnavailable
 from seneschal.core.displays import DisplayPairing, DisplayPairings
 
 log = logging.getLogger(__name__)
@@ -27,10 +30,12 @@ HELLO_TIMEOUT_S = 10.0
 HEARTBEAT_S = 15.0
 #: How long a client may take to answer the core.
 CALL_TIMEOUT_S = 5.0
+#: How long a client that has gone keeps its commands, answering that it is unavailable, so
+#: that a reconnect does not send its sentences to Home Assistant meanwhile.
+GRACE_S = 60.0
 
-
-class DisplayUnavailable(Exception):
-    """The display client is not connected, or did not answer."""
+#: What changed: commands (and so tools and sentences), lists, or anything read at call time.
+type Change = Literal["commands", "lists", "state"]
 
 
 class Refusal(Exception):
@@ -58,6 +63,83 @@ class Display:
         self.connected_ms = Instant.now().timestamp(unit="millisecond")
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future[surface.Envelope]] = {}
+        self.gone_at: float | None = None
+        self.revision = 0
+        self.commands: dict[str, surface.Command] = {}
+        self.unavailable: Mapping[str, Mapping[str, str]] = {}
+        self.lists: dict[str, surface.ClientList] = {}
+        self.context: Mapping[str, surface.Value] = {}
+        self.offers: Sequence[surface.Offer] = ()
+        #: The last sequence number applied, by method.
+        self.seqs: dict[str, int] = {}
+        self._tokens = float(surface.UPDATE_BURST)
+        self._refilled = time.monotonic()
+
+    def carry_over(self, earlier: Display) -> None:
+        """Keep what a client declared before it reconnected, until it declares again. Its
+        sequence numbers start again."""
+        self.revision = earlier.revision + 1
+        self.commands = dict(earlier.commands)
+        self.unavailable = earlier.unavailable
+        self.lists = dict(earlier.lists)
+
+    # The DisplayClient protocol (seneschal.api).
+
+    @property
+    def instance(self) -> str:
+        return self.hello.instance
+
+    @property
+    def name(self) -> str:
+        return self.hello.name
+
+    @property
+    def satellite_device_id(self) -> str | None:
+        return self.hello.satellite_device_id
+
+    @property
+    def area_id(self) -> str | None:
+        return self.hello.area_id
+
+    @property
+    def connected(self) -> bool:
+        return self.gone_at is None
+
+    async def invoke(
+        self, command: str, arguments: Mapping[str, surface.Value]
+    ) -> surface.CommandResult:
+        return await self._act(
+            "command.invoke", surface.Invoke(command=command, arguments=dict(arguments))
+        )
+
+    async def accept_offer(self, offer_id: str) -> surface.CommandResult:
+        return await self._act("offer.accept", surface.AcceptOffer(id=offer_id))
+
+    async def _act(self, method: str, message: surface.Message) -> surface.CommandResult:
+        if not self.connected:
+            raise DisplayUnavailable(f"{self.instance} is not connected")
+        try:
+            answer = await self.call(method, message)
+            return surface.result_of(surface.CommandResult, answer)
+        except (Refusal, surface.SurfaceError) as err:
+            raise DisplayUnavailable(f"{self.instance}: {method} failed: {err}") from err
+
+    def allow_update(self) -> bool:
+        """Whether an update is within the rate limit (a token bucket)."""
+        now = time.monotonic()
+        self._tokens = min(
+            float(surface.UPDATE_BURST),
+            self._tokens + (now - self._refilled) * surface.UPDATE_RATE,
+        )
+        self._refilled = now
+        if self._tokens < 1:
+            return False
+        self._tokens -= 1
+        return True
+
+    def fresh(self, method: str, seq: int) -> bool:
+        """Whether an update is newer than the last of its kind applied."""
+        return seq > self.seqs.get(method, -1)
 
     async def call(
         self, method: str, message: surface.Message, timeout_s: float = CALL_TIMEOUT_S
@@ -92,6 +174,10 @@ class Display:
                 future.set_exception(ConnectionError("closed"))
 
 
+class OverLimit(surface.SurfaceError):
+    """An update over the core's limits; the client keeps what it had."""
+
+
 #: Answers one request from a client: a message for its result, or None for an empty one.
 #: Raises `surface.SurfaceError` for params that do not fit.
 type Handler = Callable[[Display, surface.Envelope], Awaitable[surface.Message | None]]
@@ -115,6 +201,36 @@ class Displays:
         self.on_disconnect: list[Callable[[Display], Awaitable[None]]] = []
         #: Why a pairing's last client was refused, until one is welcomed.
         self.refusals: dict[int, str] = {}
+        #: Clients gone for less than GRACE_S, by pairing.
+        self.gone: dict[int, Display] = {}
+        #: Called after a client's declarations change.
+        self.on_change: list[Callable[[Change], None]] = []
+        self.handlers.update(
+            {
+                "commands.update": self._commands,
+                "commands.availability": self._availability,
+                "lists.update": self._lists,
+                "context.update": self._context,
+                "offers.update": self._offers,
+            }
+        )
+
+    def clients(self) -> list[Display]:
+        """The connected clients, then those gone for less than GRACE_S (DisplayClients)."""
+        return [*self.connected.values(), *self.gone.values()]
+
+    def _changed(self, change: Change) -> None:
+        for callback in self.on_change:
+            try:
+                callback(change)
+            except Exception:
+                log.exception("following a display client's change failed")
+
+    def forget(self, pairing_id: int, display: Display) -> None:
+        """Drop a gone client's commands, once its grace period is over."""
+        if self.gone.get(pairing_id) is display:
+            del self.gone[pairing_id]
+            self._changed("commands")
 
     def add_to(self, app: web.Application) -> None:
         app.router.add_get(surface.PATH, self.handle)
@@ -157,6 +273,11 @@ class Displays:
             display.closed()
             if self.connected.get(pairing.id) is display:
                 del self.connected[pairing.id]
+                display.gone_at = time.monotonic()
+                if display.commands:
+                    self.gone[pairing.id] = display
+                    asyncio.get_running_loop().call_later(GRACE_S, self.forget, pairing.id, display)
+                self._changed("state")
             log.info("display client %s disconnected", display.hello.instance)
             for callback in self.on_disconnect:
                 await self._safely(callback, display)
@@ -194,8 +315,12 @@ class Displays:
             await ws.send_str(surface.error(message.id, code, reason))
             return None
         display = Display(ws, pairing, hello, address)
+        earlier = self.gone.pop(pairing.id, None)
+        if earlier is not None:
+            display.carry_over(earlier)
         self.connected[pairing.id] = display
         self.refusals.pop(pairing.id, None)
+        self._changed("state")
         welcome = surface.Welcome(protocol=surface.PROTOCOL, core=__version__)
         await ws.send_str(surface.result(message.id, welcome))
         log.info("display client %s connected", hello.instance)
@@ -244,6 +369,8 @@ class Displays:
             return
         try:
             answer = surface.result(message.id or 0, await handler(display, message))
+        except OverLimit as err:
+            answer = surface.error(message.id, surface.OVER_LIMIT, str(err))
         except surface.SurfaceError as err:
             answer = surface.error(message.id, surface.INVALID_PARAMS, str(err))
         except Exception:
@@ -252,3 +379,65 @@ class Displays:
         if message.id is not None:
             with contextlib.suppress(ConnectionError, RuntimeError):
                 await display.ws.send_str(answer)
+
+    # Updates from a client (design 12, dynamic content). Each is checked whole before any of
+    # it applies, so that a client over a limit keeps what it had.
+
+    @staticmethod
+    def _admit[M: surface.Message](
+        display: Display, model: type[M], message: surface.Envelope
+    ) -> M | None:
+        """An update's params, or None for a stale one; raises OverLimit past the rate."""
+        if not display.allow_update():
+            raise OverLimit(f"more than {surface.UPDATE_RATE:g} updates a second")
+        update = surface.params(model, message)
+        seq = getattr(update, "seq", 0)
+        method = message.method or ""
+        return update if display.fresh(method, seq) else None
+
+    async def _commands(self, display: Display, message: surface.Envelope) -> None:
+        update = self._admit(display, surface.CommandsUpdate, message)
+        if update is None:
+            return
+        commands = {} if update.replace else dict(display.commands)
+        for gone in update.removed:
+            commands.pop(gone, None)
+        commands.update({c.id: c for c in update.commands})
+        if len(commands) > surface.MAX_COMMANDS:
+            raise OverLimit(f"more than {surface.MAX_COMMANDS} commands")
+        display.commands = commands
+        display.seqs["commands.update"] = update.seq
+        display.revision += 1
+        self._changed("commands")
+
+    async def _availability(self, display: Display, message: surface.Envelope) -> None:
+        update = self._admit(display, surface.Availability, message)
+        if update is not None:
+            display.unavailable = update.unavailable
+            display.seqs["commands.availability"] = update.seq
+            self._changed("state")
+
+    async def _lists(self, display: Display, message: surface.Envelope) -> None:
+        update = self._admit(display, surface.ListsUpdate, message)
+        if update is None:
+            return
+        lists = {**display.lists, **update.lists}
+        if len(lists) > surface.MAX_LISTS:
+            raise OverLimit(f"more than {surface.MAX_LISTS} lists")
+        display.lists = lists
+        display.seqs["lists.update"] = update.seq
+        self._changed("lists")
+
+    async def _context(self, display: Display, message: surface.Envelope) -> None:
+        update = self._admit(display, surface.ContextUpdate, message)
+        if update is not None:
+            display.context = update.values
+            display.seqs["context.update"] = update.seq
+            self._changed("state")
+
+    async def _offers(self, display: Display, message: surface.Envelope) -> None:
+        update = self._admit(display, surface.OffersUpdate, message)
+        if update is not None:
+            display.offers = update.offers
+            display.seqs["offers.update"] = update.seq
+            self._changed("state")

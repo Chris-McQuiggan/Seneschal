@@ -1,0 +1,294 @@
+"""`skill.display`: display clients' declared commands as tools, targeted and refused by the
+client's own rules (design 12, ADR-009), driven through the reference client."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
+
+import pytest
+import seneschal_surface as surface
+from seneschal_surface.client import Refused, SurfaceClient
+
+from seneschal.modules.skill_display import DisplaySettings, in_locale, render, rewrite
+from tests.test_admin_api import Api
+from tests.test_surface import client, pair, wait_for
+from tests.test_timers import house, say
+
+__all__ = ["house"]
+
+RECIPES = surface.ClientList(
+    values=(
+        surface.ListValue(value="r-pancakes", names=("pancakes", "the pancake recipe")),
+        surface.ListValue(value="r-waffles", names=("waffles",)),
+    )
+)
+
+COMMANDS = (
+    surface.Command(id="go_home", sentences={"en": ("go home", "go to the home screen")}),
+    surface.Command(
+        id="recipes.open",
+        arguments={"recipe": "string"},
+        sentences={"en": ("open {recipe}",)},
+        outcomes=(
+            surface.CommandOutcome(
+                key="recipe_opened", facts={"title": "text"}, lines={"en": "Opening {title}."}
+            ),
+        ),
+        description="Open a recipe",
+    ),
+    surface.Command(
+        id="close", arguments={"widget": "string?"}, sentences={"en": ("close (that|it)",)}
+    ),
+)
+
+
+class Screen:
+    """A reference client that records what it is asked and answers as told."""
+
+    def __init__(self, display: SurfaceClient, token: str = "") -> None:
+        self.display = display
+        self.token = token
+        self.invoked: list[surface.Invoke] = []
+        self.accepted: list[str] = []
+        self.answer = surface.CommandResult(status="done")
+        display.handlers["command.invoke"] = self._invoke
+        display.handlers["offer.accept"] = self._accept
+
+    async def _invoke(self, message: surface.Envelope) -> surface.Message:
+        self.invoked.append(surface.params(surface.Invoke, message))
+        return self.answer
+
+    async def _accept(self, message: surface.Envelope) -> surface.Message:
+        self.accepted.append(surface.params(surface.AcceptOffer, message).id)
+        return surface.CommandResult(status="done")
+
+
+_OPEN: list[SurfaceClient] = []
+
+
+@pytest.fixture(autouse=True)
+async def _close_clients() -> AsyncIterator[None]:
+    yield
+    while _OPEN:
+        await _OPEN.pop().close()
+
+
+async def screen(api: Api, name: str, **hello: object) -> Screen:
+    _, token = await pair(api, name)
+    display = client(api, token, name=name, **hello)
+    _OPEN.append(display)
+    await display.connect()
+    found = Screen(display, token)
+    await display.declare(COMMANDS, replace=True)
+    instance = str(hello["instance"])
+    await wait_for(lambda: f"display.{instance}.go_home" in api.core.modules.tools())
+    return found
+
+
+@pytest.fixture
+async def kitchen(house: Api) -> Screen:
+    return await screen(house, "Kitchen display", instance="kitchen", satellite_device_id="dev-ka")
+
+
+async def test_declared_commands_are_tools_with_their_sentences(
+    house: Api, kitchen: Screen
+) -> None:
+    tools = house.core.modules.tools()
+    assert tools["display.kitchen.recipes.open"][0] == "skill.display"
+    assert tools["display.kitchen.close"][1].arguments == {
+        "widget": "string?",
+        "display": "string?",
+    }
+    reply = await say(house, "go home", "dev-ka")
+    assert reply.outcome_key == "display.done"
+    assert kitchen.invoked == [surface.Invoke(command="go_home")]
+
+
+async def test_lists_and_positions_on_screen(house: Api, kitchen: Screen) -> None:
+    await kitchen.display.set_lists({"recipe": RECIPES})
+    kitchen.answer = surface.CommandResult(
+        status="done", outcome="recipe_opened", facts={"title": "Waffles"}
+    )
+    reply = await say(house, "open the second one", "dev-ka")
+    assert kitchen.invoked[-1].arguments == {"recipe": "r-waffles"}
+    assert reply.outcome_key == "display.client.kitchen.recipe_opened"
+    assert reply.text == "Opening Waffles."
+    await say(house, "open the pancake recipe", "dev-ka")
+    assert kitchen.invoked[-1].arguments == {"recipe": "r-pancakes"}
+
+    # A stale update is dropped; a newer one replaces the list.
+    stale = surface.ListsUpdate(seq=0, lists={"recipe": surface.ClientList()})
+    await kitchen.display.call("lists.update", stale)
+    await say(house, "open waffles", "dev-ka")
+    assert kitchen.invoked[-1].arguments == {"recipe": "r-waffles"}
+    await kitchen.display.set_lists({"recipe": surface.ClientList()})
+    reply = await say(house, "open waffles", "dev-ka")
+    assert reply.outcome_key != "display.client.kitchen.recipe_opened"
+    assert len(kitchen.invoked) == 3
+
+
+async def test_availability_context_and_refusals(house: Api, kitchen: Screen) -> None:
+    await kitchen.display.set_availability({"close": {"en": "Nothing is open."}})
+    reply = await say(house, "close that", "dev-ka")
+    assert reply.outcome_key == "display.not_here"
+    assert "Nothing is open." in reply.text
+    assert kitchen.invoked == []
+
+    await kitchen.display.set_availability({})
+    await kitchen.display.set_context({"widget": "w-7"})
+    kitchen.answer = surface.CommandResult(status="shown")
+    reply = await say(house, "close it", "dev-ka")
+    assert kitchen.invoked == [surface.Invoke(command="close", arguments={"widget": "w-7"})]
+    assert reply.outcome_key == "display.shown"
+    assert reply.text == ""
+
+    kitchen.answer = surface.CommandResult(status="refused", reason={"en": "Not on this screen."})
+    reply = await say(house, "go home", "dev-ka")
+    assert reply.outcome_key == "display.refused"
+    assert "Not on this screen." in reply.text
+
+
+async def test_targeting(house: Api, kitchen: Screen) -> None:
+    hall = await screen(house, "Hall display", instance="hall", area_id="hall")
+    # The client paired with the satellite, then the one in the room.
+    await say(house, "go home", "dev-ka")
+    await say(house, "go home", "dev-hall")
+    assert (len(kitchen.invoked), len(hall.invoked)) == (1, 1)
+    # A client named elsewhere.
+    await say(house, "go home on the kitchen screen", "dev-hall")
+    assert len(kitchen.invoked) == 2
+    await say(house, "go home on the hall display", "dev-ka")
+    assert len(hall.invoked) == 2
+    # No client in the room; several with no room known.
+    reply = await say(house, "go home", "dev-attic")
+    assert reply.outcome_key == "display.no_client"
+    reply = await say(house, "go home")
+    assert reply.outcome_key == "display.ambiguous"
+    assert "Hall display" in reply.text
+    assert "Kitchen display" in reply.text
+    # A command a named client lacks.
+    await hall.display.declare((), ["go_home"])
+    await wait_for(lambda: "display.hall.go_home" not in house.core.modules.tools())
+    reply = await say(house, "go home on the hall display", "dev-ka")
+    assert reply.outcome_key == "display.no_client"
+    assert (len(kitchen.invoked), len(hall.invoked)) == (2, 2)
+    reply = await say(house, "go home")
+    assert reply.outcome_key == "display.done"
+    assert len(kitchen.invoked) == 3
+
+
+async def test_offers_are_accepted_on_the_targeted_client(house: Api, kitchen: Screen) -> None:
+    hall = await screen(house, "Hall display", instance="hall", area_id="hall")
+    await hall.display.set_offers((surface.Offer(id="o-hall", kind="timer"),))
+    reply = await say(house, "start the timer", "dev-ka")
+    assert reply.outcome_key == "display.no_offer"
+    await kitchen.display.set_offers(
+        (surface.Offer(id="o-1", kind="timer"), surface.Offer(id="o-2", kind="timer"))
+    )
+    reply = await say(house, "start the timer", "dev-ka")
+    assert reply.outcome_key == "display.done"
+    assert kitchen.accepted == ["o-2"]
+    assert hall.accepted == []
+
+
+async def test_a_client_that_goes_answers_unavailable_until_forgotten(
+    house: Api, kitchen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    displays = house.core.displays
+    [pairing_id] = displays.connected
+    await kitchen.display.close()
+    await wait_for(lambda: pairing_id in displays.gone)
+    health = house.core.modules.health()["skill.display"]
+    assert health.state == "degraded"
+    reply = await say(house, "go home", "dev-ka")
+    assert reply.outcome_key == "display.unavailable"
+    assert "Kitchen display" in reply.text
+    displays.forget(pairing_id, displays.gone[pairing_id])  # as the grace period ends
+    assert "display.kitchen.go_home" not in house.core.modules.tools()
+    assert house.core.modules.health()["skill.display"].reason == "no display client connected"
+    reply = await say(house, "go home", "dev-ka")
+    assert reply.outcome_key == "ha.done"
+
+
+async def test_a_reconnecting_client_keeps_its_commands(house: Api, kitchen: Screen) -> None:
+    displays = house.core.displays
+    [pairing_id] = displays.connected
+    token = kitchen.token
+    await kitchen.display.close()
+    await wait_for(lambda: pairing_id in displays.gone)
+    again = client(house, token, satellite_device_id="dev-ka")
+    _OPEN.append(again)
+    await again.connect()
+    await wait_for(lambda: pairing_id in displays.connected)
+    assert not displays.gone
+    back = Screen(again)
+    assert (await say(house, "go home", "dev-ka")).outcome_key == "display.done"
+    assert len(back.invoked) == 1
+    # Its sequence numbers start again.
+    await again.set_lists({"recipe": RECIPES})
+    assert displays.connected[pairing_id].lists["recipe"] == RECIPES
+    await again.close()
+
+
+async def test_a_client_over_the_rate_is_told(house: Api, kitchen: Screen) -> None:
+    errors: list[int] = []
+    for _ in range(surface.UPDATE_BURST + 5):
+        try:
+            await kitchen.display.set_context({})
+        except Refused as err:
+            errors.append(err.code)
+    assert surface.OVER_LIMIT in errors
+    too_many = tuple(
+        surface.Command(id=f"c{i}", sentences={"en": (f"command {i}",)}) for i in range(40)
+    )
+    await asyncio.sleep(surface.UPDATE_BURST / surface.UPDATE_RATE)
+    await kitchen.display.declare(too_many)
+    with pytest.raises(Refused) as over:
+        await kitchen.display.declare(tuple(surface.Command(id=f"d{i}") for i in range(30)))
+    assert over.value.code == surface.OVER_LIMIT
+    [display] = house.core.displays.connected.values()
+    assert len(display.commands) == 43
+
+
+async def test_disabled_commands_are_not_offered(house: Api, kitchen: Screen) -> None:
+    await house.core.modules.configure(
+        "skill.display", DisplaySettings(disabled_commands={"kitchen": ("go_home",)}), "test"
+    )
+    assert "display.kitchen.go_home" not in house.core.modules.tools()
+    reply = await say(house, "go home", "dev-ka")
+    assert reply.outcome_key == "ha.done"
+    assert kitchen.invoked == []
+
+
+def test_helpers() -> None:
+    text, used = rewrite("kitchen", "open {recipe} in {where:place}")
+    assert text == "open {display_kitchen_recipe:recipe} in {display_kitchen_where:place}"
+    assert used == {"recipe", "where"}
+    assert render("Opening {title} at {time}.", {"title": "Soup"}) == "Opening Soup at {time}."
+    assert in_locale({"en": "x", "de": "y"}, "de-AT") == "y"
+    assert in_locale({"fr": "z"}, "de") == "z"
+    assert in_locale({}, "en") is None
+
+
+def test_messages_are_checked() -> None:
+    bad: list[dict[str, Any]] = [
+        {"id": "x", "arguments": {"a": "text"}},
+        {"id": "x", "arguments": {"display": "string"}},
+        {"id": "x", "sentences": {"EN!": ("hi",)}},
+        {"id": "x", "sentences": {"en": ("",)}},
+        {"id": "x", "outcomes": [{"key": "o", "facts": {"Bad": "text"}}]},
+        {"id": "x", "outcomes": [{"key": "o", "lines": {"en": "x" * 501}}]},
+    ]
+    for fields in bad:
+        with pytest.raises(ValueError, match="validation error"):
+            surface.Command.model_validate(fields)
+    with pytest.raises(ValueError, match="validation error"):
+        surface.Availability.model_validate({"seq": 1, "unavailable": {"c": {"en": "x" * 301}}})
+    with pytest.raises(ValueError, match="validation error"):
+        surface.ListsUpdate.model_validate({"seq": 1, "lists": {"Bad": {}}})
+    with pytest.raises(ValueError, match="validation error"):
+        surface.ListValue.model_validate({"value": "v", "names": [" "]})
+    with pytest.raises(ValueError, match="validation error"):
+        surface.CommandResult.model_validate({"status": "done", "reason": {"en": "x" * 301}})

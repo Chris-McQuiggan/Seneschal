@@ -1,5 +1,271 @@
 {
 	"$defs": {
+		"AcceptOffer": {
+			"description": "`offer.accept`, from the core: carry out an open offer.",
+			"properties": {
+				"id": {
+					"title": "Id",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"title": "AcceptOffer",
+			"type": "object"
+		},
+		"Availability": {
+			"description": "`commands.availability`: the commands not available on the screen now, each with the\nclient's reason by locale. Replaces the previous set.",
+			"properties": {
+				"seq": {
+					"minimum": 0,
+					"title": "Seq",
+					"type": "integer"
+				},
+				"unavailable": {
+					"additionalProperties": {
+						"additionalProperties": {
+							"type": "string"
+						},
+						"type": "object"
+					},
+					"default": {},
+					"maxProperties": 64,
+					"title": "Unavailable",
+					"type": "object"
+				}
+			},
+			"required": [
+				"seq"
+			],
+			"title": "Availability",
+			"type": "object"
+		},
+		"ClientList": {
+			"description": "A list's values in the order shown, so that \"the second one\" is the second. A wildcard\nlist takes any words instead, and needs a free-speech upstream STT (design 7.1).",
+			"properties": {
+				"values": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/ListValue"
+					},
+					"maxItems": 200,
+					"title": "Values",
+					"type": "array"
+				},
+				"wildcard": {
+					"default": false,
+					"title": "Wildcard",
+					"type": "boolean"
+				}
+			},
+			"title": "ClientList",
+			"type": "object"
+		},
+		"Command": {
+			"description": "A voice command the client offers (design 12): Seneschal makes it a tool, and its\nsentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the\nclient's lists, filled by `lists.update`.",
+			"properties": {
+				"arguments": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Arguments",
+					"type": "object"
+				},
+				"description": {
+					"default": "",
+					"maxLength": 200,
+					"title": "Description",
+					"type": "string"
+				},
+				"id": {
+					"maxLength": 64,
+					"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+					"title": "Id",
+					"type": "string"
+				},
+				"outcomes": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/CommandOutcome"
+					},
+					"maxItems": 16,
+					"title": "Outcomes",
+					"type": "array"
+				},
+				"sentences": {
+					"additionalProperties": {
+						"items": {
+							"type": "string"
+						},
+						"type": "array"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Sentences",
+					"type": "object"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"title": "Command",
+			"type": "object"
+		},
+		"CommandOutcome": {
+			"description": "An outcome a command's result may carry: its key, its facts' types, and a neutral line\nper locale that the character says when its pack has none (`{fact}` for a fact).",
+			"properties": {
+				"facts": {
+					"additionalProperties": {
+						"enum": [
+							"text",
+							"count",
+							"number"
+						],
+						"type": "string"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Facts",
+					"type": "object"
+				},
+				"key": {
+					"maxLength": 64,
+					"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+					"title": "Key",
+					"type": "string"
+				},
+				"lines": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Lines",
+					"type": "object"
+				}
+			},
+			"required": [
+				"key"
+			],
+			"title": "CommandOutcome",
+			"type": "object"
+		},
+		"CommandResult": {
+			"description": "A client's answer to `command.invoke` or `offer.accept`: done, with an outcome it\ndeclared and its facts; shown, with nothing to say; or refused, with its reason by locale.",
+			"properties": {
+				"facts": {
+					"additionalProperties": {
+						"$ref": "#/$defs/Value"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Facts",
+					"type": "object"
+				},
+				"outcome": {
+					"anyOf": [
+						{
+							"maxLength": 64,
+							"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Outcome"
+				},
+				"reason": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Reason",
+					"type": "object"
+				},
+				"status": {
+					"enum": [
+						"done",
+						"shown",
+						"refused"
+					],
+					"title": "Status",
+					"type": "string"
+				}
+			},
+			"required": [
+				"status"
+			],
+			"title": "CommandResult",
+			"type": "object"
+		},
+		"CommandsUpdate": {
+			"description": "`commands.update`: commands added or changed, and IDs removed; with `replace`, the\ncommands are the whole set. The first after `hello` declares them.",
+			"properties": {
+				"commands": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Command"
+					},
+					"maxItems": 64,
+					"title": "Commands",
+					"type": "array"
+				},
+				"removed": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 64,
+					"title": "Removed",
+					"type": "array"
+				},
+				"replace": {
+					"default": false,
+					"title": "Replace",
+					"type": "boolean"
+				},
+				"seq": {
+					"minimum": 0,
+					"title": "Seq",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"seq"
+			],
+			"title": "CommandsUpdate",
+			"type": "object"
+		},
+		"ContextUpdate": {
+			"description": "`context.update`: what is on screen now, as argument values: a command's argument left\nout of a request is taken from here (\"close that\"). Replaces the previous context.",
+			"properties": {
+				"seq": {
+					"minimum": 0,
+					"title": "Seq",
+					"type": "integer"
+				},
+				"values": {
+					"additionalProperties": {
+						"$ref": "#/$defs/Value"
+					},
+					"default": {},
+					"maxProperties": 32,
+					"title": "Values",
+					"type": "object"
+				}
+			},
+			"required": [
+				"seq"
+			],
+			"title": "ContextUpdate",
+			"type": "object"
+		},
 		"Envelope": {
 			"description": "One JSON-RPC 2.0 message: a request (method and id), a notification (method, no id), or\na response (id with result or error).",
 			"properties": {
@@ -151,6 +417,125 @@
 			"title": "Hello",
 			"type": "object"
 		},
+		"Invoke": {
+			"description": "`command.invoke`, from the core: run a command with these arguments.",
+			"properties": {
+				"arguments": {
+					"additionalProperties": {
+						"$ref": "#/$defs/Value"
+					},
+					"default": {},
+					"title": "Arguments",
+					"type": "object"
+				},
+				"command": {
+					"title": "Command",
+					"type": "string"
+				}
+			},
+			"required": [
+				"command"
+			],
+			"title": "Invoke",
+			"type": "object"
+		},
+		"ListValue": {
+			"description": "One value of a list: what the command receives, and the ways people say it.",
+			"properties": {
+				"names": {
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 8,
+					"minItems": 1,
+					"title": "Names",
+					"type": "array"
+				},
+				"value": {
+					"maxLength": 200,
+					"minLength": 1,
+					"title": "Value",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"names"
+			],
+			"title": "ListValue",
+			"type": "object"
+		},
+		"ListsUpdate": {
+			"description": "`lists.update`: lists replaced; lists not named keep their values.",
+			"properties": {
+				"lists": {
+					"additionalProperties": {
+						"$ref": "#/$defs/ClientList"
+					},
+					"default": {},
+					"maxProperties": 16,
+					"title": "Lists",
+					"type": "object"
+				},
+				"seq": {
+					"minimum": 0,
+					"title": "Seq",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"seq"
+			],
+			"title": "ListsUpdate",
+			"type": "object"
+		},
+		"Offer": {
+			"description": "An action the client has ready, such as a recipe step's timer.",
+			"properties": {
+				"id": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Id",
+					"type": "string"
+				},
+				"kind": {
+					"maxLength": 64,
+					"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+					"title": "Kind",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"kind"
+			],
+			"title": "Offer",
+			"type": "object"
+		},
+		"OffersUpdate": {
+			"description": "`offers.update`: the offers open now, oldest first. Replaces the previous set.",
+			"properties": {
+				"offers": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Offer"
+					},
+					"maxItems": 16,
+					"title": "Offers",
+					"type": "array"
+				},
+				"seq": {
+					"minimum": 0,
+					"title": "Seq",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"seq"
+			],
+			"title": "OffersUpdate",
+			"type": "object"
+		},
 		"RpcError": {
 			"properties": {
 				"code": {
@@ -169,6 +554,22 @@
 			],
 			"title": "RpcError",
 			"type": "object"
+		},
+		"Value": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "integer"
+				},
+				{
+					"type": "number"
+				},
+				{
+					"type": "boolean"
+				}
+			]
 		},
 		"Welcome": {
 			"description": "The core's answer to [Hello].",
