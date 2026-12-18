@@ -49,6 +49,7 @@ from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft,
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.displays import DisplayError, DisplayPairing, NewDisplay
+from seneschal.core.export import HEADERS_SECRET, HeadersError, parse_headers
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
 from seneschal.core.identity import (
     MAX_SAMPLES,
@@ -226,6 +227,20 @@ class CoreSettingsOut(Model):
     json_schema: dict[str, Any]
     ha_token_set: bool
     secrets_unlocked: bool
+
+
+class MonitoringOut(Model):
+    value: MonitoringSettings
+    #: Whether headers for the OTLP receiver are stored; never the headers themselves.
+    otlp_headers_set: bool
+    secrets_unlocked: bool
+
+
+class MonitoringIn(Model):
+    value: MonitoringSettings
+    #: The OTLP receiver's headers, one `Name: value` a line; empty removes them, absent keeps
+    #: them.
+    otlp_headers: str | None = Field(default=None, max_length=8192)
 
 
 class CoreSettingsIn(Model):
@@ -1365,13 +1380,36 @@ class AdminApi:
         return web.Response(status=204)
 
     async def get_monitoring_settings(self, _request: web.Request) -> web.Response:
-        return reply(self.core.monitoring_settings)
+        core = self.core
+        stored = core.secrets.unlocked and HEADERS_SECRET in await core.secrets.names()
+        return reply(
+            MonitoringOut(
+                value=core.monitoring_settings,
+                otlp_headers_set=stored,
+                secrets_unlocked=core.secrets.unlocked,
+            )
+        )
 
     async def put_monitoring_settings(self, request: web.Request) -> web.Response:
-        data = await body(request, MonitoringSettings)
+        data = await body(request, MonitoringIn)
+        actor = self._actor(request)
+        if data.otlp_headers is not None:
+            try:
+                headers = parse_headers(data.otlp_headers)
+            except HeadersError as err:
+                raise ApiError(422, "invalid_headers", str(err)) from err
+            try:
+                if headers:
+                    await self.core.secrets.set(HEADERS_SECRET, data.otlp_headers.strip(), actor)
+                else:
+                    await self.core.secrets.delete(HEADERS_SECRET, actor)
+            except SecretsLocked as err:
+                raise ApiError(
+                    409, "secrets_locked", "Secrets are locked, so headers cannot be stored."
+                ) from err
         sections = self.core.settings_sections()
-        await sections[MONITORING_SETTINGS].apply(data, self._actor(request))
-        return reply(data)
+        await sections[MONITORING_SETTINGS].apply(data.value, actor)
+        return await self.get_monitoring_settings(request)
 
     async def get_traces(self, _request: web.Request) -> web.Response:
         """The latest requests' traces (ADR-022 point 1), newest first."""
@@ -2000,6 +2038,8 @@ def json_schemas() -> dict[str, Any]:
         TraceSummary,
         SpanOut,
         MonitoringSettings,
+        MonitoringOut,
+        MonitoringIn,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

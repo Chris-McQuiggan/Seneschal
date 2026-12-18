@@ -2184,10 +2184,66 @@
 			"title": "Meta",
 			"type": "object"
 		},
+		"MonitoringIn": {
+			"additionalProperties": false,
+			"properties": {
+				"otlp_headers": {
+					"anyOf": [
+						{
+							"maxLength": 8192,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Otlp Headers"
+				},
+				"value": {
+					"$ref": "#/$defs/MonitoringSettings"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "MonitoringIn",
+			"type": "object"
+		},
+		"MonitoringOut": {
+			"additionalProperties": false,
+			"properties": {
+				"otlp_headers_set": {
+					"title": "Otlp Headers Set",
+					"type": "boolean"
+				},
+				"secrets_unlocked": {
+					"title": "Secrets Unlocked",
+					"type": "boolean"
+				},
+				"value": {
+					"$ref": "#/$defs/MonitoringSettings"
+				}
+			},
+			"required": [
+				"value",
+				"otlp_headers_set",
+				"secrets_unlocked"
+			],
+			"title": "MonitoringOut",
+			"type": "object"
+		},
 		"MonitoringSettings": {
 			"additionalProperties": false,
 			"description": "Monitoring the administrator turns on (ADR-022); everything is off by default.",
 			"properties": {
+				"otlp_endpoint": {
+					"default": "",
+					"maxLength": 500,
+					"pattern": "^(https?://[^\\s]+)?$",
+					"title": "Otlp Endpoint",
+					"type": "string"
+				},
 				"prometheus": {
 					"default": false,
 					"title": "Prometheus",

@@ -50,7 +50,7 @@ from seneschal.api import (
     VoiceOption,
     WorldState,
 )
-from seneschal.core import backup, tls
+from seneschal.core import backup, export, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.characters import (
     Archive,
@@ -78,6 +78,7 @@ from seneschal.core.metrics import (
     CONTENT_TYPE,
     MONITORING_SETTINGS,
     Metrics,
+    MetricsProcessor,
     MonitoringSettings,
 )
 from seneschal.core.modules import ModuleHost, settings_key
@@ -164,8 +165,8 @@ class Core:
         self.display_pairings = DisplayPairings(self.db)
         self.monitoring_tokens = MonitoringTokens(self.db)
         self.tracing = Tracing(self.db)
-        self.metrics = Metrics(lambda: {k: h.state for k, h in self.health().components.items()})
-        self.tracing.provider.add_span_processor(self.metrics.processor)
+        self.metrics = Metrics(self._component_states)
+        self.tracing.provider.add_span_processor(MetricsProcessor(lambda: self.metrics))
         self.monitoring_settings = MonitoringSettings()
         self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
@@ -247,6 +248,7 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
+        await self._start_export(self.monitoring_settings.otlp_endpoint)
         self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
@@ -1070,6 +1072,27 @@ class Core:
         else:
             if taken is not None:
                 log.info("database snapshot %s taken", taken.name)
+
+    def _component_states(self) -> dict[str, str]:
+        return {k: h.state for k, h in self.health().components.items()}
+
+    async def _start_export(self, endpoint: str) -> None:
+        """Push spans and metrics to an OTLP receiver, if one is set (ADR-022), with the headers
+        it needs from the vault."""
+        if not endpoint:
+            return
+        headers: dict[str, str] = {}
+        try:
+            text = await self.secrets.get(export.HEADERS_SECRET)
+            headers = export.parse_headers(text or "")
+        except SecretsLocked:
+            log.warning("secrets are locked: exporting over OTLP without its headers")
+        except export.HeadersError:
+            log.warning("the stored OTLP headers are not valid: exporting without them")
+        self.tracing.provider.add_span_processor(export.span_processor(endpoint, headers))
+        self.metrics.shutdown()
+        self.metrics = Metrics(self._component_states, export.metric_reader(endpoint, headers))
+        log.info("exporting spans and metrics over OTLP")
 
     async def _monitor(self, request: web.Request) -> web.Response | None:
         """The refusal for a request without a monitoring token (ADR-022 point 6); None if it
