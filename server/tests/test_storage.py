@@ -108,3 +108,26 @@ def test_strict_tables_reject_wrong_types(tmp_path: Path) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         conn.execute("INSERT INTO settings VALUES ('k', '{}', 'not a number')")
     conn.close()
+
+
+async def test_daily_snapshot_waits_a_day(tmp_path: Path) -> None:
+    db = await open_db(tmp_path / "seneschal.db")
+    first = await db.daily_snapshot()
+    assert first is not None
+    assert await db.daily_snapshot() is None
+    first.rename(first.with_name("seneschal-0000000000001.db"))
+    assert await db.daily_snapshot() is not None
+    await db.close()
+
+
+async def test_audit_entries_past_a_year_are_pruned(tmp_path: Path) -> None:
+    db = await open_db(tmp_path / "seneschal.db")
+    audit = AuditLog(db)
+    await audit.record("admin", "kept", {})
+    await db.execute(
+        "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
+        (1, "admin", "old", "{}"),
+    )
+    await audit.prune()
+    assert [r[2] for r in await audit.recent()] == ["kept"]
+    await db.close()
