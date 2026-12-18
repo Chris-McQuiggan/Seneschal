@@ -64,6 +64,7 @@ from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, Co
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.ha_setup import HaSetup
+from seneschal.core.identity import Identity
 from seneschal.core.modules import ModuleHost, settings_key
 from seneschal.core.packs import (
     LOCALE_PATTERN,
@@ -72,6 +73,7 @@ from seneschal.core.packs import (
     catalogue,
     sample_facts,
 )
+from seneschal.core.people import IDENTITY_SETTINGS, IdentitySettings, People
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
@@ -133,6 +135,11 @@ class Core:
         self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
+        self.people = People(self.db, self.secrets)
+        self.identity_settings = IdentitySettings()
+        self.identity = Identity(
+            self.people, self.companions, lambda: self.identity_settings, self._spawn
+        )
         self.core_settings = CoreSettings()
         self.ha = HomeAssistantClient(None)
         self.modules = ModuleHost(self.settings, self.ha)
@@ -149,6 +156,7 @@ class Core:
             self.modules,
             self.rooms.room_for,
             lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
+            self.identity.person_for,
         )
         self.fallback = FallbackLines(
             config.data_dir / "characters",
@@ -174,6 +182,7 @@ class Core:
         if self.core_settings.announce:
             self.announcer = Announcer(list(self.core_settings.announce_addresses) or None)
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
+        self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.rooms.attach()
         self.pipelines.attach()
         await self.ha.start()
@@ -359,6 +368,7 @@ class Core:
             conversation=self.conversation.handle,
             speech=self._speech,
             fallback=self.fallback.audio,
+            listen=lambda c, fmt: self.identity.listen(c.id, fmt),
         )
         try:
             await endpoint.start()
@@ -803,8 +813,9 @@ class Core:
         while True:
             try:
                 await self.accounts.prune()
+                await self.people.prune_scores()
             except Exception:
-                log.exception("expired sessions could not be removed")
+                log.exception("expired sessions or match scores could not be removed")
             await asyncio.sleep(3600)
 
     async def _healthz(self, _request: web.Request) -> web.Response:

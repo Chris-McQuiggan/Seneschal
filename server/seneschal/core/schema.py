@@ -66,4 +66,28 @@ MIGRATIONS: tuple[str, ...] = (
         last_used_ms INTEGER
     ) STRICT;
     """,
+    # 4: people, their voice profiles (encrypted) and recent match scores (design 7.3, 13).
+    """
+    CREATE TABLE people (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        created_ms INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE voice_profiles (
+        person_id TEXT PRIMARY KEY REFERENCES people (id) ON DELETE CASCADE,
+        model TEXT NOT NULL,
+        samples INTEGER NOT NULL,
+        sealed BLOB NOT NULL,
+        updated_ms INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE match_scores (
+        id INTEGER PRIMARY KEY,
+        person_id TEXT NOT NULL REFERENCES people (id) ON DELETE CASCADE,
+        at_ms INTEGER NOT NULL,
+        score REAL NOT NULL,
+        margin REAL NOT NULL,
+        accepted INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX match_scores_person ON match_scores (person_id, at_ms);
+    """,
 )

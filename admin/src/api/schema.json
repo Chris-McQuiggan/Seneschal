@@ -1376,6 +1376,28 @@
 			"title": "HealthSummary",
 			"type": "object"
 		},
+		"IdentitySettings": {
+			"additionalProperties": false,
+			"description": "How sure a voice match must be (design 7.3). The S6 baseline suggests these defaults.",
+			"properties": {
+				"margin": {
+					"default": 0.1,
+					"maximum": 1.0,
+					"minimum": 0.0,
+					"title": "Margin",
+					"type": "number"
+				},
+				"threshold": {
+					"default": 0.45,
+					"maximum": 1.0,
+					"minimum": 0.0,
+					"title": "Threshold",
+					"type": "number"
+				}
+			},
+			"title": "IdentitySettings",
+			"type": "object"
+		},
 		"InstantFact": {
 			"additionalProperties": false,
 			"description": "A moment, in epoch milliseconds.",
@@ -2017,6 +2039,54 @@
 			"title": "PasswordChange",
 			"type": "object"
 		},
+		"PeopleOut": {
+			"additionalProperties": false,
+			"properties": {
+				"max_samples": {
+					"title": "Max Samples",
+					"type": "integer"
+				},
+				"min_samples": {
+					"title": "Min Samples",
+					"type": "integer"
+				},
+				"model": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Model"
+				},
+				"people": {
+					"items": {
+						"$ref": "#/$defs/PersonOut"
+					},
+					"title": "People",
+					"type": "array"
+				},
+				"secrets_unlocked": {
+					"title": "Secrets Unlocked",
+					"type": "boolean"
+				},
+				"settings": {
+					"$ref": "#/$defs/IdentitySettings"
+				}
+			},
+			"required": [
+				"people",
+				"model",
+				"settings",
+				"min_samples",
+				"max_samples",
+				"secrets_unlocked"
+			],
+			"title": "PeopleOut",
+			"type": "object"
+		},
 		"Permissions": {
 			"additionalProperties": false,
 			"description": "What a character may not use (design 5.1). Everything not named here is allowed, so a\nskill or tool added later is allowed too until the administrator denies it.",
@@ -2043,6 +2113,100 @@
 				}
 			},
 			"title": "Permissions",
+			"type": "object"
+		},
+		"Person": {
+			"additionalProperties": false,
+			"description": "A person as the panel sees it: never their profile.",
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"enrolled_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Enrolled Ms"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"model": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Model"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"samples": {
+					"default": 0,
+					"title": "Samples",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"created_ms"
+			],
+			"title": "Person",
+			"type": "object"
+		},
+		"PersonDraft": {
+			"additionalProperties": false,
+			"properties": {
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"pattern": "\\S",
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "PersonDraft",
+			"type": "object"
+		},
+		"PersonOut": {
+			"additionalProperties": false,
+			"properties": {
+				"needs_enrolment": {
+					"title": "Needs Enrolment",
+					"type": "boolean"
+				},
+				"pending_samples": {
+					"title": "Pending Samples",
+					"type": "integer"
+				},
+				"person": {
+					"$ref": "#/$defs/Person"
+				}
+			},
+			"required": [
+				"person",
+				"needs_enrolment",
+				"pending_samples"
+			],
+			"title": "PersonOut",
 			"type": "object"
 		},
 		"PreviewIn": {
@@ -2217,6 +2381,31 @@
 			"title": "RoomOverride",
 			"type": "object"
 		},
+		"SampleOut": {
+			"additionalProperties": false,
+			"description": "One enrolment recording: accepted, or too short once silence was trimmed.",
+			"properties": {
+				"accepted": {
+					"title": "Accepted",
+					"type": "boolean"
+				},
+				"samples": {
+					"title": "Samples",
+					"type": "integer"
+				},
+				"speech_ms": {
+					"title": "Speech Ms",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"accepted",
+				"speech_ms",
+				"samples"
+			],
+			"title": "SampleOut",
+			"type": "object"
+		},
 		"SatelliteOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -2286,6 +2475,36 @@
 				"slots"
 			],
 			"title": "SatelliteOut",
+			"type": "object"
+		},
+		"Score": {
+			"additionalProperties": false,
+			"description": "One request's best match, kept for tuning: the similarity, the lead over the second\nperson, and whether it was accepted.",
+			"properties": {
+				"accepted": {
+					"title": "Accepted",
+					"type": "boolean"
+				},
+				"at_ms": {
+					"title": "At Ms",
+					"type": "integer"
+				},
+				"margin": {
+					"title": "Margin",
+					"type": "number"
+				},
+				"score": {
+					"title": "Score",
+					"type": "number"
+				}
+			},
+			"required": [
+				"at_ms",
+				"score",
+				"margin",
+				"accepted"
+			],
+			"title": "Score",
 			"type": "object"
 		},
 		"Select": {

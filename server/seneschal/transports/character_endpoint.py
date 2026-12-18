@@ -13,7 +13,7 @@ import ipaddress
 import logging
 import math
 import struct
-from collections.abc import AsyncIterator, Callable, Iterable
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from typing import NamedTuple, Protocol, cast
 
 from wyoming.asr import Transcribe, Transcript
@@ -59,6 +59,20 @@ class ConversationHandler(Protocol):
     ) -> Reply: ...
 
 
+class Listener(Protocol):
+    """A request's audio, copied to speaker ID as speech-to-text hears it (design 3.3)."""
+
+    async def feed(self, audio: bytes) -> None: ...
+
+    def heard(self, transcript: str) -> None: ...
+
+    async def abort(self) -> None: ...
+
+
+async def _no_listener(_character: Character, _fmt: AudioFormat) -> Listener | None:
+    return None
+
+
 def parse_networks(entries: Iterable[str]) -> tuple[Network, ...]:
     """Addresses or CIDR networks; a bare address is one host."""
     return tuple(ipaddress.ip_network(e.strip(), strict=False) for e in entries if e.strip())
@@ -101,6 +115,7 @@ class CharacterEndpoint:
         conversation: ConversationHandler,
         speech: Callable[[str, Character], AsyncIterator[SpeechChunk]],
         fallback: Callable[[Character], tuple[AudioFormat, bytes] | None] = lambda _c: None,
+        listen: Callable[[Character, AudioFormat], Awaitable[Listener | None]] = _no_listener,
         host: str = "0.0.0.0",
     ) -> None:
         self.character = character
@@ -109,6 +124,7 @@ class CharacterEndpoint:
         self._conversation = conversation
         self._speech = speech
         self._fallback = fallback
+        self._listen = listen
         self._host = host
         self._server: asyncio.Server | None = None
         self.refused = 0
@@ -241,6 +257,8 @@ class _Connection:
         self._endpoint = endpoint
         self._writer = writer
         self._stt: SttSession | None = None
+        self._listener: Listener | None = None
+        self._listening = False
         self._language: str | None = None
         self._fmt = AudioFormat(rate=16000, width=2, channels=1)
 
@@ -268,9 +286,20 @@ class _Connection:
             if self._stt is not None:
                 fmt = AudioFormat(rate=chunk.rate, width=chunk.width, channels=chunk.channels)
                 await self._stt.feed(chunk.audio, fmt)
+                if not self._listening:
+                    await self._open_listener(fmt)
+                if self._listener is not None:
+                    await self._listener.feed(chunk.audio)
             return True
         if AudioStop.is_type(event.type):
-            await self.write(Transcript(text=await self._finish_stt()).event())
+            text = await self._finish_stt()
+            listener, self._listener = self._listener, None
+            if listener is not None:
+                if text:
+                    listener.heard(text)  # before Home Assistant can ask the conversation
+                else:
+                    await listener.abort()
+            await self.write(Transcript(text=text).event())
             return False
         if Transcript.is_type(event.type):
             await self._converse(event)
@@ -287,6 +316,16 @@ class _Connection:
         if provider is None:
             return
         self._stt = await provider.open_session(self._language)
+
+    async def _open_listener(self, fmt: AudioFormat) -> None:
+        """Copy the audio to speaker ID; any failure leaves the person unknown, nothing else."""
+        self._listening = True
+        ep = self._endpoint
+        try:
+            self._listener = await ep._listen(ep.character, fmt)  # pyright: ignore[reportPrivateUsage]
+        except Exception:
+            log.exception("speaker ID could not listen")
+            self._listener = None
 
     async def _finish_stt(self) -> str:
         if self._stt is None:
@@ -369,6 +408,10 @@ class _Connection:
         await self.write(AudioStop().event())
 
     async def close(self) -> None:
+        if self._listener is not None:
+            with contextlib.suppress(Exception):
+                await self._listener.abort()
+            self._listener = None
         if self._stt is not None:
             with contextlib.suppress(Exception):
                 await self._stt.abort()

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
 	mdiAccountMultiple,
+	mdiAccountCircle,
 	mdiAccountVoice,
 	mdiCog,
 	mdiHeartPulse,
@@ -23,6 +24,7 @@ const pages = [
 	{ to: "/setup", icon: mdiHomeImportOutline, label: "app.nav.setup" },
 	{ to: "/characters", icon: mdiAccountVoice, label: "app.nav.characters" },
 	{ to: "/devices", icon: mdiSpeaker, label: "app.nav.devices" },
+	{ to: "/people", icon: mdiAccountCircle, label: "app.nav.people" },
 	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
 	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
 	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },

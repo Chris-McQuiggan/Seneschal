@@ -14,7 +14,9 @@
 			"say": [
 				"[nod] Done.",
 				"Very good.",
-				"It's done."
+				"It's done.",
+				"Done, {person}.",
+				"Very good, {person}."
 			]
 		}
 	],

@@ -36,7 +36,16 @@ from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft,
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
+from seneschal.core.identity import MAX_SAMPLES, MIN_SAMPLES
 from seneschal.core.packs import CatalogueEntry
+from seneschal.core.people import (
+    IDENTITY_SETTINGS,
+    IdentitySettings,
+    PeopleError,
+    Person,
+    PersonDraft,
+    Score,
+)
 from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
 from seneschal.core.satellites import (
     AreaOut,
@@ -93,6 +102,11 @@ _STATUS = {
     "packs_unavailable": 503,
     "not_read_only": 409,
     "sample_failed": 504,
+    "speaker_id_unavailable": 503,
+    "sample_too_long": 413,
+    "enough_samples": 409,
+    "not_enough_samples": 409,
+    "model_changed": 409,
 }
 HEADERS = {
     "Content-Security-Policy": (
@@ -203,6 +217,32 @@ class PairingCreated(Model):
     pairing: Pairing
     token: str
     fingerprint: str | None
+
+
+class PersonOut(Model):
+    person: Person
+    #: Their voice profile was made with another speaker model than the one in use.
+    needs_enrolment: bool
+    #: Recordings in their unfinished enrolment.
+    pending_samples: int
+
+
+class PeopleOut(Model):
+    people: list[PersonOut]
+    #: The speaker ID service's model, or None while it is not ready.
+    model: str | None
+    settings: IdentitySettings
+    min_samples: int
+    max_samples: int
+    secrets_unlocked: bool
+
+
+class SampleOut(Model):
+    """One enrolment recording: accepted, or too short once silence was trimmed."""
+
+    accepted: bool
+    speech_ms: int
+    samples: int
 
 
 class DevicesOut(Model):
@@ -456,6 +496,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/companions", self.get_companions)
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
+        self._add_people(r)
         r.add_get(f"{PREFIX}/satellites", self.get_satellites)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
@@ -466,6 +507,19 @@ class AdminApi:
     async def change_password(self, _request: web.Request) -> web.Response:
         """Password managers open this to change a password (ADR-023 10)."""
         raise web.HTTPFound(CHANGE_PASSWORD_PAGE)
+
+    def _add_people(self, r: web.UrlDispatcher) -> None:
+        person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
+        r.add_get(f"{PREFIX}/people", self.get_people)
+        r.add_post(f"{PREFIX}/people", self.post_person)
+        r.add_put(person, self.put_person)
+        r.add_delete(person, self.delete_person)
+        r.add_delete(f"{person}/profile", self.delete_profile)
+        r.add_post(f"{person}/samples", self.post_sample)
+        r.add_post(f"{person}/enrolment", self.post_enrolment)
+        r.add_delete(f"{person}/enrolment", self.delete_enrolment)
+        r.add_get(f"{person}/scores", self.get_scores)
+        r.add_put(f"{PREFIX}/settings/identity", self.put_identity_settings)
 
     # Middleware: headers, origin, session and CSRF.
 
@@ -503,6 +557,8 @@ class AdminApi:
         except SatelliteError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except PairingError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except PeopleError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except SecretsLocked as err:
             return error(503, "secrets_locked", str(err))
@@ -710,6 +766,97 @@ class AdminApi:
             {"kind": pairing.kind, "pairing": pairing.id, "name": pairing.name},
         )
         return web.Response(status=204)
+
+    # People (design 7.3). Voice data never leaves through these routes: only names, counts
+    # and scores.
+
+    async def get_people(self, _request: web.Request) -> web.Response:
+        identity = self.core.identity
+        model = identity.current_model()
+        return reply(
+            PeopleOut(
+                people=[
+                    PersonOut(
+                        person=p,
+                        needs_enrolment=p.model is not None
+                        and model is not None
+                        and p.model != model,
+                        pending_samples=identity.enrolment(p.id),
+                    )
+                    for p in await self.core.people.all()
+                ],
+                model=model,
+                settings=self.core.identity_settings,
+                min_samples=MIN_SAMPLES,
+                max_samples=MAX_SAMPLES,
+                secrets_unlocked=self.core.secrets.unlocked,
+            )
+        )
+
+    async def post_person(self, request: web.Request) -> web.Response:
+        data = await body(request, PersonDraft)
+        person = await self.core.people.add(data.name)
+        await self.core.audit.record(self._actor(request), "person.add", {"person": person.id})
+        return reply(person, status=201)
+
+    async def put_person(self, request: web.Request) -> web.Response:
+        data = await body(request, PersonDraft)
+        person = await self.core.people.rename(request.match_info["id"], data.name)
+        await self.core.audit.record(self._actor(request), "person.rename", {"person": person.id})
+        return reply(person)
+
+    async def delete_person(self, request: web.Request) -> web.Response:
+        person = await self.core.people.delete(request.match_info["id"])
+        self.core.identity.forget(person.id)
+        await self.core.audit.record(self._actor(request), "person.delete", {"person": person.id})
+        return web.Response(status=204)
+
+    async def delete_profile(self, request: web.Request) -> web.Response:
+        person = await self.core.people.forget_profile(request.match_info["id"])
+        self.core.identity.forget(person.id)
+        await self.core.audit.record(
+            self._actor(request), "person.forget_voice", {"person": person.id}
+        )
+        return reply(person)
+
+    async def post_sample(self, request: web.Request) -> web.Response:
+        """One enrolment recording, as 16-bit little-endian PCM with its rate in the query."""
+        if request.content_type != "application/octet-stream":
+            raise ApiError(415, "pcm_required", "Send the recording as raw 16-bit PCM.")
+        try:
+            rate = int(request.query.get("rate", ""))
+            channels = int(request.query.get("channels", "1"))
+        except ValueError as err:
+            raise ApiError(422, "invalid", "Give the recording's rate and channels.") from err
+        if not (8000 <= rate <= 48000 and channels in {1, 2}):
+            raise ApiError(422, "invalid", "The rate or channels are not supported.")
+        pcm = await request.read()
+        result = await self.core.identity.enrol_sample(
+            request.match_info["id"], pcm, rate, channels
+        )
+        return reply(
+            SampleOut(accepted=result.accepted, speech_ms=result.speech_ms, samples=result.samples)
+        )
+
+    async def post_enrolment(self, request: web.Request) -> web.Response:
+        person_id = request.match_info["id"]
+        await self.core.identity.finish_enrolment(person_id)
+        await self.core.audit.record(self._actor(request), "person.enrol", {"person": person_id})
+        return reply(await self.core.people.get(person_id))
+
+    async def delete_enrolment(self, request: web.Request) -> web.Response:
+        person = await self.core.people.get(request.match_info["id"])
+        self.core.identity.cancel_enrolment(person.id)
+        return web.Response(status=204)
+
+    async def get_scores(self, request: web.Request) -> web.Response:
+        return reply(await self.core.people.scores(request.match_info["id"]))
+
+    async def put_identity_settings(self, request: web.Request) -> web.Response:
+        data = await body(request, IdentitySettings)
+        await self.core.settings.set(IDENTITY_SETTINGS, data, self._actor(request))
+        self.core.identity_settings = data
+        return reply(data)
 
     # Characters.
 
@@ -1046,6 +1193,10 @@ def json_schemas() -> dict[str, Any]:
         CompanionsOut,
         NewPairing,
         PairingCreated,
+        PeopleOut,
+        PersonDraft,
+        SampleOut,
+        Score,
         ErrorOut,
         HealthSummary,
     ]

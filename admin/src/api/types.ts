@@ -540,6 +540,16 @@ export interface HealthSummary {
 	status: "ok" | "degraded" | "down";
 	version: string;
 }
+/**
+ * How sure a voice match must be (design 7.3). The S6 baseline suggests these defaults.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "IdentitySettings".
+ */
+export interface IdentitySettings {
+	margin?: number;
+	threshold?: number;
+}
 export interface LinePreviewOut {
 	group: number;
 	line: number;
@@ -696,6 +706,33 @@ export interface PasswordChange {
 	current: string;
 	new: string;
 }
+export interface PeopleOut {
+	max_samples: number;
+	min_samples: number;
+	model: string | null;
+	people: PersonOut[];
+	secrets_unlocked: boolean;
+	settings: IdentitySettings;
+}
+export interface PersonOut {
+	needs_enrolment: boolean;
+	pending_samples: number;
+	person: Person;
+}
+/**
+ * A person as the panel sees it: never their profile.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Person".
+ */
+export interface Person {
+	created_ms: number;
+	enrolled_ms?: number | null;
+	id: string;
+	model?: string | null;
+	name: string;
+	samples?: number;
+}
 /**
  * What a character may not use (design 5.1). Everything not named here is allowed, so a
  * skill or tool added later is allowed too until the administrator denies it.
@@ -712,6 +749,9 @@ export interface Permissions3 {
 	 * @maxItems 1000
 	 */
 	denied_tools?: string[];
+}
+export interface PersonDraft {
+	name: string;
 }
 export interface PreviewIn {
 	language?: string;
@@ -744,6 +784,30 @@ export interface RemovalResult {
  */
 export interface RoomOverride {
 	area_id?: string | null;
+}
+/**
+ * One enrolment recording: accepted, or too short once silence was trimmed.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SampleOut".
+ */
+export interface SampleOut {
+	accepted: boolean;
+	samples: number;
+	speech_ms: number;
+}
+/**
+ * One request's best match, kept for tuning: the similarity, the lead over the second
+ * person, and whether it was accepted.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Score".
+ */
+export interface Score {
+	accepted: boolean;
+	at_ms: number;
+	margin: number;
+	score: number;
 }
 export interface SessionOut {
 	account: AccountOut;
