@@ -5,6 +5,9 @@ core checks the token before the WebSocket opens, then expects `hello`: a compan
 another kind than its pairing, of another version than the core, or of a kind already connected
 is refused with the reason, which the panel shows. One companion service of each kind is
 connected at a time; while none is, its kind's health is `down` and its fallback applies.
+
+A stream opened inside a span carries that span's trace context, and the spans the companion
+service sends back are handed to `on_spans` (ADR-022 1).
 """
 
 from __future__ import annotations
@@ -13,10 +16,12 @@ import asyncio
 import contextlib
 import itertools
 import logging
-from collections.abc import Awaitable, Callable
+from collections import deque
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from aiohttp import WSMsgType, web
+from opentelemetry import trace
 from whenever import Instant
 
 import seneschal_wire as wire
@@ -30,6 +35,8 @@ HELLO_TIMEOUT_S = 10.0
 HEARTBEAT_S = 15.0
 #: How long an embedding may take once its stream is closed.
 EMBED_TIMEOUT_S = 5.0
+#: Traces whose spans a companion service may still send: those of its latest streams.
+TRACES_OPEN = 64
 
 
 class CompanionUnavailable(Exception):
@@ -146,6 +153,9 @@ class Companions:
         pairings: Pairings,
         audit: Callable[[str, str, dict[str, object]], Awaitable[None]],
         on_paired: Callable[[], Awaitable[None]] | None = None,
+        *,
+        on_spans: Callable[[wire.Kind, Sequence[wire.WireSpan]], object] | None = None,
+        on_connect: Callable[[wire.Kind], None] | None = None,
     ) -> None:
         self._pairings = pairings
         self._audit = audit
@@ -155,6 +165,11 @@ class Companions:
         #: Why the last companion service of a kind was refused, until one is welcomed.
         self.refusals: dict[wire.Kind, str] = {}
         self._streams = itertools.count(1)
+        #: Given the spans a companion service sends, with its kind.
+        self._on_spans = on_spans
+        #: Told each time a companion service is welcomed, with its kind.
+        self._on_connect = on_connect
+        self._traces: deque[str] = deque(maxlen=TRACES_OPEN)
 
     def add_to(self, app: web.Application) -> None:
         app.router.add_get(wire.PATH, self.handle)
@@ -190,7 +205,12 @@ class Companions:
         if width != 2:
             raise CompanionUnavailable(f"{width * 8}-bit audio is not supported")
         number = next(self._streams) % wire.MAX_STREAM or 1
-        spec = wire.OpenStream(stream=number, rate=rate, width=2, channels=channels)
+        traceparent = _traceparent()
+        if traceparent is not None:
+            self._traces.append(traceparent.split("-")[1])
+        spec = wire.OpenStream(
+            stream=number, rate=rate, width=2, channels=channels, traceparent=traceparent
+        )
         await link.call("embed.open", spec, EMBED_TIMEOUT_S)
         return EmbeddingStream(link, number)
 
@@ -269,6 +289,8 @@ class Companions:
             "companion.connect",
             {"kind": pairing.kind, "pairing": pairing.id, "version": hello.version},
         )
+        if self._on_connect is not None:
+            self._on_connect(pairing.kind)
         return link
 
     def _refusal(self, pairing: Pairing, hello: wire.Hello) -> tuple[int, str] | None:
@@ -295,5 +317,23 @@ class Companions:
             except wire.WireError:
                 return
             return
+        if message.method == "spans":
+            try:
+                spans = wire.params(wire.Spans, message).spans
+            except wire.WireError:
+                return
+            # Only spans of a trace the core handed this service are taken.
+            spans = [span for span in spans if span.trace_id in self._traces]
+            if spans and self._on_spans is not None:
+                self._on_spans(link.pairing.kind, spans)
+            return
         if message.method is None:
             link.answered(message)
+
+
+def _traceparent() -> str | None:
+    """The current span's W3C trace context, if a span is current."""
+    context = trace.get_current_span().get_span_context()
+    if not context.is_valid:
+        return None
+    return f"00-{context.trace_id:032x}-{context.span_id:016x}-{int(context.trace_flags):02x}"

@@ -14,6 +14,9 @@ import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode, Tracer
+
 import seneschal_wire as wire
 from seneschal.api import AudioFormat, CountFact, Fact, Outcome, PersonRef, TextFact
 from seneschal.core.ledger import Entry, UtteranceLedger, normalise
@@ -146,8 +149,10 @@ class Identity:
         *,
         ledger: UtteranceLedger | None = None,
         clock: Callable[[], float] = time.monotonic,
+        tracer: Tracer | None = None,
     ) -> None:
         self.people = people
+        self._tracer: Tracer = tracer or trace.NoOpTracer()
         self.ledger = ledger or UtteranceLedger()
         self._companions = companions
         self._settings = settings
@@ -180,17 +185,29 @@ class Identity:
         return Utterance(self, character_id, stream)
 
     async def resolve(self, entry: Entry, stream: EmbeddingStream) -> None:
+        """Match the request's voice. Its span says known, unknown or too short: never who, and
+        never the score (ADR-022)."""
         person: PersonRef | None = None
-        try:
-            embedding = await stream.close()
-            if embedding.vector is not None:
-                person, entry.between = await self._identify(embedding.vector)
-            if embedding.vector is not None and self._satellite_enrolling():
-                entry.embedding = embedding.vector
-        except (CompanionUnavailable, SecretsLocked, ValueError) as err:
-            log.warning("a request's speaker could not be matched: %s", type(err).__name__)
-        finally:
-            UtteranceLedger.resolve(entry, person)
+        with self._tracer.start_as_current_span(
+            "speaker_id", record_exception=False, set_status_on_exception=False
+        ) as span:
+            try:
+                embedding = await stream.close()
+                if embedding.vector is not None:
+                    person, entry.between = await self._identify(embedding.vector)
+                if embedding.vector is not None and self._satellite_enrolling():
+                    entry.embedding = embedding.vector
+                if embedding.too_short:
+                    span.set_attribute("seneschal.outcome", "speaker.too_short")
+                else:
+                    known = "speaker.known" if person is not None else "speaker.unknown"
+                    span.set_attribute("seneschal.outcome", known)
+            except (CompanionUnavailable, SecretsLocked, ValueError) as err:
+                log.warning("a request's speaker could not be matched: %s", type(err).__name__)
+                span.set_attribute("error.type", type(err).__name__)
+                span.set_status(StatusCode.ERROR)
+            finally:
+                UtteranceLedger.resolve(entry, person)
 
     async def identify(self, vector: tuple[float, ...]) -> PersonRef | None:
         return (await self._identify(vector))[0]

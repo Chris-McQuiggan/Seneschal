@@ -418,6 +418,48 @@ async def test_a_dropped_connection_fails_the_waiting_call(
         await closing
 
 
+async def test_spans_only_of_the_cores_own_traces_are_taken(
+    core: Api, companion: FakeCompanion
+) -> None:
+    tracer = core.core.tracing.tracer
+    with tracer.start_as_current_span("listen") as listen:
+        stream = await core.core.companions.open_stream(16000, 2, 1)
+    context = listen.get_span_context()
+    await stream.cancel()
+
+    def span(trace_id: str, name: str = "speaker_id.embed") -> wire.WireSpan:
+        return wire.WireSpan(
+            trace_id=trace_id,
+            span_id="1" * 16,
+            parent_id=f"{context.span_id:016x}",
+            name=name,
+            start_ns=1,
+            end_ns=2,
+            attributes={"seneschal.outcome": "speaker_id.embedded", "speaker": "nobody"},
+        )
+
+    ours = f"{context.trace_id:032x}"
+    spans = (span("f" * 32), span(ours, "speaker_id.other"), span(ours))
+    await companion.ws.send_str(wire.notification("spans", wire.Spans(spans=spans)))
+    bad = {"jsonrpc": "2.0", "method": "spans", "params": {"spans": "not spans"}}
+    await companion.ws.send_str(json.dumps(bad))
+    tracing = core.core.tracing
+
+    async def stored() -> list[str]:
+        await tracing.flush()
+        return [s.name for s in await tracing.spans(ours)]
+
+    for _ in range(50):
+        if "speaker_id.embed" in await stored():
+            break
+        await asyncio.sleep(0.02)
+    assert sorted(await stored()) == ["listen", "speaker_id.embed"]
+    (embed,) = [s for s in await tracing.spans(ours) if s.name == "speaker_id.embed"]
+    assert embed.attributes == {"seneschal.outcome": "speaker_id.embedded"}
+    assert embed.parent_id == f"{context.span_id:016x}"
+    assert await tracing.spans("f" * 32) == []
+
+
 # The speaker ID service against a running core.
 
 
@@ -454,6 +496,25 @@ async def test_the_speaker_id_service_connects_and_embeds(core: Api) -> None:
         assert embedder.calls == [(400, 48000, 2), (10, 16000, 1)]
         await service.set_status(wire.Status(state="degraded", reason="slow", model="m"))
         await wait_for(lambda: core.core.health().components["speaker_id"].state == "degraded")
+        # A stream opened inside a span comes back with the service's own spans (ADR-022).
+        with core.core.tracing.tracer.start_as_current_span("listen") as listen:
+            traced = await core.core.companions.open_stream(16000, 2, 1)
+            await traced.feed(b"\x00" * 400)
+            await traced.close()
+        trace_id = f"{listen.get_span_context().trace_id:032x}"
+
+        async def names() -> list[str]:
+            await core.core.tracing.flush()
+            return [s.name for s in await core.core.tracing.spans(trace_id)]
+
+        for _ in range(100):
+            if len(await names()) == 3:
+                break
+            await asyncio.sleep(0.02)
+        assert await names() == ["listen", "speaker_id.embed", "speaker_id.model"]
+        text = core.core.metrics.exposition().decode()
+        assert 'seneschal_companion_connections_total{kind="speaker_id"} 1.0' in text
+        assert 'seneschal_step_duration_seconds_count{step="speaker_id.model"} 1.0' in text
     finally:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
