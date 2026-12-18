@@ -295,6 +295,100 @@
 			"title": "AuditEntry",
 			"type": "object"
 		},
+		"Bridge": {
+			"additionalProperties": false,
+			"description": "Maps a real value to world facts: a season (`winter`), a time of day (`evening`), a\nreal day or world event that is on today (by ID), or a Home Assistant weather condition\n(`rainy`, from the `weather` entity `entity_id`).",
+			"properties": {
+				"entity_id": {
+					"anyOf": [
+						{
+							"pattern": "^weather\\.[a-z0-9_]+$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Entity Id"
+				},
+				"map": {
+					"additionalProperties": {
+						"$ref": "#/$defs/WorldFacts"
+					},
+					"maxProperties": 200,
+					"title": "Map",
+					"type": "object"
+				},
+				"source": {
+					"enum": [
+						"season",
+						"time_of_day",
+						"day",
+						"event",
+						"weather"
+					],
+					"title": "Source",
+					"type": "string"
+				}
+			},
+			"required": [
+				"source",
+				"map"
+			],
+			"title": "Bridge",
+			"type": "object"
+		},
+		"BridgesFile": {
+			"additionalProperties": false,
+			"properties": {
+				"bridges": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Bridge"
+					},
+					"maxItems": 50,
+					"title": "Bridges",
+					"type": "array"
+				}
+			},
+			"title": "BridgesFile",
+			"type": "object"
+		},
+		"CalendarFile": {
+			"additionalProperties": false,
+			"description": "`calendar.json`: the UK's bank holidays for one nation, if any, and the world's own\nentries.",
+			"properties": {
+				"entries": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Entry"
+					},
+					"maxItems": 1000,
+					"title": "Entries",
+					"type": "array"
+				},
+				"uk_bank_holidays": {
+					"anyOf": [
+						{
+							"enum": [
+								"england_wales",
+								"scotland",
+								"northern_ireland"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Uk Bank Holidays"
+				}
+			},
+			"title": "CalendarFile",
+			"type": "object"
+		},
 		"CatalogueEntry": {
 			"additionalProperties": false,
 			"description": "An outcome key the pack editor offers, who declares it and the facts it carries.",
@@ -1013,6 +1107,63 @@
 			"title": "DateFact",
 			"type": "object"
 		},
+		"DateRule": {
+			"additionalProperties": false,
+			"description": "Exactly one of: a fixed day, the nth weekday of a month, days after Easter Sunday\n(negative before it: Good Friday is -2), or one dated day (`on`, ISO).",
+			"properties": {
+				"easter": {
+					"anyOf": [
+						{
+							"maximum": 60,
+							"minimum": -60,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Easter"
+				},
+				"fixed": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Fixed"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"on": {
+					"anyOf": [
+						{
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "On"
+				},
+				"weekday": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/NthWeekday"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				}
+			},
+			"title": "DateRule",
+			"type": "object"
+		},
 		"DeletedOut": {
 			"additionalProperties": false,
 			"description": "A deleted character Home Assistant may still have.",
@@ -1424,6 +1575,60 @@
 			"title": "EnrolmentStart",
 			"type": "object"
 		},
+		"Entry": {
+			"additionalProperties": false,
+			"description": "A calendar entry: a real day (a holiday, a household date) or a world event, on a date\nrule, lasting `length` days. A real day with `substitute` is also a day off on the next\nweekday that is not already one, when it falls on a weekend, as the UK's rules give.",
+			"properties": {
+				"date": {
+					"$ref": "#/$defs/DateRule"
+				},
+				"day_off": {
+					"default": false,
+					"title": "Day Off",
+					"type": "boolean"
+				},
+				"id": {
+					"maxLength": 64,
+					"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
+					"title": "Id",
+					"type": "string"
+				},
+				"kind": {
+					"enum": [
+						"real",
+						"world"
+					],
+					"title": "Kind",
+					"type": "string"
+				},
+				"length": {
+					"default": 1,
+					"maximum": 366,
+					"minimum": 1,
+					"title": "Length",
+					"type": "integer"
+				},
+				"name": {
+					"maxLength": 100,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				},
+				"substitute": {
+					"default": false,
+					"title": "Substitute",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"id",
+				"kind",
+				"name",
+				"date"
+			],
+			"title": "Entry",
+			"type": "object"
+		},
 		"ErrorBody": {
 			"additionalProperties": false,
 			"properties": {
@@ -1539,6 +1744,30 @@
 				"type"
 			],
 			"title": "FactSpec",
+			"type": "object"
+		},
+		"Fixed": {
+			"additionalProperties": false,
+			"description": "The same day each year: 25 December.",
+			"properties": {
+				"day": {
+					"maximum": 31,
+					"minimum": 1,
+					"title": "Day",
+					"type": "integer"
+				},
+				"month": {
+					"maximum": 12,
+					"minimum": 1,
+					"title": "Month",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"month",
+				"day"
+			],
+			"title": "Fixed",
 			"type": "object"
 		},
 		"HaSetupFinish": {
@@ -1935,6 +2164,44 @@
 				"name"
 			],
 			"title": "NewPairing",
+			"type": "object"
+		},
+		"NthWeekday": {
+			"additionalProperties": false,
+			"description": "The nth weekday of a month, or with a negative `nth` counted from its end: the last\nMonday in May is `{\"month\": 5, \"weekday\": \"monday\", \"nth\": -1}`.",
+			"properties": {
+				"month": {
+					"maximum": 12,
+					"minimum": 1,
+					"title": "Month",
+					"type": "integer"
+				},
+				"nth": {
+					"maximum": 5,
+					"minimum": -5,
+					"title": "Nth",
+					"type": "integer"
+				},
+				"weekday": {
+					"enum": [
+						"monday",
+						"tuesday",
+						"wednesday",
+						"thursday",
+						"friday",
+						"saturday",
+						"sunday"
+					],
+					"title": "Weekday",
+					"type": "string"
+				}
+			},
+			"required": [
+				"month",
+				"weekday",
+				"nth"
+			],
+			"title": "NthWeekday",
 			"type": "object"
 		},
 		"NumberFact": {
@@ -3452,6 +3719,278 @@
 				"listed"
 			],
 			"title": "VoicesOut",
+			"type": "object"
+		},
+		"WorldDayOut": {
+			"additionalProperties": false,
+			"description": "One coming day with something on: the real days, days off and world events.",
+			"properties": {
+				"date": {
+					"title": "Date",
+					"type": "string"
+				},
+				"days": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Days",
+					"type": "array"
+				},
+				"days_off": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Days Off",
+					"type": "array"
+				},
+				"events": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Events",
+					"type": "array"
+				}
+			},
+			"required": [
+				"date",
+				"days",
+				"days_off",
+				"events"
+			],
+			"title": "WorldDayOut",
+			"type": "object"
+		},
+		"WorldFacts": {
+			"patternProperties": {
+				"^[a-z][a-z0-9_]*$": {
+					"type": "string"
+				}
+			},
+			"type": "object"
+		},
+		"WorldIn": {
+			"additionalProperties": false,
+			"description": "The world as the panel edits it: every file of `world/`.",
+			"properties": {
+				"bridges": {
+					"$ref": "#/$defs/BridgesFile",
+					"default": {
+						"bridges": []
+					}
+				},
+				"calendar": {
+					"$ref": "#/$defs/CalendarFile",
+					"default": {
+						"entries": [],
+						"uk_bank_holidays": null
+					}
+				},
+				"info": {
+					"$ref": "#/$defs/WorldInfo"
+				},
+				"licence": {
+					"default": "",
+					"maxLength": 65536,
+					"title": "Licence",
+					"type": "string"
+				},
+				"lore": {
+					"default": "",
+					"maxLength": 50000,
+					"title": "Lore",
+					"type": "string"
+				},
+				"meta": {
+					"$ref": "#/$defs/WorldMeta",
+					"default": {
+						"author": "",
+						"schema_version": 1,
+						"url": "",
+						"version": ""
+					}
+				}
+			},
+			"required": [
+				"info"
+			],
+			"title": "WorldIn",
+			"type": "object"
+		},
+		"WorldInfo": {
+			"additionalProperties": false,
+			"description": "`world.json`.",
+			"properties": {
+				"id": {
+					"pattern": "^[a-z][a-z0-9-]{0,31}$",
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name"
+			],
+			"title": "WorldInfo",
+			"type": "object"
+		},
+		"WorldMeta": {
+			"additionalProperties": false,
+			"description": "`meta.json`: the layout's schema version and optional credits, as for a character.",
+			"properties": {
+				"author": {
+					"default": "",
+					"maxLength": 128,
+					"title": "Author",
+					"type": "string"
+				},
+				"schema_version": {
+					"default": 1,
+					"minimum": 1,
+					"title": "Schema Version",
+					"type": "integer"
+				},
+				"url": {
+					"default": "",
+					"maxLength": 2048,
+					"pattern": "^(https?://\\S+)?$",
+					"title": "Url",
+					"type": "string"
+				},
+				"version": {
+					"default": "",
+					"maxLength": 32,
+					"title": "Version",
+					"type": "string"
+				}
+			},
+			"title": "WorldMeta",
+			"type": "object"
+		},
+		"WorldOut": {
+			"additionalProperties": false,
+			"description": "The world, today in it and the coming weeks; or, for a world that does not load, why.",
+			"properties": {
+				"coming": {
+					"items": {
+						"$ref": "#/$defs/WorldDayOut"
+					},
+					"title": "Coming",
+					"type": "array"
+				},
+				"names": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Names",
+					"type": "object"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Problem"
+				},
+				"today": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/WorldState"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"weather": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Weather",
+					"type": "object"
+				},
+				"world": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/WorldIn"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": [
+				"world",
+				"problem",
+				"today",
+				"coming",
+				"names",
+				"weather"
+			],
+			"title": "WorldOut",
+			"type": "object"
+		},
+		"WorldState": {
+			"additionalProperties": false,
+			"description": "The world on the day of a request (design 5.5, ADR-025): the real days and world events\nthat are on, each one's day number, the days off, and the facts the world's bridges give.\nIDs are the calendar's (`uk.christmas_day`).",
+			"properties": {
+				"date": {
+					"title": "Date",
+					"type": "string"
+				},
+				"days": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Days",
+					"type": "array"
+				},
+				"days_off": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Days Off",
+					"type": "array"
+				},
+				"event_day": {
+					"additionalProperties": {
+						"type": "integer"
+					},
+					"title": "Event Day",
+					"type": "object"
+				},
+				"events": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Events",
+					"type": "array"
+				},
+				"facts": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Facts",
+					"type": "object"
+				}
+			},
+			"required": [
+				"date"
+			],
+			"title": "WorldState",
 			"type": "object"
 		}
 	},

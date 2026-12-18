@@ -25,6 +25,7 @@ from seneschal.core.world import (
 )
 from seneschal.modules.responder_templates import conditions
 from tests.test_admin_api import Api
+from tests.test_archives import upload
 
 #: GOV.UK's bank holidays (www.gov.uk/bank-holidays), as month-day.
 ENGLAND_AND_WALES = {
@@ -386,3 +387,73 @@ async def test_the_weather_bridge_follows_home_assistant(api: Api) -> None:
     api.ha.handlers.pop("subscribe_entities")
     await core.weather_states.follow()
     assert core.health().components["world"].state == "degraded"
+
+
+async def test_the_world_page(api: Api) -> None:
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
+    assert out["problem"] is None
+    assert out["world"]["info"] == {"id": "manor", "name": "The Manor"}
+    assert out["names"]["uk.christmas_day"] == "Christmas Day"
+    assert out["today"]["facts"]["season"] in {"winter", "spring", "summer", "autumn"}
+    assert all(day["date"] > out["today"]["date"] for day in out["coming"])
+
+    edited = dict(out["world"])
+    edited["calendar"] = {
+        "uk_bank_holidays": "scotland",
+        "entries": [
+            {
+                "id": "fair",
+                "kind": "world",
+                "name": "Fair",
+                "date": {"easter": 0},
+                "length": 3,
+            }
+        ],
+    }
+    edited["lore"] = "# A different manor\n"
+    edited["licence"] = "CC BY 4.0"
+    status, out = await api.call("PUT", "/api/admin/world", edited)
+    assert status == 200, out
+    assert out["names"]["uk.st_andrews_day"] == "St Andrew's Day"
+    folder = api.core.config.data_dir / "world"
+    assert (folder / "lore.md").read_text(encoding="utf-8") == "# A different manor\n"
+    assert (folder / "LICENCE").exists()
+    assert (
+        json.loads((folder / "calendar.json").read_text(encoding="utf-8"))["entries"][0]["id"]
+        == "fair"
+    )
+
+    # Refused whole, with the reason.
+    bad = {**edited, "calendar": {"entries": [edited["calendar"]["entries"][0]] * 2}}
+    status, problem = await api.call("PUT", "/api/admin/world", bad)
+    assert status == 422
+    assert "used twice" in problem["error"]["message"]
+
+    # Exported, and imported back after a reset.
+    exported = await api.http.get(f"{api.base}/api/admin/world/export", ssl=False)
+    assert exported.status == 200
+    archive = await exported.read()
+    status, out = await api.call("POST", "/api/admin/world/reset")
+    assert status == 200
+    assert out["world"]["lore"].startswith("# The Manor")
+    assert not (folder / "LICENCE").exists()
+    status, out = await upload(api, "/api/admin/world/import", archive, "application/zip")
+    assert status == 200, out
+    assert out["world"]["lore"] == "# A different manor\n"
+    status, out = await upload(api, "/api/admin/world/import", b"not a zip", "application/zip")
+    assert (status, out["error"]["code"]) == (422, "invalid_archive")
+    status, _ = await upload(api, "/api/admin/world/import", archive, "text/plain")
+    assert status == 415
+    _, audit = await api.call("GET", "/api/admin/audit")
+    for action in ("world.update", "world.export", "world.reset", "world.import"):
+        assert action in json.dumps(audit)
+
+    # A broken world says why, and cannot be exported until fixed.
+    (folder / "world.json").write_text("{", encoding="utf-8")
+    api.core.world.load()
+    _, out = await api.call("GET", "/api/admin/world")
+    assert out["world"] is None
+    assert out["problem"].startswith("world.json")
+    exported = await api.http.get(f"{api.base}/api/admin/world/export", ssl=False)
+    assert exported.status == 409
