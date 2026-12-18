@@ -7,6 +7,7 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type {
 	MonitoringToken,
+	MonitoringSettings,
 	MonitoringTokenCreated,
 	NewMonitoringToken,
 } from "../api/types";
@@ -18,6 +19,8 @@ const name = ref("");
 const created = ref<MonitoringTokenCreated | null>(null);
 const error = ref("");
 const busy = ref(false);
+const settings = ref<MonitoringSettings | null>(null);
+const metricsUrl = computed(() => `https://${window.location.host}/metrics`);
 
 const url = computed(() => `https://${window.location.host}/api/health`);
 
@@ -27,7 +30,10 @@ function message(err: unknown): string {
 
 async function load(): Promise<void> {
 	try {
-		tokens.value = await api<MonitoringToken[]>("GET", "/monitoring-tokens");
+		[tokens.value, settings.value] = await Promise.all([
+			api<MonitoringToken[]>("GET", "/monitoring-tokens"),
+			api<MonitoringSettings>("GET", "/settings/monitoring"),
+		]);
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -65,6 +71,20 @@ async function revoke(token: MonitoringToken): Promise<void> {
 	}
 }
 
+async function setPrometheus(on: boolean | null): Promise<void> {
+	error.value = "";
+	const body: MonitoringSettings = { prometheus: on === true };
+	try {
+		settings.value = await api<MonitoringSettings>(
+			"PUT",
+			"/settings/monitoring",
+			body,
+		);
+	} catch (err) {
+		error.value = message(err);
+	}
+}
+
 onMounted(load);
 </script>
 
@@ -74,6 +94,18 @@ onMounted(load);
 			<p class="text-body-2 mb-4">{{ t("monitoring.about", { url }) }}</p>
 			<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 			<template v-if="tokens">
+				<v-switch
+					v-if="settings"
+					:model-value="settings.prometheus ?? false"
+					:label="t('monitoring.prometheus')"
+					:hint="t('monitoring.prometheusHint', { url: metricsUrl })"
+					persistent-hint
+					color="primary"
+					inset
+					class="mb-4"
+					data-test="prometheus"
+					@update:model-value="setPrometheus"
+				/>
 				<v-table
 					v-if="tokens.length"
 					density="compact"
