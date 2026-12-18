@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import itertools
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 
 import aiohttp
 
@@ -18,10 +18,19 @@ from seneschal_surface import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
     PATH,
+    Availability,
+    ClientList,
+    Command,
+    CommandsUpdate,
+    ContextUpdate,
     Envelope,
     Hello,
+    ListsUpdate,
     Message,
+    Offer,
+    OffersUpdate,
     SurfaceError,
+    Value,
     Welcome,
     error,
     parse,
@@ -58,6 +67,7 @@ class SurfaceClient:
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future[Envelope]] = {}
         self._tasks: set[asyncio.Task[None]] = set()
+        self._seq = itertools.count(1)
         self.closed = asyncio.Event()
 
     async def connect(self) -> Welcome:
@@ -96,6 +106,40 @@ class SurfaceClient:
         if answer.error is not None:
             raise Refused(answer.error.code, answer.error.message)
         return answer
+
+    # Updates, each with the next sequence number (design 12, dynamic content).
+
+    async def declare(
+        self,
+        commands: Sequence[Command],
+        removed: Sequence[str] = (),
+        *,
+        replace: bool = False,
+    ) -> None:
+        """`commands.update`: add or change commands, remove some, or replace them all."""
+        update = CommandsUpdate(
+            seq=next(self._seq), commands=tuple(commands), removed=tuple(removed), replace=replace
+        )
+        await self.call("commands.update", update)
+
+    async def set_availability(self, unavailable: Mapping[str, Mapping[str, str]]) -> None:
+        """`commands.availability`: the commands not available now, with reasons by locale."""
+        reasons = {k: dict(v) for k, v in unavailable.items()}
+        await self.call(
+            "commands.availability", Availability(seq=next(self._seq), unavailable=reasons)
+        )
+
+    async def set_lists(self, lists: Mapping[str, ClientList]) -> None:
+        """`lists.update`: replace these lists' values, in the order shown."""
+        await self.call("lists.update", ListsUpdate(seq=next(self._seq), lists=dict(lists)))
+
+    async def set_context(self, values: Mapping[str, Value]) -> None:
+        """`context.update`: what is on screen now, as argument values."""
+        await self.call("context.update", ContextUpdate(seq=next(self._seq), values=dict(values)))
+
+    async def set_offers(self, offers: Sequence[Offer]) -> None:
+        """`offers.update`: the offers open now, oldest first."""
+        await self.call("offers.update", OffersUpdate(seq=next(self._seq), offers=tuple(offers)))
 
     async def _read(self) -> None:
         assert self._ws is not None

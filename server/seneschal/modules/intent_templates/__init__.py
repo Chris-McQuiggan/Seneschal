@@ -20,6 +20,8 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from hassil import Intents, recognize_best
+from hassil.intents import SlotList as HassilSlotList
+from hassil.intents import TextSlotList, WildcardSlotList
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
@@ -32,6 +34,7 @@ from seneschal.api import (
     Module,
     ModuleHost,
     RequestContext,
+    SlotList,
     ToolSpec,
 )
 
@@ -45,6 +48,8 @@ _GAP = r"[\s,.;:!?\-]"
 _END = r"[\s.!?]*$"
 #: A name not among the people, in an answer: one or two words.
 _ANY_NAME = r"[^\W\d_][\w'\u2019\-]*(?:\s+[^\W\d_][\w'\u2019\-]*)?"
+#: A list a sentence uses: `{name}` or `{name:slot}`.
+_LIST_REF = re.compile(r"\{\s*([A-Za-z0-9_]+)\s*(?::[^}]*)?\}")
 
 
 class IntentTemplatesSettings(BaseModel):
@@ -169,6 +174,19 @@ def _merge(target: dict[str, Any], source: Mapping[str, Any], where: str) -> lis
     return problems
 
 
+def _used_lists(data: Mapping[str, Any]) -> set[str]:
+    """The lists a locale's sentences use that its own `lists` do not define."""
+    defined = set(cast("dict[str, Any]", data.get("lists", {})))
+    used: set[str] = set()
+    for intent in cast("dict[str, Any]", data.get("intents", {})).values():
+        for entry in cast("dict[str, Any]", intent).get("data", []):
+            for sentence in cast("dict[str, Any]", entry).get("sentences", []):
+                used |= set(_LIST_REF.findall(str(sentence)))
+    for rule in cast("dict[str, Any]", data.get("expansion_rules", {})).values():
+        used |= set(_LIST_REF.findall(str(rule)))
+    return used - defined
+
+
 class TemplateIntents(Module[IntentTemplatesSettings]):
     settings_model = IntentTemplatesSettings
 
@@ -177,6 +195,9 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         self._intents: dict[str, Intents] = {}
         self._tools: dict[str, ToolSpec] = {}
         self._problems: tuple[str, ...] = ()
+        #: Lists the sentences use that no sentence file defines: empty until set at run time.
+        self._missing: dict[str, HassilSlotList] = {}
+        self._lists: dict[str, HassilSlotList] = {}
 
     @classmethod
     def manifest(cls) -> Manifest:
@@ -222,6 +243,11 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             except Exception as err:
                 problems.append(f"{locale}: {type(err).__name__}: {err}")
         self._intents = compiled
+        self._missing = {
+            name: TextSlotList(name=name, values=[])
+            for data in merged.values()
+            for name in _used_lists(data)
+        }
         self._tools = dict(tools)
         self._problems = tuple(problems)
         for p in problems:
@@ -244,7 +270,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         intents = self._locale(context.language)
         if intents is None or not text.strip():
             return None
-        result = recognize_best(text, intents)
+        result = recognize_best(text, intents, slot_lists={**self._missing, **self._lists})
         if result is None:
             return None
         spec = self._tools.get(result.intent.name)
@@ -256,6 +282,18 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             self.host.logger.info("sentence for %s matched with unfit arguments", spec.id)
             return None
         return IntentMatch(tool_id=spec.id, arguments=arguments)
+
+    def set_slot_lists(self, lists: Mapping[str, SlotList]) -> None:
+        """Lists matched at run time, such as a display's names on screen (design 12)."""
+        built: dict[str, HassilSlotList] = {}
+        for name, given in lists.items():
+            if given.wildcard:
+                built[name] = WildcardSlotList(name=name)
+            else:
+                built[name] = TextSlotList.from_tuples(
+                    given.values, allow_template=False, name=name
+                )
+        self._lists = built
 
     def claim(
         self,

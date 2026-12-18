@@ -1,0 +1,22 @@
+{
+	"intents": {
+		"display.accept_offer": {
+			"data": [
+				{
+					"sentences": [
+						"(start|begin) [the] timer [on [the] {display_client:display}]",
+						"(start|begin) that timer [on [the] {display_client:display}]"
+					],
+					"slots": {
+						"kind": "timer"
+					}
+				},
+				{
+					"sentences": [
+						"(accept|take) [the|that] offer [on [the] {display_client:display}]"
+					]
+				}
+			]
+		}
+	}
+}

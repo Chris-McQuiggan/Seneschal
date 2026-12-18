@@ -42,7 +42,32 @@ compatibility rules and a conformance kit built from the reference client
 
 Revoking the pairing in the panel disconnects the client.
 
+## Voice commands
+
+After `welcome` the client declares what voice may do, and keeps it current as its screen
+changes. Each update is a request with a sequence number: an update older than the last of its
+kind is dropped, and one over the core's limits (`MAX_COMMANDS`, `MAX_LISTS`, `MAX_LIST_VALUES`,
+`UPDATE_RATE`) is refused with `-32003`, keeping what was there. The reference client's
+`declare`, `set_availability`, `set_lists`, `set_context` and `set_offers` number them.
+
+A change to the commands makes the core compile its sentences again; nothing else does. So a
+screen that changes as it is used should keep one set of commands and say what it can do now with
+`commands.availability`, `lists.update`, `context.update` and `offers.update`. Declaring the same
+commands again is harmless: the core sees nothing has changed and compiles nothing.
+
+| Method                  | From   | What                                                             |
+| ----------------------- | ------ | ---------------------------------------------------------------- |
+| `commands.update`       | client | Commands added, changed or removed, or (`replace`) the whole set |
+| `commands.availability` | client | The commands not available now, with the reason by locale        |
+| `lists.update`          | client | A list's values in the order shown, or a wildcard list           |
+| `context.update`        | client | What is on screen, as argument values ("close that")             |
+| `offers.update`         | client | The actions ready now, such as a recipe step's timer             |
+| `command.invoke`        | core   | Run a command; the client answers done, shown or refused         |
+| `offer.accept`          | core   | Carry out an offer; the same answers                             |
+
+A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists.
+The client checks every `command.invoke` against its own rules: Seneschal only asks.
+
 ## Still to come in 0.x
 
-Declared voice commands, their availability and lists, context and offers (`skill.display`), and
-the assistant's presence (`surface.display`).
+The assistant's presence (`surface.display`).

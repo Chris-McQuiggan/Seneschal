@@ -5,6 +5,7 @@ each one's failure to itself (design 4, ADR-003).
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import EntryPoint, entry_points
@@ -15,12 +16,16 @@ from pydantic import BaseModel, ValidationError
 from seneschal.api import (
     MODULE_API_VERSION,
     AreaRef,
+    DisplayClient,
+    DisplayClients,
     Health,
     HomeAssistant,
     Manifest,
     Module,
     Places,
+    RuntimeTools,
     SatellitePlace,
+    SlotList,
     ToolSpec,
 )
 from seneschal.core.settings import SettingsStore
@@ -39,6 +44,13 @@ class NoPlaces:
         return []
 
     def satellites(self) -> list[SatellitePlace]:
+        return []
+
+
+class NoDisplays:
+    """Display clients before the core accepts any."""
+
+    def clients(self) -> list[DisplayClient]:
         return []
 
 
@@ -71,6 +83,7 @@ class _Host:
     module: LoadedModule
     ha: HomeAssistant
     where: Places
+    screens: DisplayClients
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -83,6 +96,10 @@ class _Host:
     @property
     def places(self) -> Places:
         return self.where
+
+    @property
+    def displays(self) -> DisplayClients:
+        return self.screens
 
     def report_health(self, health: Health) -> None:
         self.module.reported = health
@@ -100,11 +117,15 @@ class ModuleHost:
         settings: SettingsStore,
         home_assistant: HomeAssistant,
         places: Places | None = None,
+        displays: DisplayClients | None = None,
     ) -> None:
         self._settings = settings
         self._ha = home_assistant
         self._places = places or NoPlaces()
+        self._displays = displays or NoDisplays()
         self.modules: dict[str, LoadedModule] = {}
+        #: Called with a module's ID once `configure` has restarted it.
+        self.restarted: list[Callable[[str], None]] = []
 
     def discover(self, points: list[EntryPoint] | None = None) -> None:
         for point in points if points is not None else list(entry_points(group=ENTRY_POINT_GROUP)):
@@ -160,7 +181,7 @@ class ModuleHost:
             return
         try:
             settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
-            instance = loaded.cls(_Host(loaded, self._ha, self._places), settings)
+            instance = loaded.cls(_Host(loaded, self._ha, self._places, self._displays), settings)
             await instance.start()
         except Exception as err:
             loaded.problem = f"failed to start: {type(err).__name__}: {err}"
@@ -183,6 +204,8 @@ class ModuleHost:
                 log.warning("module %s did not stop cleanly: %s", module_id, err)
             loaded.instance = None
         await self.start(loaded)
+        for callback in self.restarted:
+            callback(module_id)
 
     async def stop_all(self) -> None:
         for loaded in self.modules.values():
@@ -210,7 +233,35 @@ class ModuleHost:
                 continue
             for spec in loaded.manifest.tools:
                 found.setdefault(spec.id, (mid, spec))
+            for spec in self._runtime(loaded, "tools", list[ToolSpec]()):
+                found.setdefault(spec.id, (mid, spec))
         return found
+
+    def runtime_lists(self) -> dict[str, SlotList]:
+        """The lists the running modules' runtime sentences use."""
+        found: dict[str, SlotList] = {}
+        for loaded in self.modules.values():
+            for name, values in self._runtime(loaded, "lists", dict[str, SlotList]()).items():
+                found.setdefault(name, values)
+        return found
+
+    @staticmethod
+    def _runtime[T](loaded: LoadedModule, what: str, empty: T) -> T:
+        """A runtime-tools module's tools, sentences or lists; `empty` when it has none or
+        fails, which is logged."""
+        instance = loaded.instance
+        if (
+            instance is None
+            or loaded.manifest is None
+            or not loaded.manifest.runtime_tools
+            or not isinstance(instance, RuntimeTools)
+        ):
+            return empty
+        try:
+            return cast("T", getattr(instance, f"runtime_{what}")())
+        except Exception:
+            log.exception("module %s could not give its runtime %s", loaded.id, what)
+            return empty
 
     def sentences(self) -> dict[str, dict[str, str]]:
         """Each running module's sentence files, `sentences/<locale>.json` in its package."""
@@ -226,4 +277,8 @@ class ModuleHost:
             locales = {f.name.removesuffix(".json"): f.read_text(encoding="utf-8") for f in files}
             if locales:
                 found[f"module {mid}"] = locales
+        for mid, loaded in sorted(self.modules.items()):
+            runtime = self._runtime(loaded, "sentences", dict[str, dict[str, str]]())
+            for source, locales in runtime.items():
+                found[f"module {mid} {source}"] = dict(locales)
         return found
