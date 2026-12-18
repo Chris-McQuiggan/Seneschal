@@ -886,7 +886,7 @@ class Core:
             self._http, host=self.config.http_host, port=self.config.http_port, ssl_context=context
         )
         await site.start()
-        self._spawn(self._prune_sessions())
+        self._spawn(self._housekeeping())
 
     async def _pair_locally(self) -> None:
         """Pair the companion services on this host through the shared directory (design 4.3)."""
@@ -908,14 +908,27 @@ class Core:
     async def refresh_pairings(self) -> None:
         self.paired_kinds = {p.kind for p in await self.pairings.all() if in_use(p)}
 
-    async def _prune_sessions(self) -> None:
+    async def _housekeeping(self) -> None:
+        """Hourly: retention (design 13, ADR-017 point 8) and the daily snapshot (point 7)."""
         while True:
+            await self.housekeep()
+            await asyncio.sleep(3600)
+
+    async def housekeep(self) -> None:
+        if not self.db.read_only:
             try:
                 await self.accounts.prune()
                 await self.people.prune_scores()
+                await self.audit.prune()
             except Exception:
-                log.exception("expired sessions or match scores could not be removed")
-            await asyncio.sleep(3600)
+                log.exception("data past its retention could not be removed")
+        try:
+            taken = await self.db.daily_snapshot()
+        except Exception:
+            log.exception("the daily database snapshot failed")
+        else:
+            if taken is not None:
+                log.info("database snapshot %s taken", taken.name)
 
     async def _healthz(self, _request: web.Request) -> web.Response:
         """Liveness for the container's health check: the loop answers and the database is

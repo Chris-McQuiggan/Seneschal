@@ -18,6 +18,8 @@ from seneschal.core.storage import Database
 
 log = logging.getLogger(__name__)
 
+AUDIT_KEPT_MS = 365 * 24 * 3600 * 1000
+
 
 def _now_ms() -> int:
     return Instant.now().timestamp(unit="millisecond")
@@ -81,6 +83,10 @@ class AuditLog:
             "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
             (_now_ms(), actor, action, json.dumps(detail)),
         )
+
+    async def prune(self) -> None:
+        """Delete entries older than the audit log's retention (design 13)."""
+        await self._db.execute("DELETE FROM audit WHERE at_ms < ?", (_now_ms() - AUDIT_KEPT_MS,))
 
     async def recent(self, limit: int = 100) -> list[tuple[int, str, str, str]]:
         rows = await self._db.query(
