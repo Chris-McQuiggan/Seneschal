@@ -207,6 +207,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
   the reference client and a fake Home Assistant. The offset is set on the **Display clients**
   page. Not yet: portraits, and the 100 ms target measured on hardware.
+- The world (roadmap step 6, first part): `world/` in the data directory, seeded with a placeholder
+  manor whose lore is still to be written, loaded and checked file by file, its problems on the
+  health page. The calendar works out each day from its rules (fixed days, nth or last weekdays,
+  days from Easter, dated days, lengths, and weekend substitutes as the UK's rules give), with
+  the UK's bank holidays for one nation: checked against GOV.UK's list for 2021 to 2029, which
+  differs only by one-off holidays. Bridges map the season, the time of day, real days and world
+  events to world facts. Each request's context carries `world`, which pack conditions read. Not
+  yet: the weather bridge (its HA read), the panel's world pages, and world archives.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an

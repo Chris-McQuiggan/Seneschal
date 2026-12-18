@@ -46,6 +46,7 @@ from seneschal.api import (
     VoiceChecker,
     VoiceKeeper,
     VoiceOption,
+    WorldState,
 )
 from seneschal.core import tls
 from seneschal.core.accounts import Accounts
@@ -93,6 +94,7 @@ from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.core.world import WorldStore
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.tts_wyoming import WyomingTtsSettings
 from seneschal.transports.admin_api import AdminApi
@@ -180,6 +182,7 @@ class Core:
         )
         self.satellites = Satellites(self.ha, self.rooms, self.pipelines)
         self.characters = CharacterStore(config.data_dir / "characters")
+        self.world = WorldStore(config.data_dir / "world")
         self.conversation = Conversation(
             self.modules,
             self.rooms.room_for,
@@ -187,6 +190,7 @@ class Core:
             speakers=self.identity,
             needs=lambda: self.person_needs.tools,
             areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
+            world=self._world_state,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -230,6 +234,7 @@ class Core:
                 code_file,
                 code_file,
             )
+        self.world.load()
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
@@ -308,6 +313,10 @@ class Core:
             recognizer.load_sentences(sources, tools)
             self._compiled = (recognizer, compiled)
         self._load_lists()
+
+    def _world_state(self, timezone: str) -> WorldState | None:
+        world = self.world.world
+        return world.state(Instant.now(), timezone) if world is not None else None
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -814,6 +823,7 @@ class Core:
             components[f"character.{cid}"] = Health.down(problem)
         if self.announcer is not None and self.announcer.problem:
             components["announcement"] = Health.degraded(self.announcer.problem)
+        components["world"] = Health.down(self.world.problem) if self.world.problem else Health.ok()
         if self.db.read_only:
             components["database"] = Health.degraded("read-only: from a newer Seneschal")
         else:
