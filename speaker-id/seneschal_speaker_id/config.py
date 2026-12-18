@@ -13,6 +13,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+import seneschal_telemetry as telemetry
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from seneschal_speaker_id.models import DEFAULT_MODEL
@@ -50,6 +51,8 @@ class ServiceConfig(BaseModel):
     threads: int = Field(default=2, ge=1, le=16)
     min_speech_ms: int = Field(default=1000, ge=0, le=10000)
     log_level: str = "INFO"
+    #: JSON lines (ADR-022), or text for a developer.
+    log_format: telemetry.LogFormat = "json"
 
     def read_pairing(self) -> Pairing:
         """The pairing given in the environment, else the one in the shared pairing file, read
@@ -91,6 +94,7 @@ def load_config(env: Mapping[str, str] | None = None) -> ServiceConfig:
             threads=int(e.get("SENESCHAL_THREADS", "2")),
             min_speech_ms=int(e.get("SENESCHAL_MIN_SPEECH_MS", "1000")),
             log_level=e.get("SENESCHAL_LOG_LEVEL", "INFO").upper(),
+            log_format=telemetry.log_format(e.get("SENESCHAL_LOG_FORMAT", "json")),
         )
     except ValidationError as err:
         first = err.errors()[0]
