@@ -140,7 +140,27 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   on 17 December 2026 in containers on amd64: both ways of pairing connected, and a speech sample of
   about six seconds gave the same 512-value embedding twice while silence came back too short. Not
   yet: matching people, enrolment and the People page; not run on a Pi or arm64.
-- The utterance ledger, tested but not yet wired: it waits for speaker ID matching.
+- People and identification (roadmap step 3, second part). The panel's **People** page adds,
+  renames and removes people. It enrols a voice in the browser from at least three prompted
+  sentences, each embedded by the speaker ID service. Only the voice profile is kept: the centroid
+  of the embeddings, encrypted with the data key and bound to its person and speaker model. The
+  recordings themselves are not kept. Each request's audio goes to the speaker ID service as
+  speech-to-text hears it. The embedding is matched by cosine similarity, with a threshold and a
+  margin set on the page. The utterance ledger joins the person to the conversation request. A
+  follow-up keeps its person unless a confident match replaces them. Responders can say the
+  person's name as `{person}`, and the default character's pack does. Match scores are kept for 30
+  days and shown per person. A profile made with another speaker model matches nobody and is marked
+  for enrolling again. Tested end to end with a stand-in speaker model through a character
+  endpoint. Not yet: saying who you are.
+- Enrolment through a satellite, export and child confirmation (roadmap step 3, third part). The
+  People page can start an enrolment through an online satellite: the person says the wake word and
+  the sentence shown, the reply asks for the next, and after five the profile is made by itself.
+  A sentence too unlike the prompt, or one the speaker ID service could not embed, is asked for
+  again. Its embedding is held only while that enrolment lasts, at most 30 minutes. A person can be
+  marked as a child; enrolling a child's voice, in the browser or through a satellite, needs the
+  administrator's password each time, and the audit log records that it was confirmed. The page
+  downloads everything kept about a person, as JSON: their details, voice profile and match
+  scores. Tested end to end with a stand-in speaker model; not tried on a real satellite.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
@@ -150,7 +170,8 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: identifying speakers, the panel's other pages, the monitoring endpoints and OpenTelemetry.
+Not yet: claimed names, the panel's other pages, the monitoring
+endpoints and OpenTelemetry.
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses

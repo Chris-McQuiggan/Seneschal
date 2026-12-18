@@ -51,16 +51,18 @@ Optional:
 
 ## Integration
 
-- **Packs**: for each outcome key, variants with `say`, optional `when` and optional `weight`.
-  `say` is a line or a list of lines; a list is expanded at load into one variant per line, each
-  with the group's `when` and `weight`, and repeats are avoided per line. The pack editor shows a
-  list as one group.
-  `{fact}` placeholders are formatted by fact type in the request's locale (durations, instants,
-  rooms, counts, numbers, quantities with units). A variant is used only when every placeholder
-  has a fact; `{{` and `}}` write literal braces. `{name:time}`, `{name:date}` and `{name:day}`
-  say only the clock time, the date or the day of the week of an instant or a date. A key with no usable line falls back to its
-  parent key (`ha.error.timeout` to `ha.error`), then to `_default`. Pauses are
-  written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design 6.3).
+- **Packs**: for each outcome key, variants with `say`, optional `when` and optional `weight`. `say`
+  is a line or a list of lines; a list is expanded at load into one variant per line, each with the
+  group's `when` and `weight`, and repeats are avoided per line. The pack editor shows a list as one
+  group. `{fact}` placeholders are formatted by fact type in the request's locale (durations,
+  instants, rooms, counts, numbers, quantities with units). A variant is used only when every
+  placeholder has a fact; `{{` and `}}` write literal braces. `{person}` says the name of the person
+  speaking, so a line can address them; a line that says it is used only when the speaker is known,
+  and an outcome's own `person` fact comes first. `{name:time}`, `{name:date}` and `{name:day}` say
+  only the clock time, the date or the day of the week of an instant or a date. A key with no usable
+  line falls back to its parent key (`ha.error.timeout` to `ha.error`), then to `_default`. Pauses
+  are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
+  6.3).
 - **Conditions**: a small expression language over `facts`, `context` and `person`: comparisons,
   `and`, `or`, `not`, `in`, attribute access and literals. No calls, loops or assignment. Parsed
   when the pack loads; errors are shown in the panel. In a comparison a fact stands for its value: a

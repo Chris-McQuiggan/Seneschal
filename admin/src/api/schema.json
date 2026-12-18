@@ -1084,6 +1084,40 @@
 			"title": "DurationFact",
 			"type": "object"
 		},
+		"EnrolmentStart": {
+			"additionalProperties": false,
+			"description": "Start an enrolment: in the browser, or through a satellite (its device ID). A child's\nneeds the administrator's own password, to confirm it (design 7.3).",
+			"properties": {
+				"password": {
+					"anyOf": [
+						{
+							"maxLength": 1024,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Password"
+				},
+				"satellite": {
+					"anyOf": [
+						{
+							"maxLength": 200,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Satellite"
+				}
+			},
+			"title": "EnrolmentStart",
+			"type": "object"
+		},
 		"ErrorBody": {
 			"additionalProperties": false,
 			"properties": {
@@ -2068,6 +2102,17 @@
 					"title": "People",
 					"type": "array"
 				},
+				"prompts": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Prompts",
+					"type": "array"
+				},
+				"satellite_samples": {
+					"title": "Satellite Samples",
+					"type": "integer"
+				},
 				"secrets_unlocked": {
 					"title": "Secrets Unlocked",
 					"type": "boolean"
@@ -2082,6 +2127,8 @@
 				"settings",
 				"min_samples",
 				"max_samples",
+				"satellite_samples",
+				"prompts",
 				"secrets_unlocked"
 			],
 			"title": "PeopleOut",
@@ -2119,6 +2166,11 @@
 			"additionalProperties": false,
 			"description": "A person as the panel sees it: never their profile.",
 			"properties": {
+				"child": {
+					"default": false,
+					"title": "Child",
+					"type": "boolean"
+				},
 				"created_ms": {
 					"title": "Created Ms",
 					"type": "integer"
@@ -2172,6 +2224,11 @@
 		"PersonDraft": {
 			"additionalProperties": false,
 			"properties": {
+				"child": {
+					"default": false,
+					"title": "Child",
+					"type": "boolean"
+				},
 				"name": {
 					"maxLength": 64,
 					"minLength": 1,
@@ -2189,6 +2246,18 @@
 		"PersonOut": {
 			"additionalProperties": false,
 			"properties": {
+				"enrolling_satellite": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Enrolling Satellite"
+				},
 				"needs_enrolment": {
 					"title": "Needs Enrolment",
 					"type": "boolean"
@@ -2199,6 +2268,18 @@
 				},
 				"person": {
 					"$ref": "#/$defs/Person"
+				},
+				"prompt": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Prompt"
 				}
 			},
 			"required": [

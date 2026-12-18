@@ -30,6 +30,9 @@ PLAIN_LINES: dict[str, str] = {
     "maths.error.unknown_ingredient": "I don't know how much {ingredient} weighs.",
     "error.internal": "Sorry, something went wrong.",
     "character.not_permitted": "Sorry, I'm not able to do that.",
+    "enrolment.next": "Thank you. Next, please say: {prompt}",
+    "enrolment.again": "Sorry, I didn't get that. Please say: {prompt}",
+    "enrolment.done": "Thank you, {person}. I'll know your voice now.",
 }
 
 GENERIC_ERROR = "Sorry, something went wrong."

@@ -8,14 +8,15 @@ and carry no scores (ADR-022).
 from __future__ import annotations
 
 import contextlib
+import difflib
 import logging
 import time
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 
 import seneschal_wire as wire
-from seneschal.api import AudioFormat, PersonRef
-from seneschal.core.ledger import Entry, UtteranceLedger
+from seneschal.api import AudioFormat, CountFact, Fact, Outcome, PersonRef, TextFact
+from seneschal.core.ledger import Entry, UtteranceLedger, normalise
 from seneschal.core.people import (
     IdentitySettings,
     Match,
@@ -35,6 +36,23 @@ FOLLOW_UP_S = 300.0
 MIN_SAMPLES = 3
 MAX_SAMPLES = 10
 ENROLMENT_KEPT_S = 1800.0
+#: Samples a satellite enrolment collects before it finishes by itself.
+SATELLITE_SAMPLES = 5
+#: How closely a satellite enrolment's transcript must follow its prompt (0 to 1).
+PROMPT_LIKENESS = 0.6
+#: Sentences to read when enrolling, in turn. English only, like v1's packs.
+PROMPTS = (
+    "The quick brown fox jumps over the lazy dog by the river.",
+    "Please turn on the lights in the kitchen and close the curtains.",
+    "What will the weather be like tomorrow morning when I leave?",
+    "Set a timer for twelve minutes, then remind me to check the oven.",
+    "I would like a cup of tea with a little milk and no sugar.",
+    "Play some quiet music in the living room while I read.",
+    "How many days are left until the end of the month?",
+    "The library opens at nine and closes early on Saturdays.",
+    "Could you tell me the time and the date, please?",
+    "We walked along the beach and watched the boats come in.",
+)
 #: The longest enrolment sample, in seconds.
 MAX_SAMPLE_S = 20
 _FEED_BYTES = 32 * 1024
@@ -75,8 +93,30 @@ class Utterance:
 @dataclass
 class _Enrolment:
     model: str
+    #: The satellite's device, while enrolment through a satellite is on.
+    satellite: str | None = None
     vectors: list[tuple[float, ...]] = field(default_factory=list[tuple[float, ...]])
     started: float = field(default_factory=time.monotonic)
+
+    @property
+    def prompt(self) -> str:
+        return PROMPTS[len(self.vectors) % len(PROMPTS)]
+
+
+@dataclass(frozen=True)
+class Turn:
+    """What the core knows about a conversation request's speaker: the person, or, during a
+    satellite enrolment, the outcome to answer with instead of running the request."""
+
+    person: PersonRef | None = None
+    outcome: Outcome | None = None
+
+
+@dataclass(frozen=True)
+class EnrolmentState:
+    samples: int
+    satellite: str | None
+    prompt: str
 
 
 class EnrolmentError(PeopleError):
@@ -141,6 +181,8 @@ class Identity:
             embedding = await stream.close()
             if embedding.vector is not None:
                 person = await self.identify(embedding.vector)
+            if embedding.vector is not None and self._satellite_enrolling():
+                entry.embedding = embedding.vector
         except (CompanionUnavailable, SecretsLocked, ValueError) as err:
             log.warning("a request's speaker could not be matched: %s", type(err).__name__)
         finally:
@@ -161,9 +203,24 @@ class Identity:
     async def person_for(
         self, character_id: str, text: str, conversation_id: str | None
     ) -> PersonRef | None:
+        return (await self.turn(character_id, text, conversation_id, None)).person
+
+    async def turn(
+        self, character_id: str, text: str, conversation_id: str | None, device_id: str | None
+    ) -> Turn:
         """The person for a conversation request: the voice matched through the ledger, or, in
-        a follow-up, the person already known unless a confident match replaces them."""
-        person = await self.ledger.match(character_id, text)
+        a follow-up, the person already known unless a confident match replaces them. On a
+        satellite in enrolment, the request is a sample instead."""
+        entry = await self.ledger.take(character_id, text)
+        session = self._satellite_session(device_id)
+        if session is not None:
+            return Turn(outcome=await self._enrolment_turn(*session, entry, text))
+        person = None
+        if entry is not None and entry.person.done() and not entry.person.cancelled():
+            person = entry.person.result()
+        return Turn(person=self._follow_up(person, conversation_id))
+
+    def _follow_up(self, person: PersonRef | None, conversation_id: str | None) -> PersonRef | None:
         now = self._clock()
         self._follow_ups = {k: v for k, v in self._follow_ups.items() if now - v[1] < FOLLOW_UP_S}
         if conversation_id is None:
@@ -186,16 +243,45 @@ class Identity:
 
     def enrolment(self, person_id: str) -> int:
         """How many samples the person's unfinished enrolment holds."""
+        state = self.enrolment_state(person_id)
+        return 0 if state is None else state.samples
+
+    def enrolment_state(self, person_id: str) -> EnrolmentState | None:
         self._expire_enrolments()
         current = self._enrolments.get(person_id)
-        return 0 if current is None else len(current.vectors)
+        if current is None:
+            return None
+        return EnrolmentState(len(current.vectors), current.satellite, current.prompt)
+
+    async def start_enrolment(
+        self, person_id: str, *, satellite: str | None = None, confirmed: bool = False
+    ) -> EnrolmentState:
+        """Start a person's enrolment afresh: in the browser, or through a satellite, whose
+        requests then become samples until it finishes. A child's needs `confirmed`."""
+        person = await self.people.get(person_id)
+        if person.child and not confirmed:
+            raise EnrolmentError(
+                "confirmation_needed", "Enrolling a child needs an administrator to confirm it."
+            )
+        model = self._model()
+        if model is None:
+            raise EnrolmentError("speaker_id_unavailable", "The speaker ID service is not ready.")
+        self._expire_enrolments()
+        if satellite is not None and any(
+            k != person_id and v.satellite == satellite for k, v in self._enrolments.items()
+        ):
+            raise EnrolmentError("satellite_busy", "Someone else is enrolling on that satellite.")
+        self._enrolments[person_id] = _Enrolment(model, satellite)
+        state = self.enrolment_state(person_id)
+        assert state is not None
+        return state
 
     async def enrol_sample(
         self, person_id: str, pcm: bytes, rate: int, channels: int
     ) -> SampleResult:
         """Embed one enrolment recording and keep its embedding until the enrolment finishes;
         the recording itself is not kept."""
-        await self.people.get(person_id)
+        person = await self.people.get(person_id)
         model = self._model()
         if model is None:
             raise EnrolmentError("speaker_id_unavailable", "The speaker ID service is not ready.")
@@ -206,6 +292,10 @@ class Identity:
         self._expire_enrolments()
         current = self._enrolments.get(person_id)
         if current is None or current.model != model:
+            if person.child:
+                raise EnrolmentError(
+                    "confirmation_needed", "Enrolling a child needs an administrator to confirm it."
+                )
             current = self._enrolments[person_id] = _Enrolment(model)
         if len(current.vectors) >= MAX_SAMPLES:
             raise EnrolmentError("enough_samples", f"At most {MAX_SAMPLES} recordings are used.")
@@ -241,6 +331,46 @@ class Identity:
 
     def cancel_enrolment(self, person_id: str) -> None:
         self._enrolments.pop(person_id, None)
+
+    def _satellite_enrolling(self) -> bool:
+        self._expire_enrolments()
+        return any(v.satellite is not None for v in self._enrolments.values())
+
+    def _satellite_session(self, device_id: str | None) -> tuple[str, _Enrolment] | None:
+        if device_id is None:
+            return None
+        self._expire_enrolments()
+        for person_id, session in self._enrolments.items():
+            if session.satellite == device_id:
+                return person_id, session
+        return None
+
+    async def _enrolment_turn(
+        self, person_id: str, session: _Enrolment, entry: Entry | None, text: str
+    ) -> Outcome:
+        """One sentence said to a satellite in enrolment: kept when it is the prompt, in a voice
+        the speaker ID service could embed; the reply says the next one, and keeps listening."""
+        prompt = session.prompt
+        vector = entry.embedding if entry is not None else None
+        likeness = difflib.SequenceMatcher(None, normalise(text), normalise(prompt)).ratio()
+        if vector is None or likeness < PROMPT_LIKENESS or session.model != self._model():
+            facts: dict[str, Fact] = {"prompt": TextFact(value=prompt)}
+            return Outcome(key="enrolment.again", facts=facts, continue_conversation=True)
+        session.vectors.append(vector)
+        if len(session.vectors) < SATELLITE_SAMPLES:
+            return Outcome(
+                key="enrolment.next",
+                facts={
+                    "prompt": TextFact(value=session.prompt),
+                    "count": CountFact(value=len(session.vectors)),
+                    "needed": CountFact(value=SATELLITE_SAMPLES),
+                },
+                continue_conversation=True,
+            )
+        person = await self.people.get(person_id)
+        await self.finish_enrolment(person_id)
+        log.info("an enrolment through a satellite finished")
+        return Outcome(key="enrolment.done", facts={"person": TextFact(value=person.name)})
 
     def _expire_enrolments(self) -> None:
         now = time.monotonic()

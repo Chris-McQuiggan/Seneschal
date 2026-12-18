@@ -138,18 +138,18 @@
 		"notAccepted": "Not sure enough",
 		"noScores": "No requests yet.",
 		"close": "Close",
-		"prompts": [
-			"The quick brown fox jumps over the lazy dog by the river.",
-			"Please turn on the lights in the kitchen and close the curtains.",
-			"What will the weather be like tomorrow morning when I leave?",
-			"Set a timer for twelve minutes, then remind me to check the oven.",
-			"I would like a cup of tea with a little milk and no sugar.",
-			"Play some quiet music in the living room while I read.",
-			"How many days are left until the end of the month?",
-			"The library opens at nine and closes early on Saturdays.",
-			"Could you tell me the time and the date, please?",
-			"We walked along the beach and watched the boats come in."
-		]
+		"child": "Child",
+		"childHint": "Enrolling a child's voice needs your password each time, to confirm it.",
+		"export": "Download what is kept about them",
+		"how": "How will they enrol?",
+		"inBrowser": "Here, with this device's microphone",
+		"onSatellite": "By talking to {name}",
+		"offline": "{name} (offline)",
+		"password": "Your password",
+		"start": "Start",
+		"satelliteIntro": "On {satellite}, say the wake word and then the sentence below. Each time, the next sentence is asked for; after {count} the enrolment finishes by itself.",
+		"satelliteProgress": "{count} of {needed} sentences",
+		"satelliteEnded": "The enrolment ended before it finished. Cancel, then start again to try once more."
 	},
 	"accounts": {
 		"title": "Accounts",

@@ -488,6 +488,17 @@ export interface DevicesOut {
 	areas: AreaOut[];
 	satellites: SatelliteOut[];
 }
+/**
+ * Start an enrolment: in the browser, or through a satellite (its device ID). A child's
+ * needs the administrator's own password, to confirm it (design 7.3).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "EnrolmentStart".
+ */
+export interface EnrolmentStart {
+	password?: string | null;
+	satellite?: string | null;
+}
 export interface ErrorBody {
 	code: string;
 	message: string;
@@ -711,13 +722,17 @@ export interface PeopleOut {
 	min_samples: number;
 	model: string | null;
 	people: PersonOut[];
+	prompts: string[];
+	satellite_samples: number;
 	secrets_unlocked: boolean;
 	settings: IdentitySettings;
 }
 export interface PersonOut {
+	enrolling_satellite?: string | null;
 	needs_enrolment: boolean;
 	pending_samples: number;
 	person: Person;
+	prompt?: string | null;
 }
 /**
  * A person as the panel sees it: never their profile.
@@ -726,6 +741,7 @@ export interface PersonOut {
  * via the `definition` "Person".
  */
 export interface Person {
+	child?: boolean;
 	created_ms: number;
 	enrolled_ms?: number | null;
 	id: string;
@@ -751,6 +767,7 @@ export interface Permissions3 {
 	denied_tools?: string[];
 }
 export interface PersonDraft {
+	child?: boolean;
 	name: string;
 }
 export interface PreviewIn {

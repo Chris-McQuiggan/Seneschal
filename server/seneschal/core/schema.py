@@ -90,4 +90,8 @@ MIGRATIONS: tuple[str, ...] = (
     ) STRICT;
     CREATE INDEX match_scores_person ON match_scores (person_id, at_ms);
     """,
+    # 5: whether a person is a child, whose enrolment an administrator confirms (design 7.3).
+    """
+    ALTER TABLE people ADD COLUMN child INTEGER NOT NULL DEFAULT 0;
+    """,
 )

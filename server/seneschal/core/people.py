@@ -48,6 +48,8 @@ class Person(BaseModel):
     id: str
     name: str
     created_ms: int
+    #: A child's enrolment needs an administrator to confirm it (design 7.3).
+    child: bool = False
     #: The speaker model their profile was made with; None until they are enrolled.
     model: str | None = None
     samples: int = 0
@@ -58,6 +60,7 @@ class PersonDraft(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str = Field(min_length=1, max_length=64, pattern=r"\S")
+    child: bool = False
 
 
 class Score(BaseModel):
@@ -147,7 +150,7 @@ def _aad(person_id: str, model: str) -> bytes:
 
 
 _PERSON = (
-    "SELECT p.id, p.name, p.created_ms, v.model, v.samples, v.updated_ms "
+    "SELECT p.id, p.name, p.created_ms, v.model, v.samples, v.updated_ms, p.child "
     "FROM people p LEFT JOIN voice_profiles v ON v.person_id = p.id"
 )
 
@@ -168,15 +171,15 @@ class People:
             raise PeopleError("not_found", "No such person.")
         return _person(rows[0])
 
-    async def add(self, name: str) -> Person:
+    async def add(self, name: str, *, child: bool = False) -> Person:
         person_id = "p" + secrets.token_hex(6)
         name = name.strip()
 
         def work(conn: sqlite3.Connection) -> None:
             try:
                 conn.execute(
-                    "INSERT INTO people (id, name, created_ms) VALUES (?, ?, ?)",
-                    (person_id, name, _now_ms()),
+                    "INSERT INTO people (id, name, created_ms, child) VALUES (?, ?, ?, ?)",
+                    (person_id, name, _now_ms(), int(child)),
                 )
             except sqlite3.IntegrityError as err:
                 raise PeopleError("name_taken", f"Someone is already called {name}.") from err
@@ -184,12 +187,16 @@ class People:
         await self._db.transaction(work)
         return await self.get(person_id)
 
-    async def rename(self, person_id: str, name: str) -> Person:
+    async def rename(self, person_id: str, name: str, *, child: bool | None = None) -> Person:
+        """Change a person's name, and whether they are a child when `child` is given."""
         name = name.strip()
 
         def work(conn: sqlite3.Connection) -> int:
             try:
-                cur = conn.execute("UPDATE people SET name = ? WHERE id = ?", (name, person_id))
+                cur = conn.execute(
+                    "UPDATE people SET name = ?, child = coalesce(?, child) WHERE id = ?",
+                    (name, None if child is None else int(child), person_id),
+                )
             except sqlite3.IntegrityError as err:
                 raise PeopleError("name_taken", f"Someone is already called {name}.") from err
             return cur.rowcount
@@ -243,6 +250,33 @@ class People:
             self._profiles = loaded
         return [p for p in self._profiles if p.model == model]
 
+    async def export(self, person_id: str) -> dict[str, object]:
+        """Everything Seneschal keeps about a person, for them to take away (design 13): their
+        voice profile included, decrypted."""
+        person = await self.get(person_id)
+        rows = await self._db.query(
+            "SELECT model, samples, sealed, updated_ms FROM voice_profiles WHERE person_id = ?",
+            (person_id,),
+        )
+        profile: dict[str, object] | None = None
+        if rows:
+            model, samples, sealed, updated_ms = rows[0]
+            assert isinstance(sealed, bytes)
+            vector = _unpack(self._vault.open(sealed, _aad(person_id, str(model))))
+            profile = {
+                "model": str(model),
+                "samples": int(str(samples)),
+                "enrolled_ms": int(str(updated_ms)),
+                "centroid": list(vector),
+            }
+        return {
+            "format": "seneschal-person",
+            "version": 1,
+            "person": {"name": person.name, "child": person.child, "created_ms": person.created_ms},
+            "voice_profile": profile,
+            "match_scores": [s.model_dump() for s in await self.scores(person_id)],
+        }
+
     async def record_score(self, match: Match) -> None:
         if match.best_id is None:
             return
@@ -284,4 +318,5 @@ def _person(row: Sequence[object]) -> Person:
         model=None if row[3] is None else str(row[3]),
         samples=0 if row[4] is None else int(str(row[4])),
         enrolled_ms=None if row[5] is None else int(str(row[5])),
+        child=bool(row[6]),
     )

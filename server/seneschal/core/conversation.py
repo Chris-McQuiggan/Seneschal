@@ -20,7 +20,6 @@ from seneschal.api import (
     IntentRecognizer,
     ListFact,
     Outcome,
-    PersonRef,
     RequestContext,
     Responder,
     Skill,
@@ -28,6 +27,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
+from seneschal.core.identity import Turn
 from seneschal.core.modules import ModuleHost
 from seneschal.core.responder import plain_reply
 from seneschal.core.rooms import Area
@@ -60,13 +60,14 @@ class Conversation:
         modules: ModuleHost,
         room: Callable[[str | None, str | None], Area | None] = lambda _d, _s: None,
         characters: Callable[[], Iterable[Character]] = tuple,
-        person: Callable[[str, str, str | None], Awaitable[PersonRef | None]] | None = None,
+        turn: Callable[[str, str, str | None, str | None], Awaitable[Turn]] | None = None,
     ) -> None:
         self._modules = modules
         self._room = room
         self._characters = characters
-        #: Who is speaking, from the character, the text and the conversation (design 7.3).
-        self._person = person
+        #: Who is speaking, from the character, the text, the conversation and the device; or
+        #: what to answer instead, during an enrolment through a satellite (design 7.3).
+        self._turn = turn
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
 
@@ -80,10 +81,10 @@ class Conversation:
         device_id: str | None,
         satellite_id: str | None,
     ) -> Reply:
-        person = None
-        if self._person is not None:
+        turn = Turn()
+        if self._turn is not None:
             try:
-                person = await self._person(character.id, text, conversation_id)
+                turn = await self._turn(character.id, text, conversation_id, device_id)
             except Exception:
                 log.exception("the speaker could not be found; treating them as unknown")
         context = RequestContext(
@@ -94,10 +95,10 @@ class Conversation:
             device_id=device_id,
             satellite_id=satellite_id,
             area_id=area.id if (area := self._room(device_id, satellite_id)) else None,
-            person=person,
+            person=turn.person,
             timezone=self.timezone,
         )
-        outcome = await self._route(character, context)
+        outcome = turn.outcome or await self._route(character, context)
         return Reply(
             text=markup.plain(self._words(outcome, context)),
             continue_conversation=outcome.continue_conversation,

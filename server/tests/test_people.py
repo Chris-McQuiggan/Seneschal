@@ -21,7 +21,13 @@ from seneschal.core import app as core_app
 from seneschal.core.app import Core
 from seneschal.core.characters import Character, CharacterStore
 from seneschal.core.config import CoreConfig, Seed
-from seneschal.core.identity import MIN_SAMPLES, EnrolmentError, Identity
+from seneschal.core.identity import (
+    MIN_SAMPLES,
+    PROMPTS,
+    SATELLITE_SAMPLES,
+    EnrolmentError,
+    Identity,
+)
 from seneschal.core.ledger import UtteranceLedger
 from seneschal.core.people import (
     IdentitySettings,
@@ -40,7 +46,7 @@ from seneschal_speaker_id.config import ServiceConfig
 from seneschal_speaker_id.service import SpeakerIdService
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
 from tests.fakes.wyoming_servers import FakeStt, FakeTts
-from tests.test_admin_api import Api
+from tests.test_admin_api import PASSWORD, Api
 from tests.test_core_wyoming import exchange, free_port
 
 SETTINGS = IdentitySettings()
@@ -451,7 +457,9 @@ class World:
         ) as r:
             return r.status, await r.json()
 
-    async def say(self, voice: int, text: str, conversation: str = "c1") -> str:
+    async def say(
+        self, voice: int, text: str, conversation: str = "c1", device: str | None = None
+    ) -> str:
         self.stt.transcript = text
         audio = bytes([voice]) * 3200
         out = await exchange(
@@ -468,6 +476,8 @@ class World:
         conv = Transcript(text=transcript, language="en").event()
         assert conv.data is not None
         conv.data["context"] = {"conversation_id": conversation}
+        if device is not None:
+            conv.data["context"]["device_id"] = device
         [handled] = await exchange(self.port, conv)
         return Handled.from_event(handled).text or ""
 
@@ -645,3 +655,124 @@ async def test_a_request_with_no_transcript_leaves_nothing_in_the_ledger(world: 
     )
     assert Transcript.from_event(out[-1]).text == ""
     assert len(world.core.identity.ledger) == 0
+
+
+# Enrolment through a satellite, children, and export (design 7.3, 13).
+
+
+async def test_a_voice_is_enrolled_by_talking_to_a_satellite(world: World) -> None:
+    api = world.api
+    _, sam = await api.call("POST", "/api/admin/people", {"name": "Sam"})
+    status, started = await api.call(
+        "POST", f"/api/admin/people/{sam['id']}/enrolment/start", {"satellite": "dev-hall"}
+    )
+    assert (status, started["enrolling_satellite"], started["prompt"]) == (
+        200,
+        "dev-hall",
+        PROMPTS[0],
+    )
+    # Another satellite, and another person, are not part of it.
+    assert await world.say(2, PROMPTS[0], "c9", device="dev-kitchen") == "Done."
+    _, alex = await api.call("POST", "/api/admin/people", {"name": "Alex"})
+    status, busy = await api.call(
+        "POST", f"/api/admin/people/{alex['id']}/enrolment/start", {"satellite": "dev-hall"}
+    )
+    assert (status, busy["error"]["code"]) == (409, "satellite_busy")
+    # A sentence that is not the prompt is asked for again.
+    again = await world.say(1, "what's the weather", "c2", device="dev-hall")
+    assert again == f"Sorry, I didn't get that. Please say: {PROMPTS[0]}"
+    for n in range(SATELLITE_SAMPLES - 1):
+        said = await world.say(1, PROMPTS[n].rstrip("."), "c2", device="dev-hall")
+        assert said == f"Thank you. Next, please say: {PROMPTS[n + 1]}"
+    _, data = await api.call("GET", "/api/admin/people")
+    sams = next(p for p in data["people"] if p["person"]["id"] == sam["id"])
+    assert sams["pending_samples"] == SATELLITE_SAMPLES - 1
+    assert data["prompts"] == list(PROMPTS)
+    assert data["satellite_samples"] == SATELLITE_SAMPLES
+    last = PROMPTS[SATELLITE_SAMPLES - 1]
+    assert await world.say(1, last, "c2", device="dev-hall") == (
+        "Thank you, Sam. I'll know your voice now."
+    )
+    # Enrolled: the satellite answers requests again, and knows the voice.
+    assert await world.say(1, "turn on the light", "c3", device="dev-hall") == "Done, Sam."
+    _, data = await api.call("GET", "/api/admin/people")
+    sams = next(p for p in data["people"] if p["person"]["id"] == sam["id"])
+    assert (sams["person"]["samples"], sams["enrolling_satellite"]) == (SATELLITE_SAMPLES, None)
+
+
+async def test_a_satellite_sentence_needs_a_voice_to_embed(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, companions, _ = identity
+    sam = await found.people.add("Sam")
+    await found.start_enrolment(sam.id, satellite="dev-hall")
+    companions.vectors = [None]  # too short to embed
+    utterance = await found.listen("alpha", FMT)
+    assert utterance is not None
+    utterance.heard(PROMPTS[0])
+    turn = await found.turn("alpha", PROMPTS[0], "c1", "dev-hall")
+    assert turn.outcome is not None
+    assert turn.outcome.key == "enrolment.again"
+    assert turn.outcome.continue_conversation
+    # Nothing heard by speech-to-text at all.
+    turn = await found.turn("alpha", "never heard", "c1", "dev-hall")
+    assert turn.outcome is not None
+    assert turn.outcome.key == "enrolment.again"
+    # Outside satellite enrolment, no embedding is kept on a ledger entry.
+    found.cancel_enrolment(sam.id)
+    companions.vectors = [(1.0, 0.0)]
+    utterance = await found.listen("alpha", FMT)
+    assert utterance is not None
+    utterance.heard("hello")
+    entry = await found.ledger.take("alpha", "hello")
+    assert entry is not None
+    assert entry.embedding is None
+
+
+async def test_a_child_is_enrolled_only_once_an_administrator_confirms(world: World) -> None:
+    api = world.api
+    status, kid = await api.call("POST", "/api/admin/people", {"name": "Kit", "child": True})
+    assert (status, kid["child"]) == (201, True)
+    start = f"/api/admin/people/{kid['id']}/enrolment/start"
+    status, refused = await api.call("POST", start, {})
+    assert (status, refused["error"]["code"]) == (403, "confirmation_needed")
+    status, body = await world.upload(kid["id"], b"\x01" * 6400)
+    assert (status, body["error"]["code"]) == (403, "confirmation_needed")
+    status, wrong = await api.call("POST", start, {"password": "not it"})
+    assert (status, wrong["error"]["code"]) == (403, "password_wrong")
+    status, _ = await api.call("POST", start, {"password": PASSWORD})
+    assert status == 200
+    for _ in range(MIN_SAMPLES):
+        assert (await world.upload(kid["id"], b"\x01" * 6400))[0] == 200
+    status, enrolled = await api.call("POST", f"/api/admin/people/{kid['id']}/enrolment")
+    assert (status, enrolled["samples"]) == (200, MIN_SAMPLES)
+    _, audit = await api.call("GET", "/api/admin/audit")
+    assert "child_confirmed" in json.dumps(audit)
+    # Marking someone as a child, or no longer one, is a rename.
+    status, grown = await api.call(
+        "PUT", f"/api/admin/people/{kid['id']}", {"name": "Kit", "child": False}
+    )
+    assert (status, grown["child"]) == (200, False)
+
+
+async def test_a_person_can_take_away_what_is_kept_about_them(world: World) -> None:
+    api = world.api
+    _, sam = await api.call("POST", "/api/admin/people", {"name": "Sam"})
+    status, empty = await api.call("GET", f"/api/admin/people/{sam['id']}/export")
+    assert (status, empty["voice_profile"], empty["match_scores"]) == (200, None, [])
+    for _ in range(MIN_SAMPLES):
+        await world.upload(sam["id"], b"\x01" * 6400)
+    await api.call("POST", f"/api/admin/people/{sam['id']}/enrolment")
+    await world.say(1, "turn on the light")
+    async with api.http.get(f"{api.base}/api/admin/people/{sam['id']}/export", ssl=False) as r:
+        assert r.headers["Content-Disposition"].startswith("attachment;")
+        exported = json.loads(await r.text())
+    assert exported["format"] == "seneschal-person"
+    assert exported["person"]["name"] == "Sam"
+    profile = exported["voice_profile"]
+    assert (profile["model"], profile["samples"]) == ("test-model", MIN_SAMPLES)
+    assert len(profile["centroid"]) == 8
+    assert profile["centroid"][1] == pytest.approx(1 / math.sqrt(1.01), abs=1e-6)
+    assert len(exported["match_scores"]) == 1
+    _, audit = await api.call("GET", "/api/admin/audit")
+    assert "person.export" in json.dumps(audit)
