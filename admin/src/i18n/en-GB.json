@@ -8,6 +8,7 @@
 			"characters": "Characters",
 			"devices": "Devices",
 			"people": "People",
+			"displays": "Display clients",
 			"general": "General",
 			"accounts": "Accounts",
 			"audit": "Audit log"
@@ -392,5 +393,32 @@
 		"urlInvalid": "A web address starting with http:// or https://",
 		"licence": "Licence",
 		"licenceHint": "The terms it is shared under, as plain text. Saved as LICENCE in the character's folder."
+	},
+	"displays": {
+		"title": "Display clients",
+		"intro": "Displays that show what the assistant is doing and that voice can control, such as a kitchen screen. Each connects to Seneschal with its own pairing and says what it can do; Seneschal works the same without any.",
+		"refresh": "Refresh",
+		"state": "State",
+		"where": "Where",
+		"capabilities": "Can",
+		"connected": "Connected since {since}",
+		"refused": "Refused: {reason}",
+		"neverConnected": "Not connected yet",
+		"notConnected": "Not connected; last connected {when}",
+		"satellite": "With the satellite {device}",
+		"area": "In the area {area}",
+		"nowhere": "No satellite or area given",
+		"capability": {
+			"display": "Show things",
+			"avatar": "Show the character",
+			"media": "Play media"
+		},
+		"revoke": "Revoke",
+		"confirmRevoke": "Revoke the pairing \"{name}\"? The client is disconnected and cannot connect again.",
+		"none": "No display clients are paired.",
+		"pairTitle": "Pair a display client",
+		"nameHint": "A name for people, such as \"Kitchen display\".",
+		"pair": "Pair",
+		"showOnce": "Give these settings to the display client \"{name}\". The token is shown only this once."
 	}
 }

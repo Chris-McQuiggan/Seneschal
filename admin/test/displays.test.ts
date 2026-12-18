@@ -1,0 +1,155 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { DisplayOut, DisplaysOut } from "../src/api/types";
+import { resetSession } from "../src/session";
+import DisplaysView from "../src/views/DisplaysView.vue";
+import { fakeCore, mountAt, SESSION } from "./helpers";
+
+const SIGNED_IN = {
+	"GET /setup": { status: 200, body: { needs_account: false } },
+	"GET /session": { status: 200, body: SESSION },
+};
+
+const PAIRING = {
+	id: 1,
+	name: "Kitchen display",
+	created_ms: 1,
+	last_used_ms: 2,
+};
+
+function entry(extra: Partial<DisplayOut> = {}): DisplayOut {
+	return {
+		pairing: PAIRING,
+		connected: false,
+		instance: null,
+		name: null,
+		satellite_device_id: null,
+		area_id: null,
+		capabilities: [],
+		software: "",
+		address: null,
+		connected_ms: null,
+		refusal: null,
+		...extra,
+	};
+}
+
+function displays(list: DisplayOut[]): DisplaysOut {
+	return { displays: list, protocol: "0.1", fingerprint: "AB:CD" };
+}
+
+beforeEach(() => {
+	document.body.innerHTML = "";
+});
+
+afterEach(() => {
+	resetSession();
+	vi.unstubAllGlobals();
+});
+
+describe("the Display clients page", () => {
+	it("shows each client as it last said it was", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /displays": {
+				status: 200,
+				body: displays([
+					entry({
+						connected: true,
+						instance: "kitchen",
+						software: "reference",
+						satellite_device_id: "dev-kitchen",
+						capabilities: ["display", "avatar"],
+						connected_ms: 3,
+					}),
+					entry({
+						pairing: { ...PAIRING, id: 2, name: "Hall" },
+						refusal: "Surface API 0.0 cannot be used",
+					}),
+					entry({
+						pairing: { ...PAIRING, id: 3, name: "Spare", last_used_ms: null },
+					}),
+					entry({
+						pairing: { ...PAIRING, id: 4, name: "Den" },
+						area_id: "den",
+					}),
+				]),
+			},
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const row = (id: number) => wrapper.find(`[data-display="${id}"]`).text();
+		expect(row(1)).toContain("Connected since");
+		expect(row(1)).toContain("kitchen · reference");
+		expect(row(1)).toContain("With the satellite dev-kitchen");
+		expect(row(1)).toContain("Show the character");
+		expect(row(2)).toContain("Refused: Surface API 0.0");
+		expect(row(3)).toContain("Not connected yet");
+		expect(row(4)).toContain("Not connected; last connected");
+		expect(row(4)).toContain("In the area den");
+		wrapper.unmount();
+	});
+
+	it("pairs a client, shows its token once, and revokes it", async () => {
+		vi.stubGlobal("confirm", () => true);
+		let paired = false;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": () => ({
+				status: 200,
+				body: displays(paired ? [entry()] : []),
+			}),
+			"POST /displays": () => {
+				paired = true;
+				return {
+					status: 201,
+					body: {
+						pairing: PAIRING,
+						token: "secret-token",
+						fingerprint: "AB:CD",
+					},
+				};
+			},
+			"DELETE /displays/1": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		expect(wrapper.text()).toContain("No display clients are paired.");
+		await wrapper.find("input").setValue("Kitchen display");
+		await wrapper.find("form").trigger("submit");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+			name: "Kitchen display",
+		});
+		const shown = wrapper.find('[data-test="new-display"]').text();
+		expect(shown).toContain("token: secret-token");
+		expect(shown).toContain("fingerprint: AB:CD");
+		expect(shown).toContain("protocol: 0.1");
+
+		await wrapper.find('button[aria-label="Revoke"]').trigger("click");
+		await flushPromises();
+		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+		expect(wrapper.find('[data-test="new-display"]').exists()).toBe(false);
+		wrapper.unmount();
+	});
+
+	it("says why the page or a pairing failed", async () => {
+		fakeCore({ ...SIGNED_IN, "GET /displays": { status: 500 } });
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		expect(wrapper.find(".v-alert").text()).toContain("HTTP 500");
+		wrapper.unmount();
+
+		fakeCore({
+			...SIGNED_IN,
+			"GET /displays": { status: 200, body: displays([]) },
+			"POST /displays": {
+				status: 422,
+				body: { error: { code: "invalid", message: "Name too long." } },
+			},
+		});
+		const second = (await mountAt("/displays", DisplaysView)).wrapper;
+		await second.find("input").setValue("x");
+		await second.find("form").trigger("submit");
+		await flushPromises();
+		expect(second.text()).toContain("Name too long.");
+		second.unmount();
+	});
+});

@@ -94,4 +94,14 @@ MIGRATIONS: tuple[str, ...] = (
     """
     ALTER TABLE people ADD COLUMN child INTEGER NOT NULL DEFAULT 0;
     """,
+    # 6: display clients' pairings (design 12, ADR-009); tokens are kept hashed.
+    """
+    CREATE TABLE display_pairings (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        token_hash BLOB NOT NULL UNIQUE,
+        created_ms INTEGER NOT NULL,
+        last_used_ms INTEGER
+    ) STRICT;
+    """,
 )
