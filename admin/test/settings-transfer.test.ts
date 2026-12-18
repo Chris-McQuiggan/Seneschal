@@ -2,8 +2,11 @@ import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsTransferCard from "../src/components/SettingsTransferCard.vue";
 import type { SettingsCheckOut } from "../src/api/types";
+import { restartCore } from "../src/restart";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
+
+vi.mock("../src/restart", () => ({ restartCore: vi.fn(async () => true) }));
 
 const SIGNED_IN = {
 	"GET /setup": { status: 200, body: { needs_account: false } },
@@ -75,6 +78,7 @@ beforeEach(() => {
 afterEach(() => {
 	resetSession();
 	vi.unstubAllGlobals();
+	vi.mocked(restartCore).mockClear();
 });
 
 async function pick(
@@ -138,6 +142,9 @@ describe("settings export and import", () => {
 			sections: ["identity"],
 		});
 		expect(wrapper.find('[data-test="applied"]').text()).toContain("identity");
+		expect(wrapper.find('[data-test="restart-seneschal"]').exists()).toBe(
+			false,
+		);
 		wrapper.unmount();
 	});
 
@@ -181,8 +188,18 @@ describe("settings export and import", () => {
 		});
 		expect(rooms().find('[data-test="section-json"]').exists()).toBe(false);
 		expect(rooms().text()).toContain("overrides.a");
+		const asked: string[] = [];
+		vi.stubGlobal("confirm", (q: string) => {
+			asked.push(q);
+			return false;
+		});
 		await wrapper.find('[data-test="apply-settings"]').trigger("click");
 		await flushPromises();
+		expect(asked[0]).toContain("take effect only when Seneschal restarts");
+		expect(restartCore).not.toHaveBeenCalled();
+		await wrapper.find('[data-test="restart-seneschal"]').trigger("click");
+		await flushPromises();
+		expect(restartCore).toHaveBeenCalledOnce();
 		const sent = calls.find((c) => c.path === "/settings/import")?.body as {
 			sections: string[];
 		};

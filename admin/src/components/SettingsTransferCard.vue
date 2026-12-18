@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, apiBlob } from "../api/client";
+import { restartCore } from "../restart";
 import type {
 	JsonValue,
 	SettingsCheckOut,
@@ -175,6 +176,20 @@ async function apply(): Promise<void> {
 	} finally {
 		busy.value = false;
 	}
+	if (result.value?.failed.length && window.confirm(t("restart.afterImport")))
+		await restart();
+}
+
+/** Sections that could not be put to use take effect when Seneschal restarts. */
+async function restart(): Promise<void> {
+	busy.value = true;
+	try {
+		if (!(await restartCore())) error.value = t("restart.slow");
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		busy.value = false;
+	}
 }
 </script>
 
@@ -340,6 +355,14 @@ async function apply(): Promise<void> {
 					data-test="failed"
 					:text="t('settingsTransfer.failed', f)"
 				/>
+				<v-btn
+					v-if="result.failed.length"
+					class="mt-2"
+					:loading="busy"
+					data-test="restart-seneschal"
+					@click="restart"
+					>{{ t("restart.seneschal") }}</v-btn
+				>
 			</template>
 		</v-card-text>
 	</v-card>

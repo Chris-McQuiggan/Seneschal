@@ -89,6 +89,18 @@ class Database:
         """Copy the database through SQLite's online backup API and keep the last few."""
         return await self._run(self._snapshot)
 
+    async def copy_to(self, target: Path) -> None:
+        """Copy the database to `target` through SQLite's online backup API."""
+
+        def run() -> None:
+            dest = sqlite3.connect(target)
+            try:
+                self._connection().backup(dest)
+            finally:
+                dest.close()
+
+        await self._run(run)
+
     async def daily_snapshot(self) -> Path | None:
         """Take a snapshot when the newest is a day old or none exists (ADR-017 point 7)."""
 
