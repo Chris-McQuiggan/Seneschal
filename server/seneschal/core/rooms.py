@@ -30,7 +30,9 @@ from seneschal.api import (
     HomeAssistantError,
     HomeAssistantUnavailable,
     SatellitePlace,
+    SatelliteState,
 )
+from seneschal.core.satellite_states import SatelliteStates
 
 log = logging.getLogger(__name__)
 
@@ -275,11 +277,20 @@ def _satellites(entities: list[dict[str, object]]) -> dict[str, SatelliteEntitie
 class RoomPlaces:
     """The rooms and satellites as modules see them (`seneschal.api.Places`)."""
 
-    def __init__(self, rooms: Rooms) -> None:
+    def __init__(self, rooms: Rooms, states: SatelliteStates | None = None) -> None:
         self._rooms = rooms
+        self._states = states
 
     def areas(self) -> list[AreaRef]:
         return self._rooms.area_refs()
 
     def satellites(self) -> list[SatellitePlace]:
         return self._rooms.satellite_places()
+
+    def satellite_state(self, entity_id: str) -> str | None:
+        return self._states.states.get(entity_id) if self._states else None
+
+    def follow_satellites(self, callback: Callable[[SatelliteState], None]) -> Callable[[], None]:
+        if self._states is None:
+            return lambda: None
+        return self._states.followers.follow(callback)

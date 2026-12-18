@@ -68,6 +68,18 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists.
 The client checks every `command.invoke` against its own rules: Seneschal only asks.
 
+## The assistant's presence
+
+To clients paired with a satellite, from the core:
+
+| Method                | To                     | What                                                       |
+| --------------------- | ---------------------- | ---------------------------------------------------------- |
+| `assistant.character` | `avatar` clients       | The character answering: ID, name and accent colour        |
+| `assistant.state`     | `avatar` and `media`   | `idle`, `listening`, `thinking` or `speaking`              |
+
+`speaking` starts when the satellite starts its reply, plus the offset set for the client in
+Seneschal, so that a portrait speaks while the satellite plays the reply.
+
 ## Still to come in 0.x
 
-The assistant's presence (`surface.display`).
+The character's portrait, served with the client's token.

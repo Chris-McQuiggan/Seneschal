@@ -11,11 +11,15 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 from seneschal_surface import (
+    AssistantState,
+    Capability,
+    CharacterInfo,
     ClientList,
     Command,
     CommandOutcome,
     CommandResult,
     ListValue,
+    Message,
     Offer,
     Value,
 )
@@ -46,6 +50,9 @@ class DisplayClient(Protocol):
     def connected(self) -> bool: ...
 
     @property
+    def capabilities(self) -> Sequence[Capability]: ...
+
+    @property
     def revision(self) -> int:
         """Changes whenever the client's commands do."""
         ...
@@ -73,6 +80,10 @@ class DisplayClient(Protocol):
 
     async def accept_offer(self, offer_id: str) -> CommandResult:
         """Carry out an open offer; raises DisplayUnavailable."""
+        ...
+
+    async def notify(self, method: str, message: Message) -> None:
+        """Tell the client something; nothing happens if it has gone."""
         ...
 
 
@@ -117,6 +128,9 @@ class SlotLists(Protocol):
 
 
 __all__ = [
+    "AssistantState",
+    "Capability",
+    "CharacterInfo",
     "ClientList",
     "Command",
     "CommandOutcome",
@@ -125,6 +139,7 @@ __all__ = [
     "DisplayClients",
     "DisplayUnavailable",
     "ListValue",
+    "Message",
     "Offer",
     "RuntimeTools",
     "SlotList",
