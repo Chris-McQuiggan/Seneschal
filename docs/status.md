@@ -73,8 +73,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   (`seneschal_requests_total`), fallback lines spoken (`seneschal_fallbacks_total`), speaker ID
   results (`seneschal_speaker_results_total`, by known, unknown or too short), companion services
   welcomed (`seneschal_companion_connections_total`, by kind: more than one is a reconnection), and
-  each health component's state (`seneschal_component_state`). Not yet: upstream server
-  availability by server. Not checked against a real Prometheus.
+  each health component's state (`seneschal_component_state`), and each upstream speech server's
+  availability (`seneschal_upstream_up`, by module and server: 1 if it answered its last call). A
+  server's label is its scheme, host and port, never credentials in its address. Not checked
+  against a real Prometheus.
 - OTLP export (ADR-022 points 1 and 5): given an OTLP/HTTP address in the **Monitoring** card, the
   core pushes spans as they finish and metrics every minute, from the next start. A span leaves
   with only the allow-listed attributes, no events and no status description, so an exception's

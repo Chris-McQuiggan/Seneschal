@@ -4,7 +4,8 @@ on, to a monitoring token.
 They are recorded from the request spans as they end, so that what is measured is what is traced:
 how long each step takes, requests per character and per outcome kind, fallback lines used, and
 speaker ID results (known, unknown, too short); companion service connections as they are
-welcomed; and each health component's state, read when scraped. Metric names start with
+welcomed; and each health component's state and each upstream server's availability, read when
+scraped. Metric names start with
 `seneschal_` and are 0.x (ADR-019). No metric has a person label, and none records a room
 (ADR-022 point 5).
 """
@@ -12,6 +13,7 @@ welcomed; and each health component's state, read when scraped. Metric names sta
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
+from urllib.parse import urlsplit
 
 import seneschal_telemetry as telemetry
 from opentelemetry.exporter.prometheus import PrometheusMetricReader
@@ -52,9 +54,13 @@ class MonitoringSettings(BaseModel):
 
 class Metrics:
     def __init__(
-        self, states: Callable[[], Mapping[str, str]], export: MetricReader | None = None
+        self,
+        states: Callable[[], Mapping[str, str]],
+        export: MetricReader | None = None,
+        servers: Callable[[], Iterable[tuple[str, str, bool]]] = lambda: (),
     ) -> None:
         self._states = states
+        self._servers = servers
         self.registry = CollectorRegistry(auto_describe=True)
         self._reader = PrometheusMetricReader(registry=self.registry, scope_info_enabled=False)
         self._provider = MeterProvider(
@@ -95,6 +101,15 @@ class Metrics:
             callbacks=[self._observe],
             description="1 for each component's current state: ok, degraded or down",
         )
+        meter.create_observable_gauge(
+            "seneschal.upstream.up",
+            callbacks=[self._observe_servers],
+            description="1 if an upstream server answered its module's last call, else 0",
+        )
+
+    def _observe_servers(self, _options: CallbackOptions) -> Iterable[Observation]:
+        for module, server, up in self._servers():
+            yield Observation(1 if up else 0, {"module": module, "server": server_label(server)})
 
     def _observe(self, _options: CallbackOptions) -> Iterable[Observation]:
         for component, state in self._states().items():
@@ -108,6 +123,19 @@ class Metrics:
 
     def shutdown(self) -> None:
         self._provider.shutdown()
+
+
+def server_label(uri: str) -> str:
+    """A server's address as a label: its scheme, host and port, never a user or password."""
+    try:
+        parts = urlsplit(uri)
+        host = parts.hostname or ""
+        port = f":{parts.port}" if parts.port is not None else ""
+    except ValueError:
+        return "invalid"
+    if ":" in host:
+        host = f"[{host}]"
+    return f"{parts.scheme}://{host}{port}" if parts.scheme else uri.rsplit("@", 1)[-1]
 
 
 class MetricsProcessor(SpanProcessor):
