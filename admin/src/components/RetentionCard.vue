@@ -1,13 +1,18 @@
 <script setup lang="ts">
-// How long the database keeps what it stores (design 13): the audit log, voice match scores and
-// daily snapshots, each of which may also be kept forever. The core uses new periods from its
-// next hourly housekeeping on.
+// How long the database keeps what it stores (design 13): the audit log, voice match scores,
+// request traces and daily snapshots, each of which may also be kept forever. The core uses new
+// periods from its next hourly housekeeping on.
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type { RetentionSettings } from "../api/types";
 
-type Field = "audit_days" | "match_scores_days" | "snapshots";
+type Field =
+	| "audit_days"
+	| "match_scores_days"
+	| "traces_days"
+	| "traces_kept"
+	| "snapshots";
 
 /** Each field's default, used when "never delete" is switched off again, and its limits. */
 const FIELDS: {
@@ -32,6 +37,20 @@ const FIELDS: {
 		days: true,
 	},
 	{
+		key: "traces_days",
+		label: "retention.traces",
+		fallback: 7,
+		max: 36500,
+		days: true,
+	},
+	{
+		key: "traces_kept",
+		label: "retention.tracesKept",
+		fallback: 1000,
+		max: 1000000,
+		days: false,
+	},
+	{
 		key: "snapshots",
 		label: "retention.snapshots",
 		fallback: 7,
@@ -47,12 +66,13 @@ const saved = ref(false);
 const busy = ref(false);
 
 function take(out: RetentionSettings): void {
-	form.value = {
-		audit_days: out.audit_days === undefined ? 365 : out.audit_days,
-		match_scores_days:
-			out.match_scores_days === undefined ? 30 : out.match_scores_days,
-		snapshots: out.snapshots === undefined ? 7 : out.snapshots,
+	const value = (f: (typeof FIELDS)[number]): number | null => {
+		const given = out[f.key];
+		return given === undefined ? f.fallback : given;
 	};
+	form.value = Object.fromEntries(
+		FIELDS.map((f) => [f.key, value(f)]),
+	) as Record<Field, number | null>;
 }
 
 function setNever(key: Field, never: boolean | null, fallback: number): void {
@@ -78,11 +98,11 @@ async function save(): Promise<void> {
 		v === null ? null : Number(v);
 	try {
 		take(
-			await api<RetentionSettings>("PUT", "/settings/retention", {
-				audit_days: value(f.audit_days),
-				match_scores_days: value(f.match_scores_days),
-				snapshots: value(f.snapshots),
-			}),
+			await api<RetentionSettings>(
+				"PUT",
+				"/settings/retention",
+				Object.fromEntries(FIELDS.map((d) => [d.key, value(f[d.key])])),
+			),
 		);
 		saved.value = true;
 	} catch (err) {

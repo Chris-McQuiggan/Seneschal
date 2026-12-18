@@ -1059,6 +1059,14 @@ export interface RetentionSettings {
 	 * How many daily snapshots are kept; empty: all of them.
 	 */
 	snapshots?: number | null;
+	/**
+	 * Days a request's trace is kept; empty: never deleted for age.
+	 */
+	traces_days?: number | null;
+	/**
+	 * How many of the newest requests' traces are kept; empty: no limit.
+	 */
+	traces_kept?: number | null;
 }
 /**
  * The area to use for a device in Seneschal's own tools; None follows Home Assistant.
@@ -1198,6 +1206,23 @@ export interface ToolOut {
 	read_only: boolean;
 }
 /**
+ * A span as the panel sees it.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SpanOut".
+ */
+export interface SpanOut {
+	attributes: {
+		[k: string]: string | number | boolean | undefined;
+	};
+	duration_us: number;
+	name: string;
+	parent_id: string | null;
+	span_id: string;
+	start_ms: number;
+	status: "ok" | "error" | "unset";
+}
+/**
  * The satellite to hold a room's timers; None goes back to the first by name.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1209,6 +1234,22 @@ export interface TimerSatellite {
 export interface TlsOut {
 	fingerprint: string | null;
 	self_signed: boolean;
+}
+/**
+ * A request's trace, by its root span.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TraceSummary".
+ */
+export interface TraceSummary {
+	character: string | null;
+	duration_us: number;
+	name: string;
+	outcome: string | null;
+	spans: number;
+	start_ms: number;
+	status: "ok" | "error" | "unset";
+	trace_id: string;
 }
 /**
  * Whether one server spoke a voice, from a check an administrator ran (design 5.1).

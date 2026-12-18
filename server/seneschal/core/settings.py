@@ -45,6 +45,20 @@ class RetentionSettings(BaseModel):
         title="Voice match scores",
         description="Days each person's match scores are kept; empty: never deleted.",
     )
+    traces_days: int | None = Field(
+        default=7,
+        ge=1,
+        le=36500,
+        title="Request traces",
+        description="Days a request's trace is kept; empty: never deleted for age.",
+    )
+    traces_kept: int | None = Field(
+        default=1000,
+        ge=1,
+        le=1_000_000,
+        title="Request traces kept",
+        description="How many of the newest requests' traces are kept; empty: no limit.",
+    )
     snapshots: int | None = Field(
         default=SNAPSHOTS_KEPT,
         ge=1,

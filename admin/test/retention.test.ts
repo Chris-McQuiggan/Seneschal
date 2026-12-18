@@ -19,11 +19,23 @@ describe("the retention card", () => {
 			...SIGNED_IN,
 			"GET /settings/retention": {
 				status: 200,
-				body: { audit_days: 365, match_scores_days: 30, snapshots: 7 },
+				body: {
+					audit_days: 365,
+					match_scores_days: 30,
+					traces_days: 7,
+					traces_kept: 1000,
+					snapshots: 7,
+				},
 			},
 			"PUT /settings/retention": {
 				status: 200,
-				body: { audit_days: 90, match_scores_days: 30, snapshots: 7 },
+				body: {
+					audit_days: 90,
+					match_scores_days: 30,
+					traces_days: 7,
+					traces_kept: 1000,
+					snapshots: 7,
+				},
 			},
 		});
 		const { wrapper } = await mountAt("/", RetentionCard);
@@ -36,6 +48,8 @@ describe("the retention card", () => {
 		expect(put?.body).toEqual({
 			audit_days: 90,
 			match_scores_days: 30,
+			traces_days: 7,
+			traces_kept: 1000,
 			snapshots: 7,
 		});
 		expect(wrapper.text()).toContain("Saved.");
@@ -47,11 +61,23 @@ describe("the retention card", () => {
 			...SIGNED_IN,
 			"GET /settings/retention": {
 				status: 200,
-				body: { audit_days: 365, match_scores_days: null, snapshots: 7 },
+				body: {
+					audit_days: 365,
+					match_scores_days: null,
+					traces_days: 7,
+					traces_kept: null,
+					snapshots: 7,
+				},
 			},
 			"PUT /settings/retention": {
 				status: 200,
-				body: { audit_days: null, match_scores_days: 30, snapshots: 7 },
+				body: {
+					audit_days: null,
+					match_scores_days: 30,
+					traces_days: 7,
+					traces_kept: 1000,
+					snapshots: 7,
+				},
 			},
 		});
 		const { wrapper } = await mountAt("/", RetentionCard);
@@ -66,12 +92,18 @@ describe("the retention card", () => {
 		await wrapper
 			.find('[data-test="match_scores_days-never"] input')
 			.setValue(false);
+		expect(wrapper.find('[data-field="traces_kept"]').text()).toContain(
+			"Never delete",
+		);
+		await wrapper.find('[data-test="traces_days-never"] input').setValue(true);
 		await wrapper.find('[data-test="save-retention"]').trigger("click");
 		await flushPromises();
 		const put = calls.find((c) => c.method === "PUT");
 		expect(put?.body).toEqual({
 			audit_days: null,
 			match_scores_days: 30,
+			traces_days: null,
+			traces_kept: null,
 			snapshots: 7,
 		});
 		wrapper.unmount();
@@ -82,7 +114,13 @@ describe("the retention card", () => {
 			...SIGNED_IN,
 			"GET /settings/retention": {
 				status: 200,
-				body: { audit_days: 365, match_scores_days: 30, snapshots: 7 },
+				body: {
+					audit_days: 365,
+					match_scores_days: 30,
+					traces_days: 7,
+					traces_kept: 1000,
+					snapshots: 7,
+				},
 			},
 			"PUT /settings/retention": {
 				status: 422,
