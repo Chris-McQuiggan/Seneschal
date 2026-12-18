@@ -7,11 +7,13 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type {
 	MonitoringToken,
-	MonitoringSettings,
+	MonitoringIn,
+	MonitoringOut,
 	MonitoringTokenCreated,
 	NewMonitoringToken,
 } from "../api/types";
 import { formatInstant } from "../format";
+import { restartCore } from "../restart";
 
 const { t } = useI18n();
 const tokens = ref<MonitoringToken[] | null>(null);
@@ -19,7 +21,7 @@ const name = ref("");
 const created = ref<MonitoringTokenCreated | null>(null);
 const error = ref("");
 const busy = ref(false);
-const settings = ref<MonitoringSettings | null>(null);
+const settings = ref<MonitoringOut | null>(null);
 const metricsUrl = computed(() => `https://${window.location.host}/metrics`);
 
 const url = computed(() => `https://${window.location.host}/api/health`);
@@ -32,8 +34,9 @@ async function load(): Promise<void> {
 	try {
 		[tokens.value, settings.value] = await Promise.all([
 			api<MonitoringToken[]>("GET", "/monitoring-tokens"),
-			api<MonitoringSettings>("GET", "/settings/monitoring"),
+			api<MonitoringOut>("GET", "/settings/monitoring"),
 		]);
+		otlp.value = settings.value?.value.otlp_endpoint ?? "";
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -71,17 +74,75 @@ async function revoke(token: MonitoringToken): Promise<void> {
 	}
 }
 
-async function setPrometheus(on: boolean | null): Promise<void> {
+const otlp = ref("");
+const headers = ref("");
+const otlpSaved = ref(false);
+const restarting = ref(false);
+
+async function save(body: MonitoringIn): Promise<boolean> {
 	error.value = "";
-	const body: MonitoringSettings = { prometheus: on === true };
 	try {
-		settings.value = await api<MonitoringSettings>(
+		settings.value = await api<MonitoringOut>(
 			"PUT",
 			"/settings/monitoring",
 			body,
 		);
+		otlp.value = settings.value.value.otlp_endpoint ?? "";
+		return true;
 	} catch (err) {
 		error.value = message(err);
+		return false;
+	}
+}
+
+/** OTLP export starts with the core, so a change to it offers a restart, once. */
+async function changedOtlp(): Promise<void> {
+	otlpSaved.value = true;
+	if (window.confirm(t("restart.afterChange"))) await restart();
+}
+
+async function saveOtlp(): Promise<void> {
+	if (!settings.value) return;
+	otlpSaved.value = false;
+	const endpoint = otlp.value.trim();
+	const body: MonitoringIn = {
+		value: { ...settings.value.value, otlp_endpoint: endpoint },
+	};
+	if (headers.value.trim()) body.otlp_headers = headers.value;
+	const changed =
+		endpoint !== (settings.value.value.otlp_endpoint ?? "") ||
+		body.otlp_headers !== undefined;
+	if (await save(body)) {
+		headers.value = "";
+		if (changed) await changedOtlp();
+	}
+}
+
+async function removeHeaders(): Promise<void> {
+	if (!settings.value) return;
+	otlpSaved.value = false;
+	const changed = settings.value.otlp_headers_set;
+	if (
+		(await save({ value: settings.value.value, otlp_headers: "" })) &&
+		changed
+	)
+		await changedOtlp();
+}
+
+async function setPrometheus(on: boolean | null): Promise<void> {
+	if (!settings.value) return;
+	await save({ value: { ...settings.value.value, prometheus: on === true } });
+}
+
+async function restart(): Promise<void> {
+	restarting.value = true;
+	error.value = "";
+	try {
+		if (!(await restartCore())) error.value = t("restart.slow");
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		restarting.value = false;
 	}
 }
 
@@ -96,7 +157,7 @@ onMounted(load);
 			<template v-if="tokens">
 				<v-switch
 					v-if="settings"
-					:model-value="settings.prometheus ?? false"
+					:model-value="settings.value.prometheus ?? false"
 					:label="t('monitoring.prometheus')"
 					:hint="t('monitoring.prometheusHint', { url: metricsUrl })"
 					persistent-hint
@@ -106,8 +167,67 @@ onMounted(load);
 					data-test="prometheus"
 					@update:model-value="setPrometheus"
 				/>
+				<v-form
+					v-if="settings"
+					class="d-flex align-start ga-4 mb-4"
+					@submit.prevent="saveOtlp().catch(() => {})"
+				>
+					<v-text-field
+						v-model="otlp"
+						:label="t('monitoring.otlp')"
+						:hint="t('monitoring.otlpHint')"
+						persistent-hint
+						placeholder="http://collector.example:4318"
+						spellcheck="false"
+						data-test="otlp"
+					/>
+					<v-btn type="submit" class="mt-2" data-test="save-otlp">{{
+						t("common.save")
+					}}</v-btn>
+				</v-form>
+				<v-textarea
+					v-if="settings?.secrets_unlocked"
+					v-model="headers"
+					:label="t('monitoring.headers')"
+					:hint="
+						settings.otlp_headers_set
+							? t('monitoring.headersStored')
+							: t('monitoring.headersHint')
+					"
+					persistent-hint
+					rows="2"
+					auto-grow
+					spellcheck="false"
+					autocomplete="off"
+					class="mb-2"
+					data-test="otlp-headers"
+				/>
+				<v-btn
+					v-if="settings?.otlp_headers_set"
+					variant="text"
+					size="small"
+					class="mb-4"
+					data-test="remove-headers"
+					@click="removeHeaders"
+					>{{ t("monitoring.removeHeaders") }}</v-btn
+				>
+				<div
+					v-if="otlpSaved"
+					class="d-flex align-center ga-4 mb-4"
+					data-test="otlp-saved"
+				>
+					<span class="text-success">{{ t("monitoring.otlpSaved") }}</span>
+					<v-btn
+						variant="outlined"
+						size="small"
+						:loading="restarting"
+						data-test="restart"
+						@click="restart"
+						>{{ t("restart.seneschal") }}</v-btn
+					>
+				</div>
 				<v-table
-					v-if="tokens.length"
+					v-if="tokens?.length"
 					density="compact"
 					class="mb-4"
 					data-test="monitoring-tokens"
@@ -121,7 +241,7 @@ onMounted(load);
 						</tr>
 					</thead>
 					<tbody>
-						<tr v-for="token in tokens" :key="token.id">
+						<tr v-for="token in tokens ?? []" :key="token.id">
 							<td>{{ token.name }}</td>
 							<td>{{ formatInstant(token.created_ms) }}</td>
 							<td>
@@ -144,7 +264,11 @@ onMounted(load);
 						</tr>
 					</tbody>
 				</v-table>
-				<v-form class="d-flex align-start ga-4" @submit.prevent="issue">
+				<v-form
+					class="d-flex align-start ga-4"
+					data-test="token-form"
+					@submit.prevent="issue"
+				>
 					<v-text-field
 						v-model="name"
 						:label="t('monitoring.name')"
