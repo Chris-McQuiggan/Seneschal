@@ -201,6 +201,13 @@ async def test_tts_down_plays_the_fallback_line(env: Env) -> None:
 
 async def test_tts_down_before_a_line_plays_the_chime(env: Env) -> None:
     character = env.core.endpoints[0].character
+    # The line is rendered in the background at start; let that finish, or it could land after
+    # the pop below and be played instead of the chime.
+    for _ in range(100):
+        if env.core.fallback.audio(character) is not None:
+            break
+        await asyncio.sleep(0.02)
+    assert env.core.fallback.audio(character) is not None
     env.core.fallback._audio.pop(character.id, None)  # pyright: ignore[reportPrivateUsage]
     await env.tts.close()
     speech = await exchange(env.port, Synthesize(text="Anything.").event())
