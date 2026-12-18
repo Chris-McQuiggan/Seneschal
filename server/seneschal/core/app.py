@@ -59,10 +59,12 @@ from seneschal.core.characters import (
     CharacterDraft,
     CharacterError,
     CharacterStore,
+    Shipped,
     copy_name,
     free_port,
     new_id,
     read_archive,
+    shipped_cast,
     write_archive,
 )
 from seneschal.core.companions import KINDS, Pairings, in_use
@@ -817,7 +819,21 @@ class Core:
             raise CharacterError("not_found", "No such character.")
         return character
 
-    async def add_character(self, draft: CharacterDraft, actor: str) -> Character:
+    def character(self, character_id: str) -> Character:
+        """The character with this ID; raises CharacterError("not_found")."""
+        return self._get(character_id)
+
+    async def set_portrait(self, character_id: str, data: bytes | None, actor: str) -> None:
+        """Replace the character's portrait, or remove it with None; `data` is checked."""
+        self._get(character_id)
+        await asyncio.to_thread(self.characters.save_portrait, character_id, data)
+        action = "character.portrait" if data is not None else "character.portrait_remove"
+        await self.audit.record(actor, action, {"character": character_id})
+
+    async def add_character(
+        self, draft: CharacterDraft, actor: str, preferred_id: str | None = None
+    ) -> Character:
+        """Add a character with an ID from its name, or `preferred_id` when that is free."""
         taken = {*self.known, *self.characters.ids(), *self.ha_setup.state.deleted}
         ports = {
             *(c.port for c in self.known.values()),
@@ -825,7 +841,11 @@ class Core:
             self.config.http_port,
         }
         character = Character(
-            id=new_id(draft.name, taken), port=free_port(ports), **draft.model_dump()
+            id=preferred_id
+            if preferred_id and preferred_id not in taken
+            else new_id(draft.name, taken),
+            port=free_port(ports),
+            **draft.model_dump(),
         )
         await asyncio.to_thread(self.characters.save, character)
         self.known[character.id] = character
@@ -882,7 +902,8 @@ class Core:
 
     async def export_character(self, character_id: str, actor: str) -> bytes:
         character = self._get(character_id)
-        data = write_archive(character, self.characters.packs(character_id))
+        portrait = await asyncio.to_thread(self.characters.portrait, character_id)
+        data = write_archive(character, self.characters.packs(character_id), portrait)
         await self.audit.record(actor, "character.export", {"character": character_id})
         return data
 
@@ -891,6 +912,7 @@ class Core:
         return ArchiveSummary(
             character=archive.character,
             packs=sorted(archive.packs),
+            portrait=archive.portrait is not None,
             problems=self._archive_problems(archive),
             voice_offered=await self._voice_offered(archive.character.voice.name),
             clash=(c.name if (c := self.known.get(archive.character.id)) else None),
@@ -941,12 +963,34 @@ class Core:
         for locale, text in archive.packs.items():
             body = text if text.endswith("\n") else f"{text}\n"
             await asyncio.to_thread(self.characters.save_pack, character.id, locale, body)
+        await asyncio.to_thread(self.characters.save_portrait, character.id, archive.portrait)
         self._load_packs(character)
         await self.audit.record(
             actor,
             "character.import",
             {"character": character.id, "mode": mode, "packs": sorted(archive.packs)},
         )
+        return character
+
+    def shipped_missing(self) -> list[Shipped]:
+        """The shipped characters not in use: none of the characters has their ID."""
+        return [s for cid, s in shipped_cast().items() if cid not in self.known]
+
+    async def add_shipped(self, character_id: str, actor: str) -> Character:
+        """Add one of the shipped characters, with its packs and portrait."""
+        shipped = shipped_cast().get(character_id)
+        if shipped is None:
+            raise CharacterError("not_found", "Seneschal ships no such character.")
+        if character_id in self.known:
+            raise CharacterError("exists", f"{shipped.character.name} is already here.")
+        draft = CharacterDraft.model_validate(shipped.character.model_dump(exclude={"id"}))
+        name = copy_name(draft.name, (c.name for c in self.known.values()))
+        character = await self.add_character(
+            draft.model_copy(update={"name": name}), actor, preferred_id=character_id
+        )
+        await asyncio.to_thread(self.characters.install_shipped_files, character.id, shipped)
+        self._load_packs(character)
+        await self.audit.record(actor, "character.add_shipped", {"character": character.id})
         return character
 
     async def voice_options(self) -> list[VoiceOption] | None:

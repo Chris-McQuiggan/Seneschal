@@ -217,12 +217,12 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
     reply = await say(house, "pause", "dev-ka")
     assert (reply.outcome_key, reply.text) == ("media.paused", "Paused on Kitchen display.")
     # Worded in the character's pack: the character's line.
-    pack = house.core.packs("seneschal")["en"]
+    pack = house.core.packs("isabeau")["en"]
     edited = pack.replace(
         '"_default": [', '"media.paused": [{"say": "Paused, as you wish."}],\n\t"_default": [', 1
     )
     status, out = await house.call(
-        "PUT", "/api/admin/characters/seneschal/packs/en", {"text": edited}
+        "PUT", "/api/admin/characters/isabeau/packs/en", {"text": edited}
     )
     assert status == 200, out
     reply = await say(house, "pause", "dev-ka")

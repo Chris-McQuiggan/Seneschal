@@ -1,7 +1,11 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VAutocomplete, VTextField } from "vuetify/components";
-import type { CharacterOut, VoicesOut } from "../src/api/types";
+import type {
+	CharacterOut,
+	ShippedCharacterOut,
+	VoicesOut,
+} from "../src/api/types";
 import { player } from "../src/media";
 import { resetSession } from "../src/session";
 import CharactersView from "../src/views/CharactersView.vue";
@@ -95,6 +99,54 @@ describe("the Characters page", () => {
 		const bravo = wrapper.find('[data-character="bravo"]');
 		expect(bravo.text()).toContain("Not listening");
 		expect(bravo.text()).toContain("Address in use");
+	});
+
+	it("shows portraits and adds a character from the shipped cast", async () => {
+		const bramblewick: ShippedCharacterOut = {
+			character: {
+				id: "bramblewick",
+				name: "Bramblewick",
+				description: "Gardener.",
+			},
+			packs: ["en"],
+			portrait: true,
+		};
+		let shipped = [bramblewick];
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /characters": { status: 200, body: [{ ...ALPHA, portrait: true }] },
+			"GET /voices": { status: 200, body: VOICES },
+			"GET /shipped-characters": () => ({ status: 200, body: shipped }),
+			"POST /shipped-characters/bramblewick": () => {
+				shipped = [];
+				return {
+					status: 201,
+					body: {
+						...BRAVO,
+						character: { id: "bramblewick", name: "Bramblewick", port: 10701 },
+					},
+				};
+			},
+		});
+		const { wrapper } = await mountAt("/characters", CharactersView);
+		expect(
+			wrapper.find('[data-character="alpha"] [data-test="portrait"]').exists(),
+		).toBe(true);
+		const cast = wrapper.find('[data-test="cast"]');
+		expect(cast.text()).toContain("Bramblewick");
+		expect(cast.text()).toContain("Gardener.");
+		await cast.find('[data-test="add-shipped"]').trigger("click");
+		await flushPromises();
+		expect(
+			calls.some(
+				(c) =>
+					c.method === "POST" && c.path === "/shipped-characters/bramblewick",
+			),
+		).toBe(true);
+		expect(wrapper.find('[data-test="cast-added"]').text()).toContain(
+			"Bramblewick is here",
+		);
+		expect(wrapper.find('[data-test="cast"]').exists()).toBe(false);
 	});
 
 	it("adds a character, choosing a voice that fits its language", async () => {

@@ -187,7 +187,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   archive of its folder (`meta.json` with the schema version and optional credits, `character.json`,
   `lore.md`, an optional `LICENCE`, its packs; ADR-024); **Import** shows what an archive holds,
   then adds it as a new character or replaces the one with its ID. **Sharing**, in a character's
-  editor, sets the credits and licence. Not yet: portraits.
+  editor, sets the credits and licence. Portraits (`portrait.webp`, WebP, at most 1 MiB) live in
+  the folder and travel in archives; the page shows them, and the Admin API sets or removes one
+  (no upload control in the panel yet).
+- The shipped cast: Isabeau (the default, created at the first start), Peregrine, Bramblewick, Verity and
+  Tumbletoe, each with lore, an English pack, a portrait and a stock Piper voice; the **Characters** page
+  offers the ones not in use. Each says a Christmas line naming the feast in the great hall on
+  Christmas Day (acceptance criterion 12, in tests). Their VCTK speakers were chosen from the
+  dataset's notes, not heard.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
   dependency register, and every entry and package Seneschal ships (29 Python packages from
@@ -275,8 +282,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
   the reference client and a fake Home Assistant. The offset is set on the **Display clients**
   page. Not yet: portraits, and the 100 ms target measured on hardware.
-- The world (roadmap step 6, first part): `world/` in the data directory, seeded with a placeholder
-  manor whose lore is still to be written, loaded and checked file by file, its problems on the
+- The world (roadmap step 6, first part): `world/` in the data directory, seeded with the
+  Veilhaven (its lore, and world events: the Christmas feast, the Easter egg hunt, Midsummer lantern night and
+  the three-day harvest fair), loaded and checked file by file, its problems on the
   health page. The calendar works out each day from its rules (fixed days, nth or last weekdays,
   days from Easter, dated days, lengths, and weekend substitutes), with the household's holidays
   read once a day from the Home Assistant calendar the world names (`calendar.get_events`), such as

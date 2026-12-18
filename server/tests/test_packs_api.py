@@ -24,7 +24,7 @@ GOOD = json.dumps(
 
 
 async def test_list_edit_and_delete_packs(api: Api) -> None:
-    status, out = await api.call("GET", "/api/admin/characters/seneschal/packs")
+    status, out = await api.call("GET", "/api/admin/characters/isabeau/packs")
     assert status == 200
     assert [p["locale"] for p in out["packs"]] == ["en"]
     assert out["packs"][0]["problems"] == []
@@ -34,30 +34,28 @@ async def test_list_edit_and_delete_packs(api: Api) -> None:
     assert by_key["ha.error"]["family"]
 
     status, err = await api.call(
-        "PUT", "/api/admin/characters/seneschal/packs/de", {"text": '{"a.b": [{"say": "{x"}]}'}
+        "PUT", "/api/admin/characters/isabeau/packs/de", {"text": '{"a.b": [{"say": "{x"}]}'}
     )
     assert (status, err["error"]["code"]) == (422, "invalid_pack")
     assert "brace" in err["error"]["message"]
 
-    status, saved = await api.call(
-        "PUT", "/api/admin/characters/seneschal/packs/de", {"text": GOOD}
-    )
+    status, saved = await api.call("PUT", "/api/admin/characters/isabeau/packs/de", {"text": GOOD})
     assert status == 200
     assert saved["text"] == GOOD + "\n"
-    status, out = await api.call("GET", "/api/admin/characters/seneschal/packs")
+    status, out = await api.call("GET", "/api/admin/characters/isabeau/packs")
     assert [p["locale"] for p in out["packs"]] == ["de", "en"]
 
-    status, _ = await api.call("DELETE", "/api/admin/characters/seneschal/packs/de")
+    status, _ = await api.call("DELETE", "/api/admin/characters/isabeau/packs/de")
     assert status == 204
-    status, err = await api.call("DELETE", "/api/admin/characters/seneschal/packs/de")
+    status, err = await api.call("DELETE", "/api/admin/characters/isabeau/packs/de")
     assert (status, err["error"]["code"]) == (404, "not_found")
     # With no pack left the character says the plain lines.
-    status, _ = await api.call("DELETE", "/api/admin/characters/seneschal/packs/en")
+    status, _ = await api.call("DELETE", "/api/admin/characters/isabeau/packs/en")
     assert status == 204
     character = api.core.endpoints[0].character
     denied = Outcome(key="ha.denied")
     assert api.core.conversation.line(character, denied) == plain_reply(denied)
-    status, _ = await api.call("GET", "/api/admin/characters/seneschal/packs/EN")
+    status, _ = await api.call("GET", "/api/admin/characters/isabeau/packs/EN")
     assert status == 404
 
     status, audit = await api.call("GET", "/api/admin/audit")
@@ -81,7 +79,7 @@ async def test_a_saved_pack_is_used_at_once(api: Api) -> None:
 async def test_preview(api: Api) -> None:
     status, out = await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/preview",
+        "/api/admin/characters/isabeau/packs/en/preview",
         {"key": "clock.time", "text": GOOD},
     )
     assert status == 200
@@ -95,7 +93,7 @@ async def test_preview(api: Api) -> None:
 
     status, out = await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/preview",
+        "/api/admin/characters/isabeau/packs/en/preview",
         {"key": "_default", "text": GOOD, "optional": False},
     )
     assert (status, out["facts"], out["lines"][0]["spoken"]) == (200, {}, "Done.")
@@ -103,7 +101,7 @@ async def test_preview(api: Api) -> None:
     # Facts the administrator sets replace the samples; null leaves one out.
     status, out = await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/preview",
+        "/api/admin/characters/isabeau/packs/en/preview",
         {
             "key": "clock.time",
             "text": GOOD,
@@ -118,7 +116,7 @@ async def test_preview(api: Api) -> None:
     assert second["spoken"] == "Time is here."
     status, _ = await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/preview",
+        "/api/admin/characters/isabeau/packs/en/preview",
         {"key": "clock.time", "text": GOOD, "facts": {"Bad-Name": None}},
     )
     assert status == 422
@@ -146,16 +144,16 @@ async def test_without_the_template_responder(
         return None
 
     monkeypatch.setattr(api.core.modules, "instance", nothing)
-    status, out = await api.call("GET", "/api/admin/characters/seneschal/packs")
+    status, out = await api.call("GET", "/api/admin/characters/isabeau/packs")
     assert (status, out["packs"][0]["problems"]) == (200, [])
-    status, err = await api.call("PUT", "/api/admin/characters/seneschal/packs/en", {"text": GOOD})
+    status, err = await api.call("PUT", "/api/admin/characters/isabeau/packs/en", {"text": GOOD})
     assert (status, err["error"]["code"]) == (503, "packs_unavailable")
 
 
 async def sample(api: Api, tool: str, **arguments: str) -> tuple[int, Any]:
     return await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/sample",
+        "/api/admin/characters/isabeau/packs/en/sample",
         {"tool": tool, "arguments": arguments},
     )
 
@@ -211,7 +209,7 @@ async def test_real_facts_from_read_only_tools(api: Api, monkeypatch: pytest.Mon
 async def test_preview_names_what_the_facts_offer(api: Api) -> None:
     status, out = await api.call(
         "POST",
-        "/api/admin/characters/seneschal/packs/en/preview",
+        "/api/admin/characters/isabeau/packs/en/preview",
         {"key": "clock.time", "text": GOOD},
     )
     assert status == 200

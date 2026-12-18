@@ -1,4 +1,48 @@
 {
 	"holidays": null,
-	"entries": []
+	"entries": [
+		{
+			"id": "christmas_feast",
+			"kind": "world",
+			"name": "The Christmas feast in the great hall",
+			"date": {
+				"fixed": {
+					"month": 12,
+					"day": 25
+				}
+			}
+		},
+		{
+			"id": "easter_egg_hunt",
+			"kind": "world",
+			"name": "The Easter egg hunt in the garden courtyard",
+			"date": {
+				"easter": 0
+			}
+		},
+		{
+			"id": "midsummer_lanterns",
+			"kind": "world",
+			"name": "Midsummer lantern night",
+			"date": {
+				"fixed": {
+					"month": 6,
+					"day": 21
+				}
+			}
+		},
+		{
+			"id": "harvest_fair",
+			"kind": "world",
+			"name": "The harvest fair",
+			"date": {
+				"weekday": {
+					"month": 9,
+					"weekday": "friday",
+					"nth": -1
+				}
+			},
+			"length": 3
+		}
+	]
 }

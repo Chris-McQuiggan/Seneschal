@@ -82,8 +82,8 @@ async def test_state_and_character_reach_the_satellites_clients(home: Api) -> No
     await say(home, "go home", "dev-ka")
     await wait_for(lambda: bool(sent(avatar, "assistant.character")))
     [character] = sent(avatar, "assistant.character")
-    assert character["id"] == "seneschal"
-    assert character["name"] == home.core.known["seneschal"].name
+    assert character["id"] == "isabeau"
+    assert character["name"] == home.core.known["isabeau"].name
     await change(home, "processing")
     await change(home, "responding")
     await change(home, "idle")

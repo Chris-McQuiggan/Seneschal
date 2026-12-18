@@ -25,7 +25,7 @@ async def reachable(port: int) -> bool:
 async def test_create(api: Api) -> None:
     status, listed = await api.call("GET", "/api/admin/characters")
     assert status == 200
-    assert [c["character"]["id"] for c in listed] == ["seneschal"]
+    assert [c["character"]["id"] for c in listed] == ["isabeau"]
     assert listed[0]["running"]
 
     draft = {
@@ -100,7 +100,7 @@ async def test_rename_and_revoice(api: Api) -> None:
     status, data = await api.call("PUT", "/api/admin/characters/nobody", {"name": "N"})
     assert (status, data["error"]["code"]) == (404, "not_found")
     await api.call("DELETE", "/api/admin/characters/alpha-2")
-    status, data = await api.call("DELETE", "/api/admin/characters/seneschal")
+    status, data = await api.call("DELETE", "/api/admin/characters/isabeau")
     assert (status, data["error"]["code"]) == (409, "last_character")
 
 
@@ -139,7 +139,7 @@ async def test_no_speech_module(api: Api, monkeypatch: pytest.MonkeyPatch) -> No
         "POST", "/api/admin/voices/preview", {"text": "Hello.", "voice": {"name": VOICE}}
     )
     assert (status, data["error"]["code"]) == (503, "speech_unavailable")
-    status, data = await api.call("POST", "/api/admin/characters/seneschal/voice-check")
+    status, data = await api.call("POST", "/api/admin/characters/isabeau/voice-check")
     assert (status, data["error"]["code"]) == (503, "speech_unavailable")
 
 
@@ -166,18 +166,18 @@ async def test_preview_waits_longer_than_a_reply(api: Api) -> None:
 
 
 async def test_voice_check(api: Api) -> None:
-    status, data = await api.call("POST", "/api/admin/characters/seneschal/voice-check")
+    status, data = await api.call("POST", "/api/admin/characters/isabeau/voice-check")
     assert status == 200
     [check] = data["checks"]
     assert (check["listed"], check["ready"]) == (False, False)
 
     status, _ = await api.call(
         "PUT",
-        "/api/admin/characters/seneschal",
-        {"name": "Seneschal", "voice": {"name": VOICE}},
+        "/api/admin/characters/isabeau",
+        {"name": "Isabeau", "voice": {"name": VOICE}},
     )
     assert status == 200
-    status, data = await api.call("POST", "/api/admin/characters/seneschal/voice-check")
+    status, data = await api.call("POST", "/api/admin/characters/isabeau/voice-check")
     [check] = data["checks"]
     assert check["ready"]
     assert check["first_audio_ms"] >= 0
@@ -204,5 +204,5 @@ async def test_characters_voices_are_kept_ready(api: Api, monkeypatch: pytest.Mo
     assert status == 200
     status, _ = await api.call("DELETE", "/api/admin/characters/alpha")
     assert status == 204
-    default = (DEFAULT_VOICE, "Seneschal")
+    default = (DEFAULT_VOICE, "Isabeau")
     assert kept == [[default, (VOICE, "Alpha")], [default, (VOICE, "Alpha Two")], [default]]

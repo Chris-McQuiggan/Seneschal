@@ -45,6 +45,8 @@ ALLOWED = frozenset(
         "BSD-3-Clause",
         "BSL-1.0",
         "CC0-1.0",
+        # For assets, such as the shipped portraits: the FSF lists it as compatible with GPLv3.
+        "CC-BY-4.0",
         "GPL-3.0-only",
         "GPL-3.0-or-later",
         "ISC",

@@ -157,7 +157,7 @@
 			"status": "approved"
 		},
 		{
-			"name": "en_GB-cori-medium (the default character's Piper voice)",
+			"name": "en_GB-cori-medium (the default character Isabeau's Piper voice)",
 			"licence": "MIT",
 			"training_data_licence": "CC-BY-4.0",
 			"notes": "MIT is the licence of rhasspy/piper-voices, which holds the voice. Trained on NVIDIA's Hi-Fi Multi-Speaker English TTS Dataset (OpenSLR 109), built from Cori Samuel's public-domain LibriVox recordings; attribution as its model card gives. Chosen 2026-12-17 over en_GB-alan-medium, whose dataset is all rights reserved and not licensed for commercial use.",
@@ -167,11 +167,11 @@
 			"status": "approved"
 		},
 		{
-			"name": "en_GB-vctk-medium (multi-speaker Piper voice for test audio)",
+			"name": "en_GB-vctk-medium (multi-speaker Piper voice: shipped characters and test audio)",
 			"licence": "MIT",
 			"training_data_licence": "CC-BY-4.0",
 			"notes": "MIT is the licence of rhasspy/piper-voices, which holds the voice. Trained on VCTK 0.92 (University of Edinburgh, CC BY 4.0), 109 speakers; it allows synthetic test audio (ADR-021). Chosen 2026-12-17.",
-			"purpose": "Synthetic \"people\" for speech-to-text and speaker ID tests; generated in CI, not shipped",
+			"purpose": "The voices of the shipped characters Peregrine (speaker p232), Bramblewick (p270), Verity (p228) and Tumbletoe (p243), named in the characters and downloaded by the TTS server; and synthetic \"people\" for speech-to-text and speaker ID tests, generated in CI. Not shipped by Seneschal",
 			"replacement": "en_US-libritts_r-medium, or recordings made for the project",
 			"optional": true,
 			"status": "approved"
@@ -271,6 +271,14 @@
 			"notes": "The project's own, made for Seneschal.",
 			"purpose": "Played when no TTS server can speak and a character's fallback line has not been rendered yet (design 6.4)",
 			"replacement": "Silence; Home Assistant shows the reply as text",
+			"status": "approved"
+		},
+		{
+			"name": "The shipped cast's portraits (Isabeau, Peregrine, Bramblewick, Verity, Tumbletoe)",
+			"licence": "CC-BY-4.0",
+			"notes": "Made by the maintainer with an AI image generator and shared under CC BY 4.0 (maintainer's decision, 2026-12-18); resized to 768 by 1152 WebP with no metadata. Credit: the Seneschal project.",
+			"purpose": "Each shipped character's portrait, in server/seneschal/core/cast/<id>/portrait.webp, shown in the panel and later on display clients (design 5.1, 11)",
+			"replacement": "No portrait: the panel and displays show the character's name",
 			"status": "approved"
 		}
 	]
