@@ -2174,6 +2174,19 @@
 			"title": "Meta",
 			"type": "object"
 		},
+		"MonitoringSettings": {
+			"additionalProperties": false,
+			"description": "Monitoring the administrator turns on (ADR-022); everything is off by default.",
+			"properties": {
+				"prometheus": {
+					"default": false,
+					"title": "Prometheus",
+					"type": "boolean"
+				}
+			},
+			"title": "MonitoringSettings",
+			"type": "object"
+		},
 		"MonitoringToken": {
 			"additionalProperties": false,
 			"description": "A monitoring token as the panel sees it: never the token itself.",

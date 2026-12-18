@@ -74,6 +74,12 @@ from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.identity import Identity
+from seneschal.core.metrics import (
+    CONTENT_TYPE,
+    MONITORING_SETTINGS,
+    Metrics,
+    MonitoringSettings,
+)
 from seneschal.core.modules import ModuleHost, settings_key
 from seneschal.core.monitoring import MonitoringTokens
 from seneschal.core.packs import (
@@ -158,6 +164,9 @@ class Core:
         self.display_pairings = DisplayPairings(self.db)
         self.monitoring_tokens = MonitoringTokens(self.db)
         self.tracing = Tracing(self.db)
+        self.metrics = Metrics(lambda: {k: h.state for k, h in self.health().components.items()})
+        self.tracing.provider.add_span_processor(self.metrics.processor)
+        self.monitoring_settings = MonitoringSettings()
         self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
@@ -233,6 +242,7 @@ class Core:
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
+        self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
         self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
@@ -282,6 +292,7 @@ class Core:
         await self.pipelines.close()
         await self.ha.stop()
         self.tracing.shutdown()
+        self.metrics.shutdown()
         try:
             await self.tracing.flush()
         except Exception:
@@ -500,8 +511,14 @@ class Core:
             await self.settings.set(PERSON_NEEDS, value, actor)
             self.person_needs = value
 
+        async def monitoring(value: BaseModel, actor: str) -> None:
+            assert isinstance(value, MonitoringSettings)
+            await self.settings.set(MONITORING_SETTINGS, value, actor)
+            self.monitoring_settings = value
+
         sections = {
             CORE_SETTINGS: Section(CoreSettings, core),
+            MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
             ROOM_SETTINGS: Section(RoomSettings, rooms),
             IDENTITY_SETTINGS: Section(IdentitySettings, identity),
             PERSON_NEEDS: Section(PersonNeeds, needs),
@@ -976,6 +993,7 @@ class Core:
         app = web.Application(client_max_size=1024**2)
         app.router.add_get("/healthz", self._healthz)
         app.router.add_get("/api/health", self._api_health)
+        app.router.add_get("/metrics", self._metrics)
         self.companions.add_to(app)
         self.displays.add_to(app)
         AdminApi(self, PANEL_DIR).add_to(app)
@@ -1039,16 +1057,39 @@ class Core:
             if taken is not None:
                 log.info("database snapshot %s taken", taken.name)
 
+    async def _monitor(self, request: web.Request) -> web.Response | None:
+        """The refusal for a request without a monitoring token (ADR-022 point 6); None if it
+        has one."""
+        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
+        if scheme.lower() == "bearer" and await self.monitoring_tokens.check(token.strip()):
+            return None
+        return web.json_response(
+            {"error": {"code": "unauthorised", "message": "Send a monitoring token."}},
+            status=401,
+            headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
+        )
+
+    async def _metrics(self, request: web.Request) -> web.Response:
+        """Metrics for Prometheus, when turned on, to a monitoring token (ADR-022 point 2)."""
+        if not self.monitoring_settings.prometheus:
+            return web.json_response(
+                {"error": {"code": "off", "message": "Metrics are turned off."}}, status=404
+            )
+        refused = await self._monitor(request)
+        if refused is not None:
+            return refused
+        response = web.Response(
+            body=self.metrics.exposition(), headers={"Cache-Control": "no-store"}
+        )
+        response.headers["Content-Type"] = CONTENT_TYPE
+        return response
+
     async def _api_health(self, request: web.Request) -> web.Response:
         """The health summary for monitoring, such as Home Assistant's RESTful sensor; it needs a
         monitoring token as a bearer token (ADR-022 points 4 and 6)."""
-        scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-        if scheme.lower() != "bearer" or not await self.monitoring_tokens.check(token.strip()):
-            return web.json_response(
-                {"error": {"code": "unauthorised", "message": "Send a monitoring token."}},
-                status=401,
-                headers={"WWW-Authenticate": "Bearer", "Cache-Control": "no-store"},
-            )
+        refused = await self._monitor(request)
+        if refused is not None:
+            return refused
         return web.Response(
             text=self.health().model_dump_json(),
             content_type="application/json",

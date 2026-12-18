@@ -85,6 +85,8 @@
 		"name": "Who uses the token",
 		"nameHint": "For example, Home Assistant's health sensor.",
 		"issue": "Make a token",
+		"prometheus": "Serve metrics for Prometheus",
+		"prometheusHint": "At {url}, to a monitoring token. Off by default.",
 		"showOnce": "The token for {name}, shown only now. Send it as this header:",
 		"confirmRevoke": "Revoke the token for {name}? Whatever uses it can no longer read Seneschal's health."
 	},

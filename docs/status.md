@@ -52,6 +52,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   Kept for 7 days, at most 1,000 requests. Home Assistant reaches speech-to-text, conversation and
   text-to-speech on separate connections, so a spoken request is three traces, not one; the
   speaker ID service's work is not traced yet.
+- Metrics (ADR-022 point 2): `/metrics` for Prometheus, off until turned on in the panel's
+  **Monitoring** card, to a monitoring token. Recorded from the request spans: each step's
+  duration (`seneschal_step_duration_seconds`), requests by character and outcome kind
+  (`seneschal_requests_total`), fallback lines spoken (`seneschal_fallbacks_total`), and each
+  health component's state (`seneschal_component_state`). Not yet: speaker ID results, upstream
+  server availability by server, companion reconnections. Not checked against a real Prometheus.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
@@ -265,8 +271,8 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: the panel's other pages, metrics with `/metrics`, OTLP export, and the speaker ID
-service's spans (ADR-022).
+Not yet: the panel's other pages, OTLP export, and the speaker ID service's spans and metrics
+(ADR-022).
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses
