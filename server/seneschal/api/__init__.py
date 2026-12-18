@@ -1,6 +1,6 @@
 """The module API: the only package a module may import from Seneschal (design 4, ADR-003)."""
 
-from seneschal.api.context import PersonRef, RequestContext
+from seneschal.api.context import PersonRef, RequestContext, WorldState
 from seneschal.api.display import (
     AssistantState,
     Capability,
@@ -166,4 +166,5 @@ __all__ = [
     "VoiceChecker",
     "VoiceKeeper",
     "VoiceOption",
+    "WorldState",
 ]

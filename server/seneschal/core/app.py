@@ -17,7 +17,7 @@ from urllib.parse import urlparse
 
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict
-from whenever import Instant
+from whenever import Date, Instant
 
 from seneschal import __version__
 from seneschal.api import (
@@ -46,6 +46,7 @@ from seneschal.api import (
     VoiceChecker,
     VoiceKeeper,
     VoiceOption,
+    WorldState,
 )
 from seneschal.core import tls
 from seneschal.core.accounts import Accounts
@@ -76,6 +77,7 @@ from seneschal.core.displays import (
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
+from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
 from seneschal.core.modules import ModuleHost, settings_key
 from seneschal.core.packs import (
@@ -100,6 +102,7 @@ from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.core.world import WorldStore
 from seneschal.modules.skill_display import DisplaySettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.surface_display import PresenceSettings
@@ -170,6 +173,11 @@ class Core:
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
         self.satellite_states = SatelliteStates(self.ha)
+        self.holidays = HolidayCalendar(
+            self.ha,
+            lambda: self.world.world.calendar_file.holidays if self.world.world else None,
+            self._today,
+        )
         self.activity = Followers[Activity]()
         self.modules = ModuleHost(
             self.settings,
@@ -189,6 +197,7 @@ class Core:
         )
         self.satellites = Satellites(self.ha, self.rooms, self.pipelines)
         self.characters = CharacterStore(config.data_dir / "characters")
+        self.world = WorldStore(config.data_dir / "world")
         self.conversation = Conversation(
             self.modules,
             self.rooms.room_for,
@@ -196,6 +205,7 @@ class Core:
             speakers=self.identity,
             needs=lambda: self.person_needs.tools,
             areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
+            world=self._world_state,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -228,6 +238,7 @@ class Core:
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.rooms.attach()
         self.satellite_states.attach()
+        self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
         await self.ha.configure(await self._ha_config())
@@ -239,6 +250,7 @@ class Core:
                 code_file,
                 code_file,
             )
+        self.world.load()
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
@@ -317,6 +329,15 @@ class Core:
             recognizer.load_sentences(sources, tools)
             self._compiled = (recognizer, compiled)
         self._load_lists()
+
+    def _today(self) -> Date:
+        return Instant.now().to_tz(self.conversation.timezone).date()  # pyright: ignore[reportUnknownMemberType]
+
+    def _world_state(self, timezone: str) -> WorldState | None:
+        world = self.world.world
+        if world is None:
+            return None
+        return world.state(Instant.now(), timezone, holidays=self.holidays.days)
 
     def _load_lists(self) -> None:
         """The lists modules fill at run time, such as what a display shows (design 12)."""
@@ -898,6 +919,12 @@ class Core:
             components[f"character.{cid}"] = Health.down(problem)
         if self.announcer is not None and self.announcer.problem:
             components["announcement"] = Health.degraded(self.announcer.problem)
+        if self.world.problem:
+            components["world"] = Health.down(self.world.problem)
+        elif self.holidays.problem:
+            components["world"] = Health.degraded(self.holidays.problem)
+        else:
+            components["world"] = Health.ok()
         if self.db.read_only:
             components["database"] = Health.degraded("read-only: from a newer Seneschal")
         else:
@@ -945,6 +972,7 @@ class Core:
         )
         await site.start()
         self._spawn(self._prune_sessions())
+        self._spawn(self._read_holidays())
 
     async def _pair_locally(self) -> None:
         """Pair the companion services on this host through the shared directory (design 4.3)."""
@@ -965,6 +993,13 @@ class Core:
 
     async def refresh_pairings(self) -> None:
         self.paired_kinds = {p.kind for p in await self.pairings.all() if in_use(p)}
+
+    async def _read_holidays(self) -> None:
+        """Hourly: the day's holidays, read again when the day has changed."""
+        while True:
+            await asyncio.sleep(3600)
+            if self.ha.connected:
+                await self.holidays.refresh_if_stale()
 
     async def _prune_sessions(self) -> None:
         while True:

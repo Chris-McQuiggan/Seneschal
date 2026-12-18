@@ -326,6 +326,10 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
                 )
         others = [("context", n) for n in conditions.CONTEXT_NAMES]
         others += [("person",)] + [("person", f) for f in conditions.PERSON_FIELDS]
+        others += [("world", n) for n in (*conditions.WORLD_LISTS, "date")]
+        if context.world is not None:
+            others += [("world", f) for f in sorted(context.world.facts)]
+            others += [("world", "day", *e.split(".")) for e in sorted(context.world.event_day)]
         for path in others:
             value = conditions.value_of(path, outcome.facts, context)
             found.append(

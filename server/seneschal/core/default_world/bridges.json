@@ -1,0 +1,38 @@
+{
+	"bridges": [
+		{
+			"source": "season",
+			"map": {
+				"winter": {
+					"season": "winter"
+				},
+				"spring": {
+					"season": "spring"
+				},
+				"summer": {
+					"season": "summer"
+				},
+				"autumn": {
+					"season": "autumn"
+				}
+			}
+		},
+		{
+			"source": "time_of_day",
+			"map": {
+				"morning": {
+					"time_of_day": "morning"
+				},
+				"afternoon": {
+					"time_of_day": "afternoon"
+				},
+				"evening": {
+					"time_of_day": "evening"
+				},
+				"night": {
+					"time_of_day": "night"
+				}
+			}
+		}
+	]
+}
