@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -75,12 +75,49 @@ class SatellitePlace(BaseModel):
     area_id: str | None
 
 
+class SatelliteState(BaseModel):
+    """A voice satellite's state in Home Assistant: `idle`, `listening`, `processing`,
+    `responding`, or `unavailable`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    entity_id: str
+    state: str
+
+
 class Places(Protocol):
     """The rooms and satellites the core knows, from Home Assistant's registries. Read-only."""
 
     def areas(self) -> Sequence[AreaRef]: ...
 
     def satellites(self) -> Sequence[SatellitePlace]: ...
+
+    def satellite_state(self, entity_id: str) -> str | None:
+        """A satellite's last known state; None before Home Assistant has said."""
+        ...
+
+    def follow_satellites(self, callback: Callable[[SatelliteState], None]) -> Callable[[], None]:
+        """Call `callback` as satellites' states change; returns what stops it."""
+        ...
+
+
+class Activity(BaseModel):
+    """The core at work on a request: `thinking` when one arrives, `answered` with the reply's
+    words decided. Never the request's text or the person."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    phase: Literal["thinking", "answered"]
+    character_id: str
+    character_name: str
+    accent: str | None = None
+    device_id: str | None = None
+
+
+class ActivityFeed(Protocol):
+    def follow(self, callback: Callable[[Activity], None]) -> Callable[[], None]:
+        """Call `callback` as requests arrive and are answered; returns what stops it."""
+        ...
 
 
 class ModuleHost(Protocol):
@@ -97,6 +134,9 @@ class ModuleHost(Protocol):
 
     @property
     def displays(self) -> DisplayClients: ...
+
+    @property
+    def activity(self) -> ActivityFeed: ...
 
     def report_health(self, health: Health) -> None: ...
 

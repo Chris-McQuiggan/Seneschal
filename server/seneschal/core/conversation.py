@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
     DECLINED,
+    Activity,
     Claim,
     ClaimRecognizer,
     Fact,
@@ -41,6 +42,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
+from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
 from seneschal.core.modules import ModuleHost
@@ -138,8 +140,41 @@ class Conversation:
         self._pending: dict[str, _Pending] = {}
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
+        #: Requests arriving and answered, for display clients (design 3.3 step 8).
+        self.activity = Followers[Activity]()
 
     async def handle(
+        self,
+        character: Character,
+        text: str,
+        *,
+        language: str | None,
+        conversation_id: str | None,
+        device_id: str | None,
+        satellite_id: str | None,
+    ) -> Reply:
+        def event(phase: Literal["thinking", "answered"]) -> Activity:
+            return Activity(
+                phase=phase,
+                character_id=character.id,
+                character_name=character.name,
+                accent=character.accent,
+                device_id=device_id,
+            )
+
+        self.activity.emit(event("thinking"))
+        reply = await self._handle(
+            character,
+            text,
+            language=language,
+            conversation_id=conversation_id,
+            device_id=device_id,
+            satellite_id=satellite_id,
+        )
+        self.activity.emit(event("answered"))
+        return reply
+
+    async def _handle(
         self,
         character: Character,
         text: str,

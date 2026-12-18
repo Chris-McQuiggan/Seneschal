@@ -61,6 +61,18 @@ class FakeHomeAssistant:
                 sent += 1
         return sent
 
+    async def push_to(self, subscription: str, event: dict[str, object]) -> int:
+        """Send an event to every subscription made with the command `subscription`."""
+        sent = 0
+        for msg in self.received:
+            if msg.get("type") != subscription:
+                continue
+            for ws in self.sockets:
+                if not ws.closed:
+                    await ws.send_json({"id": msg["id"], "type": "event", "event": event})
+                    sent += 1
+        return sent
+
     async def drop_connections(self) -> None:
         for ws in self.sockets:
             await ws.close()

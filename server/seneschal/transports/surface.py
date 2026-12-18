@@ -105,6 +105,10 @@ class Display:
     def connected(self) -> bool:
         return self.gone_at is None
 
+    @property
+    def capabilities(self) -> tuple[surface.Capability, ...]:
+        return self.hello.capabilities
+
     async def invoke(
         self, command: str, arguments: Mapping[str, surface.Value]
     ) -> surface.CommandResult:
