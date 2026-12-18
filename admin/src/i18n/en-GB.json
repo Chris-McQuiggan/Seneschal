@@ -77,6 +77,21 @@
 		"announceAddresses": "Addresses to announce",
 		"announceAddressesHint": "Leave empty to announce this host's own addresses."
 	},
+	"settingsTransfer": {
+		"title": "Export and import settings",
+		"about": "Every setting as one JSON file, without the token or any other secret: to review them, keep them, or copy them to another install. An import shows what it would change before anything changes.",
+		"export": "Export settings",
+		"import": "Import settings…",
+		"notJson": "That file is not JSON.",
+		"noChanges": "The file matches the settings in use; nothing would change.",
+		"changes": "Importing this file changes:",
+		"setting": "Setting",
+		"before": "Now",
+		"after": "After the import",
+		"unset": "(not set)",
+		"apply": "Apply these changes",
+		"applied": "Imported. Changed: {sections}."
+	},
 	"companions": {
 		"title": "Speaker identification service",
 		"connected": "Connected, version {version}.",
