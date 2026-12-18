@@ -1143,7 +1143,8 @@ What Skyhold would need for this is written up in
   licence report generated from the lock file; a secret scanner in CI; signed releases; container
   images built in CI.
 
-**Retention** (defaults; each is configurable):
+**Retention** (defaults; each is configurable, and what the database keeps may also be kept
+forever):
 
 | Data                                            | Where               | Kept                                    |
 | ----------------------------------------------- | ------------------- | --------------------------------------- |

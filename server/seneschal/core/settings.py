@@ -11,12 +11,46 @@ import json
 import logging
 import sqlite3
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from whenever import Instant
 
-from seneschal.core.storage import Database
+from seneschal.core.storage import SNAPSHOTS_KEPT, Database
 
 log = logging.getLogger(__name__)
+
+DAY_MS = 24 * 3600 * 1000
+#: The settings section of how long Seneschal keeps what it stores (design 13).
+RETENTION_SETTINGS = "retention"
+
+
+class RetentionSettings(BaseModel):
+    """How long the database keeps what it stores (design 13), applied by the hourly
+    housekeeping; None keeps it all, never deleting. What an offline display client declared
+    has its own setting, with displays; the memory's lifetimes are fixed."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    audit_days: int | None = Field(
+        default=365,
+        ge=1,
+        le=36500,
+        title="Audit log",
+        description="Days an entry is kept; empty: never deleted.",
+    )
+    match_scores_days: int | None = Field(
+        default=30,
+        ge=1,
+        le=36500,
+        title="Voice match scores",
+        description="Days each person's match scores are kept; empty: never deleted.",
+    )
+    snapshots: int | None = Field(
+        default=SNAPSHOTS_KEPT,
+        ge=1,
+        le=3650,
+        title="Database snapshots",
+        description="How many daily snapshots are kept; empty: all of them.",
+    )
 
 
 def _now_ms() -> int:
@@ -81,6 +115,13 @@ class AuditLog:
             "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
             (_now_ms(), actor, action, json.dumps(detail)),
         )
+
+    async def prune(self, days: int | None) -> None:
+        """Delete entries older than the audit log's retention (design 13); None keeps them."""
+        if days is not None:
+            await self._db.execute(
+                "DELETE FROM audit WHERE at_ms < ?", (_now_ms() - days * DAY_MS,)
+            )
 
     async def recent(self, limit: int = 100) -> list[tuple[int, str, str, str]]:
         rows = await self._db.query(

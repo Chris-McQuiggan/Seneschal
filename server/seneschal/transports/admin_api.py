@@ -76,6 +76,7 @@ from seneschal.core.satellites import (
     SatelliteError,
     SatelliteOut,
 )
+from seneschal.core.settings import RETENTION_SETTINGS, RetentionSettings
 from seneschal.core.vault import SecretsLocked
 from seneschal.core.world import (
     LICENCE_MAX,
@@ -727,6 +728,8 @@ class AdminApi:
         r.add_delete(f"{person}/enrolment", self.delete_enrolment)
         r.add_get(f"{person}/scores", self.get_scores)
         r.add_put(f"{PREFIX}/settings/identity", self.put_identity_settings)
+        r.add_get(f"{PREFIX}/settings/retention", self.get_retention_settings)
+        r.add_put(f"{PREFIX}/settings/retention", self.put_retention_settings)
         r.add_put(f"{PREFIX}/tools/{{tool}}/person", self.put_person_need)
 
     # Middleware: headers, origin, session and CSRF.
@@ -1366,6 +1369,17 @@ class AdminApi:
         self.core.identity_settings = data
         return reply(data)
 
+    async def get_retention_settings(self, _request: web.Request) -> web.Response:
+        return reply(self.core.retention)
+
+    async def put_retention_settings(self, request: web.Request) -> web.Response:
+        """How long the database keeps what it stores (design 13); used from the next hourly
+        housekeeping on."""
+        data = await body(request, RetentionSettings)
+        await self.core.settings.set(RETENTION_SETTINGS, data, self._actor(request))
+        self.core.apply_retention(data)
+        return reply(data)
+
     # Characters.
 
     def _character_out(self, c: Character) -> CharacterOut:
@@ -1751,6 +1765,7 @@ def json_schemas() -> dict[str, Any]:
         PasswordChange,
         CoreSettingsOut,
         CoreSettingsIn,
+        RetentionSettings,
         AuditEntry,
         TlsOut,
         CharacterOut,

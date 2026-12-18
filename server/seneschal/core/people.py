@@ -23,7 +23,7 @@ from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets
 
 IDENTITY_SETTINGS = "identity"
-SCORES_KEPT_MS = 30 * 24 * 3600 * 1000
+DAY_MS = 24 * 3600 * 1000
 
 
 def _now_ms() -> int:
@@ -176,6 +176,9 @@ class People:
         self._db = db
         self._vault = vault
         self._profiles: list[Profile] | None = None
+        #: How long match scores are kept, from the retention settings (design 13); None
+        #: keeps them.
+        self.scores_kept_days: int | None = 30
 
     async def all(self) -> list[Person]:
         rows = await self._db.query(f"{_PERSON} ORDER BY p.name COLLATE NOCASE")
@@ -313,17 +316,22 @@ class People:
         rows = await self._db.query(
             "SELECT at_ms, score, margin, accepted FROM match_scores "
             "WHERE person_id = ? AND at_ms >= ? ORDER BY at_ms DESC LIMIT 500",
-            (person_id, _now_ms() - SCORES_KEPT_MS),
+            (person_id, self._scores_since()),
         )
         return [
             Score(at_ms=int(str(a)), score=float(str(s)), margin=float(str(m)), accepted=bool(c))
             for a, s, m, c in rows
         ]
 
+    def _scores_since(self) -> int:
+        days = self.scores_kept_days
+        return 0 if days is None else _now_ms() - days * DAY_MS
+
     async def prune_scores(self) -> None:
-        await self._db.execute(
-            "DELETE FROM match_scores WHERE at_ms < ?", (_now_ms() - SCORES_KEPT_MS,)
-        )
+        if self.scores_kept_days is not None:
+            await self._db.execute(
+                "DELETE FROM match_scores WHERE at_ms < ?", (self._scores_since(),)
+            )
 
 
 def _person(row: Sequence[object]) -> Person:

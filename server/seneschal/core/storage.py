@@ -19,7 +19,9 @@ from whenever import Instant
 
 log = logging.getLogger(__name__)
 
+#: How many daily snapshots are kept unless the retention settings say otherwise.
 SNAPSHOTS_KEPT = 7
+SNAPSHOT_EVERY_MS = 24 * 3600 * 1000
 
 type Row = tuple[object, ...]
 type Params = Sequence[object]
@@ -39,6 +41,8 @@ class Database:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="seneschal-db")
         self._conn: sqlite3.Connection | None = None
         self.read_only = False
+        #: How many snapshots to keep, from the retention settings (design 13); None keeps all.
+        self.snapshots_kept: int | None = SNAPSHOTS_KEPT
         self.notices: list[str] = []
 
     @property
@@ -84,6 +88,18 @@ class Database:
     async def snapshot(self) -> Path:
         """Copy the database through SQLite's online backup API and keep the last few."""
         return await self._run(self._snapshot)
+
+    async def daily_snapshot(self) -> Path | None:
+        """Take a snapshot when the newest is a day old or none exists (ADR-017 point 7)."""
+
+        def run() -> Path | None:
+            latest = self._snapshots()[-1:] if self.snapshot_dir.exists() else []
+            now = Instant.now().timestamp(unit="millisecond")
+            if latest and now - _taken_ms(latest[0]) < SNAPSHOT_EVERY_MS:
+                return None
+            return self._snapshot()
+
+        return await self._run(run)
 
     # Everything below runs on the database thread.
 
@@ -180,7 +196,8 @@ class Database:
             self._connection().backup(dest)
         finally:
             dest.close()
-        for old in self._snapshots()[:-SNAPSHOTS_KEPT]:
+        kept = self.snapshots_kept
+        for old in [] if kept is None else self._snapshots()[:-kept]:
             old.unlink()
         return target
 
@@ -188,6 +205,12 @@ class Database:
         if self._conn is not None:
             self._conn.close()
             self._conn = None
+
+
+def _taken_ms(path: Path) -> int:
+    """When a snapshot was taken, from its name; 0 for a name that is not ours."""
+    stamp = path.stem.removeprefix("seneschal-")
+    return int(stamp) if stamp.isdigit() else 0
 
 
 def _healthy(conn: sqlite3.Connection) -> bool:

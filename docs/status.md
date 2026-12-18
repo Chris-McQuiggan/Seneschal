@@ -13,8 +13,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - The module API (`seneschal.api`): outcomes with typed facts, manifests, health, the request
   context, and the `stt`, `tts` and `skill` interfaces.
 - Storage (ADR-017): SQLite on one thread, WAL and full sync, migrations after a snapshot,
-  integrity check with restore from the latest snapshot, read-only for a newer schema, the last 7
-  snapshots kept. Settings validated on read and write, every change in the audit log.
+  integrity check with restore from the latest snapshot, read-only for a newer schema, a daily
+  snapshot with the last 7 kept by default. Settings validated on read and write, every change in
+  the audit log. Retention runs hourly: expired sessions, and match scores and audit entries past
+  their periods (30 days and a year by default), are deleted. The `retention` settings, on the
+  General page, set the audit log's and match scores' periods and how many snapshots are kept,
+  each of which may also be kept forever.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.

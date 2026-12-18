@@ -107,7 +107,12 @@ from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
-from seneschal.core.settings import AuditLog, SettingsStore
+from seneschal.core.settings import (
+    RETENTION_SETTINGS,
+    AuditLog,
+    RetentionSettings,
+    SettingsStore,
+)
 from seneschal.core.storage import Database
 from seneschal.core.vault import Secrets, SecretsLocked
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
@@ -161,6 +166,8 @@ class Core:
     world_settings: WorldSettings = WorldSettings()
     #: Home Assistant's home latitude, once read, for the hemisphere.
     latitude: float | None = None
+    #: How long the database keeps what it stores, once read (design 13).
+    retention: RetentionSettings = RetentionSettings()
 
     def __init__(self, config: CoreConfig) -> None:
         self.config = config
@@ -263,6 +270,7 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
+        self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
         self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
@@ -1049,8 +1057,7 @@ class Core:
             self._http, host=self.config.http_host, port=self.config.http_port, ssl_context=context
         )
         await site.start()
-        self._spawn(self._prune_sessions())
-        self._spawn(self._read_holidays())
+        self._spawn(self._housekeeping())
 
     async def _pair_locally(self) -> None:
         """Pair the companion services on this host through the shared directory (design 4.3)."""
@@ -1072,22 +1079,37 @@ class Core:
     async def refresh_pairings(self) -> None:
         self.paired_kinds = {p.kind for p in await self.pairings.all() if in_use(p)}
 
-    async def _read_holidays(self) -> None:
-        """Hourly: the day's holidays, read again when the day has changed."""
+    async def _housekeeping(self) -> None:
+        """Hourly: retention (design 13, ADR-017 point 8), the daily snapshot (point 7) and
+        the day's holidays."""
         while True:
+            await self.housekeep()
             await asyncio.sleep(3600)
-            if self.ha.connected:
-                await self.holidays.refresh_if_stale()
 
-    async def _prune_sessions(self) -> None:
-        while True:
+    def apply_retention(self, settings: RetentionSettings) -> None:
+        """Use these retention periods from the next housekeeping on."""
+        self.retention = settings
+        self.people.scores_kept_days = settings.match_scores_days
+        self.db.snapshots_kept = settings.snapshots
+
+    async def housekeep(self) -> None:
+        if self.ha.connected:
+            await self.holidays.refresh_if_stale()
+        if not self.db.read_only:
             try:
                 await self.accounts.prune()
                 await self.people.prune_scores()
+                await self.audit.prune(self.retention.audit_days)
                 await self.forget_old_displays()
             except Exception:
-                log.exception("expired sessions, match scores or displays could not be removed")
-            await asyncio.sleep(3600)
+                log.exception("data past its retention could not be removed")
+        try:
+            taken = await self.db.daily_snapshot()
+        except Exception:
+            log.exception("the daily database snapshot failed")
+        else:
+            if taken is not None:
+                log.info("database snapshot %s taken", taken.name)
 
     async def _healthz(self, _request: web.Request) -> web.Response:
         """Liveness for the container's health check: the loop answers and the database is

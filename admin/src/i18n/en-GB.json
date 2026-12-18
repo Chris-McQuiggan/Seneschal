@@ -537,5 +537,15 @@
 		"mapHint": "One line per value: winter: grounds=snow, fires=lit",
 		"badLine": "This bridge line does not read as value: fact=value: {line}",
 		"addBridge": "Add a bridge"
+	},
+	"retention": {
+		"title": "Retention",
+		"intro": "How long Seneschal keeps what it stores. Older data is removed at the next hourly housekeeping.",
+		"audit": "Audit log",
+		"scores": "Voice match scores",
+		"snapshots": "Daily database snapshots kept",
+		"days": "days",
+		"never": "Never delete",
+		"forever": "Kept forever"
 	}
 }
