@@ -197,8 +197,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   an unavailable command gets the client's reason; context fills "close that"; "start the timer"
   accepts the targeted client's offer. Stale updates are dropped and limits enforced. A client
   that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
-  reference client. Not yet: asking which display when several could (the reply names them).
-  The **Display clients** page lists a connected client's commands, with their sentences and
+  reference client. When several displays could, the character asks which, and the answer ("the hall one")
+  sends it there. The **Display clients** page lists a connected client's commands, with their sentences and
   whether they are available now, and switches any off for voice.
 - The assistant's presence (`surface.display`): display clients paired with a satellite are told
   which character is answering there (`avatar` clients) and what the assistant is doing (`avatar`
