@@ -34,6 +34,7 @@ from seneschal.api import (
     RequestContext,
     Responder,
     Skill,
+    SlotLists,
     SpeechChunk,
     SpeechUnavailable,
     SttProvider,
@@ -156,7 +157,10 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.modules = ModuleHost(self.settings, self.ha, RoomPlaces(self.rooms))
+        self.modules = ModuleHost(self.settings, self.ha, RoomPlaces(self.rooms), self.displays)
+        self.displays.on_change.append(self._displays_changed)
+        # A module restarted with new settings may offer other tools or sentences.
+        self.modules.restarted.append(lambda _module: self._load_sentences())
         self.ha_setup = HaSetup(self.settings, lambda: self.core_settings.ha_url)
         self.pipelines = PipelineCheck(
             self.ha,
@@ -187,6 +191,8 @@ class Core:
         self.announcer: Announcer | None = None
         self.certificate: tls.Certificate | None = None
         self.notices: list[str] = []
+        #: The recognizer that last compiled sentences, and the sentences and tools it compiled.
+        self._compiled: tuple[object, str] = (None, "")
 
     async def start(self) -> None:
         self.config.data_dir.mkdir(parents=True, exist_ok=True)
@@ -278,7 +284,31 @@ class Core:
         sources.update(self._custom_sentences())
         sources["core"] = self._core_lists({loc for s in sources.values() for loc in s})
         tools = {tool: spec for tool, (_mid, spec) in self.modules.tools().items()}
-        recognizer.load_sentences(sources, tools)
+        # Compiling is the costly part: skip it when nothing it reads has changed, such as when
+        # a display client declares the same commands again.
+        compiled = json.dumps(
+            [sources, {t: spec.model_dump(mode="json") for t, spec in tools.items()}],
+            sort_keys=True,
+        )
+        last_by, last = self._compiled
+        if recognizer is not last_by or compiled != last:
+            recognizer.load_sentences(sources, tools)
+            self._compiled = (recognizer, compiled)
+        self._load_lists()
+
+    def _load_lists(self) -> None:
+        """The lists modules fill at run time, such as what a display shows (design 12)."""
+        recognizer = self.modules.instance(INTENT_MODULE)
+        if isinstance(recognizer, SlotLists):
+            recognizer.set_slot_lists(self.modules.runtime_lists())
+
+    def _displays_changed(self, change: str) -> None:
+        """A display client's commands change the tools and sentences; its lists change only
+        the lists, so no sentences are recompiled."""
+        if change == "commands":
+            self._load_sentences()
+        elif change == "lists":
+            self._load_lists()
 
     def _core_lists(self, locales: set[str]) -> dict[str, str]:
         """The lists the core fills from Home Assistant (design 8): `area`, each area's name
@@ -589,7 +619,7 @@ class Core:
 
     def outcome_catalogue(self) -> list[CatalogueEntry]:
         manifests = [m.manifest for m in self.modules.modules.values() if m.manifest is not None]
-        return catalogue(manifests)
+        return catalogue(manifests, self.modules.runtime_outcomes())
 
     def packs(self, character_id: str) -> dict[str, str]:
         self._get(character_id)

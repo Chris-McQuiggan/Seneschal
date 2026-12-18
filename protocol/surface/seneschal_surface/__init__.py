@@ -13,9 +13,10 @@ JSON-RPC 2.0. The client's first message is the `hello` request ([Hello]); the c
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 #: The Surface API version these messages are.
 PROTOCOL = "0.1"
@@ -32,9 +33,37 @@ INVALID_PARAMS = -32602
 INTERNAL_ERROR = -32603
 VERSION_MISMATCH = -32001
 ALREADY_CONNECTED = -32002
+#: An update over the core's limits on size or rate; the client keeps its previous vocabulary.
+OVER_LIMIT = -32003
 
 #: A client's instance name: lower case, so that it can name its tools.
 INSTANCE = r"^[a-z][a-z0-9_]{0,31}$"
+#: A command's ID, unique within the client: `open_recipe` or `recipes.open`.
+COMMAND = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
+#: An outcome's key, which is the key a character's response pack words it under: one Seneschal
+#: already has lines for (`timer.started`), or one of the client's own (`recipe.opened`), which
+#: an administrator words on the panel's Responses page.
+OUTCOME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
+#: Facts the core gives every outcome from a client itself.
+CORE_FACTS = frozenset({"display", "room", "display_speech"})
+#: An argument's type: `string`, `integer`, `number` or `boolean`; a trailing `?` for one that
+#: may be left out (and then filled from the client's context, if it reports one).
+ARGUMENT = r"^(string|integer|number|boolean)\??$"
+#: A list's name, as a command's sentences use it: `{recipe}`.
+LIST = r"^[a-z][a-z0-9_]{0,31}$"
+#: A locale, such as `en` or `en-GB`.
+LOCALE = r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
+
+#: The core's limits on what one client declares.
+MAX_COMMANDS = 64
+MAX_SENTENCES = 32
+MAX_LISTS = 16
+MAX_LIST_VALUES = 200
+#: Updates a client may send in a burst, and per second after it.
+UPDATE_BURST = 20
+UPDATE_RATE = 10.0
+
+type Value = str | int | float | bool
 
 
 class Message(BaseModel):
@@ -65,6 +94,194 @@ class Welcome(Message):
     protocol: str
     #: The core's version.
     core: str
+
+
+def _keys(names: dict[str, Any], pattern: str, what: str) -> None:
+    for name in names:
+        if not re.fullmatch(pattern, name):
+            raise ValueError(f"{what} {name!r} does not match {pattern}")
+
+
+class CommandOutcome(Message):
+    """An outcome a command's result may carry: its key in the characters' response packs
+    (`OUTCOME`), its facts' types, and a neutral line per locale that the character says when
+    its pack has no line for the key (`{fact}` for a fact). A `duration` fact is sent in seconds.
+    The core adds `display`, the client's name, and `room`, its room when known."""
+
+    key: str = Field(pattern=OUTCOME, max_length=64)
+    facts: dict[str, Literal["text", "count", "number", "duration"]] = Field(
+        default={}, max_length=16
+    )
+    lines: dict[str, str] = Field(default={}, max_length=16)
+
+    @field_validator("facts")
+    @classmethod
+    def _facts(cls, v: dict[str, str]) -> dict[str, str]:
+        _keys(v, LIST, "fact")
+        taken = sorted(CORE_FACTS & v.keys())
+        if taken:
+            raise ValueError(f"the core gives {', '.join(taken)} itself")
+        return v
+
+    @field_validator("lines")
+    @classmethod
+    def _lines(cls, v: dict[str, str]) -> dict[str, str]:
+        _keys(v, LOCALE, "locale")
+        if any(len(line) > 500 for line in v.values()):
+            raise ValueError("a line is at most 500 characters")
+        return v
+
+
+class Command(Message):
+    """A voice command the client offers (design 12): Seneschal makes it a tool, and its
+    sentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the
+    client's lists, filled by `lists.update`."""
+
+    id: str = Field(pattern=COMMAND, max_length=64)
+    arguments: dict[str, str] = Field(default={}, max_length=16)
+    #: Sentence templates by locale.
+    sentences: dict[str, tuple[str, ...]] = Field(default={}, max_length=16)
+    outcomes: tuple[CommandOutcome, ...] = Field(default=(), max_length=16)
+    #: What it does, for the panel.
+    description: str = Field(default="", max_length=200)
+
+    @field_validator("arguments")
+    @classmethod
+    def _arguments(cls, v: dict[str, str]) -> dict[str, str]:
+        _keys(v, LIST, "argument")
+        for name, kind in v.items():
+            if not re.fullmatch(ARGUMENT, kind):
+                raise ValueError(f"argument {name!r}: {kind!r} does not match {ARGUMENT}")
+        if "display" in v:
+            raise ValueError("the argument name 'display' is Seneschal's")
+        return v
+
+    @field_validator("sentences")
+    @classmethod
+    def _sentences(cls, v: dict[str, tuple[str, ...]]) -> dict[str, tuple[str, ...]]:
+        _keys(v, LOCALE, "locale")
+        for templates in v.values():
+            if len(templates) > MAX_SENTENCES:
+                raise ValueError(f"at most {MAX_SENTENCES} sentences per locale")
+            if any(not t.strip() or len(t) > 300 for t in templates):
+                raise ValueError("a sentence is 1 to 300 characters")
+        return v
+
+
+class CommandsUpdate(Message):
+    """`commands.update`: commands added or changed, and IDs removed; with `replace`, the
+    commands are the whole set. The first after `hello` declares them."""
+
+    seq: int = Field(ge=0)
+    commands: tuple[Command, ...] = Field(default=(), max_length=MAX_COMMANDS)
+    removed: tuple[str, ...] = Field(default=(), max_length=MAX_COMMANDS)
+    replace: bool = False
+
+
+class Availability(Message):
+    """`commands.availability`: the commands not available on the screen now, each with the
+    client's reason by locale. Replaces the previous set."""
+
+    seq: int = Field(ge=0)
+    unavailable: dict[str, dict[str, str]] = Field(default={}, max_length=MAX_COMMANDS)
+
+    @field_validator("unavailable")
+    @classmethod
+    def _reasons(cls, v: dict[str, dict[str, str]]) -> dict[str, dict[str, str]]:
+        for reasons in v.values():
+            _keys(reasons, LOCALE, "locale")
+            if len(reasons) > 16 or any(len(r) > 300 for r in reasons.values()):
+                raise ValueError("at most 16 reasons of 300 characters")
+        return v
+
+
+class ListValue(Message):
+    """One value of a list: what the command receives, and the ways people say it."""
+
+    value: str = Field(min_length=1, max_length=200)
+    names: tuple[str, ...] = Field(min_length=1, max_length=8)
+
+    @field_validator("names")
+    @classmethod
+    def _spoken(cls, v: tuple[str, ...]) -> tuple[str, ...]:
+        if any(not n.strip() or len(n) > 100 for n in v):
+            raise ValueError("a name is 1 to 100 characters")
+        return v
+
+
+class ClientList(Message):
+    """A list's values in the order shown, so that "the second one" is the second. A wildcard
+    list takes any words instead, and needs a free-speech upstream STT (design 7.1)."""
+
+    values: tuple[ListValue, ...] = Field(default=(), max_length=MAX_LIST_VALUES)
+    wildcard: bool = False
+
+
+class ListsUpdate(Message):
+    """`lists.update`: lists replaced; lists not named keep their values."""
+
+    seq: int = Field(ge=0)
+    lists: dict[str, ClientList] = Field(default={}, max_length=MAX_LISTS)
+
+    @field_validator("lists")
+    @classmethod
+    def _names(cls, v: dict[str, ClientList]) -> dict[str, ClientList]:
+        _keys(v, LIST, "list")
+        return v
+
+
+class ContextUpdate(Message):
+    """`context.update`: what is on screen now, as argument values: a command's argument left
+    out of a request is taken from here ("close that"). Replaces the previous context."""
+
+    seq: int = Field(ge=0)
+    values: dict[str, Value] = Field(default={}, max_length=32)
+
+
+class Offer(Message):
+    """An action the client has ready, such as a recipe step's timer."""
+
+    id: str = Field(min_length=1, max_length=64)
+    kind: str = Field(pattern=COMMAND, max_length=64)
+
+
+class OffersUpdate(Message):
+    """`offers.update`: the offers open now, oldest first. Replaces the previous set."""
+
+    seq: int = Field(ge=0)
+    offers: tuple[Offer, ...] = Field(default=(), max_length=16)
+
+
+class Invoke(Message):
+    """`command.invoke`, from the core: run a command with these arguments."""
+
+    command: str
+    arguments: dict[str, Value] = {}
+
+
+class AcceptOffer(Message):
+    """`offer.accept`, from the core: carry out an open offer."""
+
+    id: str
+
+
+class CommandResult(Message):
+    """A client's answer to `command.invoke` or `offer.accept`: done, with an outcome it
+    declared and its facts; shown, with nothing to say; or refused, with its reason by locale.
+    An offer's result may name an outcome declared on any of the client's commands."""
+
+    status: Literal["done", "shown", "refused"]
+    outcome: str | None = Field(default=None, pattern=COMMAND, max_length=64)
+    facts: dict[str, Value] = Field(default={}, max_length=16)
+    reason: dict[str, str] = Field(default={}, max_length=16)
+
+    @field_validator("reason")
+    @classmethod
+    def _reason(cls, v: dict[str, str]) -> dict[str, str]:
+        _keys(v, LOCALE, "locale")
+        if any(len(r) > 300 for r in v.values()):
+            raise ValueError("a reason is at most 300 characters")
+        return v
 
 
 class RpcError(Message):
@@ -140,4 +357,16 @@ def error(id_: int | None, code: int, message: str) -> str:
 
 
 #: Every message, by name, for `schema.json`.
-MESSAGES: tuple[type[Message], ...] = (Hello, Welcome, Envelope)
+MESSAGES: tuple[type[Message], ...] = (
+    Hello,
+    Welcome,
+    CommandsUpdate,
+    Availability,
+    ListsUpdate,
+    ContextUpdate,
+    OffersUpdate,
+    Invoke,
+    AcceptOffer,
+    CommandResult,
+    Envelope,
+)

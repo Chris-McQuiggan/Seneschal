@@ -198,9 +198,9 @@ class Conversation:
     def _reply(
         self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
     ) -> Reply:
-        text = markup.plain(self._words(outcome, context))
+        text = markup.plain(self._words(outcome, context)) if outcome.speakable else ""
         if before is not None:
-            text = f"{markup.plain(self._words(before, context))} {text}"
+            text = f"{markup.plain(self._words(before, context))} {text}".strip()
         return Reply(
             text=text,
             continue_conversation=outcome.continue_conversation,

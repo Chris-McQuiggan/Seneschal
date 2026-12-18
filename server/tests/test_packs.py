@@ -65,11 +65,12 @@ def test_catalogue_joins_modules_and_the_core() -> None:
 def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.core.responder import PLAIN_LINES
     from seneschal.modules.skill_clock import ClockSkill
+    from seneschal.modules.skill_display import DisplaySkill
     from seneschal.modules.skill_homeassistant import HomeAssistantSkill
     from seneschal.modules.skill_maths import MathsSkill
     from seneschal.modules.skill_timers import TimersSkill
 
-    skills = (ClockSkill, HomeAssistantSkill, MathsSkill, TimersSkill)
+    skills = (ClockSkill, DisplaySkill, HomeAssistantSkill, MathsSkill, TimersSkill)
     keys = {e.key for e in catalogue([s.manifest() for s in skills])}
     assert set(PLAIN_LINES) <= keys
 

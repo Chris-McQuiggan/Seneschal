@@ -190,7 +190,17 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   over WSS with its token, pinning the core's certificate, and says who and where it is and what it
   can do; another version, or a second connection on one pairing, is refused with the reason.
   Revoking a pairing disconnects its client. Tested through the reference client; no real display
-  client exists yet. Not yet: voice commands, offers and the assistant's presence.
+  client exists yet. Not yet: the assistant's presence.
+- Display voice commands (`skill.display`): each client's declared commands become tools with its
+  sentences, aimed at the client named, else the one with the requesting satellite, else the one
+  in the room. The client's lists match at run time, by name or position ("open the second one");
+  an unavailable command gets the client's reason; context fills "close that"; "start the timer"
+  accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
+  characters already word, or its own, which the Responses page offers for wording. Stale updates
+  are dropped and limits enforced. A client
+  that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
+  reference client. Not yet: asking which display when several could (the reply names them), and
+  showing or switching off commands in the panel (the `disabled_commands` setting exists).
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
