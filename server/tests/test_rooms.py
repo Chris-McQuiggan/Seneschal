@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator
 import pytest
 
 from seneschal.api import HomeAssistantError
-from seneschal.core.rooms import Area, Rooms
+from seneschal.core.rooms import Area, Floor, Rooms
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
 
@@ -71,7 +71,7 @@ async def test_rooms_follow_the_registries(ha: FakeHomeAssistant) -> None:
         assert rooms.room_for("dev-none", None) is None
         assert rooms.room_for(None, "light.x") is None
         assert rooms.room_for(None, None) is None
-        assert rooms.floors == {"ground": "Ground floor"}
+        assert rooms.floors == {"ground": Floor("ground", "Ground floor")}
         await wait_for(
             lambda: len([m for m in ha.received if m["type"] == "subscribe_events"]) == 4
         )
