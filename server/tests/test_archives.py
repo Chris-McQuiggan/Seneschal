@@ -257,27 +257,27 @@ async def upload(api: Api, path: str, data: bytes, kind: str = "application/zip"
 
 
 async def test_export_inspect_and_import(api: Api) -> None:
-    async with api.http.get(api.base + "/api/admin/characters/seneschal/export", ssl=False) as r:
+    async with api.http.get(api.base + "/api/admin/characters/isabeau/export", ssl=False) as r:
         assert r.status == 200
         assert r.content_type == "application/zip"
-        assert 'filename="seneschal.seneschal.zip"' in r.headers["Content-Disposition"]
+        assert 'filename="isabeau.seneschal.zip"' in r.headers["Content-Disposition"]
         exported = await r.read()
 
     status, summary = await upload(api, "/api/admin/character-imports/inspect", exported)
     assert status == 200, summary
-    assert summary["character"]["id"] == "seneschal"
+    assert summary["character"]["id"] == "isabeau"
     assert summary["packs"] == ["en"]
     assert summary["problems"] == []
-    assert summary["clash"] == "Seneschal"
-    assert summary["copy_name"] == "Seneschal 2"
+    assert summary["clash"] == "Isabeau"
+    assert summary["copy_name"] == "Isabeau 2"
     assert summary["voice_offered"] is False  # the fake speech server offers another voice
 
     status, made = await upload(api, "/api/admin/character-imports?mode=new", exported)
     assert status == 201, made
     copy = made["character"]
-    assert (copy["id"], copy["name"]) == ("seneschal-2", "Seneschal 2")
-    assert copy["port"] != api.core.known["seneschal"].port
-    assert set(api.core.characters.packs("seneschal-2")) == {"en"}
+    assert (copy["id"], copy["name"]) == ("isabeau-2", "Isabeau 2")
+    assert copy["port"] != api.core.known["isabeau"].port
+    assert set(api.core.characters.packs("isabeau-2")) == {"en"}
 
     # Replace: the archive's character, its own port kept, its packs exactly the archive's.
     archive = read_archive(exported)
@@ -288,11 +288,11 @@ async def test_export_inspect_and_import(api: Api) -> None:
         }
     )
     data = write_archive(Character(**changed.model_dump(), port=1024), {"de": PACK})
-    port = api.core.known["seneschal"].port
+    port = api.core.known["isabeau"].port
     status, replaced = await upload(api, "/api/admin/character-imports?mode=replace", data)
     assert status == 200, replaced
     assert (replaced["character"]["name"], replaced["character"]["port"]) == ("Steward", port)
-    assert set(api.core.characters.packs("seneschal")) == {"de"}
+    assert set(api.core.characters.packs("isabeau")) == {"de"}
     assert replaced["renamed"]
 
     status, audit = await api.call("GET", "/api/admin/audit")

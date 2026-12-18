@@ -421,9 +421,15 @@ def test_the_store_seeds_the_shipped_world(tmp_path: Path) -> None:
     assert world is not None
     assert world.info.id == "manor"
     assert world.calendar_file.holidays is None
-    assert "placeholder" in world.lore
+    assert world.lore.startswith("# The Holo-Scriptorium")
     state = world.state(Instant.from_utc(2027, 12, 28, 9), "Europe/London")
     assert state.days_off == ()
+    christmas = world.state(Instant.from_utc(2027, 12, 25, 12), "Europe/London")
+    assert christmas.events == ("christmas_feast",)
+    easter = world.state(Instant.from_utc(2027, 3, 28, 12), "Europe/London")
+    assert easter.events == ("easter_egg_hunt",)
+    fair = world.state(Instant.from_utc(2027, 9, 26, 12), "Europe/London")
+    assert fair.event_day == {"harvest_fair": 3}
     assert state.facts == {"season": "winter", "time_of_day": "morning"}
     # A file the administrator broke is reported, and nothing else stops.
     (tmp_path / "world" / "calendar.json").write_text("{", encoding="utf-8")
@@ -438,7 +444,7 @@ async def test_the_core_loads_the_world(api: Api) -> None:
     assert api.core.world.world is not None
     assert api.core.health().components["world"].state == "ok"
     reply = await api.core.conversation.handle(
-        api.core.known["seneschal"],
+        api.core.known["isabeau"],
         "what is two plus two",
         language="en",
         conversation_id=None,
@@ -481,8 +487,8 @@ async def test_the_world_page(api: Api) -> None:
     status, out = await api.call("GET", "/api/admin/world")
     assert status == 200
     assert out["problem"] is None
-    assert out["world"]["info"] == {"id": "manor", "name": "The Manor"}
-    assert out["names"] == {}
+    assert out["world"]["info"] == {"id": "manor", "name": "The Holo-Scriptorium"}
+    assert out["names"]["christmas_feast"] == "The Christmas feast in the great hall"
     assert out["calendars"] == []
     assert out["today"]["facts"]["season"] in {"winter", "spring", "summer", "autumn"}
     assert all(day["date"] > out["today"]["date"] for day in out["coming"])
@@ -523,7 +529,7 @@ async def test_the_world_page(api: Api) -> None:
     archive = await exported.read()
     status, out = await api.call("POST", "/api/admin/world/reset")
     assert status == 200
-    assert out["world"]["lore"].startswith("# The Manor")
+    assert out["world"]["lore"].startswith("# The Holo-Scriptorium")
     assert not (folder / "LICENCE").exists()
     status, out = await upload(api, "/api/admin/world/import", archive, "application/zip")
     assert status == 200, out

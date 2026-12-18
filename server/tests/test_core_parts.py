@@ -13,7 +13,7 @@ from seneschal.api import (
     Outcome,
     TextFact,
 )
-from seneschal.core.characters import DEFAULT_CHARACTER, Character, CharacterStore
+from seneschal.core.characters import Character, CharacterStore, default_character
 from seneschal.core.config import ConfigError, CoreSettings, load_config
 from seneschal.core.modules import ModuleHost
 from seneschal.core.responder import plain_reply
@@ -68,14 +68,14 @@ def test_core_settings_check_the_address() -> None:
 
 def test_characters_default_invalid_and_port_clash(tmp_path: Path) -> None:
     store = CharacterStore(tmp_path / "characters")
-    assert store.load() == [DEFAULT_CHARACTER]
-    store.save(Character(id="bravo", name="Bravo", port=DEFAULT_CHARACTER.port))
+    assert store.load() == [default_character()]
+    store.save(Character(id="bravo", name="Bravo", port=default_character().port))
     bad = tmp_path / "characters" / "broken"
     bad.mkdir()
     (bad / "character.json").write_text('{"id": "Broken!"}')
     again = CharacterStore(tmp_path / "characters")
     loaded = again.load()
-    assert [c.id for c in loaded] == ["bravo"] or [c.id for c in loaded] == ["seneschal"]
+    assert [c.id for c in loaded] == ["bravo"] or [c.id for c in loaded] == ["isabeau"]
     assert len(loaded) == 1
     assert any("invalid" in n for n in again.notices)
     assert any("ports" in n for n in again.notices)

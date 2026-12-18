@@ -12,6 +12,7 @@ from whenever import Instant
 
 from seneschal.api import (
     CountFact,
+    DateFact,
     DurationFact,
     Fact,
     InstantFact,
@@ -23,10 +24,16 @@ from seneschal.api import (
     Responder,
     RoomFact,
     TextFact,
+    WorldState,
 )
 from seneschal.api import formatting as fmt
 from seneschal.core import markup
-from seneschal.core.characters import DEFAULT_CHARACTER, CharacterStore
+from seneschal.core.characters import (
+    CharacterStore,
+    default_character,
+    portrait_problem,
+    shipped_cast,
+)
 from seneschal.modules.responder_templates import (
     ResponderTemplatesSettings,
     TemplateResponder,
@@ -364,7 +371,7 @@ def test_bad_pack_degrades_health() -> None:
 def test_shipped_default_pack_is_clean(tmp_path: Path) -> None:
     store = CharacterStore(tmp_path)
     [character] = store.load()
-    assert character == DEFAULT_CHARACTER
+    assert character == default_character()
     packs = store.packs(character.id)
     assert set(packs) == {"en"}
     r = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
@@ -388,9 +395,33 @@ def test_shipped_default_pack_is_clean(tmp_path: Path) -> None:
         assert "[" not in markup.plain(line)
 
 
+@pytest.mark.parametrize("character_id", sorted(shipped_cast()))
+def test_the_shipped_cast_packs(character_id: str) -> None:
+    """Every shipped character's packs load cleanly, say something for every outcome, and give
+    the Christmas line on Christmas Day only (acceptance criterion 12)."""
+    shipped = shipped_cast()[character_id]
+    assert set(shipped.packs) == {"en"}
+    assert shipped.portrait is not None
+    assert portrait_problem(shipped.portrait) is None
+    r = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
+    assert r.load_packs(character_id, shipped.packs) == ()
+    keys = set(json.loads(shipped.packs["en"]))
+    assert keys == set(json.loads(shipped_cast()["isabeau"].packs["en"]))
+    ctx = CTX.model_copy(update={"character_id": character_id})
+    christmas = ctx.model_copy(
+        update={"world": WorldState(date="2027-12-25", events=("christmas_feast",))}
+    )
+    ordinary = ctx.model_copy(update={"world": WorldState(date="2027-12-24")})
+    date = Outcome(key="clock.date", facts={"date": DateFact(iso="2027-12-25")})
+    for _ in range(8):
+        assert "great hall" in markup.plain(r.respond(date, christmas) or "")
+        assert "great hall" not in markup.plain(r.respond(date, ordinary) or "")
+        assert "great hall" not in markup.plain(r.respond(date, ctx) or "")
+
+
 def test_unreadable_pack_is_a_notice(tmp_path: Path) -> None:
     store = CharacterStore(tmp_path)
     store.load()
-    (tmp_path / "seneschal" / "packs" / "fr.json").write_bytes(b"\xff\xfe")
-    assert set(store.packs("seneschal")) == {"en"}
+    (tmp_path / "isabeau" / "packs" / "fr.json").write_bytes(b"\xff\xfe")
+    assert set(store.packs("isabeau")) == {"en"}
     assert store.notices

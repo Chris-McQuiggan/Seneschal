@@ -2,9 +2,12 @@
 
 Each character lives in `characters/<id>/` in the data directory (ADR-014): `meta.json` (the
 schema version of the folder's layout, and optional credits), `character.json`, `lore.md`, an
-optional `LICENCE` and `packs/<locale>.json`. Structured data is JSON; prose has a file of its own
-(ADR-025). An archive holds the same files. A default character is
-created when there is none, so the core answers out of the box.
+optional `LICENCE`, an optional `portrait.webp` and `packs/<locale>.json`. Structured data is JSON;
+prose has a file of its own (ADR-025). An archive holds the same files.
+
+Seneschal ships the cast of its world (design 5.1): `cast/<id>/` in this package, the same files as
+a character's folder, less the port. The default one, Isabeau, is created when there is no
+character, so the core answers out of the box; the administrator adds the others from the panel.
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ import shutil
 import unicodedata
 import zipfile
 from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from functools import cache
 from importlib import resources
 from pathlib import Path
 from typing import Annotated, cast
@@ -149,7 +154,62 @@ def free_port(used: Iterable[int], first: int = FIRST_PORT) -> int:
     return port
 
 
-DEFAULT_CHARACTER = Character(id="seneschal", name="Seneschal", port=FIRST_PORT)
+#: A character's portrait, in its folder and archive: WebP, at most 1 MiB.
+PORTRAIT_FILE = "portrait.webp"
+PORTRAIT_MAX = 1024**2
+#: The shipped character created when there is none.
+DEFAULT_ID = "isabeau"
+
+
+def portrait_problem(data: bytes) -> str | None:
+    """Why `data` is not a portrait Seneschal keeps, or None."""
+    if len(data) > PORTRAIT_MAX:
+        return f"{PORTRAIT_FILE} is larger than {PORTRAIT_MAX // 1024} KiB."
+    if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
+        return f"{PORTRAIT_FILE} is not a WebP image."
+    return None
+
+
+@dataclass(frozen=True)
+class Shipped:
+    """A character Seneschal ships, as its archive would hold it."""
+
+    character: ArchivedCharacter
+    packs: dict[str, str]
+    portrait: bytes | None
+
+
+@cache
+def shipped_cast() -> dict[str, Shipped]:
+    """The shipped characters, by ID, read from `cast/` in this package."""
+    root = resources.files("seneschal.core") / "cast"
+    found: dict[str, Shipped] = {}
+    for folder in sorted(root.iterdir(), key=lambda f: f.name):
+        if not folder.is_dir() or folder.name.startswith(("_", ".")):
+            continue
+        meta = read_meta((folder / "meta.json").read_text(encoding="utf-8"))
+        prose = {
+            field: (folder / name).read_text(encoding="utf-8")
+            for field, name in PROSE_FILES.items()
+            if (folder / name).is_file()
+        }
+        text = (folder / "character.json").read_text(encoding="utf-8")
+        character = combine(ArchivedCharacter, text, meta, prose)
+        packs = {
+            item.name.removesuffix(".json"): item.read_text(encoding="utf-8")
+            for item in (folder / "packs").iterdir()
+            if item.name.endswith(".json")
+        }
+        picture = folder / PORTRAIT_FILE
+        found[character.id] = Shipped(
+            character, packs, picture.read_bytes() if picture.is_file() else None
+        )
+    return found
+
+
+def default_character() -> Character:
+    shipped = shipped_cast()[DEFAULT_ID].character
+    return Character(**shipped.model_dump(), port=FIRST_PORT)
 
 
 class CharacterStore:
@@ -171,9 +231,10 @@ class CharacterStore:
                 self.notices.append(note)
                 log.error("%s", note)
         if not found and not any(self.root.iterdir()):
-            self.save(DEFAULT_CHARACTER)
-            self._install_default_packs(DEFAULT_CHARACTER)
-            found.append(DEFAULT_CHARACTER)
+            character = default_character()
+            self.save(character)
+            self.install_shipped_files(character.id, shipped_cast()[DEFAULT_ID])
+            found.append(character)
         ports = [c.port for c in found]
         clashes = {p for p in ports if ports.count(p) > 1}
         if clashes:
@@ -260,20 +321,36 @@ class CharacterStore:
     @staticmethod
     def shipped_packs() -> dict[str, str]:
         """The default character's packs as Seneschal ships them, keyed by locale."""
-        shipped = resources.files("seneschal.core") / "default_character" / "packs"
-        return {
-            item.name.removesuffix(".json"): item.read_text(encoding="utf-8")
-            for item in shipped.iterdir()
-            if item.name.endswith(".json")
-        }
+        return dict(shipped_cast()[DEFAULT_ID].packs)
 
-    def _install_default_packs(self, character: Character) -> None:
-        shipped = resources.files("seneschal.core") / "default_character" / "packs"
-        target = self.root / character.id / "packs"
-        target.mkdir(parents=True, exist_ok=True)
-        for item in shipped.iterdir():
-            if item.name.endswith(".json"):
-                (target / item.name).write_text(item.read_text(encoding="utf-8"), encoding="utf-8")
+    def install_shipped_files(self, character_id: str, shipped: Shipped) -> None:
+        """A shipped character's packs and portrait, into a character's folder."""
+        for locale, text in shipped.packs.items():
+            self.save_pack(character_id, locale, text)
+        if shipped.portrait is not None:
+            self.save_portrait(character_id, shipped.portrait)
+
+    def portrait(self, character_id: str) -> bytes | None:
+        if not ID_PATTERN.fullmatch(character_id):
+            return None
+        path = self.root / character_id / PORTRAIT_FILE
+        try:
+            return path.read_bytes() if path.is_file() else None
+        except OSError as err:
+            log.error("character %s: portrait unreadable: %s", character_id, err)
+            return None
+
+    def save_portrait(self, character_id: str, data: bytes | None) -> None:
+        """Write the character's portrait, or remove it with None; the caller has checked it."""
+        if not ID_PATTERN.fullmatch(character_id):
+            raise ValueError(f"not a character ID: {character_id!r}")
+        path = self.root / character_id / PORTRAIT_FILE
+        if data is None:
+            path.unlink(missing_ok=True)
+            return
+        tmp = path.with_name(f"{PORTRAIT_FILE}.tmp")
+        tmp.write_bytes(data)
+        tmp.replace(path)
 
 
 #: Character archives (design 5.1, ADR-024): a zip of the character's folder, less its port,
@@ -287,7 +364,7 @@ _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
 PROSE_FILES = {"lore": "lore.md", "licence": "LICENCE"}
 _PROSE_MAX = {"lore": LORE_MAX, "licence": LICENCE_MAX}
 _ALWAYS = frozenset({"lore.md"})
-_ARCHIVE_FILES = frozenset({"meta.json", "character.json", *PROSE_FILES.values()})
+_ARCHIVE_FILES = frozenset({"meta.json", "character.json", *PROSE_FILES.values(), "portrait.webp"})
 #: The fields kept in files of their own rather than in `character.json`.
 _SPLIT = {"meta": "meta.json", **PROSE_FILES}
 
@@ -349,6 +426,7 @@ class Archive(BaseModel):
 
     character: ArchivedCharacter
     packs: dict[str, str]
+    portrait: bytes | None = None
 
 
 class ArchiveSummary(BaseModel):
@@ -358,6 +436,8 @@ class ArchiveSummary(BaseModel):
 
     character: ArchivedCharacter
     packs: list[str]
+    #: Whether the archive holds a portrait.
+    portrait: bool = False
     #: Problems that stop the import, such as a pack that would not load.
     problems: list[str]
     #: Whether a speech server offers the voice; None when the servers do not list voices.
@@ -379,8 +459,10 @@ def copy_name(name: str, taken: Iterable[str]) -> str:
     return candidate
 
 
-def write_archive(character: Character, packs: Mapping[str, str]) -> bytes:
-    """The character's folder, less its port, and its packs as a zip archive."""
+def write_archive(
+    character: Character, packs: Mapping[str, str], portrait: bytes | None = None
+) -> bytes:
+    """The character's folder, less its port, with its packs and portrait, as a zip archive."""
     out = io.BytesIO()
     files = character_files(character.model_dump(mode="json", exclude={"port"}))
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -388,6 +470,8 @@ def write_archive(character: Character, packs: Mapping[str, str]) -> bytes:
             archive.writestr(name, text)
         for locale, text in sorted(packs.items()):
             archive.writestr(f"packs/{locale}.json", text)
+        if portrait is not None:
+            archive.writestr(PORTRAIT_FILE, portrait, compress_type=zipfile.ZIP_STORED)
     return out.getvalue()
 
 
@@ -412,7 +496,12 @@ def read_archive(data: bytes) -> Archive:
             raise _bad(f"The archive holds files a character does not have: {', '.join(unknown)}.")
         if sum(i.file_size for i in entries) > ARCHIVE_MAX_TOTAL:
             raise _bad("The archive is too large.")
-        texts = {i.filename: _read(archive, i) for i in entries}
+        texts = {i.filename: _read(archive, i) for i in entries if i.filename != PORTRAIT_FILE}
+        portrait = next(
+            (_read_bytes(archive, i) for i in entries if i.filename == PORTRAIT_FILE), None
+        )
+    if portrait is not None and (problem := portrait_problem(portrait)):
+        raise _bad(problem)
     character_text = texts.get("character.json")
     if character_text is None:
         raise _bad("This isn't a character archive: it has no character.json.")
@@ -429,14 +518,19 @@ def read_archive(data: bytes) -> Archive:
         "character.json", lambda: combine(ArchivedCharacter, character_text, meta, prose)
     )
     packs = {m.group(1): text for name, text in texts.items() if (m := _ARCHIVE_PACK.match(name))}
-    return Archive(character=character, packs=packs)
+    return Archive(character=character, packs=packs, portrait=portrait)
 
 
-def _read(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
+def _read_bytes(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
     with archive.open(info) as f:
         raw = f.read(ARCHIVE_MAX_FILE + 1)  # the size in the header may lie
     if len(raw) > ARCHIVE_MAX_FILE:
         raise _bad(f"{info.filename} is too large.")
+    return raw
+
+
+def _read(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
+    raw = _read_bytes(archive, info)
     try:
         return raw.decode("utf-8")
     except UnicodeDecodeError as err:

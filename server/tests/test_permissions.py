@@ -33,22 +33,22 @@ async def test_a_denied_skill_is_refused_in_character(api: Api) -> None:
         delegated.append(msg)
         or {"response": {"response_type": "action_done", "speech": {"plain": {"speech": "Done."}}}}
     )
-    assert (await ask(api, "seneschal", "what time is it")).outcome_key == "clock.time"
+    assert (await ask(api, "isabeau", "what time is it")).outcome_key == "clock.time"
 
     status, made = await api.call("POST", "/api/admin/characters", {"name": "Cook"})
     assert status == 201, made
     character = await set_permissions(
-        api, "seneschal", denied_skills=["skill.clock"], denied_tools=["ha.delegate"]
+        api, "isabeau", denied_skills=["skill.clock"], denied_tools=["ha.delegate"]
     )
     assert character.permissions.denied_skills == ("skill.clock",)
 
-    reply = await ask(api, "seneschal", "what time is it")
+    reply = await ask(api, "isabeau", "what time is it")
     assert reply.outcome_key == "character.not_permitted"
     assert "Cook" in reply.text  # the shipped lines send the person to who may
     assert (await ask(api, "cook", "what time is it")).outcome_key == "clock.time"
 
     # Denying Home Assistant's own handling refuses what Seneschal has no sentence for.
-    reply = await ask(api, "seneschal", "open the garage")
+    reply = await ask(api, "isabeau", "open the garage")
     assert reply.outcome_key == "character.not_permitted"
     assert delegated == []
     assert (await ask(api, "cook", "open the garage")).outcome_key == "ha.done"
@@ -56,20 +56,20 @@ async def test_a_denied_skill_is_refused_in_character(api: Api) -> None:
 
 
 async def test_a_denied_tool_and_no_one_else_allowed(api: Api) -> None:
-    await set_permissions(api, "seneschal", denied_tools=["maths.calculate"])
-    reply = await ask(api, "seneschal", "what is 6 times 7")
+    await set_permissions(api, "isabeau", denied_tools=["maths.calculate"])
+    reply = await ask(api, "isabeau", "what is 6 times 7")
     assert reply.outcome_key == "character.not_permitted"
     assert "Cook" not in reply.text
     assert reply.text  # the shipped line for when no other character may
-    reply = await ask(api, "seneschal", "convert 2 cups to millilitres")
+    reply = await ask(api, "isabeau", "convert 2 cups to millilitres")
     assert reply.outcome_key == "maths.converted"  # the skill's other tool is allowed
 
 
 async def test_permissions_are_checked_and_skills_listed(api: Api) -> None:
-    current = api.core.known["seneschal"].model_dump(exclude={"id", "port"})
+    current = api.core.known["isabeau"].model_dump(exclude={"id", "port"})
     status, err = await api.call(
         "PUT",
-        "/api/admin/characters/seneschal",
+        "/api/admin/characters/isabeau",
         {**current, "permissions": {"denied_skills": ["Not An ID"]}},
     )
     assert status == 422, err
