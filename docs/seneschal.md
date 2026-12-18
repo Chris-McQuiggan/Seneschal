@@ -1068,6 +1068,11 @@ client says what it can do.
 - **Assistant presence.** Avatar-capable clients receive the character, its state and its files,
   and performances from vx (section 11). Clients with the `media` capability can duck their media
   while the satellite listens or speaks.
+- **Offline clients.** Seneschal remembers what each pairing's client last said of itself and
+  declared, so that the panel shows its commands and sets its voice settings while it is offline.
+  The administrator can forget one, with its voice settings; one that has not connected for 30
+  days (configurable, or never) is forgotten, and revoking a pairing forgets its client. Its
+  commands are not offered to voice while it is offline.
 - **Independence.** Seneschal works with no display client; a client works without Seneschal. A
   client's absence makes its commands `unavailable`.
 - **Versions.** The Surface API stays at 0.x until the v1 release: clients and the core are
@@ -1142,6 +1147,7 @@ What Skyhold would need for this is written up in
 | Request traces (transcripts redacted)           | Database            | 7 days, at most 1,000 requests          |
 | Debug capture (request audio, full transcripts) | Database, encrypted | Off; 24 hours when on                   |
 | Match scores per person                         | Database            | 30 days                                 |
+| What an offline display client last declared    | Database            | 30 days without connecting, or never    |
 | Person notes and relationships                  | Database, encrypted | While the person is in Seneschal        |
 | Audit log                                       | Database            | 1 year                                  |
 | Enrolment recordings and voice profiles         | Database, encrypted | While the person is enrolled            |

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from urllib.parse import urlparse
@@ -37,7 +37,15 @@ from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
-from seneschal.core.displays import DisplayError, DisplayPairing, NewDisplay
+from seneschal.core.displays import (
+    DISPLAY_MEMORY,
+    DISPLAY_MODULE,
+    PRESENCE_MODULE,
+    DisplayError,
+    DisplayMemory,
+    DisplayPairing,
+    NewDisplay,
+)
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
 from seneschal.core.identity import (
     MAX_SAMPLES,
@@ -235,6 +243,27 @@ class PairingCreated(Model):
     fingerprint: str | None
 
 
+class DisplayCommandOut(Model):
+    """A voice command a display client declared."""
+
+    id: str
+    description: str
+    #: Its sentences in the core's languages, as the client wrote them.
+    sentences: list[str]
+    #: Whether Seneschal offers it to voice (`skill.display` `disabled_commands`).
+    voice: bool
+    #: Why the client says it is not available on its screen now; None when it is.
+    unavailable: str | None
+
+
+class DisplayVoice(Model):
+    """What Seneschal does with a display client's voice commands and presence."""
+
+    disabled_commands: list[str] = Field(default_factory=list[str], max_length=64)
+    #: The delay from the satellite's reply starting to the display showing it speaking.
+    speaking_offset_ms: int = Field(default=0, ge=0, le=5000)
+
+
 class DisplayOut(Model):
     """A paired display client, and what it said of itself when it last connected."""
 
@@ -249,10 +278,19 @@ class DisplayOut(Model):
     address: str | None
     connected_ms: int | None
     refusal: str | None
+    #: Its commands: as it declares them while connected or within its grace period after,
+    #: else as it last declared them.
+    commands: list[DisplayCommandOut]
+    voice: DisplayVoice
+    #: When it was last connected, while Seneschal remembers it; None when it never was, or
+    #: has been forgotten.
+    last_seen_ms: int | None = None
 
 
 class DisplaysOut(Model):
     displays: list[DisplayOut]
+    #: How long a display client that has not connected is remembered.
+    memory: DisplayMemory
     #: The Surface API version this core speaks.
     protocol: str
     fingerprint: str | None
@@ -596,6 +634,9 @@ class AdminApi:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
         r.add_post(f"{PREFIX}/displays", self.post_display)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}", self.delete_display)
+        r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/voice", self.put_display_voice)
+        r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}/remembered", self.delete_display_remembered)
+        r.add_put(f"{PREFIX}/displays/memory", self.put_display_memory)
 
     def _add_people(self, r: web.UrlDispatcher) -> None:
         person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
@@ -835,32 +876,98 @@ class AdminApi:
     async def get_displays(self, _request: web.Request) -> web.Response:
         core = self.core
         out: list[DisplayOut] = []
+        commands_settings, presence = await core.display_voice()
+        remembered = await core.display_pairings.remembered()
         for pairing in await core.display_pairings.all():
-            display = core.displays.connected.get(pairing.id)
-            hello = display.hello if display else None
+            connected = core.displays.connected.get(pairing.id)
+            display = connected or core.displays.gone.get(pairing.id)
+            memory = remembered.get(pairing.id)
+            hello = display.hello if display else (memory.hello if memory else None)
+            instance = hello.instance if hello else ""
+            off = commands_settings.disabled_commands.get(instance, ())
+            voice = DisplayVoice(
+                disabled_commands=list(off),
+                speaking_offset_ms=presence.speaking_offset_ms.get(instance, 0),
+            )
             out.append(
                 DisplayOut(
                     pairing=pairing,
-                    connected=display is not None,
+                    connected=connected is not None,
                     instance=hello.instance if hello else None,
                     name=hello.name if hello else None,
                     satellite_device_id=hello.satellite_device_id if hello else None,
                     area_id=hello.area_id if hello else None,
                     capabilities=list(hello.capabilities) if hello else [],
                     software=hello.software if hello else "",
-                    address=display.address if display else None,
-                    connected_ms=display.connected_ms if display else None,
+                    address=connected.address if connected else None,
+                    connected_ms=connected.connected_ms if connected else None,
                     refusal=core.displays.refusals.get(pairing.id),
+                    commands=(
+                        _commands(display.commands.values(), display.unavailable, off)
+                        if display
+                        else _commands(memory.commands, {}, off)
+                        if memory
+                        else []
+                    ),
+                    voice=voice,
+                    last_seen_ms=memory.seen_ms if memory else None,
                 )
             )
         cert = core.certificate
         return reply(
             DisplaysOut(
                 displays=out,
+                memory=await core.settings.get(DISPLAY_MEMORY, DisplayMemory),
                 protocol=surface.PROTOCOL,
                 fingerprint=cert.fingerprint if cert else None,
             )
         )
+
+    async def put_display_voice(self, request: web.Request) -> web.Response:
+        """Which of a display's commands voice may use, and its speaking offset. The display
+        must be connected, or remembered, so that its instance name is known."""
+        data = await body(request, DisplayVoice)
+        pairing_id = int(request.match_info["id"])
+        displays = self.core.displays
+        display = displays.connected.get(pairing_id) or displays.gone.get(pairing_id)
+        memory = (await self.core.display_pairings.remembered()).get(pairing_id)
+        hello = display.hello if display else (memory.hello if memory else None)
+        if hello is None:
+            if pairing_id not in {p.id for p in await self.core.display_pairings.all()}:
+                raise ApiError(404, "not_found", "No such display client.")
+            raise ApiError(409, "not_connected", "Connect the display client first.")
+        for module in (DISPLAY_MODULE, PRESENCE_MODULE):
+            if module not in self.core.modules.modules:
+                raise ApiError(503, "module_missing", f"The module {module} is not installed.")
+        instance = hello.instance
+        actor = self._actor(request)
+        await self.core.set_display_voice(
+            instance, data.disabled_commands, data.speaking_offset_ms, actor
+        )
+        await self.core.audit.record(
+            actor,
+            "display.voice",
+            {"pairing": pairing_id, "instance": instance, **data.model_dump()},
+        )
+        return web.Response(status=204)
+
+    async def delete_display_remembered(self, request: web.Request) -> web.Response:
+        """Forget an offline display client, and its voice settings."""
+        pairing_id = int(request.match_info["id"])
+        if pairing_id in self.core.displays.connected:
+            raise ApiError(409, "connected", "The display client is connected.")
+        if await self.core.forget_display(pairing_id, self._actor(request)) is None:
+            raise ApiError(404, "not_found", "Seneschal remembers no such display client.")
+        return web.Response(status=204)
+
+    async def put_display_memory(self, request: web.Request) -> web.Response:
+        """How long a display client that has not connected is remembered."""
+        data = await body(request, DisplayMemory)
+        actor = self._actor(request)
+        await self.core.settings.set(DISPLAY_MEMORY, data, actor)
+        await self.core.audit.record(actor, "display.memory", data.model_dump())
+        await self.core.forget_old_displays()
+        return web.Response(status=204)
 
     async def post_display(self, request: web.Request) -> web.Response:
         data = await body(request, NewDisplay)
@@ -1391,6 +1498,33 @@ class ErrorOut(Model):
     error: ErrorBody
 
 
+def _commands(
+    commands: Iterable[surface.Command],
+    unavailable: Mapping[str, Mapping[str, str]],
+    off: tuple[str, ...],
+) -> list[DisplayCommandOut]:
+    """A display client's commands for the panel, with their sentences in English (the panel's
+    language) or else the first the client gives."""
+    out: list[DisplayCommandOut] = []
+    for command in sorted(commands, key=lambda c: c.id):
+        sentences = command.sentences.get("en") or next(iter(command.sentences.values()), ())
+        reasons = unavailable.get(command.id)
+        out.append(
+            DisplayCommandOut(
+                id=command.id,
+                description=command.description,
+                sentences=list(sentences),
+                voice=command.id not in off,
+                unavailable=(
+                    None
+                    if reasons is None
+                    else reasons.get("en") or next(iter(reasons.values()), "")
+                ),
+            )
+        )
+    return out
+
+
 def _person_out(person: Person, model: str | None, state: EnrolmentState | None) -> PersonOut:
     return PersonOut(
         person=person,
@@ -1445,6 +1579,7 @@ def json_schemas() -> dict[str, Any]:
         DisplaysOut,
         NewDisplay,
         DisplayCreated,
+        DisplayVoice,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

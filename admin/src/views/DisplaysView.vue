@@ -1,14 +1,19 @@
 <script setup lang="ts">
 // Display clients (design 12, ADR-009): what each paired client said of itself when it last
 // connected, pairing a new one, and revoking one. A new pairing's token is shown once, here.
+// A client's voice commands can be switched off for voice, and the delay before it shows the
+// assistant speaking set, while it is connected or Seneschal remembers it; a remembered client
+// that is offline can be forgotten, and is forgotten after the days the administrator sets.
 import { mdiDelete, mdiRefresh } from "@mdi/js";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type {
 	DisplayCreated,
+	DisplayMemory,
 	DisplayOut,
 	DisplaysOut,
+	DisplayVoice,
 	NewDisplay,
 } from "../api/types";
 import { formatInstant } from "../format";
@@ -19,6 +24,60 @@ const name = ref("");
 const created = ref<DisplayCreated | null>(null);
 const error = ref("");
 const busy = ref(false);
+/** The voice settings being edited, by pairing ID. */
+const voice = ref<Record<number, DisplayVoice>>({});
+const saving = ref<number | null>(null);
+const savedFor = ref<number | null>(null);
+/** How long an offline client is remembered: days, or never. */
+const forgetDays = ref(30);
+const forgetNever = ref(false);
+const memorySaved = ref(false);
+
+/** Clients whose voice settings can be changed: those Seneschal can name now. */
+const voiced = computed(() =>
+	(data.value?.displays ?? []).filter((d) => d.instance !== null),
+);
+
+function presence(display: DisplayOut): boolean {
+	return (
+		display.capabilities.includes("avatar") ||
+		display.capabilities.includes("media")
+	);
+}
+
+function toggle(
+	display: DisplayOut,
+	command: string,
+	on: boolean | null,
+): void {
+	const edit = voice.value[display.pairing.id];
+	if (!edit) return;
+	const off = new Set(edit.disabled_commands ?? []);
+	if (on) off.delete(command);
+	else off.add(command);
+	edit.disabled_commands = [...off].sort();
+}
+
+async function saveVoice(display: DisplayOut): Promise<void> {
+	const edit = voice.value[display.pairing.id];
+	if (!edit) return;
+	saving.value = display.pairing.id;
+	savedFor.value = null;
+	error.value = "";
+	try {
+		const body: DisplayVoice = {
+			disabled_commands: edit.disabled_commands ?? [],
+			speaking_offset_ms: Number(edit.speaking_offset_ms) || 0,
+		};
+		await api<null>("PUT", `/displays/${display.pairing.id}/voice`, body);
+		savedFor.value = display.pairing.id;
+		await load();
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		saving.value = null;
+	}
+}
 
 /** What the client needs, ready to paste into its configuration. */
 const settings = computed(() => {
@@ -57,10 +116,49 @@ function where(display: DisplayOut): string {
 	return display.connected ? t("displays.nowhere") : "";
 }
 
+async function forget(display: DisplayOut): Promise<void> {
+	const question = t("displays.confirmForget", { name: display.pairing.name });
+	if (!window.confirm(question)) return;
+	error.value = "";
+	try {
+		await api<null>("DELETE", `/displays/${display.pairing.id}/remembered`);
+		await load();
+	} catch (err) {
+		error.value = message(err);
+	}
+}
+
+async function saveMemory(): Promise<void> {
+	error.value = "";
+	memorySaved.value = false;
+	const body: DisplayMemory = {
+		forget_after_days: forgetNever.value ? null : forgetDays.value,
+	};
+	try {
+		await api<null>("PUT", "/displays/memory", body);
+		memorySaved.value = true;
+		await load();
+	} catch (err) {
+		error.value = message(err);
+	}
+}
+
 async function load(): Promise<void> {
 	error.value = "";
 	try {
 		data.value = await api<DisplaysOut>("GET", "/displays");
+		const days = data.value.memory.forget_after_days;
+		forgetNever.value = days === null;
+		forgetDays.value = days ?? 30;
+		voice.value = Object.fromEntries(
+			data.value.displays.map((d) => [
+				d.pairing.id,
+				{
+					disabled_commands: [...(d.voice.disabled_commands ?? [])],
+					speaking_offset_ms: d.voice.speaking_offset_ms ?? 0,
+				},
+			]),
+		);
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -166,6 +264,94 @@ onMounted(load);
 		</v-table>
 		<p v-else class="text-body-2 mb-6">{{ t("displays.none") }}</p>
 
+		<v-card
+			v-for="display in voiced"
+			:key="`voice-${display.pairing.id}`"
+			:title="t('displays.voiceTitle', { name: display.pairing.name })"
+			class="mb-6"
+			:data-voice="display.pairing.id"
+		>
+			<v-card-text>
+				<p class="text-body-2 mb-2">{{ t("displays.voiceIntro") }}</p>
+				<v-alert
+					v-if="!display.connected && display.last_seen_ms !== null"
+					type="info"
+					variant="tonal"
+					density="compact"
+					class="mb-2"
+					:text="
+						t('displays.remembered', {
+							when: formatInstant(display.last_seen_ms ?? 0),
+						})
+					"
+				/>
+				<p v-if="!display.commands.length" class="text-body-2">
+					{{ t("displays.noCommands") }}
+				</p>
+				<div
+					v-for="command in display.commands"
+					:key="command.id"
+					class="d-flex align-start ga-4"
+					:data-command="command.id"
+				>
+					<v-switch
+						:model-value="
+							!voice[display.pairing.id]?.disabled_commands?.includes(
+								command.id,
+							)
+						"
+						:label="command.description || command.id"
+						color="primary"
+						density="compact"
+						hide-details
+						@update:model-value="toggle(display, command.id, $event)"
+					/>
+					<div class="text-caption text-medium-emphasis mt-2">
+						{{ command.sentences.join(" · ") }}
+						<v-chip
+							v-if="command.unavailable !== null"
+							size="x-small"
+							class="ml-1"
+							>{{
+								t("displays.notNow", { reason: command.unavailable })
+							}}</v-chip
+						>
+					</div>
+				</div>
+				<v-text-field
+					v-if="presence(display) && voice[display.pairing.id]"
+					v-model.number="voice[display.pairing.id]!.speaking_offset_ms"
+					type="number"
+					min="0"
+					max="5000"
+					:label="t('displays.offset')"
+					:hint="t('displays.offsetHint')"
+					persistent-hint
+					class="mt-4"
+					style="max-width: 20rem"
+				/>
+			</v-card-text>
+			<v-card-actions>
+				<v-btn
+					color="primary"
+					:loading="saving === display.pairing.id"
+					@click="saveVoice(display)"
+					>{{ t("common.save") }}</v-btn
+				>
+				<span v-if="savedFor === display.pairing.id" class="text-body-2">{{
+					t("common.saved")
+				}}</span>
+				<v-spacer />
+				<v-btn
+					v-if="!display.connected && display.last_seen_ms !== null"
+					variant="text"
+					data-test="forget"
+					@click="forget(display)"
+					>{{ t("displays.forget") }}</v-btn
+				>
+			</v-card-actions>
+		</v-card>
+
 		<v-card :title="t('displays.pairTitle')">
 			<v-card-text>
 				<v-form class="d-flex align-start ga-4" @submit.prevent="pair">
@@ -199,6 +385,39 @@ onMounted(load);
 						>{{ settings }}</pre>
 				</div>
 			</v-card-text>
+		</v-card>
+
+		<v-card :title="t('displays.memoryTitle')" class="mt-6" data-test="memory">
+			<v-card-text>
+				<p class="text-body-2 mb-2">{{ t("displays.memoryIntro") }}</p>
+				<div class="d-flex align-center flex-wrap ga-4">
+					<v-switch
+						v-model="forgetNever"
+						:label="t('displays.forgetNever')"
+						color="primary"
+						density="compact"
+						hide-details
+					/>
+					<v-text-field
+						v-model.number="forgetDays"
+						:disabled="forgetNever"
+						type="number"
+						min="1"
+						max="3650"
+						:label="t('displays.forgetAfter')"
+						hide-details
+						style="max-width: 14rem"
+					/>
+				</div>
+			</v-card-text>
+			<v-card-actions>
+				<v-btn color="primary" @click="saveMemory">{{
+					t("common.save")
+				}}</v-btn>
+				<span v-if="memorySaved" class="text-body-2">{{
+					t("common.saved")
+				}}</span>
+			</v-card-actions>
 		</v-card>
 	</template>
 	<v-progress-linear v-else-if="!error" indeterminate />

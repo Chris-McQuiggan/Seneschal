@@ -419,6 +419,19 @@
 		"pairTitle": "Pair a display client",
 		"nameHint": "A name for people, such as \"Kitchen display\".",
 		"pair": "Pair",
-		"showOnce": "Give these settings to the display client \"{name}\". The token is shown only this once."
+		"showOnce": "Give these settings to the display client \"{name}\". The token is shown only this once.",
+		"voiceTitle": "Voice on {name}",
+		"voiceIntro": "The commands this display offers to voice, as it declared them. Switch one off to keep Seneschal from using it; the display's own rules still apply to the rest.",
+		"noCommands": "This display has declared no voice commands.",
+		"notNow": "Not now: {reason}",
+		"offset": "Speaking delay (ms)",
+		"offsetHint": "From the satellite starting its reply to this display showing the assistant speaking.",
+		"remembered": "Offline: these are the commands it declared when it was last connected, {when}. Changes apply when it connects again.",
+		"forget": "Forget",
+		"confirmForget": "Forget \"{name}\" and its voice settings? It is remembered again when it next connects.",
+		"memoryTitle": "Offline displays",
+		"memoryIntro": "Seneschal remembers what each display said of itself when it was last connected, so that its voice settings can be changed while it is offline. A display that has not connected for this long is forgotten, with its voice settings.",
+		"forgetNever": "Never forget",
+		"forgetAfter": "Forget after (days)"
 	}
 }

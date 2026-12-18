@@ -492,6 +492,19 @@ export interface DevicesOut {
 	};
 }
 /**
+ * A voice command a display client declared.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayCommandOut".
+ */
+export interface DisplayCommandOut {
+	description: string;
+	id: string;
+	sentences: string[];
+	unavailable: string | null;
+	voice: boolean;
+}
+/**
  * A new display client's pairing, with its token: shown this once and never again.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -515,6 +528,15 @@ export interface DisplayPairing {
 	name: string;
 }
 /**
+ * How long Seneschal remembers a display client that has not connected.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayMemory".
+ */
+export interface DisplayMemory {
+	forget_after_days?: number | null;
+}
+/**
  * A paired display client, and what it said of itself when it last connected.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -524,18 +546,35 @@ export interface DisplayOut {
 	address: string | null;
 	area_id: string | null;
 	capabilities: string[];
+	commands: DisplayCommandOut[];
 	connected: boolean;
 	connected_ms: number | null;
 	instance: string | null;
+	last_seen_ms?: number | null;
 	name: string | null;
 	pairing: DisplayPairing;
 	refusal: string | null;
 	satellite_device_id: string | null;
 	software: string;
+	voice: DisplayVoice;
+}
+/**
+ * What Seneschal does with a display client's voice commands and presence.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayVoice".
+ */
+export interface DisplayVoice {
+	/**
+	 * @maxItems 64
+	 */
+	disabled_commands?: string[];
+	speaking_offset_ms?: number;
 }
 export interface DisplaysOut {
 	displays: DisplayOut[];
 	fingerprint: string | null;
+	memory: DisplayMemory;
 	protocol: string;
 }
 /**

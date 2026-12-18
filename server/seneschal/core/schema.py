@@ -104,4 +104,14 @@ MIGRATIONS: tuple[str, ...] = (
         last_used_ms INTEGER
     ) STRICT;
     """,
+    # 7: what each pairing's display client last said of itself, so that the panel can show
+    # and set it while it is offline; forgotten after a configurable time (design 12, 13).
+    """
+    CREATE TABLE display_seen (
+        pairing_id INTEGER PRIMARY KEY REFERENCES display_pairings (id) ON DELETE CASCADE,
+        hello TEXT NOT NULL,
+        commands TEXT NOT NULL,
+        seen_ms INTEGER NOT NULL
+    ) STRICT;
+    """,
 )

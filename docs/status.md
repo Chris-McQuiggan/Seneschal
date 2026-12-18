@@ -199,15 +199,18 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   characters already word, or its own, which the Responses page offers for wording. Stale updates
   are dropped and limits enforced. A client
   that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
-  reference client. Not yet: asking which display when several could (the reply names them), and
-  showing or switching off commands in the panel (the `disabled_commands` setting exists).
+  reference client. Not yet: asking which display when several could (the reply names them).
+  The **Display clients** page lists a client's commands, with their sentences and whether they
+  are available now, and switches any off for voice, while it is connected or remembered: what a
+  client last declared is kept for the panel, forgotten when the administrator says so, when its
+  pairing is revoked, or after 30 days without connecting (configurable, or never).
 - The assistant's presence (`surface.display`): display clients paired with a satellite are told
   which character is answering there (`avatar` clients) and what the assistant is doing (`avatar`
   and `media` clients), from the satellite's state in Home Assistant and the core's own work,
   with `speaking` delayed by a per-client offset. The core follows satellites with one
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
-  the reference client and a fake Home Assistant. Not yet: portraits, the offset in the panel,
-  and the 100 ms target measured on hardware.
+  the reference client and a fake Home Assistant. The offset is set on the **Display clients**
+  page. Not yet: portraits, and the 100 ms target measured on hardware.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
