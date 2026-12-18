@@ -2,6 +2,9 @@
 
 from seneschal.api.context import PersonRef, RequestContext
 from seneschal.api.display import (
+    AssistantState,
+    Capability,
+    CharacterInfo,
     ClientList,
     Command,
     CommandOutcome,
@@ -10,6 +13,7 @@ from seneschal.api.display import (
     DisplayClients,
     DisplayUnavailable,
     ListValue,
+    Message,
     Offer,
     RuntimeTools,
     SlotList,
@@ -30,6 +34,8 @@ from seneschal.api.manifest import (
     ToolSpec,
 )
 from seneschal.api.module import (
+    Activity,
+    ActivityFeed,
     AreaRef,
     ArgumentValue,
     AudioFormat,
@@ -50,6 +56,7 @@ from seneschal.api.module import (
     Reference,
     Responder,
     SatellitePlace,
+    SatelliteState,
     Skill,
     SpeechChunk,
     SpeechUnavailable,
@@ -81,9 +88,14 @@ from seneschal.api.outcome import (
 __all__ = [
     "DECLINED",
     "MODULE_API_VERSION",
+    "Activity",
+    "ActivityFeed",
     "AreaRef",
     "ArgumentValue",
+    "AssistantState",
     "AudioFormat",
+    "Capability",
+    "CharacterInfo",
     "Claim",
     "ClaimRecognizer",
     "ClientList",
@@ -114,6 +126,7 @@ __all__ = [
     "ListFact",
     "ListValue",
     "Manifest",
+    "Message",
     "Module",
     "ModuleHost",
     "NoSettings",
@@ -132,6 +145,7 @@ __all__ = [
     "RoomFact",
     "RuntimeTools",
     "SatellitePlace",
+    "SatelliteState",
     "Severity",
     "Skill",
     "SlotList",

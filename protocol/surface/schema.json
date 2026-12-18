@@ -14,6 +14,26 @@
 			"title": "AcceptOffer",
 			"type": "object"
 		},
+		"AssistantState": {
+			"description": "`assistant.state`, from the core to avatar and media clients: what the assistant on the\nclient's satellite is doing. `speaking` starts when the satellite starts its reply, plus the\nclient's offset.",
+			"properties": {
+				"state": {
+					"enum": [
+						"idle",
+						"listening",
+						"thinking",
+						"speaking"
+					],
+					"title": "State",
+					"type": "string"
+				}
+			},
+			"required": [
+				"state"
+			],
+			"title": "AssistantState",
+			"type": "object"
+		},
 		"Availability": {
 			"description": "`commands.availability`: the commands not available on the screen now, each with the\nclient's reason by locale. Replaces the previous set.",
 			"properties": {
@@ -39,6 +59,37 @@
 				"seq"
 			],
 			"title": "Availability",
+			"type": "object"
+		},
+		"CharacterInfo": {
+			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite.",
+			"properties": {
+				"accent": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Accent"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name"
+			],
+			"title": "CharacterInfo",
 			"type": "object"
 		},
 		"ClientList": {

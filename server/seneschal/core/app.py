@@ -21,6 +21,7 @@ from whenever import Instant
 
 from seneschal import __version__
 from seneschal.api import (
+    Activity,
     Fact,
     Health,
     HomeAssistantError,
@@ -66,6 +67,7 @@ from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, Co
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
 from seneschal.core.displays import DisplayPairings
 from seneschal.core.fallback import FallbackLines
+from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.identity import Identity
 from seneschal.core.modules import ModuleHost, settings_key
@@ -85,6 +87,7 @@ from seneschal.core.people import (
 )
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
+from seneschal.core.satellite_states import SatelliteStates
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
@@ -157,7 +160,15 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.modules = ModuleHost(self.settings, self.ha, RoomPlaces(self.rooms), self.displays)
+        self.satellite_states = SatelliteStates(self.ha)
+        self.activity = Followers[Activity]()
+        self.modules = ModuleHost(
+            self.settings,
+            self.ha,
+            RoomPlaces(self.rooms, self.satellite_states),
+            self.displays,
+            self.activity,
+        )
         self.displays.on_change.append(self._displays_changed)
         # A module restarted with new settings may offer other tools or sentences.
         self.modules.restarted.append(lambda _module: self._load_sentences())
@@ -177,6 +188,7 @@ class Core:
             needs=lambda: self.person_needs.tools,
             areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
         )
+        self.conversation.activity = self.activity
         self.fallback = FallbackLines(
             config.data_dir / "characters",
             speech=self._speech,
@@ -206,6 +218,7 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.rooms.attach()
+        self.satellite_states.attach()
         self.pipelines.attach()
         await self.ha.start()
         await self.ha.configure(await self._ha_config())

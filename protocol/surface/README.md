@@ -87,6 +87,18 @@ may name an outcome declared on any of the client's commands.
 {"key": "timer.started", "facts": {"duration": "duration", "name": "text"}}
 ```
 
+## The assistant's presence
+
+To clients paired with a satellite, from the core:
+
+| Method                | To                     | What                                                       |
+| --------------------- | ---------------------- | ---------------------------------------------------------- |
+| `assistant.character` | `avatar` clients       | The character answering: ID, name and accent colour        |
+| `assistant.state`     | `avatar` and `media`   | `idle`, `listening`, `thinking` or `speaking`              |
+
+`speaking` starts when the satellite starts its reply, plus the offset set for the client in
+Seneschal, so that a portrait speaks while the satellite plays the reply.
+
 ## Still to come in 0.x
 
-The assistant's presence (`surface.display`).
+The character's portrait, served with the client's token.

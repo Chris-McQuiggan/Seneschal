@@ -15,6 +15,8 @@ from pydantic import BaseModel, ValidationError
 
 from seneschal.api import (
     MODULE_API_VERSION,
+    Activity,
+    ActivityFeed,
     AreaRef,
     DisplayClient,
     DisplayClients,
@@ -26,6 +28,7 @@ from seneschal.api import (
     Places,
     RuntimeTools,
     SatellitePlace,
+    SatelliteState,
     SlotList,
     ToolSpec,
 )
@@ -46,6 +49,19 @@ class NoPlaces:
 
     def satellites(self) -> list[SatellitePlace]:
         return []
+
+    def satellite_state(self, entity_id: str) -> str | None:
+        return None
+
+    def follow_satellites(self, callback: Callable[[SatelliteState], None]) -> Callable[[], None]:
+        return lambda: None
+
+
+class NoActivity:
+    """No requests to follow."""
+
+    def follow(self, callback: Callable[[Activity], None]) -> Callable[[], None]:
+        return lambda: None
 
 
 class NoDisplays:
@@ -85,6 +101,7 @@ class _Host:
     ha: HomeAssistant
     where: Places
     screens: DisplayClients
+    feed: ActivityFeed
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -101,6 +118,10 @@ class _Host:
     @property
     def displays(self) -> DisplayClients:
         return self.screens
+
+    @property
+    def activity(self) -> ActivityFeed:
+        return self.feed
 
     def report_health(self, health: Health) -> None:
         self.module.reported = health
@@ -119,11 +140,13 @@ class ModuleHost:
         home_assistant: HomeAssistant,
         places: Places | None = None,
         displays: DisplayClients | None = None,
+        activity: ActivityFeed | None = None,
     ) -> None:
         self._settings = settings
         self._ha = home_assistant
-        self._places = places or NoPlaces()
-        self._displays = displays or NoDisplays()
+        self._places = NoPlaces() if places is None else places
+        self._displays = NoDisplays() if displays is None else displays
+        self._activity = NoActivity() if activity is None else activity
         self.modules: dict[str, LoadedModule] = {}
         #: Called with a module's ID once `configure` has restarted it.
         self.restarted: list[Callable[[str], None]] = []
@@ -182,7 +205,9 @@ class ModuleHost:
             return
         try:
             settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
-            instance = loaded.cls(_Host(loaded, self._ha, self._places, self._displays), settings)
+            instance = loaded.cls(
+                _Host(loaded, self._ha, self._places, self._displays, self._activity), settings
+            )
             await instance.start()
         except Exception as err:
             loaded.problem = f"failed to start: {type(err).__name__}: {err}"
