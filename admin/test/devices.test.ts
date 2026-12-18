@@ -79,6 +79,7 @@ const DEVICES: DevicesOut = {
 		{ id: "hall", name: "Hall" },
 		{ id: "kitchen", name: "Kitchen" },
 	],
+	timer_satellites: {},
 };
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
@@ -188,6 +189,56 @@ describe("the Devices page", () => {
 			assistant_1: "Alpha",
 		});
 		expect(card(wrapper, "dev-esp").text()).toContain("still disagree");
+	});
+
+	it("chooses which satellite holds a room's timers", async () => {
+		const SECOND: SatelliteOut = {
+			...KITCHEN,
+			device_id: "dev-esp2",
+			name: "Kitchen shelf",
+			entity_id: "assist_satellite.esp2",
+		};
+		let refuse = false;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /satellites": {
+				status: 200,
+				body: {
+					...DEVICES,
+					satellites: [KITCHEN, SECOND, WYOMING],
+					timer_satellites: { kitchen: "dev-esp2" },
+				},
+			},
+			"PUT /areas/kitchen/timer-satellite": () =>
+				refuse
+					? {
+							status: 503,
+							body: {
+								error: { code: "module_missing", message: "Not installed." },
+							},
+						}
+					: { status: 204 },
+		});
+		const { wrapper } = await mountAt("/devices", DevicesView);
+		const timers = wrapper.find('[data-test="timers"]');
+		expect(timers.text()).toContain("Kitchen");
+		const select = wrapper
+			.findAllComponents(VSelect)
+			.find((s) => s.attributes("data-area") === "kitchen");
+		if (!select) throw new Error("no timers select");
+		expect(select.props("modelValue")).toBe("dev-esp2");
+		select.vm.$emit("update:modelValue", "");
+		await flushPromises();
+		expect(calls.at(-1)?.body).toEqual({ device_id: null });
+		expect(select.props("modelValue")).toBe("");
+		select.vm.$emit("update:modelValue", "dev-esp");
+		await flushPromises();
+		expect(calls.at(-1)?.body).toEqual({ device_id: "dev-esp" });
+		refuse = true;
+		select.vm.$emit("update:modelValue", "dev-esp2");
+		await flushPromises();
+		expect(timers.text()).toContain("Not installed.");
+		wrapper.unmount();
 	});
 
 	it("sets and clears a room override, and shows errors", async () => {

@@ -44,6 +44,7 @@ from seneschal.core.identity import (
     SATELLITE_SAMPLES,
     EnrolmentState,
 )
+from seneschal.core.modules import settings_key
 from seneschal.core.packs import CatalogueEntry
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
@@ -64,6 +65,7 @@ from seneschal.core.satellites import (
     SatelliteOut,
 )
 from seneschal.core.vault import SecretsLocked
+from seneschal.modules.skill_timers import TimersSettings
 from seneschal.transports.character_endpoint import program_names
 
 if TYPE_CHECKING:
@@ -81,6 +83,7 @@ _OPEN = {
 }
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
+TIMERS_MODULE = "skill.timers"
 _LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
 _ID = "[a-z][a-z0-9_-]{0,31}"
 # The well-known URL for changing passwords, and the panel page it leads to (ADR-023 10).
@@ -275,6 +278,15 @@ class SampleOut(Model):
 class DevicesOut(Model):
     satellites: list[SatelliteOut]
     areas: list[AreaOut]
+    #: Per room (area ID), the satellite (device ID) chosen to hold timers started there by
+    #: name; a room not listed uses its first satellite by name (`skill.timers`).
+    timer_satellites: dict[str, str]
+
+
+class TimerSatellite(Model):
+    """The satellite to hold a room's timers; None goes back to the first by name."""
+
+    device_id: str | None = Field(default=None, max_length=256)
 
 
 class RoomOverride(Model):
@@ -537,6 +549,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/satellites", self.get_satellites)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
+        r.add_put(f"{PREFIX}/areas/{{area:{_DEVICE}}}/timer-satellite", self.put_timer_satellite)
         r.add_route("*", f"{PREFIX}/{{tail:.*}}", self.not_found)
         r.add_get(CHANGE_PASSWORD_URL, self.change_password)
         r.add_get("/{tail:.*}", self.panel)
@@ -1183,7 +1196,40 @@ class AdminApi:
 
     async def get_satellites(self, _request: web.Request) -> web.Response:
         satellites = self.core.satellites
-        return reply(DevicesOut(satellites=await satellites.list(), areas=satellites.areas()))
+        timers = await self.core.settings.get(settings_key(TIMERS_MODULE), TimersSettings)
+        return reply(
+            DevicesOut(
+                satellites=await satellites.list(),
+                areas=satellites.areas(),
+                timer_satellites=timers.room_timer_satellite,
+            )
+        )
+
+    async def put_timer_satellite(self, request: web.Request) -> web.Response:
+        """Choose which of a room's satellites holds the timers started there by name."""
+        data = await body(request, TimerSatellite)
+        area = request.match_info["area"]
+        rooms = self.core.rooms
+        if area not in rooms.areas:
+            raise ApiError(404, "not_found", "Home Assistant has no such area.")
+        if data.device_id is not None:
+            satellite = rooms.satellites.get(data.device_id)
+            if satellite is None:
+                raise ApiError(422, "unknown_satellite", "No such satellite.")
+            room = rooms.room_for(data.device_id, satellite.entity_id)
+            if room is None or room.id != area:
+                raise ApiError(422, "not_in_room", "That satellite is not in that room.")
+        if TIMERS_MODULE not in self.core.modules.modules:
+            raise ApiError(503, "module_missing", "The timers module is not installed.")
+        current = await self.core.settings.get(settings_key(TIMERS_MODULE), TimersSettings)
+        chosen = dict(current.room_timer_satellite)
+        if data.device_id is None:
+            chosen.pop(area, None)
+        else:
+            chosen[area] = data.device_id
+        updated = current.model_copy(update={"room_timer_satellite": chosen})
+        await self.core.modules.configure(TIMERS_MODULE, updated, self._actor(request))
+        return web.Response(status=204)
 
     async def put_assignment(self, request: web.Request) -> web.Response:
         data = await body(request, Assignment)
@@ -1295,6 +1341,7 @@ def json_schemas() -> dict[str, Any]:
         Assignment,
         AssignmentResult,
         RoomOverride,
+        TimerSatellite,
         CompanionsOut,
         NewPairing,
         PairingCreated,

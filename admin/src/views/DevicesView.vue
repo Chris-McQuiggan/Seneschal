@@ -12,6 +12,7 @@ import type {
 	RoomOverride,
 	SatelliteOut,
 	Select,
+	TimerSatellite,
 } from "../api/types";
 
 const PREFERRED = "preferred";
@@ -21,6 +22,9 @@ const FOLLOW_HA = "";
 const { t } = useI18n();
 const satellites = ref<SatelliteOut[]>([]);
 const areas = ref<AreaOut[]>([]);
+/** Per room, the satellite chosen to hold timers started there by name. */
+const timerSatellites = ref<Record<string, string | undefined>>({});
+const timerError = ref("");
 const loaded = ref(false);
 const error = ref("");
 /** Unsaved choices, by device and then by Assignment field. */
@@ -40,6 +44,7 @@ async function load(): Promise<void> {
 		const data = await api<DevicesOut>("GET", "/satellites");
 		satellites.value = data.satellites;
 		areas.value = data.areas;
+		timerSatellites.value = { ...data.timer_satellites };
 		drafts.value = {};
 		notes.value = {};
 	} catch (err) {
@@ -156,6 +161,46 @@ async function setRoom(sat: SatelliteOut, areaId: string): Promise<void> {
 			...notes.value,
 			[id]: { type: "error", text: message(err) },
 		};
+	}
+}
+
+/** Rooms with more than one satellite, which can choose the one that holds their timers. */
+const sharedRooms = computed(() =>
+	areas.value
+		.map((area) => ({
+			area,
+			satellites: satellites.value.filter((s) => s.room?.id === area.id),
+		}))
+		.filter((room) => room.satellites.length > 1),
+);
+
+function timerItems(
+	choices: SatelliteOut[],
+): { title: string; value: string }[] {
+	const first = choices[0]?.name ?? "";
+	return [
+		{ title: t("devices.timersFirst", { name: first }), value: FOLLOW_HA },
+		...choices.map((s) => ({ title: s.name, value: s.device_id })),
+	];
+}
+
+async function setTimerSatellite(area: AreaOut, device: string): Promise<void> {
+	timerError.value = "";
+	const body: TimerSatellite = {
+		device_id: device === FOLLOW_HA ? null : device,
+	};
+	try {
+		await api<null>(
+			"PUT",
+			`/areas/${encodeURIComponent(area.id)}/timer-satellite`,
+			body,
+		);
+		const next = { ...timerSatellites.value };
+		if (body.device_id) next[area.id] = body.device_id;
+		else delete next[area.id];
+		timerSatellites.value = next;
+	} catch (err) {
+		timerError.value = message(err);
 	}
 }
 
@@ -283,5 +328,24 @@ onMounted(load);
 				{{ t("devices.apply") }}
 			</v-btn>
 		</v-card-actions>
+	</v-card>
+
+	<v-card v-if="sharedRooms.length" class="mb-4" data-test="timers">
+		<v-card-title>{{ t("devices.timers") }}</v-card-title>
+		<v-card-text>
+			<p class="text-body-2 mb-4">{{ t("devices.timersIntro") }}</p>
+			<v-alert v-if="timerError" type="error" class="mb-4" :text="timerError" />
+			<v-select
+				v-for="room in sharedRooms"
+				:key="room.area.id"
+				:model-value="timerSatellites[room.area.id] ?? ''"
+				:items="timerItems(room.satellites)"
+				:label="room.area.name"
+				:data-area="room.area.id"
+				class="mb-2"
+				style="max-width: 28rem"
+				@update:model-value="setTimerSatellite(room.area, $event)"
+			/>
+		</v-card-text>
 	</v-card>
 </template>

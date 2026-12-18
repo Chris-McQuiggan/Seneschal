@@ -199,7 +199,10 @@
 		"apply": "Apply",
 		"applied": "Applied, and the satellite agrees.",
 		"disagree": "Home Assistant and the satellite still disagree after three tries. Check that the satellite is online, then apply again.",
-		"offlineNote": "Home Assistant cannot reach this satellite, so its wake words and assistants cannot be set until it is back."
+		"offlineNote": "Home Assistant cannot reach this satellite, so its wake words and assistants cannot be set until it is back.",
+		"timers": "Timers in rooms with several satellites",
+		"timersIntro": "A timer started for a room by name (“set a timer in the kitchen”) goes on one of its satellites. Choose which.",
+		"timersFirst": "The first by name ({name})"
 	},
 	"setup": {
 		"title": "Setup",

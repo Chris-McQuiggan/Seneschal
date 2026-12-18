@@ -487,6 +487,9 @@ export interface DeletedOut {
 export interface DevicesOut {
 	areas: AreaOut[];
 	satellites: SatelliteOut[];
+	timer_satellites: {
+		[k: string]: string | undefined;
+	};
 }
 /**
  * Start an enrolment: in the browser, or through a satellite (its device ID). A child's
@@ -873,6 +876,15 @@ export interface ToolOut {
 	person: "none" | "any" | "voice";
 	person_default: "none" | "any" | "voice";
 	read_only: boolean;
+}
+/**
+ * The satellite to hold a room's timers; None goes back to the first by name.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TimerSatellite".
+ */
+export interface TimerSatellite {
+	device_id?: string | null;
 }
 export interface TlsOut {
 	fingerprint: string | null;

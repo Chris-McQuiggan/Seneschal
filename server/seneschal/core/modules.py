@@ -169,6 +169,21 @@ class ModuleHost:
         loaded.instance = instance
         log.info("module %s started", loaded.id)
 
+    async def configure(self, module_id: str, settings: BaseModel, actor: str) -> None:
+        """Keep a module's new settings and restart it with them. Raises KeyError for a module
+        the host does not know, and TypeError for settings of the wrong model."""
+        loaded = self.modules[module_id]
+        if loaded.cls is None or not isinstance(settings, loaded.cls.settings_model):
+            raise TypeError(f"settings for {module_id} must be its own settings model")
+        await self._settings.set(settings_key(module_id), settings, actor)
+        if loaded.instance is not None:
+            try:
+                await loaded.instance.stop()
+            except Exception as err:
+                log.warning("module %s did not stop cleanly: %s", module_id, err)
+            loaded.instance = None
+        await self.start(loaded)
+
     async def stop_all(self) -> None:
         for loaded in self.modules.values():
             if loaded.instance is None:

@@ -180,8 +180,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   2026 against the 2027.1 development image with two simulated Wyoming satellites, as the
   non-admin user: a timer named from the hall landed on the kitchen's list, the hall's own request
   was left to Home Assistant, and a request with no device asked for a room. While Home Assistant
-  is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. Not
-  yet: choosing which satellite holds a room's timers (the first by name does).
+  is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. The
+  Devices page chooses which satellite holds the timers of a room with several; otherwise the first
+  by name does.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
