@@ -185,6 +185,15 @@ def _short(err: Exception) -> str:
     return str(err)
 
 
+def _own_speech(outcome: Outcome) -> bool:
+    """Whether the outcome carries the words of whatever did the work (Home Assistant, a
+    display client), which the plain responder says."""
+    return any(
+        isinstance(f := outcome.facts.get(name), TextFact) and f.value.strip()
+        for name in ("ha_speech", "display_speech")
+    )
+
+
 def _fallback_keys(key: str) -> list[str]:
     parts = key.split(".")
     keys = [".".join(parts[:i]) for i in range(len(parts), 1, -1)]
@@ -348,6 +357,9 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         locale, pack = found
         outcome = _with_person(outcome, context)
         for key in _fallback_keys(outcome.key):
+            if key == "_default" and _own_speech(outcome):
+                # Whatever did the work said something: better than the pack's catch-all.
+                return None
             line = self._choose(
                 pack.get(key, ()), (context.character_id, locale, key), outcome, context
             )

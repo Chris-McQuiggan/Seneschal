@@ -15,6 +15,7 @@ from typing import ClassVar, Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal.api.context import RequestContext
+from seneschal.api.display import DisplayClients
 from seneschal.api.health import Health
 from seneschal.api.manifest import Manifest, ToolSpec
 from seneschal.api.outcome import Outcome
@@ -93,6 +94,9 @@ class ModuleHost(Protocol):
 
     @property
     def places(self) -> Places: ...
+
+    @property
+    def displays(self) -> DisplayClients: ...
 
     def report_health(self, health: Health) -> None: ...
 

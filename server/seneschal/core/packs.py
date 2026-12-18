@@ -8,7 +8,7 @@ which every member falls back to.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 
 from pydantic import BaseModel, ConfigDict
 from whenever import Instant, TimeDelta
@@ -197,13 +197,19 @@ def _sources(key: str, family: bool, manifests: Iterable[Manifest]) -> tuple[Sou
     return tuple(found)
 
 
-def catalogue(manifests: Iterable[Manifest]) -> list[CatalogueEntry]:
-    """Every outcome the core and its modules declare, once each, sorted by key."""
+def catalogue(
+    manifests: Iterable[Manifest],
+    runtime: Iterable[tuple[str, Sequence[OutcomeSpec]]] = (),
+) -> list[CatalogueEntry]:
+    """Every outcome the core and its modules declare, once each, sorted by key: those in
+    manifests first, then those modules declare as they run (`runtime`, by module), such as the
+    outcomes display clients name."""
     manifests = list(manifests)
     found: dict[str, CatalogueEntry] = {}
     sources = [("core", CORE_OUTCOMES + ENROLMENT_OUTCOMES + PERSON_OUTCOMES)] + [
         (m.id, m.outcomes) for m in manifests
     ]
+    sources += [(mid, tuple(specs)) for mid, specs in runtime]
     for source, specs in sources:
         for spec in specs:
             family = spec.key.endswith(".*")

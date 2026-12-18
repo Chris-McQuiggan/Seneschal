@@ -290,5 +290,58 @@
 		{
 			"say": "I'm afraid the timer in {room} would not start."
 		}
+	],
+	"display.done": [
+		{
+			"say": [
+				"[nod] Done.",
+				"There we are."
+			]
+		}
+	],
+	"display.refused": [
+		{
+			"when": "facts.reason != none",
+			"say": "{display} declines, I'm afraid: {reason}"
+		},
+		{
+			"when": "facts.reason == none",
+			"say": "I'm afraid the display won't do that."
+		}
+	],
+	"display.not_here": [
+		{
+			"when": "facts.reason != none",
+			"say": "Not just now, I'm afraid: {reason}"
+		},
+		{
+			"when": "facts.reason == none",
+			"say": "I'm afraid that doesn't apply to what's on the screen."
+		}
+	],
+	"display.no_client": [
+		{
+			"say": "I'm afraid there's no display here that can do that."
+		}
+	],
+	"display.ambiguous": [
+		{
+			"say": "Which display would you like: {displays}?"
+		}
+	],
+	"display.no_offer": [
+		{
+			"say": "I'm afraid there's nothing like that on offer."
+		}
+	],
+	"display.unavailable": [
+		{
+			"when": "facts.display != none",
+			"say": "I'm afraid {display} isn't answering."
+		},
+		{
+			"when": "facts.display == none",
+			"say": "I'm afraid the display isn't answering."
+		}
 	]
 }

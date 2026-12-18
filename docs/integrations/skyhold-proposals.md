@@ -26,6 +26,10 @@ compatibility rules ([ADR-019](../adr/ADR-019-api-versioning.md)).
 - The plugin reports what is shown (for "close that") and Skyhold's open offers, such as
   `timers.suggest` recipe-step timers, so that accepting one by voice starts its timer with the
   offer's origin.
+- The plugin answers each command, and each accepted offer, with an outcome key from a
+  character's response pack where one fits (`timer.started` for a timer it starts), or keys of
+  its own (`widget.opened`, `media.paused`) with a neutral line, which Seneschal's administrator
+  can word for each character.
 - A `voice` plugin may ask for media ducking while the room's satellite listens or speaks.
 
 ## P2. Timers from Home Assistant's timer lists

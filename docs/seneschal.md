@@ -1046,9 +1046,9 @@ client says what it can do.
   a match invokes the command on the client, which checks it against its own rules and returns a
   result. The client decides which commands voice may use; Seneschal never reaches a client any
   other way.
-- **Targeting.** A command goes to the client paired with the requesting satellite, else to the
-  client in the request's room, else to the one the request names ("on the kitchen screen"). With
-  several candidates the character asks.
+- **Targeting.** A command goes to the client the request names ("on the kitchen screen"), else
+  to the client paired with the requesting satellite, else to the client in the request's room.
+  With several candidates the character asks.
 - **Context.** The client reports what it is showing, so that "close that" resolves to its own
   close command with the right target.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without
@@ -1060,6 +1060,11 @@ client says what it can do.
   wildcard would guess.
 - **Offers.** The client publishes actions it has ready, such as a recipe step's timer;
   `accept_offer` accepts the one that fits ("start the timer"), and the client carries it out.
+- **Replies.** A result's outcome key is a response-pack key, so what a display does is said in
+  the character's words. A client names a key the characters already word (`timer.started`) or
+  one of its own (`media.paused`), which the panel's Responses page offers for an administrator
+  to word; until then the character says the client's neutral line. Seneschal keeps no list of
+  them, so a new client needs no change to Seneschal.
 - **Assistant presence.** Avatar-capable clients receive the character, its state and its files,
   and performances from vx (section 11). Clients with the `media` capability can duck their media
   while the satellite listens or speaks.

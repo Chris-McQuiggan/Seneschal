@@ -95,7 +95,9 @@ Optional:
   dropped and logged.
 - **Plain responder** (core): a neutral line for every core and built-in outcome key in each
   supported locale, and for a display client's declared outcomes, the neutral line the client
-  supplies. Used when a pack and its `_default` have no line, or when this module is down.
+  supplies. Used when a pack and its `_default` have no line, or when this module is down. An
+  outcome that carries the words of whatever did the work (`ha_speech`, `display_speech`) skips
+  the pack's `_default`, so those words are said until the pack has a line for its key.
 
 ## Privacy
 
