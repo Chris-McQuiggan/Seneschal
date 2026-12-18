@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import CompanionsCard from "../components/CompanionsCard.vue";
 import RetentionCard from "../components/RetentionCard.vue";
+import SettingsTransferCard from "../components/SettingsTransferCard.vue";
 import type {
 	CoreSettings,
 	CoreSettingsIn,
@@ -156,6 +157,7 @@ onMounted(load);
 	<v-progress-linear v-else-if="!error" indeterminate />
 	<CompanionsCard />
 	<RetentionCard />
+	<SettingsTransferCard @applied="load" />
 	<v-card v-if="tlsInfo?.fingerprint" :title="t('general.certificate')">
 		<v-card-text>
 			<p class="text-body-2 mb-2">

@@ -80,6 +80,9 @@ class LoadedModule:
     manifest: Manifest | None = None
     instance: Module[BaseModel] | None = None
     problem: str = ""
+    #: True when `problem` is a failure to start, which new settings may fix; other problems
+    #: (not loadable, an invalid manifest) stay until the core restarts.
+    start_failed: bool = False
     reported: Health | None = None
 
     def health(self) -> Health:
@@ -211,6 +214,7 @@ class ModuleHost:
             await instance.start()
         except Exception as err:
             loaded.problem = f"failed to start: {type(err).__name__}: {err}"
+            loaded.start_failed = True
             log.error("module %s %s", loaded.id, loaded.problem)
             return
         loaded.instance = instance
@@ -223,6 +227,14 @@ class ModuleHost:
         if loaded.cls is None or not isinstance(settings, loaded.cls.settings_model):
             raise TypeError(f"settings for {module_id} must be its own settings model")
         await self._settings.set(settings_key(module_id), settings, actor)
+        await self.restart(module_id)
+
+    async def restart(self, module_id: str) -> None:
+        """Restart a module with its stored settings, and try again to start one that failed
+        to start. Raises KeyError for a module the host does not know."""
+        loaded = self.modules[module_id]
+        if loaded.start_failed:
+            loaded.problem, loaded.start_failed = "", False
         if loaded.instance is not None:
             try:
                 await loaded.instance.stop()

@@ -134,12 +134,15 @@ class BadManifest(Good):
 
 
 class Crashes(Good):
+    crash = True
+
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(id="skill.crashes", version="1", api=0, kinds=("skill",))
 
     async def start(self) -> None:
-        raise RuntimeError("boom")
+        if Crashes.crash:
+            raise RuntimeError("boom")
 
 
 class SickSettings(BaseModel):
@@ -181,6 +184,19 @@ async def test_module_host_isolates_failures(tmp_path: Path) -> None:
     assert host.instance("skill.nothing") is None
     host.modules["skill.good"].reported = Health.degraded("slow")
     assert host.health()["skill.good"].state == "degraded"
+    await host.restart("skill.crashes")
+    assert host.instance("skill.crashes") is None
+    assert "failed to start" in host.health()["skill.crashes"].reason
+    Crashes.crash = False
+    try:
+        await host.restart("skill.crashes")
+    finally:
+        Crashes.crash = True
+    assert host.instance("skill.crashes") is not None
+    assert host.health()["skill.crashes"].state == "ok"
+    await host.restart("skill.future")
+    assert host.instance("skill.future") is None
+    assert "needs module API" in host.health()["skill.future"].reason
     await host.stop_all()
     await db.close()
 

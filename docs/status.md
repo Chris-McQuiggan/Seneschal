@@ -19,6 +19,16 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   their periods (30 days and a year by default), are deleted. The `retention` settings, on the
   General page, set the audit log's and match scores' periods and how many snapshots are kept,
   each of which may also be kept forever.
+- Settings export and import (ADR-014 point 3, roadmap step 7): **Export settings** on the
+  panel's **General** page downloads every settings section, the core's and each module's, as one
+  JSON file with a `version` and no secrets. **Import settings** is a dry run first: each section
+  of the file is checked on its own and shows what it would change, every problem in it, or that
+  this install has no such section. The administrator edits a section's JSON and checks again, or
+  skips it; **Apply** takes only the chosen sections, is refused while one of them has a problem
+  or if the settings changed after the dry run, and stores them in one transaction. Each is then
+  put to use, and one that cannot be is reported and takes effect at the next start. A module
+  restarts with its new settings, and one that had failed to start is tried again. Version 1 is
+  the only format, so no migration exists yet.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
