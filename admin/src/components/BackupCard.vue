@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { api, apiBlob, apiForm } from "../api/client";
 import type { BackupIn, BackupStatus } from "../api/types";
 import { formatInstant } from "../format";
+import { restartCore } from "../restart";
 
 const MIN = 10;
 const { t } = useI18n();
@@ -14,6 +15,8 @@ const passphrase = ref("");
 const repeat = ref("");
 const restorePassphrase = ref("");
 const archive = ref<File | null>(null);
+const includeVoice = ref(false);
+const restarting = ref(false);
 
 const canBackUp = computed(
 	() => passphrase.value.length >= MIN && passphrase.value === repeat.value,
@@ -43,7 +46,10 @@ async function load(): Promise<void> {
 
 async function download(): Promise<void> {
 	await run(async () => {
-		const body: BackupIn = { passphrase: passphrase.value };
+		const body: BackupIn = {
+			passphrase: passphrase.value,
+			include_voice: includeVoice.value,
+		};
 		const blob = await apiBlob("POST", "/backup", body);
 		const url = URL.createObjectURL(blob);
 		const link = document.createElement("a");
@@ -71,6 +77,20 @@ async function restore(): Promise<void> {
 		restorePassphrase.value = "";
 		archive.value = null;
 	});
+	await offerRestart();
+}
+
+async function offerRestart(): Promise<void> {
+	if (!status.value?.pending || !window.confirm(t("backup.restartNow"))) return;
+	await restart();
+}
+
+async function restart(): Promise<void> {
+	restarting.value = true;
+	await run(async () => {
+		if (!(await restartCore())) error.value = t("backup.restartSlow");
+	});
+	restarting.value = false;
 }
 
 async function cancel(): Promise<void> {
@@ -84,6 +104,7 @@ async function undo(): Promise<void> {
 	await run(async () => {
 		status.value = await api<BackupStatus>("POST", "/backup/undo");
 	});
+	await offerRestart();
 }
 
 onMounted(load);
@@ -111,6 +132,15 @@ onMounted(load);
 				autocomplete="new-password"
 				data-test="backup-repeat"
 			/>
+			<v-checkbox
+				v-model="includeVoice"
+				:label="t('backup.includeVoice')"
+				:hint="t('backup.includeVoiceHint')"
+				persistent-hint
+				density="compact"
+				class="mb-4"
+				data-test="include-voice"
+			/>
 			<v-btn
 				:disabled="!canBackUp"
 				:loading="busy"
@@ -133,6 +163,13 @@ onMounted(load);
 					})
 				}}
 				<template #append>
+					<v-btn
+						variant="text"
+						:loading="restarting"
+						data-test="restart-now"
+						@click="restart"
+						>{{ t("backup.restart") }}</v-btn
+					>
 					<v-btn variant="text" data-test="cancel-restore" @click="cancel">{{
 						t("common.cancel")
 					}}</v-btn>

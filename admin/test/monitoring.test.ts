@@ -34,9 +34,20 @@ describe("monitoring tokens", () => {
 			"GET /monitoring-tokens": () => ({ status: 200, body: tokens }),
 			"GET /settings/monitoring": {
 				status: 200,
-				body: { prometheus: false, otlp_endpoint: "" },
+				body: {
+					value: { prometheus: false, otlp_endpoint: "" },
+					otlp_headers_set: false,
+					secrets_unlocked: true,
+				},
 			},
-			"PUT /settings/monitoring": (call) => ({ status: 200, body: call.body }),
+			"PUT /settings/monitoring": (call) => ({
+				status: 200,
+				body: {
+					value: (call.body as { value: object }).value,
+					otlp_headers_set: true,
+					secrets_unlocked: true,
+				},
+			}),
 			"POST /monitoring-tokens": () => {
 				tokens = [SENSOR];
 				return {
@@ -56,16 +67,23 @@ describe("monitoring tokens", () => {
 		expect(
 			calls.find((c) => c.path === "/settings/monitoring" && c.method === "PUT")
 				?.body,
-		).toEqual({ prometheus: true, otlp_endpoint: "" });
+		).toEqual({ value: { prometheus: true, otlp_endpoint: "" } });
 		await wrapper
 			.find('[data-test="otlp"] input')
 			.setValue("http://collector.example:4318");
+		await wrapper
+			.find('[data-test="otlp-headers"] textarea')
+			.setValue("X-Api-Key: k-123");
 		await wrapper.find('[data-test="save-otlp"]').trigger("click");
 		await flushPromises();
 		expect(calls.at(-1)?.body).toEqual({
-			prometheus: true,
-			otlp_endpoint: "http://collector.example:4318",
+			value: {
+				prometheus: true,
+				otlp_endpoint: "http://collector.example:4318",
+			},
+			otlp_headers: "X-Api-Key: k-123",
 		});
+		expect(wrapper.find('[data-test="restart"]').exists()).toBe(true);
 		expect(wrapper.find('[data-test="otlp-saved"]').exists()).toBe(true);
 		await wrapper
 			.find('[data-test="monitoring-name"] input')

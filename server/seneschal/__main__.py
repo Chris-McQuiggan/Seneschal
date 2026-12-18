@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 
 import seneschal_telemetry as telemetry
@@ -26,7 +27,10 @@ def main() -> None:
         json_lines=config.log_format == "json",
         trace=log_context,
     )
-    asyncio.run(run(config))
+    if asyncio.run(run(config)):
+        # A restart the administrator asked for, such as to finish a restore: the same process,
+        # started afresh, in a container or not.
+        os.execv(sys.executable, [sys.executable, "-m", "seneschal", *sys.argv[1:]])
 
 
 if __name__ == "__main__":

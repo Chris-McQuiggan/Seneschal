@@ -15,7 +15,7 @@ dependencies = [
     "opentelemetry-exporter-prometheus>=0.60b0",
     "opentelemetry-sdk>=1.46",
     "pydantic>=2.14.4",
-    "seneschal-surface",
+    "seneschal-surface-sdk",
     "seneschal-telemetry",
     "seneschal-wire",
     "whenever>=0.11.0",
@@ -41,7 +41,7 @@ seneschal = "seneschal.__main__:main"
 
 [tool.uv.sources]
 seneschal-telemetry = { workspace = true }
-seneschal-surface = { workspace = true }
+seneschal-surface-sdk = { workspace = true }
 seneschal-wire = { workspace = true }
 
 [build-system]

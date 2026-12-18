@@ -13,7 +13,8 @@ const MADE = { created_ms: 1_800_000_000_000, core_version: "0.1.0" };
 
 beforeEach(() => {
 	document.body.innerHTML = "";
-	vi.stubGlobal("confirm", () => true);
+	// Confirm everything but restarting now, which a test asks for on its own.
+	vi.stubGlobal("confirm", (q: string) => !q.startsWith("Restart"));
 });
 
 afterEach(() => {
@@ -48,6 +49,7 @@ describe("backup and restore", () => {
 		await flushPromises();
 		expect(calls.find((c) => c.path === "/backup")?.body).toEqual({
 			passphrase: "a long passphrase",
+			include_voice: false,
 		});
 		wrapper.unmount();
 	});
@@ -87,9 +89,7 @@ describe("backup and restore", () => {
 		expect(
 			(sent?.headers as Record<string, string>)["Content-Type"],
 		).toBeUndefined();
-		expect(wrapper.find('[data-test="restore-pending"]').text()).toContain(
-			"Restart Seneschal",
-		);
+		expect(wrapper.find('[data-test="restart-now"]').exists()).toBe(true);
 		await wrapper.find('[data-test="cancel-restore"]').trigger("click");
 		await flushPromises();
 		expect(calls.some((c) => c.method === "DELETE")).toBe(true);

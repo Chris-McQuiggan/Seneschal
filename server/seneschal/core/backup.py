@@ -51,8 +51,10 @@ MAX_FILES = 10_000
 _DATA_KEY = "data"
 _DATA_KEY_AAD = b"seneschal data key"
 _BACKUP_KEY_AAD = b"seneschal backup data key"
-#: Deleted from the snapshot: voice data, and this install's running state.
-_LEFT_OUT = ("voice_profiles", "match_scores", "sessions", "setup_code")
+#: Deleted from every snapshot: this install's running state, and match scores.
+_LEFT_OUT = ("match_scores", "sessions", "setup_code")
+#: Voice data, deleted unless the administrator includes it for that backup (design 3.5).
+VOICE_TABLES = ("voice_profiles",)
 
 
 class BackupError(Exception):
@@ -81,7 +83,8 @@ class BackupManifest(BaseModel):
     #: The core that made it, and its database schema.
     core_version: str
     schema_version: int
-    #: Whether voice data is included; always False until including it is built.
+    #: Whether voice data (voice profiles) is included. It is sealed with the data key, which
+    #: the passphrase wraps, so it is encrypted under the passphrase.
     voice: bool = False
     kdf: Kdf
 
@@ -113,6 +116,7 @@ def make_backup(
     *,
     created_ms: int,
     core_version: str,
+    voice: bool = False,
 ) -> bytes:
     """The archive, from a snapshot of the database that this function may change. Blocking."""
     check_passphrase(passphrase)
@@ -123,7 +127,7 @@ def make_backup(
         schema = int(conn.execute("PRAGMA user_version").fetchone()[0])
         conn.execute("PRAGMA journal_mode=DELETE")
         conn.execute("BEGIN")
-        for table in _LEFT_OUT:
+        for table in _LEFT_OUT if voice else (*_LEFT_OUT, *VOICE_TABLES):
             conn.execute(f"DELETE FROM {table}")
         conn.execute("UPDATE keys SET wrapped = ? WHERE name = ?", (wrapped, _DATA_KEY))
         conn.execute("COMMIT")
@@ -135,6 +139,7 @@ def make_backup(
         created_ms=created_ms,
         core_version=core_version,
         schema_version=schema,
+        voice=voice,
         kdf=kdf,
     )
     out = io.BytesIO()

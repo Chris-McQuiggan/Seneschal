@@ -14,7 +14,7 @@ resolution-markers = [
 members = [
     "seneschal",
     "seneschal-speaker-id",
-    "seneschal-surface",
+    "seneschal-surface-sdk",
     "seneschal-telemetry",
     "seneschal-wire",
     "seneschal-workspace",
@@ -1735,7 +1735,7 @@ dependencies = [
     { name = "opentelemetry-exporter-prometheus" },
     { name = "opentelemetry-sdk" },
     { name = "pydantic" },
-    { name = "seneschal-surface" },
+    { name = "seneschal-surface-sdk" },
     { name = "seneschal-telemetry" },
     { name = "seneschal-wire" },
     { name = "whenever" },
@@ -1754,7 +1754,7 @@ requires-dist = [
     { name = "opentelemetry-exporter-prometheus", specifier = ">=0.60b0" },
     { name = "opentelemetry-sdk", specifier = ">=1.46" },
     { name = "pydantic", specifier = ">=2.14.4" },
-    { name = "seneschal-surface", editable = "protocol/surface" },
+    { name = "seneschal-surface-sdk", editable = "protocol/surface" },
     { name = "seneschal-telemetry", editable = "protocol/telemetry" },
     { name = "seneschal-wire", editable = "wire" },
     { name = "whenever", specifier = ">=0.11.0" },
@@ -1786,7 +1786,7 @@ requires-dist = [
 ]
 
 [[package]]
-name = "seneschal-surface"
+name = "seneschal-surface-sdk"
 version = "0.1.0"
 source = { editable = "protocol/surface" }
 dependencies = [

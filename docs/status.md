@@ -32,10 +32,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   are deleted and the file vacuumed. **Restore** validates the archive (manifest, paths, size,
   schema, integrity, the passphrase), rewraps the data key for this install and stages it; the
   next start swaps it in before the database opens, migrating an older schema, and keeps the data
-  it replaced, which **Undo** stages back. Seneschal does not restart itself: the administrator
-  restarts it. Including voice data in a backup is not built.
+  it replaced, which **Undo** stages back. Once a restore or an undo is staged, the panel offers
+  to restart Seneschal now (`POST /restart`: the process starts itself again). Voice profiles are
+  included only when the administrator ticks **Include voice profiles** for that backup; they
+  stay sealed with the data key, which the passphrase wraps.
 - Monitoring (ADR-022 points 4 and 6): `/api/health` serves the health summary to a bearer
-  monitoring token, made on the **General** page, shown once, kept hashed and revocable; the
+  monitoring token (200, or 503 while the health is `down`), made on the **General** page, shown
+  once, kept hashed and revocable; the
   panel's session does not open it and the token opens nothing else. A token's last use is
   written at most once a minute. Not checked against Home Assistant's RESTful sensor.
 - Structured logs (ADR-022 point 3): the core and the speaker ID service write JSON lines on
@@ -61,7 +64,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - OTLP export (ADR-022 points 1 and 5): given an OTLP/HTTP address in the **Monitoring** card, the
   core pushes spans as they finish and metrics every minute, from the next start. A span leaves
   with only the allow-listed attributes, no events and no status description, so an exception's
-  message never leaves. Tested against a fake receiver in the test suite, decoding what it
+  message never leaves. Headers the receiver needs, such as an API key, are a secret in the vault.
+  After saving, the panel offers a restart. Tested against a fake receiver in the test suite, decoding what it
   received; not against a real collector.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.

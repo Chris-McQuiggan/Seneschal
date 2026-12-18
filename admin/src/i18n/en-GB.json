@@ -89,7 +89,11 @@
 		"prometheusHint": "At {url}, to a monitoring token. Off by default.",
 		"otlp": "Send traces and metrics to an OTLP receiver",
 		"otlpHint": "Its OTLP/HTTP address, or empty to send nothing. Only step names, timings, characters, modules, tools and outcomes are sent: no transcripts or names.",
-		"otlpSaved": "Saved. Restart Seneschal for the change to take effect.",
+		"otlpSaved": "Saved. It takes effect when Seneschal restarts.",
+		"headers": "Headers the receiver needs, one per line",
+		"headersHint": "For example 'Authorization: Bearer …'. Stored encrypted, like the Home Assistant token, and never shown again.",
+		"headersStored": "Headers are stored. Enter new ones to replace them.",
+		"removeHeaders": "Remove the stored headers",
 		"showOnce": "The token for {name}, shown only now. Send it as this header:",
 		"confirmRevoke": "Revoke the token for {name}? Whatever uses it can no longer read Seneschal's health."
 	},
@@ -104,10 +108,15 @@
 		"restoreAbout": "A backup is checked now and restored the next time Seneschal starts. The data it replaces is kept, so the restore can be undone; the accounts and passwords become those in the backup.",
 		"restore": "Check and restore at the next start",
 		"confirmRestore": "Restore this backup the next time Seneschal starts? Everything changed since the backup was made is replaced; it can be undone.",
-		"pending": "The backup made {made} will be restored when Seneschal next starts. Restart Seneschal to restore it.",
+		"pending": "The backup made {made} will be restored when Seneschal next starts.",
 		"undoAbout": "The backup made {made} was restored. The data it replaced is kept.",
 		"undo": "Undo the restore at the next start",
-		"confirmUndo": "Bring back the data the restore replaced, the next time Seneschal starts?"
+		"confirmUndo": "Bring back the data the restore replaced, the next time Seneschal starts?",
+		"includeVoice": "Include voice profiles",
+		"includeVoiceHint": "Encrypted with the passphrase. Without them, people enrol again after a restore.",
+		"restart": "Restart now",
+		"restartNow": "Restart Seneschal now to finish? It is unavailable for a few seconds, and you may need to sign in again.",
+		"restartSlow": "Seneschal has not come back yet. Reload this page in a moment."
 	},
 	"settingsTransfer": {
 		"title": "Export and import settings",

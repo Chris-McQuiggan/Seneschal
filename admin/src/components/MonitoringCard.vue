@@ -7,11 +7,13 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type {
 	MonitoringToken,
-	MonitoringSettings,
+	MonitoringIn,
+	MonitoringOut,
 	MonitoringTokenCreated,
 	NewMonitoringToken,
 } from "../api/types";
 import { formatInstant } from "../format";
+import { restartCore } from "../restart";
 
 const { t } = useI18n();
 const tokens = ref<MonitoringToken[] | null>(null);
@@ -19,7 +21,7 @@ const name = ref("");
 const created = ref<MonitoringTokenCreated | null>(null);
 const error = ref("");
 const busy = ref(false);
-const settings = ref<MonitoringSettings | null>(null);
+const settings = ref<MonitoringOut | null>(null);
 const metricsUrl = computed(() => `https://${window.location.host}/metrics`);
 
 const url = computed(() => `https://${window.location.host}/api/health`);
@@ -32,9 +34,9 @@ async function load(): Promise<void> {
 	try {
 		[tokens.value, settings.value] = await Promise.all([
 			api<MonitoringToken[]>("GET", "/monitoring-tokens"),
-			api<MonitoringSettings>("GET", "/settings/monitoring"),
+			api<MonitoringOut>("GET", "/settings/monitoring"),
 		]);
-		otlp.value = settings.value?.otlp_endpoint ?? "";
+		otlp.value = settings.value?.value.otlp_endpoint ?? "";
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -73,43 +75,59 @@ async function revoke(token: MonitoringToken): Promise<void> {
 }
 
 const otlp = ref("");
+const headers = ref("");
 const otlpSaved = ref(false);
+const restarting = ref(false);
 
-async function saveSettings(body: MonitoringSettings): Promise<void> {
+async function save(body: MonitoringIn): Promise<boolean> {
 	error.value = "";
 	try {
-		settings.value = await api<MonitoringSettings>(
+		settings.value = await api<MonitoringOut>(
 			"PUT",
 			"/settings/monitoring",
 			body,
 		);
-		otlp.value = settings.value.otlp_endpoint ?? "";
+		otlp.value = settings.value.value.otlp_endpoint ?? "";
+		return true;
 	} catch (err) {
 		error.value = message(err);
-		throw err;
+		return false;
 	}
 }
 
 async function saveOtlp(): Promise<void> {
+	if (!settings.value) return;
 	otlpSaved.value = false;
-	await saveSettings({ ...settings.value, otlp_endpoint: otlp.value.trim() });
-	otlpSaved.value = true;
+	const body: MonitoringIn = {
+		value: { ...settings.value.value, otlp_endpoint: otlp.value.trim() },
+	};
+	if (headers.value.trim()) body.otlp_headers = headers.value;
+	if (await save(body)) {
+		headers.value = "";
+		otlpSaved.value = true;
+	}
+}
+
+async function removeHeaders(): Promise<void> {
+	if (!settings.value) return;
+	if (await save({ value: settings.value.value, otlp_headers: "" }))
+		otlpSaved.value = true;
 }
 
 async function setPrometheus(on: boolean | null): Promise<void> {
+	if (!settings.value) return;
+	await save({ value: { ...settings.value.value, prometheus: on === true } });
+}
+
+async function restart(): Promise<void> {
+	restarting.value = true;
 	error.value = "";
-	const body: MonitoringSettings = {
-		...settings.value,
-		prometheus: on === true,
-	};
 	try {
-		settings.value = await api<MonitoringSettings>(
-			"PUT",
-			"/settings/monitoring",
-			body,
-		);
+		if (!(await restartCore())) error.value = t("backup.restartSlow");
 	} catch (err) {
 		error.value = message(err);
+	} finally {
+		restarting.value = false;
 	}
 }
 
@@ -124,7 +142,7 @@ onMounted(load);
 			<template v-if="tokens">
 				<v-switch
 					v-if="settings"
-					:model-value="settings.prometheus ?? false"
+					:model-value="settings.value.prometheus ?? false"
 					:label="t('monitoring.prometheus')"
 					:hint="t('monitoring.prometheusHint', { url: metricsUrl })"
 					persistent-hint
@@ -152,9 +170,47 @@ onMounted(load);
 						t("common.save")
 					}}</v-btn>
 				</v-form>
-				<p v-if="otlpSaved" class="text-success mb-4" data-test="otlp-saved">
-					{{ t("monitoring.otlpSaved") }}
-				</p>
+				<v-textarea
+					v-if="settings?.secrets_unlocked"
+					v-model="headers"
+					:label="t('monitoring.headers')"
+					:hint="
+						settings.otlp_headers_set
+							? t('monitoring.headersStored')
+							: t('monitoring.headersHint')
+					"
+					persistent-hint
+					rows="2"
+					auto-grow
+					spellcheck="false"
+					autocomplete="off"
+					class="mb-2"
+					data-test="otlp-headers"
+				/>
+				<v-btn
+					v-if="settings?.otlp_headers_set"
+					variant="text"
+					size="small"
+					class="mb-4"
+					data-test="remove-headers"
+					@click="removeHeaders"
+					>{{ t("monitoring.removeHeaders") }}</v-btn
+				>
+				<div
+					v-if="otlpSaved"
+					class="d-flex align-center ga-4 mb-4"
+					data-test="otlp-saved"
+				>
+					<span class="text-success">{{ t("monitoring.otlpSaved") }}</span>
+					<v-btn
+						variant="outlined"
+						size="small"
+						:loading="restarting"
+						data-test="restart"
+						@click="restart"
+						>{{ t("backup.restart") }}</v-btn
+					>
+				</div>
 				<v-table
 					v-if="tokens?.length"
 					density="compact"

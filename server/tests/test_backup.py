@@ -247,3 +247,31 @@ async def test_a_staged_restore_is_applied_at_the_next_start(
     finally:
         await core.stop()
         await ha.close()
+
+
+async def test_voice_data_is_included_only_when_asked(tmp_path: Path) -> None:
+    db, secrets, _ = await install(tmp_path / "a", 0.5)
+    snapshot = tmp_path / "snap.db"
+    await db.copy_to(snapshot)
+    raw = backup.make_backup(
+        snapshot,
+        tmp_path / "a" / "data",
+        secrets.data_key(),
+        PASSPHRASE,
+        created_ms=1,
+        core_version="0.0.0",
+        voice=True,
+    )
+    await db.close()
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        assert json.loads(archive.read(backup.MANIFEST))["voice"] is True
+        assert b"VOICE-PROFILE-BYTES" in archive.read(backup.DATABASE)
+    target, _, key = await install(tmp_path / "b", 0.7, voice=False)
+    await target.close()
+    data = tmp_path / "b" / "data"
+    backup.stage_restore(raw, PASSPHRASE, data, read_wrapping_key(key), schema())
+    backup.apply_pending(data)
+    db, _ = await opened(tmp_path / "b", key)
+    rows = await db.query("SELECT sealed FROM voice_profiles")
+    assert rows[0][0] == VOICE
+    await db.close()

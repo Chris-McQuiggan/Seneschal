@@ -230,6 +230,8 @@ class Core:
         self.announcer: Announcer | None = None
         self.certificate: tls.Certificate | None = None
         self.notices: list[str] = []
+        #: Set when the administrator asks for a restart, such as to finish a restore.
+        self.restart = asyncio.Event()
 
     async def start(self) -> None:
         self.config.data_dir.mkdir(parents=True, exist_ok=True)
@@ -244,7 +246,7 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
-        self._start_export(self.monitoring_settings.otlp_endpoint)
+        await self._start_export(self.monitoring_settings.otlp_endpoint)
         self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
@@ -456,7 +458,7 @@ class Core:
                 "replaced is kept and can be brought back from the General page."
             )
 
-    async def make_backup(self, passphrase: str) -> bytes:
+    async def make_backup(self, passphrase: str, *, voice: bool = False) -> bytes:
         """A backup archive (ADR-017 point 7); raises BackupError or SecretsLocked."""
         backup.check_passphrase(passphrase)
         data_key = self.secrets.data_key()
@@ -471,6 +473,7 @@ class Core:
                 passphrase,
                 created_ms=Instant.now().timestamp(unit="millisecond"),
                 core_version=__version__,
+                voice=voice,
             )
 
     async def stage_restore(self, raw: bytes, passphrase: str) -> backup.BackupManifest:
@@ -1062,13 +1065,22 @@ class Core:
     def _component_states(self) -> dict[str, str]:
         return {k: h.state for k, h in self.health().components.items()}
 
-    def _start_export(self, endpoint: str) -> None:
-        """Push spans and metrics to an OTLP receiver, if one is set (ADR-022)."""
+    async def _start_export(self, endpoint: str) -> None:
+        """Push spans and metrics to an OTLP receiver, if one is set (ADR-022), with the headers
+        it needs from the vault."""
         if not endpoint:
             return
-        self.tracing.provider.add_span_processor(export.span_processor(endpoint))
+        headers: dict[str, str] = {}
+        try:
+            text = await self.secrets.get(export.HEADERS_SECRET)
+            headers = export.parse_headers(text or "")
+        except SecretsLocked:
+            log.warning("secrets are locked: exporting over OTLP without its headers")
+        except export.HeadersError:
+            log.warning("the stored OTLP headers are not valid: exporting without them")
+        self.tracing.provider.add_span_processor(export.span_processor(endpoint, headers))
         self.metrics.shutdown()
-        self.metrics = Metrics(self._component_states, export.metric_reader(endpoint))
+        self.metrics = Metrics(self._component_states, export.metric_reader(endpoint, headers))
         log.info("exporting spans and metrics over OTLP")
 
     async def _monitor(self, request: web.Request) -> web.Response | None:
@@ -1098,14 +1110,22 @@ class Core:
         response.headers["Content-Type"] = CONTENT_TYPE
         return response
 
+    def request_restart(self, delay_s: float = 0.5) -> None:
+        """Restart soon, once the reply that asked for it has gone (ADR-017 point 7)."""
+        log.info("restarting at the administrator's request")
+        asyncio.get_running_loop().call_later(delay_s, self.restart.set)
+
     async def _api_health(self, request: web.Request) -> web.Response:
         """The health summary for monitoring, such as Home Assistant's RESTful sensor; it needs a
-        monitoring token as a bearer token (ADR-022 points 4 and 6)."""
+        monitoring token as a bearer token (ADR-022 points 4 and 6). The status code follows the
+        health: 503 when it is down, else 200."""
         refused = await self._monitor(request)
         if refused is not None:
             return refused
+        summary = self.health()
         return web.Response(
-            text=self.health().model_dump_json(),
+            status=503 if summary.status == "down" else 200,
+            text=summary.model_dump_json(),
             content_type="application/json",
             headers={"Cache-Control": "no-store"},
         )
@@ -1125,7 +1145,8 @@ async def _no_speech() -> AsyncIterator[SpeechChunk]:
     yield  # pragma: no cover - makes this an async generator
 
 
-async def run(config: CoreConfig) -> None:
+async def run(config: CoreConfig) -> bool:
+    """Run the core until a signal stops it; True if the administrator asked for a restart."""
     core = Core(config)
     await core.start()
     stop = asyncio.Event()
@@ -1134,7 +1155,11 @@ async def run(config: CoreConfig) -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
+    waits = [asyncio.create_task(stop.wait()), asyncio.create_task(core.restart.wait())]
     try:
-        await stop.wait()
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        for task in waits:
+            task.cancel()
         await core.stop()
+    return core.restart.is_set() and not stop.is_set()

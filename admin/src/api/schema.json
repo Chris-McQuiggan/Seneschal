@@ -298,6 +298,11 @@
 		"BackupIn": {
 			"additionalProperties": false,
 			"properties": {
+				"include_voice": {
+					"default": false,
+					"title": "Include Voice",
+					"type": "boolean"
+				},
 				"passphrase": {
 					"maxLength": 1024,
 					"title": "Passphrase",
@@ -320,11 +325,16 @@
 				"created_ms": {
 					"title": "Created Ms",
 					"type": "integer"
+				},
+				"voice": {
+					"title": "Voice",
+					"type": "boolean"
 				}
 			},
 			"required": [
 				"created_ms",
-				"core_version"
+				"core_version",
+				"voice"
 			],
 			"title": "BackupInfo",
 			"type": "object"
@@ -2172,6 +2182,55 @@
 				}
 			},
 			"title": "Meta",
+			"type": "object"
+		},
+		"MonitoringIn": {
+			"additionalProperties": false,
+			"properties": {
+				"otlp_headers": {
+					"anyOf": [
+						{
+							"maxLength": 8192,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Otlp Headers"
+				},
+				"value": {
+					"$ref": "#/$defs/MonitoringSettings"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "MonitoringIn",
+			"type": "object"
+		},
+		"MonitoringOut": {
+			"additionalProperties": false,
+			"properties": {
+				"otlp_headers_set": {
+					"title": "Otlp Headers Set",
+					"type": "boolean"
+				},
+				"secrets_unlocked": {
+					"title": "Secrets Unlocked",
+					"type": "boolean"
+				},
+				"value": {
+					"$ref": "#/$defs/MonitoringSettings"
+				}
+			},
+			"required": [
+				"value",
+				"otlp_headers_set",
+				"secrets_unlocked"
+			],
+			"title": "MonitoringOut",
 			"type": "object"
 		},
 		"MonitoringSettings": {

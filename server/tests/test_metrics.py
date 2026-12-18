@@ -19,8 +19,10 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
     status, _ = await scrape(api, token)
     assert status == 404
     status, settings = await api.call("GET", "/api/admin/settings/monitoring")
-    assert settings == {"prometheus": False, "otlp_endpoint": ""}
-    status, _ = await api.call("PUT", "/api/admin/settings/monitoring", {"prometheus": True})
+    assert settings["value"] == {"prometheus": False, "otlp_endpoint": ""}
+    status, _ = await api.call(
+        "PUT", "/api/admin/settings/monitoring", {"value": {"prometheus": True}}
+    )
     assert status == 200
     status, _ = await scrape(api, None)
     assert status == 401
@@ -41,8 +43,8 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
     assert ours
     assert all(n.startswith("seneschal_") for n in ours), ours
     assert "person" not in text
-    status, _ = await health(api, token)
-    assert status == 200
+    status, out = await health(api, token)
+    assert status == (503 if out["status"] == "down" else 200)
 
 
 async def test_the_monitoring_section_is_in_the_settings_export(api: Api) -> None:
