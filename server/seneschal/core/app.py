@@ -106,7 +106,15 @@ from seneschal.core.people import (
     PersonNeeds,
 )
 from seneschal.core.pipelines import PipelineCheck
-from seneschal.core.rooms import ROOM_SETTINGS, RoomPlaces, Rooms, RoomSettings
+from seneschal.core.rooms import (
+    ROOM_SETTINGS,
+    Area,
+    Floor,
+    RoomPlaces,
+    Rooms,
+    RoomSettings,
+    spoken_names,
+)
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import AuditLog, SettingsStore
@@ -228,7 +236,7 @@ class Core:
             lambda: self.known.values(),  # noqa: PLW0108 - `known` is assigned below
             speakers=self.identity,
             needs=lambda: self.person_needs.tools,
-            areas=lambda: {a.id: a.name for a in self.rooms.areas.values()},
+            areas=lambda: spoken_names(self.rooms.areas.values()),
             world=self._world_state,
             tracer=self.tracing.tracer,
         )
@@ -475,15 +483,25 @@ class Core:
                 await self.forget_display(pairing_id, "retention")
 
     def _core_lists(self, locales: set[str]) -> dict[str, str]:
-        """The lists the core fills from Home Assistant (design 8): `area`, each area's name
-        giving its ID. Empty until the registries are read."""
-        values = [
-            {"in": name, "out": area.id}
-            for area in sorted(self.rooms.areas.values(), key=lambda a: a.id)
-            for name in {area.name, area.name.casefold()}
-        ]
-        text = json.dumps({"lists": {"area": {"values": values}}})
-        return dict.fromkeys(sorted(locales), text)
+        """The lists the core fills from Home Assistant (design 8): `area` and `floor`, each
+        name and alias giving the area's or floor's ID. Empty until the registries are read."""
+        lists = {
+            key: {
+                "values": [
+                    {"in": said, "out": place.id}
+                    for place in sorted(places, key=lambda p: p.id)
+                    for name in (place.name, *place.aliases)
+                    if spoken.get(name.casefold()) == place.id
+                    for said in sorted({name, name.casefold()})
+                ]
+            }
+            for key, places in (
+                ("area", list[Area | Floor](self.rooms.areas.values())),
+                ("floor", list[Area | Floor](self.rooms.floors.values())),
+            )
+            for spoken in (spoken_names(places),)
+        }
+        return dict.fromkeys(sorted(locales), json.dumps({"lists": lists}))
 
     def _custom_sentences(self) -> dict[str, dict[str, str]]:
         """The administrator's sentences, `sentences/<locale>/*.json` in the data directory."""

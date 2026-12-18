@@ -146,7 +146,8 @@ class Conversation:
         self._speakers = speakers
         #: The administrator's changes to what tools need of a person, by tool ID.
         self._person_needs = needs
-        #: Home Assistant's areas, ID to name, for answers that give a room.
+        #: Home Assistant's areas' names and aliases, as said in any case, to their IDs, for
+        #: answers that give a room.
         self._areas = areas
         #: The world today, in a time zone.
         self._world = world
@@ -351,7 +352,7 @@ class Conversation:
     async def _answer_room(self, pending: _Pending, text: str) -> Reply | None:
         """Run the waiting tool call in the room named; None when the text is not an answer."""
         said = _ROOM_LEAD.sub("", normalise(text))
-        areas = {normalise(name): area_id for area_id, name in self._areas().items()}
+        areas = {normalise(name): area_id for name, area_id in self._areas().items()}
         area_id = areas.get(said)
         if area_id is None:
             if not said or len(said.split()) > _ROOM_WORDS or said == normalise(text):
