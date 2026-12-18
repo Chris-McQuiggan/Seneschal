@@ -292,7 +292,8 @@ pinned version ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)).
   the world and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
   (enrolment recordings, wake-word recordings, voice profiles) is left out unless the
   administrator includes it for that backup; then it is encrypted under the same passphrase.
-  Restore validates and migrates, and keeps a safety copy that can be undone. Without voice data,
+  Restore validates the archive, then finishes at the next start, which the panel offers to do
+  at once; it migrates, and keeps a safety copy that can be undone. Without voice data,
   people enrol again after a restore. Settings alone can also be exported as JSON, without
   secrets, to review them or copy them to another install (ADR-014). Home Assistant's own backups
   of the Home Assistant app (v2) leave out voice data and the key that wraps the data key

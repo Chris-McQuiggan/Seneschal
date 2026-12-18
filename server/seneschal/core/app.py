@@ -9,6 +9,7 @@ import json
 import logging
 import signal
 import socket
+import tempfile
 import wave
 from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping
 from pathlib import Path
@@ -49,7 +50,7 @@ from seneschal.api import (
     VoiceOption,
     WorldState,
 )
-from seneschal.core import tls
+from seneschal.core import backup, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.characters import (
     Archive,
@@ -116,7 +117,7 @@ from seneschal.core.settings import (
 )
 from seneschal.core.settings_export import Section
 from seneschal.core.storage import Database
-from seneschal.core.vault import Secrets, SecretsLocked
+from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
@@ -149,6 +150,8 @@ class HealthSummary(BaseModel):
     version: str
     components: dict[str, Health]
     notices: tuple[str, ...]
+    #: Modules that failed to start, so the panel offers to restart them.
+    restartable: tuple[str, ...] = ()
 
 
 def worst(states: list[Health]) -> Literal["ok", "degraded", "down"]:
@@ -259,9 +262,12 @@ class Core:
         self.notices: list[str] = []
         #: The recognizer that last compiled sentences, and the sentences and tools it compiled.
         self._compiled: tuple[object, str] = (None, "")
+        #: Set when the administrator asks for a restart, such as to finish a restore.
+        self.restart = asyncio.Event()
 
     async def start(self) -> None:
         self.config.data_dir.mkdir(parents=True, exist_ok=True)
+        self._restore_pending()
         await self.db.open()
         await self.secrets.unlock(self.config.key_file)
         await self._seed()
@@ -594,6 +600,56 @@ class Core:
             log.error("Home Assistant's token cannot be read: %s", err)
             return None
         return HomeAssistantConfig(url=self.core_settings.ha_url, token=token) if token else None
+
+    def _restore_pending(self) -> None:
+        """Swap in a restore staged before the last stop, before the database opens."""
+        try:
+            restored = backup.apply_pending(self.config.data_dir)
+        except OSError as err:
+            note = f"A staged restore could not be applied: {err.strerror}."
+            self.notices.append(note)
+            log.error("%s", note)
+            return
+        if restored is not None:
+            made = Instant.from_timestamp(restored.created_ms, unit="millisecond")
+            self.notices.append(
+                f"The backup made {made.format_iso(unit='minute')} was restored. The data it "
+                "replaced is kept and can be brought back from the General page."
+            )
+
+    async def make_backup(self, passphrase: str, *, voice: bool = False) -> bytes:
+        """A backup archive (ADR-017 point 7); raises BackupError or SecretsLocked."""
+        backup.check_passphrase(passphrase)
+        data_key = self.secrets.data_key()
+        with tempfile.TemporaryDirectory(dir=self.config.data_dir, prefix=".backup-") as tmp:
+            snapshot = Path(tmp) / backup.DATABASE
+            await self.db.copy_to(snapshot)
+            return await asyncio.to_thread(
+                backup.make_backup,
+                snapshot,
+                self.config.data_dir,
+                data_key,
+                passphrase,
+                created_ms=Instant.now().timestamp(unit="millisecond"),
+                core_version=__version__,
+                voice=voice,
+            )
+
+    async def stage_restore(self, raw: bytes, passphrase: str) -> backup.BackupManifest:
+        """Validate a backup and stage it for the next start; raises BackupError."""
+        backup.check_passphrase(passphrase)
+        try:
+            wrapping = await asyncio.to_thread(read_wrapping_key, self.config.key_file)
+        except KeyUnavailable as err:
+            raise backup.BackupError(f"This install's key cannot be read: {err}.") from err
+        return await asyncio.to_thread(
+            backup.stage_restore,
+            raw,
+            passphrase,
+            self.config.data_dir,
+            wrapping,
+            self.db.schema_version,
+        )
 
     def settings_sections(self) -> dict[str, Section]:
         """The settings the administrator owns, for export and import (ADR-014 point 3): the
@@ -1083,6 +1139,9 @@ class Core:
             version=__version__,
             components=components,
             notices=tuple(notices),
+            restartable=tuple(
+                m for m in sorted(self.modules.modules) if self.modules.restartable(m)
+            ),
         )
 
     async def _start_http(self) -> None:
@@ -1166,6 +1225,11 @@ class Core:
             if taken is not None:
                 log.info("database snapshot %s taken", taken.name)
 
+    def request_restart(self, delay_s: float = 0.5) -> None:
+        """Restart soon, once the reply that asked for it has gone (ADR-017 point 7)."""
+        log.info("restarting at the administrator's request")
+        asyncio.get_running_loop().call_later(delay_s, self.restart.set)
+
     async def _healthz(self, _request: web.Request) -> web.Response:
         """Liveness for the container's health check: the loop answers and the database is
         open. No detail, no authentication (ADR-022)."""
@@ -1181,7 +1245,8 @@ async def _no_speech() -> AsyncIterator[SpeechChunk]:
     yield  # pragma: no cover - makes this an async generator
 
 
-async def run(config: CoreConfig) -> None:
+async def run(config: CoreConfig) -> bool:
+    """Run the core until a signal stops it; True if the administrator asked for a restart."""
     core = Core(config)
     await core.start()
     stop = asyncio.Event()
@@ -1190,7 +1255,11 @@ async def run(config: CoreConfig) -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
+    waits = [asyncio.create_task(stop.wait()), asyncio.create_task(core.restart.wait())]
     try:
-        await stop.wait()
+        await asyncio.wait(waits, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        for task in waits:
+            task.cancel()
         await core.stop()
+    return core.restart.is_set() and not stop.is_set()

@@ -262,6 +262,12 @@ class ModuleHost:
     def health(self) -> dict[str, Health]:
         return {mid: m.health() for mid, m in sorted(self.modules.items())}
 
+    def restartable(self, module_id: str) -> bool:
+        """Whether a module failed to start, so that restarting it may help. A running module
+        that is down recovers by itself (an upstream server reconnects), and one that could not
+        be loaded, or whose manifest was refused, needs the core to restart once it is fixed."""
+        return self.modules[module_id].start_failed
+
     def tools(self) -> dict[str, tuple[str, ToolSpec]]:
         """The tools of the running modules: tool ID to (module ID, spec). The first module
         to declare a tool keeps it."""
