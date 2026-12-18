@@ -72,6 +72,7 @@ from seneschal.api.module import (
 )
 from seneschal.api.outcome import (
     DECLINED,
+    Ask,
     CountFact,
     DateFact,
     DurationFact,
@@ -92,6 +93,7 @@ __all__ = [
     "ActivityFeed",
     "AreaRef",
     "ArgumentValue",
+    "Ask",
     "AssistantState",
     "AudioFormat",
     "Capability",

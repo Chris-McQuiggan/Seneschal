@@ -109,6 +109,18 @@ Severity = Literal["info", "warning", "error"]
 DECLINED = "router.declined"
 
 
+class Ask(BaseModel):
+    """A question an outcome asks, whose answer fills one of the tool's arguments: the core
+    keeps the tool call and, when the next request names one of the choices, runs it again
+    with that value (design 6.5)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    argument: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
+    #: The ways people may say each choice, to its value.
+    choices: dict[str, str] = Field(min_length=2, max_length=50)
+
+
 class Outcome(BaseModel):
     """A tool's result: a key such as `ha.done` and the facts a responder may use."""
 
@@ -119,3 +131,5 @@ class Outcome(BaseModel):
     severity: Severity = "info"
     speakable: bool = True
     continue_conversation: bool = False
+    #: Set when the outcome asks the person to choose; see `Ask`.
+    ask: Ask | None = None
