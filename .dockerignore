@@ -8,6 +8,10 @@
 !server/seneschal/
 !wire/pyproject.toml
 !wire/seneschal_wire/
+!protocol/surface/pyproject.toml
+!protocol/surface/LICENSE
+!protocol/surface/README.md
+!protocol/surface/seneschal_surface/
 !speaker-id/pyproject.toml
 !speaker-id/README.md
 !speaker-id/seneschal_speaker_id/

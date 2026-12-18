@@ -1,8 +1,9 @@
 [project]
-name = "seneschal-surface"
+name = "seneschal-surface-sdk"
 version = "0.1.0"
-description = "The Surface API between Seneschal and display clients: its messages and a reference client."
-license = "AGPL-3.0-or-later"
+description = "The Seneschal Surface SDK: the Surface API's messages, JSON Schemas and a reference client, for display clients."
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = ["pydantic>=2.14.4", "aiohttp>=3.14.5"]
 
@@ -12,3 +13,4 @@ build-backend = "uv_build"
 
 [tool.uv.build-backend]
 module-root = ""
+module-name = "seneschal_surface"
