@@ -77,6 +77,27 @@
 		"announceAddresses": "Addresses to announce",
 		"announceAddressesHint": "Leave empty to announce this host's own addresses."
 	},
+	"backup": {
+		"title": "Backup and restore",
+		"about": "One archive of the settings, the characters, the world and people's names. Home Assistant's token and every other secret are encrypted with the passphrase. Voice profiles are left out, so people enrol again after a restore.",
+		"passphrase": "Backup passphrase",
+		"passphraseHint": "At least 10 characters. Keep it safe: without it, the backup cannot be restored.",
+		"repeat": "Passphrase again",
+		"download": "Download a backup",
+		"restoreTitle": "Restore",
+		"restoreAbout": "A backup is checked now and restored the next time Seneschal starts. The data it replaces is kept, so the restore can be undone; the accounts and passwords become those in the backup.",
+		"restore": "Check and restore at the next start",
+		"confirmRestore": "Restore this backup the next time Seneschal starts? Everything changed since the backup was made is replaced; it can be undone.",
+		"pending": "The backup made {made} will be restored when Seneschal next starts.",
+		"undoAbout": "The backup made {made} was restored. The data it replaced is kept.",
+		"undo": "Undo the restore at the next start",
+		"confirmUndo": "Bring back the data the restore replaced, the next time Seneschal starts?",
+		"includeVoice": "Include voice profiles",
+		"includeVoiceHint": "Encrypted with the passphrase. Without them, people enrol again after a restore.",
+		"restart": "Restart now",
+		"restartNow": "Restart Seneschal now to finish? It is unavailable for a few seconds, and you may need to sign in again.",
+		"restartSlow": "Seneschal has not come back yet. Reload this page in a moment."
+	},
 	"settingsTransfer": {
 		"title": "Export and import settings",
 		"about": "Every setting as one JSON file, without the token or any other secret: to review them, keep them, or copy them to another install. An import shows what it would change before anything changes.",
