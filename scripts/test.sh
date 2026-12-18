@@ -7,4 +7,4 @@ cd "$(dirname "$0")/.."
 uv run --frozen ruff check .
 uv run --frozen ruff format --check .
 uv run --frozen pyright
-uv run --frozen pytest --cov=seneschal --cov-report=term --cov-fail-under=90 "$@"
+uv run --frozen pytest --cov=seneschal --cov=seneschal_wire --cov=seneschal_speaker_id --cov-report=term --cov-fail-under=90 "$@"

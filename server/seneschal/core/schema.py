@@ -54,4 +54,16 @@ MIGRATIONS: tuple[str, ...] = (
         created_ms INTEGER NOT NULL
     ) STRICT;
     """,
+    # 3: companion services' pairing tokens, stored hashed (design 4.3, 13).
+    """
+    CREATE TABLE companion_pairings (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,
+        name TEXT NOT NULL,
+        token_hash BLOB NOT NULL UNIQUE,
+        local INTEGER NOT NULL,
+        created_ms INTEGER NOT NULL,
+        last_used_ms INTEGER
+    ) STRICT;
+    """,
 )

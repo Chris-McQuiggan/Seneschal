@@ -59,6 +59,7 @@ from seneschal.core.characters import (
     read_archive,
     write_archive,
 )
+from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
 from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
 from seneschal.core.fallback import FallbackLines
@@ -83,6 +84,7 @@ from seneschal.modules.tts_wyoming import WyomingTtsSettings
 from seneschal.transports.admin_api import AdminApi
 from seneschal.transports.announce import Announcer
 from seneschal.transports.character_endpoint import CharacterEndpoint, Network, parse_networks
+from seneschal.transports.companion import Companions
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
 
 log = logging.getLogger(__name__)
@@ -127,6 +129,10 @@ class Core:
         self.secrets = Secrets(self.db)
         self.audit = AuditLog(self.db)
         self.accounts = Accounts(self.db, config.data_dir)
+        self.pairings = Pairings(self.db)
+        self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
+        #: The kinds of companion service set up (`in_use`); the others are not.
+        self.paired_kinds: set[str] = set()
         self.core_settings = CoreSettings()
         self.ha = HomeAssistantClient(None)
         self.modules = ModuleHost(self.settings, self.ha)
@@ -194,6 +200,8 @@ class Core:
         self._spawn(self.fallback.keep_current(lambda: [e.character for e in self.endpoints]))
         self._spawn(self._check_pipelines())
         await self._start_http()
+        await self._pair_locally()
+        await self.refresh_pairings()
         log.info("Seneschal %s started with %d characters", __version__, len(self.endpoints))
 
     async def stop(self) -> None:
@@ -203,6 +211,7 @@ class Core:
             await self.announcer.close()
         for endpoint in self.endpoints:
             await endpoint.stop()
+        await self.companions.close()
         if self._http is not None:
             await self._http.cleanup()
         await self.modules.stop_all()
@@ -710,6 +719,10 @@ class Core:
             "rooms": self.rooms.health(),
         }
         components.update(self.modules.health())
+        for kind in KINDS:
+            companion = self.companions.health(kind, kind in self.paired_kinds)
+            if companion is not None:
+                components[kind] = companion
         for endpoint in self.endpoints:
             problems = self.pipelines.problems(endpoint.character.id)
             components[f"character.{endpoint.character.id}"] = (
@@ -756,6 +769,7 @@ class Core:
             return
         app = web.Application(client_max_size=1024**2)
         app.router.add_get("/healthz", self._healthz)
+        self.companions.add_to(app)
         AdminApi(self, PANEL_DIR).add_to(app)
         self._http = web.AppRunner(app, access_log=None)
         await self._http.setup()
@@ -764,6 +778,26 @@ class Core:
         )
         await site.start()
         self._spawn(self._prune_sessions())
+
+    async def _pair_locally(self) -> None:
+        """Pair the companion services on this host through the shared directory (design 4.3)."""
+        directory = self.config.pairing_dir
+        if directory is None or self.certificate is None:
+            return
+        for kind in KINDS:
+            try:
+                path = await self.pairings.pair_locally(
+                    directory, kind, self.certificate.fingerprint
+                )
+            except OSError as err:
+                note = f"Companion services on this host cannot be paired: {err.strerror}"
+                self.notices.append(note)
+                log.error("%s", note)
+                return
+            log.info("paired the %s service on this host through %s", kind, path.parent)
+
+    async def refresh_pairings(self) -> None:
+        self.paired_kinds = {p.kind for p in await self.pairings.all() if in_use(p)}
 
     async def _prune_sessions(self) -> None:
         while True:

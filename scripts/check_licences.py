@@ -67,6 +67,7 @@ ALIASES = {
     "Apache 2.0": "Apache-2.0",
     "Apache License 2.0": "Apache-2.0",
     "Apache Software License": "Apache-2.0",
+    "Apache licensed, as found in the LICENSE file": "Apache-2.0",
     "ISC License (ISCL)": "ISC",
     "MIT License": "MIT",
     "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
@@ -206,11 +207,20 @@ def requirement_name(requirement: str) -> str:
 
 
 def direct_dependencies() -> list[tuple[str, str]]:
-    """(where, name) for every direct runtime dependency."""
+    """(where, name) for every direct runtime dependency, leaving out the workspace's own
+    packages."""
+    projects = {
+        member.name: tomllib.loads((member / "pyproject.toml").read_text("utf-8"))["project"]
+        for member in workspace_members()
+    }
+    own = {python_name(project["name"]) for project in projects.values()}
     found: list[tuple[str, str]] = []
-    for member in workspace_members():
-        project = tomllib.loads((member / "pyproject.toml").read_text("utf-8"))["project"]
-        found += [(member.name, requirement_name(r)) for r in project.get("dependencies", [])]
+    for where, project in projects.items():
+        found += [
+            (where, name)
+            for name in map(requirement_name, project.get("dependencies", []))
+            if python_name(name) not in own
+        ]
     panel = json.loads(PANEL.read_text("utf-8"))
     found += [("admin", name) for name in panel.get("dependencies", {})]
     return found

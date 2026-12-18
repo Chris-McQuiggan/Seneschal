@@ -1,5 +1,6 @@
 # Workspace root: repository tooling. The Python packages are workspace members with their own
-# pyproject.toml: server/ (the core) now; speaker-id/, piper/ (vx) and trainer/ (v2) later.
+# pyproject.toml: server/ (the core), wire/ (the companion wire format) and speaker-id/ (the
+# speaker ID service) now; piper/ (vx) and trainer/ (v2) later.
 [project]
 name = "seneschal-workspace"
 version = "0"
@@ -24,7 +25,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["server"]
+members = ["server", "wire", "speaker-id"]
 
 # Markdown: rumdl checks structure and formats (`uv run rumdl fmt .`).
 # Rule reference: https://rumdl.dev/
@@ -63,19 +64,27 @@ ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912"]
 
 [tool.ruff.lint.per-file-ignores]
 "server/tests/**" = ["PLR2004", "PLC0415", "ASYNC240"]
+"speaker-id/tests_speaker_id/**" = ["PLR2004", "PLC0415", "ASYNC240"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["seneschal"]
+known-first-party = ["seneschal", "seneschal_wire", "seneschal_speaker_id"]
 
 [tool.pyright]
-include = ["server/seneschal", "server/tests", "scripts"]
+include = [
+    "server/seneschal",
+    "server/tests",
+    "wire/seneschal_wire",
+    "speaker-id/seneschal_speaker_id",
+    "speaker-id/tests_speaker_id",
+    "scripts",
+]
 exclude = ["spikes", ".venv"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 reportMissingTypeStubs = false
 
 [tool.pytest.ini_options]
-testpaths = ["server/tests"]
+testpaths = ["server/tests", "speaker-id/tests_speaker_id"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "--strict-markers"

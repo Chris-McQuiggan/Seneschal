@@ -11,13 +11,15 @@ import json
 import logging
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, cast
+from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from urllib.parse import urlparse
 
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.json_schema import models_json_schema
 
+import seneschal_wire as wire
+from seneschal import __version__
 from seneschal.api import (
     Fact,
     HomeAssistantError,
@@ -31,6 +33,7 @@ from seneschal.api import (
 from seneschal.core import markup
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
+from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.ha_setup import HaSetupError, SetupReport, pipeline_name
 from seneschal.core.packs import CatalogueEntry
@@ -168,6 +171,38 @@ class AuditEntry(Model):
 class TlsOut(Model):
     fingerprint: str | None
     self_signed: bool
+
+
+class CompanionOut(Model):
+    """A kind of companion service: whether it is set up (paired with another host, or this
+    host's pairing used) and connected, and its own health."""
+
+    kind: wire.Kind
+    paired: bool
+    connected: bool
+    version: str | None
+    address: str | None
+    connected_ms: int | None
+    state: Literal["ok", "degraded", "down"] | None
+    reason: str
+    model: str
+    #: Why the last one to connect was refused, until one is welcomed.
+    refusal: str | None
+
+
+class CompanionsOut(Model):
+    companions: list[CompanionOut]
+    pairings: list[Pairing]
+    version: str
+    fingerprint: str | None
+
+
+class PairingCreated(Model):
+    """A new pairing, with its token: shown this once and never again."""
+
+    pairing: Pairing
+    token: str
+    fingerprint: str | None
 
 
 class DevicesOut(Model):
@@ -418,6 +453,9 @@ class AdminApi:
         r.add_get(f"{PREFIX}/ha-setup", self.get_ha_setup)
         r.add_post(f"{PREFIX}/ha-setup/start", self.post_ha_setup_start)
         r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
+        r.add_get(f"{PREFIX}/companions", self.get_companions)
+        r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
+        r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         r.add_get(f"{PREFIX}/satellites", self.get_satellites)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
@@ -463,6 +501,8 @@ class AdminApi:
         except HaSetupError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except SatelliteError as err:
+            return error(_STATUS.get(err.code, 400), err.code, str(err))
+        except PairingError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except SecretsLocked as err:
             return error(503, "secrets_locked", str(err))
@@ -609,6 +649,67 @@ class AdminApi:
                 self_signed=bool(cert and cert.self_signed),
             )
         )
+
+    # Companion services.
+
+    async def get_companions(self, _request: web.Request) -> web.Response:
+        core = self.core
+        pairings = await core.pairings.all()
+        out: list[CompanionOut] = []
+        for kind in KINDS:
+            info = core.companions.info(kind)
+            out.append(
+                CompanionOut(
+                    kind=kind,
+                    paired=any(p.kind == kind and in_use(p) for p in pairings),
+                    connected=info is not None,
+                    version=info.version if info else None,
+                    address=info.address if info else None,
+                    connected_ms=info.connected_ms if info else None,
+                    state=info.status.state if info else None,
+                    reason=info.status.reason if info else "",
+                    model=info.status.model if info else "",
+                    refusal=core.companions.refusals.get(kind),
+                )
+            )
+        cert = core.certificate
+        return reply(
+            CompanionsOut(
+                companions=out,
+                pairings=pairings,
+                version=__version__,
+                fingerprint=cert.fingerprint if cert else None,
+            )
+        )
+
+    async def post_pairing(self, request: web.Request) -> web.Response:
+        data = await body(request, NewPairing)
+        pairing_id, token = await self.core.pairings.issue(data.kind, data.name)
+        await self.core.refresh_pairings()
+        await self.core.audit.record(
+            self._actor(request),
+            "companion.pair",
+            {"kind": data.kind, "pairing": pairing_id, "name": data.name},
+        )
+        pairing = next(p for p in await self.core.pairings.all() if p.id == pairing_id)
+        cert = self.core.certificate
+        return reply(
+            PairingCreated(
+                pairing=pairing, token=token, fingerprint=cert.fingerprint if cert else None
+            ),
+            status=201,
+        )
+
+    async def delete_pairing(self, request: web.Request) -> web.Response:
+        pairing = await self.core.pairings.revoke(int(request.match_info["id"]))
+        await self.core.companions.disconnect(pairing.id)
+        await self.core.refresh_pairings()
+        await self.core.audit.record(
+            self._actor(request),
+            "companion.unpair",
+            {"kind": pairing.kind, "pairing": pairing.id, "name": pairing.name},
+        )
+        return web.Response(status=204)
 
     # Characters.
 
@@ -942,6 +1043,9 @@ def json_schemas() -> dict[str, Any]:
         Assignment,
         AssignmentResult,
         RoomOverride,
+        CompanionsOut,
+        NewPairing,
+        PairingCreated,
         ErrorOut,
         HealthSummary,
     ]

@@ -1,0 +1,14 @@
+[project]
+name = "seneschal-wire"
+version = "0.0.0"
+description = "The internal wire format between the Seneschal core and its companion services."
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.14.4"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-root = ""

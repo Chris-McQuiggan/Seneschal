@@ -71,10 +71,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   fingerprint; the core serves the built panel.
 - The admin panel (`admin/`, Vue 3, Vuetify, vue-router and vue-i18n in British English): the first
   account, signing in, **Health**, **General** (Home Assistant's address and token, the allowed
-  hosts, announcement, the certificate's fingerprint), **Accounts** and the **Audit log**, built
-  into the core's image. Its TypeScript types are generated from the Admin API's JSON Schemas.
-  Checked in headless Chromium against the image, light and dark, wide and narrow; not yet in other
-  browsers or with a screen reader.
+  hosts, announcement, the certificate's fingerprint, the speaker ID service and its pairings),
+  **Accounts** and the **Audit log**, built into the core's image. Its TypeScript types are
+  generated from the Admin API's JSON Schemas. Checked in headless Chromium against the image, light
+  and dark, wide and narrow; not yet in other browsers or with a screen reader.
 - The panel's **Devices** page: each satellite Home Assistant has, online or not, with its room, and
   each wake word with the character (pipeline) answering it. Wake words and assistants are set
   through the satellite's select entities as the non-admin user, then read back, with the
@@ -127,10 +127,20 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   editor, sets the credits and licence. Not yet: portraits.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
-  dependency register, and every entry and package Seneschal ships (26 Python packages from
+  dependency register, and every entry and package Seneschal ships (29 Python packages from
   `uv.lock`, 71 that reach the panel's build) is under a licence compatible with AGPL-3.0-or-later.
   `--report` prints each package's licence.
-- The utterance ledger, tested but not yet wired: it waits for speaker ID (roadmap step 3).
+- The speaker ID service, `seneschal-speaker-id` (roadmap step 3, first part): its own image, with
+  sherpa-onnx and Silero VAD, which downloads the CAM++ speaker model on first start and checks its
+  SHA-256. It connects out to the core over WSS on the panel's port, pinning the core's certificate,
+  with a pairing token stored hashed. On one host the compose file starts it beside the core, which
+  pairs it through a shared volume, with a new token at each start; a service on another host is
+  paired under **General**, which shows its token once. The core refuses a service of another
+  version or a second one of the same kind, and shows its health once a pairing is in use. Checked
+  on 17 December 2026 in containers on amd64: both ways of pairing connected, and a speech sample of
+  about six seconds gave the same 512-value embedding twice while silence came back too short. Not
+  yet: matching people, enrolment and the People page; not run on a Pi or arm64.
+- The utterance ledger, tested but not yet wired: it waits for speaker ID matching.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
@@ -140,7 +150,7 @@ it for confirmation; the satellite deployment started against a virtual audio se
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
 
-Not yet: speaker ID, the panel's other pages, the monitoring endpoints and OpenTelemetry.
+Not yet: identifying speakers, the panel's other pages, the monitoring endpoints and OpenTelemetry.
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses

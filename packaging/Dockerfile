@@ -23,6 +23,8 @@ ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY server/ server/
+COPY wire/ wire/
+COPY speaker-id/pyproject.toml speaker-id/pyproject.toml
 COPY --from=panel /src/server/seneschal/panel server/seneschal/panel
 RUN uv sync --frozen --no-dev --package seneschal --no-editable
 
@@ -32,14 +34,16 @@ LABEL org.opencontainers.image.title="Seneschal" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/Chris-McQuiggan/Seneschal"
 RUN useradd --system --uid 10001 --home-dir /data --shell /usr/sbin/nologin seneschal \
-    && mkdir -p /data /keys && chown seneschal /data /keys && chmod 700 /keys
+    && mkdir -p /data /keys /pairing && chown seneschal /data /keys /pairing \
+    && chmod 700 /keys /pairing
 COPY --from=build /app/.venv /app/.venv
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     SENESCHAL_DATA_DIR=/data
 USER seneschal
-# /keys holds the key that wraps the data key, apart from the data (ADR-023).
-VOLUME ["/data", "/keys"]
+# /keys holds the key that wraps the data key, apart from the data (ADR-023). /pairing, when
+# SENESCHAL_PAIRING_DIR names it, is shared with companion services on this host (design 4.3).
+VOLUME ["/data", "/keys", "/pairing"]
 # Character endpoints start at 10700, one port per character; 8765 serves the admin panel, the
 # Admin API and /healthz over HTTPS, with a self-signed certificate unless one is configured.
 EXPOSE 10700 8765

@@ -398,6 +398,45 @@ export interface CharacterSetup {
 	voice: string;
 }
 /**
+ * A kind of companion service: whether it is set up (paired with another host, or this
+ * host's pairing used) and connected, and its own health.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CompanionOut".
+ */
+export interface CompanionOut {
+	address: string | null;
+	connected: boolean;
+	connected_ms: number | null;
+	kind: "speaker_id";
+	model: string;
+	paired: boolean;
+	reason: string;
+	refusal: string | null;
+	state: ("ok" | "degraded" | "down") | null;
+	version: string | null;
+}
+export interface CompanionsOut {
+	companions: CompanionOut[];
+	fingerprint: string | null;
+	pairings: Pairing[];
+	version: string;
+}
+/**
+ * A pairing as the panel sees it: never its token.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Pairing".
+ */
+export interface Pairing {
+	created_ms: number;
+	id: number;
+	kind: "speaker_id";
+	last_used_ms: number | null;
+	local: boolean;
+	name: string;
+}
+/**
  * Settings the panel owns, stored under `core` (ADR-014). Home Assistant's token is a
  * secret, kept apart in the vault.
  *
@@ -525,6 +564,10 @@ export interface NewAccount {
 	name: string;
 	password: string;
 }
+export interface NewPairing {
+	kind: "speaker_id";
+	name: string;
+}
 export interface PackIn {
 	text: string;
 }
@@ -637,6 +680,17 @@ export interface PacksOut {
 	outcomes: CatalogueEntry[];
 	packs: PackOut[];
 	shipped: string[];
+}
+/**
+ * A new pairing, with its token: shown this once and never again.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PairingCreated".
+ */
+export interface PairingCreated {
+	fingerprint: string | null;
+	pairing: Pairing;
+	token: string;
 }
 export interface PasswordChange {
 	current: string;

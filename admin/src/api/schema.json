@@ -722,6 +722,149 @@
 			"title": "Choice",
 			"type": "object"
 		},
+		"CompanionOut": {
+			"additionalProperties": false,
+			"description": "A kind of companion service: whether it is set up (paired with another host, or this\nhost's pairing used) and connected, and its own health.",
+			"properties": {
+				"address": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Address"
+				},
+				"connected": {
+					"title": "Connected",
+					"type": "boolean"
+				},
+				"connected_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Connected Ms"
+				},
+				"kind": {
+					"const": "speaker_id",
+					"title": "Kind",
+					"type": "string"
+				},
+				"model": {
+					"title": "Model",
+					"type": "string"
+				},
+				"paired": {
+					"title": "Paired",
+					"type": "boolean"
+				},
+				"reason": {
+					"title": "Reason",
+					"type": "string"
+				},
+				"refusal": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Refusal"
+				},
+				"state": {
+					"anyOf": [
+						{
+							"enum": [
+								"ok",
+								"degraded",
+								"down"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "State"
+				},
+				"version": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Version"
+				}
+			},
+			"required": [
+				"kind",
+				"paired",
+				"connected",
+				"version",
+				"address",
+				"connected_ms",
+				"state",
+				"reason",
+				"model",
+				"refusal"
+			],
+			"title": "CompanionOut",
+			"type": "object"
+		},
+		"CompanionsOut": {
+			"additionalProperties": false,
+			"properties": {
+				"companions": {
+					"items": {
+						"$ref": "#/$defs/CompanionOut"
+					},
+					"title": "Companions",
+					"type": "array"
+				},
+				"fingerprint": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Fingerprint"
+				},
+				"pairings": {
+					"items": {
+						"$ref": "#/$defs/Pairing"
+					},
+					"title": "Pairings",
+					"type": "array"
+				},
+				"version": {
+					"title": "Version",
+					"type": "string"
+				}
+			},
+			"required": [
+				"companions",
+				"pairings",
+				"version",
+				"fingerprint"
+			],
+			"title": "CompanionsOut",
+			"type": "object"
+		},
 		"CoreSettings": {
 			"additionalProperties": false,
 			"description": "Settings the panel owns, stored under `core` (ADR-014). Home Assistant's token is a\nsecret, kept apart in the vault.",
@@ -1394,6 +1537,28 @@
 			"title": "NewAccount",
 			"type": "object"
 		},
+		"NewPairing": {
+			"additionalProperties": false,
+			"properties": {
+				"kind": {
+					"const": "speaker_id",
+					"title": "Kind",
+					"type": "string"
+				},
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"kind",
+				"name"
+			],
+			"title": "NewPairing",
+			"type": "object"
+		},
 		"NumberFact": {
 			"additionalProperties": false,
 			"description": "A number with an optional unit, kept as a decimal string so that no precision is lost.",
@@ -1750,6 +1915,85 @@
 				"shipped"
 			],
 			"title": "PacksOut",
+			"type": "object"
+		},
+		"Pairing": {
+			"additionalProperties": false,
+			"description": "A pairing as the panel sees it: never its token.",
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"kind": {
+					"const": "speaker_id",
+					"title": "Kind",
+					"type": "string"
+				},
+				"last_used_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Used Ms"
+				},
+				"local": {
+					"title": "Local",
+					"type": "boolean"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"kind",
+				"name",
+				"local",
+				"created_ms",
+				"last_used_ms"
+			],
+			"title": "Pairing",
+			"type": "object"
+		},
+		"PairingCreated": {
+			"additionalProperties": false,
+			"description": "A new pairing, with its token: shown this once and never again.",
+			"properties": {
+				"fingerprint": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Fingerprint"
+				},
+				"pairing": {
+					"$ref": "#/$defs/Pairing"
+				},
+				"token": {
+					"title": "Token",
+					"type": "string"
+				}
+			},
+			"required": [
+				"pairing",
+				"token",
+				"fingerprint"
+			],
+			"title": "PairingCreated",
 			"type": "object"
 		},
 		"PasswordChange": {
