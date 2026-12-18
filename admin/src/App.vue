@@ -5,6 +5,7 @@ import {
 	mdiAccountVoice,
 	mdiCog,
 	mdiCastle,
+	mdiChartTimelineVariant,
 	mdiMonitorDashboard,
 	mdiHeartPulse,
 	mdiHistory,
@@ -31,6 +32,7 @@ const pages = [
 	{ to: "/displays", icon: mdiMonitorDashboard, label: "app.nav.displays" },
 	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
 	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
+	{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },
 	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
 ] as const;
 

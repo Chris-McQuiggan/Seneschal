@@ -10,6 +10,8 @@ dependencies = [
     "argon2-cffi>=25.1",
     "cryptography>=46",
     "hassil>=3.13.1",
+    "opentelemetry-api>=1.46",
+    "opentelemetry-sdk>=1.46",
     "pydantic>=2.14.4",
     "seneschal-surface",
     "seneschal-telemetry",

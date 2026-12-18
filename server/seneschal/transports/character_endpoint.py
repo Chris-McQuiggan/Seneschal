@@ -16,6 +16,8 @@ import struct
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable
 from typing import NamedTuple, Protocol, cast
 
+from opentelemetry import trace
+from opentelemetry.trace import StatusCode, Tracer
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.event import Event, async_read_event, async_write_event
@@ -117,8 +119,10 @@ class CharacterEndpoint:
         fallback: Callable[[Character], tuple[AudioFormat, bytes] | None] = lambda _c: None,
         listen: Callable[[Character, AudioFormat], Awaitable[Listener | None]] = _no_listener,
         host: str = "0.0.0.0",
+        tracer: Tracer | None = None,
     ) -> None:
         self.character = character
+        self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._allowed = allowed
         self._stt = stt
         self._conversation = conversation
@@ -331,13 +335,19 @@ class _Connection:
         if self._stt is None:
             log.warning("no speech-to-text module is running")
             return ""
-        try:
-            return await self._stt.finish()
-        except Exception as err:
-            log.warning("speech-to-text failed: %s", type(err).__name__)
-            return ""
-        finally:
-            self._stt = None
+        tracer = self._endpoint._tracer  # pyright: ignore[reportPrivateUsage]
+        with tracer.start_as_current_span(
+            "stt", attributes={"seneschal.character": self._endpoint.character.id}
+        ) as span:
+            try:
+                return await self._stt.finish()
+            except Exception as err:
+                log.warning("speech-to-text failed: %s", type(err).__name__)
+                span.set_status(StatusCode.ERROR)
+                span.set_attribute("error.type", type(err).__qualname__)
+                return ""
+            finally:
+                self._stt = None
 
     async def _converse(self, event: Event) -> None:
         ep = self._endpoint
@@ -365,6 +375,15 @@ class _Connection:
 
     async def _synthesize(self, text: str) -> None:
         ep = self._endpoint
+        with ep._tracer.start_as_current_span(  # pyright: ignore[reportPrivateUsage]
+            "tts", attributes={"seneschal.character": ep.character.id}
+        ) as span:
+            fallback = await self._speak(text)
+            span.set_attribute("seneschal.fallback", fallback)
+
+    async def _speak(self, text: str) -> bool:
+        """Stream the speech; True if the fallback line had to be sent instead."""
+        ep = self._endpoint
         started = False
         try:
             async for chunk in ep._speech(text, ep.character):  # pyright: ignore[reportPrivateUsage]
@@ -383,11 +402,12 @@ class _Connection:
         except SpeechUnavailable:
             if not started:
                 await self._send_fallback()
-                return
+                return True
         if not started:
             await self._send_fallback()
-            return
+            return True
         await self.write(AudioStop().event())
+        return False
 
     async def _send_fallback(self) -> None:
         """The character's pre-rendered line, or the chime before one exists (design 6.4)."""
