@@ -284,6 +284,24 @@ class CommandResult(Message):
         return v
 
 
+class CharacterInfo(Message):
+    """`assistant.character`, from the core to avatar clients: the character answering on the
+    client's satellite."""
+
+    id: str
+    name: str
+    #: The character's accent colour, `#rrggbb`, if it has one.
+    accent: str | None = None
+
+
+class AssistantState(Message):
+    """`assistant.state`, from the core to avatar and media clients: what the assistant on the
+    client's satellite is doing. `speaking` starts when the satellite starts its reply, plus the
+    client's offset."""
+
+    state: Literal["idle", "listening", "thinking", "speaking"]
+
+
 class RpcError(Message):
     code: int
     message: str = Field(max_length=1000)
@@ -368,5 +386,7 @@ MESSAGES: tuple[type[Message], ...] = (
     Invoke,
     AcceptOffer,
     CommandResult,
+    CharacterInfo,
+    AssistantState,
     Envelope,
 )

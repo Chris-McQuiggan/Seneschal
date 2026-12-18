@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                       |
-| ----------------- | --------------------------------------------------------------------------- |
-| ID                | `surface.display`                                                           |
-| Kinds             | `surface`                                                                   |
-| Module API        | 0 (internal)                                                                |
-| Isolation         | `in_process`                                                                |
-| Resources         | Negligible                                                                  |
-| Tools             | None                                                                        |
-| Outcomes          | None                                                                        |
-| Network           | None (clients connect to the core)                                          |
-| Home Assistant    | State changes of `assist_satellite` entities                                |
-| Secrets           | None                                                                        |
-| Locales           | Any                                                                         |
-| Runtime libraries | None beyond the core's                                                      |
+| Field             | Value                                                                        |
+| ----------------- | ---------------------------------------------------------------------------- |
+| ID                | `surface.display`                                                            |
+| Kinds             | `surface`                                                                    |
+| Module API        | 0 (internal)                                                                 |
+| Isolation         | `in_process`                                                                 |
+| Resources         | Negligible                                                                   |
+| Tools             | None                                                                         |
+| Outcomes          | None                                                                         |
+| Network           | None (clients connect to the core)                                           |
+| Home Assistant    | `assist_satellite` states, followed by the core (`Places.follow_satellites`) |
+| Secrets           | None                                                                         |
+| Locales           | Any                                                                          |
+| Runtime libraries | None beyond the core's                                                       |
 
 ## User experience
 
@@ -50,11 +50,15 @@ Optional:
 Over the Surface API, to clients that declared `avatar` (and the state alone to clients that
 declared `media`, so that they can duck):
 
-- **Character** when a character answers on the client's satellite: name, accent colour, and
-  HTTPS URLs (with the client's token) for its portrait, VRM file and maps.
+- **Character** (`assistant.character`) when a character answers on the client's satellite: its
+  ID, name and accent colour. HTTPS URLs (with the client's token) for its portrait, VRM file and
+  maps follow once characters have portraits.
 - **Assistant state** from the satellite entity's state (`idle`, `listening`, `processing`,
   `responding`) and the core's own processing, as `idle`, `listening`, `thinking`, `speaking`.
-  `speaking` starts at `responding` plus the client's offset.
+  `speaking` starts at `responding` plus the client's offset; any other state before the offset
+  ends cancels it. A request reaching the core is `thinking` at once. A client that connects is
+  sent its satellite's state. The core follows every satellite with one `subscribe_entities`
+  subscription for the `assist_satellite` domain, which a non-admin user may make.
 - **Performance (vx)** per reply, built from the reply's cues and the speech cache's timings, with
   a URL for the speech so that a client may play it itself.
 
@@ -77,7 +81,10 @@ Clients receive reply text and the character's files; never the request's text, 
 
 ## Definition of done
 
-- [ ] The character and its state reach only the client paired with the satellite that answered.
-- [ ] `speaking` follows `responding` plus the client's offset; tested.
-- [ ] State changes reach the client within 100 ms of Home Assistant's.
-- [ ] Clients with only `media` receive the state, and nothing else.
+- [x] The character and its state reach only the client paired with the satellite that answered.
+- [x] `speaking` follows `responding` plus the client's offset; tested.
+- [ ] State changes reach the client within 100 ms of Home Assistant's. (Sent as each event
+      arrives, with no polling; not measured against real hardware.)
+- [x] Clients with only `media` receive the state, and nothing else.
+- [ ] The portrait is served to paired clients with their token. (Characters have no portrait
+      yet.)

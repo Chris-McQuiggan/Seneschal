@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from seneschal.api import DisplayClients, Health
-from seneschal.core.modules import NoDisplays, NoPlaces
+from seneschal.api import ActivityFeed, DisplayClients, Health
+from seneschal.core.modules import NoActivity, NoDisplays, NoPlaces
 
 
 class FakeHa:
@@ -37,6 +37,7 @@ class FakeHost:
         self.ha = FakeHa()
         self.reports: list[Health] = []
         self.screens: DisplayClients = NoDisplays()
+        self.feed: ActivityFeed = NoActivity()
 
     @property
     def logger(self) -> logging.Logger:
@@ -53,6 +54,10 @@ class FakeHost:
     @property
     def displays(self) -> DisplayClients:
         return self.screens
+
+    @property
+    def activity(self) -> ActivityFeed:
+        return self.feed
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)
