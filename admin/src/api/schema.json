@@ -295,6 +295,72 @@
 			"title": "AuditEntry",
 			"type": "object"
 		},
+		"BackupIn": {
+			"additionalProperties": false,
+			"properties": {
+				"passphrase": {
+					"maxLength": 1024,
+					"title": "Passphrase",
+					"type": "string"
+				}
+			},
+			"required": [
+				"passphrase"
+			],
+			"title": "BackupIn",
+			"type": "object"
+		},
+		"BackupInfo": {
+			"additionalProperties": false,
+			"properties": {
+				"core_version": {
+					"title": "Core Version",
+					"type": "string"
+				},
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"created_ms",
+				"core_version"
+			],
+			"title": "BackupInfo",
+			"type": "object"
+		},
+		"BackupStatus": {
+			"additionalProperties": false,
+			"description": "A restore staged for the next start, and what the last restore replaced, if kept.",
+			"properties": {
+				"pending": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/BackupInfo"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"undo": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/BackupInfo"
+						},
+						{
+							"type": "null"
+						}
+					]
+				}
+			},
+			"required": [
+				"pending",
+				"undo"
+			],
+			"title": "BackupStatus",
+			"type": "object"
+		},
 		"Bridge": {
 			"additionalProperties": false,
 			"description": "Maps a real value to world facts: a season (`winter`), a time of day (`evening`), a\nreal day or world event that is on today (by ID), or a Home Assistant weather condition\n(`rainy`, from the `weather` entity `entity_id`).",

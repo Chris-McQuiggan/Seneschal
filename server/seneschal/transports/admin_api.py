@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from urllib.parse import urlparse
 
 import seneschal_surface as surface
-from aiohttp import web
+from aiohttp import BodyPartReader, web
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from pydantic.json_schema import models_json_schema
 from whenever import Instant
@@ -36,6 +36,15 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
+from seneschal.core.backup import (
+    PASSPHRASE_MAX,
+    BackupError,
+    BackupManifest,
+    cancel_restore,
+    pending_restore,
+    stage_undo,
+    undo_available,
+)
 from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
@@ -336,6 +345,26 @@ class SettingsImportIn(Model):
 class SettingsImported(Model):
     #: The sections that changed.
     sections: list[str]
+
+
+class BackupIn(Model):
+    passphrase: str = Field(max_length=PASSPHRASE_MAX)
+
+
+class BackupInfo(Model):
+    created_ms: int
+    core_version: str
+
+
+class BackupStatus(Model):
+    """A restore staged for the next start, and what the last restore replaced, if kept."""
+
+    pending: BackupInfo | None
+    undo: BackupInfo | None
+
+
+#: The largest backup the panel may upload.
+BACKUP_UPLOAD_MAX = 512 * 1024**2
 
 
 class WorldOut(Model):
@@ -724,6 +753,11 @@ class AdminApi:
         r.add_get(f"{PREFIX}/settings/export", self.get_settings_export)
         r.add_post(f"{PREFIX}/settings/import/check", self.post_settings_check)
         r.add_post(f"{PREFIX}/settings/import", self.post_settings_import)
+        r.add_post(f"{PREFIX}/backup", self.post_backup)
+        r.add_get(f"{PREFIX}/backup/restore", self.get_restore)
+        r.add_post(f"{PREFIX}/backup/restore", self.post_restore)
+        r.add_delete(f"{PREFIX}/backup/restore", self.delete_restore)
+        r.add_post(f"{PREFIX}/backup/undo", self.post_restore_undo)
 
     def _add_displays(self, r: web.UrlDispatcher) -> None:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
@@ -1159,6 +1193,81 @@ class AdminApi:
             await sections[key].apply(incoming[key], actor)
         await self.core.audit.record(actor, "settings.import", {"sections": changed})
         return reply(SettingsImported(sections=changed))
+
+    async def post_backup(self, request: web.Request) -> web.Response:
+        """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
+        data = await body(request, BackupIn)
+        try:
+            archive = await self.core.make_backup(data.passphrase)
+        except BackupError as err:
+            raise ApiError(422, "invalid_backup", str(err)) from err
+        except SecretsLocked as err:
+            raise ApiError(
+                409, "secrets_locked", "Secrets are locked, so no backup can be made."
+            ) from err
+        await self.core.audit.record(self._actor(request), "backup.create", {})
+        day = Instant.now().format_iso()[:10]
+        return web.Response(
+            body=archive,
+            content_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="seneschal-backup-{day}.zip"'},
+        )
+
+    def _backup_status(self) -> BackupStatus:
+        def info(m: BackupManifest | None) -> BackupInfo | None:
+            return (
+                None
+                if m is None
+                else BackupInfo(created_ms=m.created_ms, core_version=m.core_version)
+            )
+
+        data_dir = self.core.config.data_dir
+        return BackupStatus(
+            pending=info(pending_restore(data_dir)), undo=info(undo_available(data_dir))
+        )
+
+    async def get_restore(self, _request: web.Request) -> web.Response:
+        return reply(self._backup_status())
+
+    async def post_restore(self, request: web.Request) -> web.Response:
+        """Validate a backup and stage it for the next start. Multipart: `passphrase`, then
+        `archive`."""
+        if request.content_type != "multipart/form-data":
+            raise ApiError(415, "multipart_required", "Send the passphrase and the archive.")
+        reader = await request.multipart()
+        passphrase: str | None = None
+        archive = bytearray()
+        while (part := await reader.next()) is not None:
+            if not isinstance(part, BodyPartReader):
+                raise ApiError(422, "invalid", "Unexpected nested parts.")
+            if part.name == "passphrase":
+                passphrase = (await part.read(decode=True)).decode("utf-8", "replace")
+            elif part.name == "archive":
+                while chunk := await part.read_chunk():
+                    archive.extend(chunk)
+                    if len(archive) > BACKUP_UPLOAD_MAX:
+                        raise ApiError(413, "too_large", "The backup is too large.")
+        if passphrase is None or not archive:
+            raise ApiError(422, "invalid", "Send the passphrase and the archive.")
+        try:
+            manifest = await self.core.stage_restore(bytes(archive), passphrase)
+        except BackupError as err:
+            raise ApiError(422, "invalid_backup", str(err)) from err
+        await self.core.audit.record(
+            self._actor(request), "backup.restore_staged", {"created_ms": manifest.created_ms}
+        )
+        return reply(self._backup_status())
+
+    async def delete_restore(self, request: web.Request) -> web.Response:
+        cancel_restore(self.core.config.data_dir)
+        await self.core.audit.record(self._actor(request), "backup.restore_cancelled", {})
+        return reply(self._backup_status())
+
+    async def post_restore_undo(self, request: web.Request) -> web.Response:
+        if not stage_undo(self.core.config.data_dir):
+            raise ApiError(409, "nothing_to_undo", "No restore can be undone.")
+        await self.core.audit.record(self._actor(request), "backup.undo_staged", {})
+        return reply(self._backup_status())
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
         """Which of a display's commands voice may use, and its speaking offset. The display
@@ -1813,6 +1922,8 @@ def json_schemas() -> dict[str, Any]:
         SettingsCheckOut,
         SettingsImportIn,
         SettingsImported,
+        BackupIn,
+        BackupStatus,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,
