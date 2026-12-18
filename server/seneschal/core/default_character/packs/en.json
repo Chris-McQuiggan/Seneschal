@@ -249,5 +249,46 @@
 		{
 			"say": "Is that {first} or {second}?"
 		}
+	],
+	"ask.room": [
+		{
+			"say": [
+				"Which room, may I ask?",
+				"And in which room?"
+			]
+		}
+	],
+	"room.unknown": [
+		{
+			"when": "facts.room != none",
+			"say": "I'm afraid I don't know a room called {room}."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "I'm afraid I can't tell which room you mean."
+		}
+	],
+	"timer.started": [
+		{
+			"when": "facts.name != none",
+			"say": "The {name} timer is set: {duration}, in {room}."
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] {duration}, in {room}. I'll see to it.",
+				"A timer for {duration}, in {room}."
+			]
+		}
+	],
+	"timer.no_timer_list": [
+		{
+			"say": "I'm afraid there's nothing in {room} that can keep a timer."
+		}
+	],
+	"timer.failed": [
+		{
+			"say": "I'm afraid the timer in {room} would not start."
+		}
 	]
 }

@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                               |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.timers`                                                                                                      |
-| Kinds             | `skill`                                                                                                             |
-| Module API        | 0 (internal)                                                                                                        |
-| Isolation         | `in_process`                                                                                                        |
-| Resources         | Negligible                                                                                                          |
-| Tools             | `timers.start` (duration, optional name, optional room)                                                             |
-| Outcomes          | `timer.started` (duration, name, room), `timer.need_room`, `timer.no_timer_list` (room), plus `ha.*` when delegated |
-| Network           | None of its own (Home Assistant through the core)                                                                   |
-| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `skill.homeassistant`           |
-| Secrets           | None                                                                                                                |
-| Locales           | `en` in v1                                                                                                          |
-| Runtime libraries | None beyond the core's                                                                                              |
+| Field             | Value                                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| ID                | `skill.timers`                                                                                                     |
+| Kinds             | `skill`                                                                                                            |
+| Module API        | 0 (internal)                                                                                                       |
+| Isolation         | `in_process`                                                                                                       |
+| Resources         | Negligible                                                                                                         |
+| Tools             | `timers.start` (`hours`, `minutes`, `seconds`, optional `name`, optional `room`)                                   |
+| Outcomes          | `timer.started` (duration, name, room), `timer.no_timer_list` (room), `timer.failed` (room); the core's `ask.room` |
+| Network           | None of its own (Home Assistant through the core)                                                                  |
+| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `skill.homeassistant`          |
+| Secrets           | None                                                                                                               |
+| Locales           | `en` in v1                                                                                                         |
+| Runtime libraries | None beyond the core's                                                                                             |
 
 ## User experience
 
@@ -59,9 +59,12 @@ explains):
 - `timers.start` with a named room (an argument, design 8): find that area's timer-capable
   satellites through `assist_satellite/get_configuration` (its `timer_list_entity_id`), choose one
   as configured, and call `timer_list.create_timer` with the duration and name.
-- `timers.start` with no room: if the request's device has a timer list, delegate the original
-  text to Home Assistant so its own behaviour applies; with no device, return `timer.need_room`,
-  and the core keeps the call open for a room in the follow-up.
+- `timers.start` with no room: if the request's satellite has a timer list, decline, so that the
+  router delegates the original text to Home Assistant and its own behaviour applies; otherwise
+  return the core's `ask.room`, and the core keeps the call open for a room in the follow-up
+  (design 6.5), then runs it with the room as its `room` argument.
+- A room is an area ID, from the core's `area` list of Home Assistant's area names. A room's
+  satellites, with the administrator's room overrides, come from the module host's places.
 - Every other timer sentence is left unmatched, so the router delegates it to Home Assistant.
 
 ## Privacy
@@ -85,6 +88,6 @@ None beyond timer names, which stay in Home Assistant.
 
 - [ ] Against a Home Assistant container with a simulated Wyoming satellite: delegated start,
       cancel, pause and status act on that satellite's timer list.
-- [ ] Starting in a named room creates the timer on that room's chosen list (spike S11).
-- [ ] A request with no device asks for a room and completes from the follow-up.
-- [ ] Seneschal stores no timer data.
+- [x] Starting in a named room creates the timer on that room's chosen list (spike S11).
+- [x] A request with no device asks for a room and completes from the follow-up.
+- [x] Seneschal stores no timer data.

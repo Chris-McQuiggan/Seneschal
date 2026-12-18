@@ -169,7 +169,19 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   call, and runs once answered; the question waits 30 seconds and one turn. A `voice` tool takes
   no claim. The People page sets what each tool needs. No shipped tool needs a person yet; the
   administrator can make one need it. Tested end to end with a stand-in speaker model; English
-  claims only. Not yet: asking for a room.
+  claims only.
+- Timers (roadmap step 4, first part), `skill.timers`. "Set a timer for ten minutes in the
+  kitchen" starts it on the timer list of a kitchen satellite through `timer_list.create_timer`,
+  from any room, and the reply names the room. Without a room, a satellite's timer request goes to
+  Home Assistant as it was, so its own timers apply; a text request from the Home Assistant app is
+  asked "which room?" and runs once answered. Cancelling, pausing and "how long is left" go to
+  Home Assistant, which finds timers in every room. Sentences name rooms from Home Assistant's
+  areas, and follow their changes. Seneschal stores no timer data. Checked live on 18 December
+  2026 against the 2027.1 development image with two simulated Wyoming satellites, as the
+  non-admin user: a timer named from the hall landed on the kitchen's list, the hall's own request
+  was left to Home Assistant, and a request with no device asked for a room. While Home Assistant
+  is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. Not
+  yet: choosing which satellite holds a room's timers (the first by name does).
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an

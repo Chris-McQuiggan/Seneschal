@@ -29,6 +29,7 @@ seneschal = "seneschal.__main__:main"
 "intent.templates" = "seneschal.modules.intent_templates:TemplateIntents"
 "skill.clock" = "seneschal.modules.skill_clock:ClockSkill"
 "skill.maths" = "seneschal.modules.skill_maths:MathsSkill"
+"skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
 
 [tool.uv.sources]
 seneschal-wire = { workspace = true }

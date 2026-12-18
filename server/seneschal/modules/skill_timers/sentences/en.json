@@ -1,0 +1,112 @@
+{
+	"intents": {
+		"timers.start": {
+			"data": [
+				{
+					"sentences": [
+						"<start> [a|an] timer for <length> [<where>]",
+						"<start> [a|an] timer <where> for <length>",
+						"<start> [a|an] <length> timer [<where>]",
+						"<start> [a|an] {name} timer for <length> [<where>]",
+						"<start> [a|an] timer for <length> (called|named) {name} [<where>]"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"hours": {
+			"range": {
+				"from": 1,
+				"to": 24,
+				"words": true
+			}
+		},
+		"minutes": {
+			"range": {
+				"from": 1,
+				"to": 120,
+				"words": true
+			}
+		},
+		"seconds": {
+			"range": {
+				"from": 1,
+				"to": 300,
+				"words": true
+			}
+		},
+		"name": {
+			"wildcard": true
+		},
+		"one": {
+			"values": [
+				{
+					"in": "an",
+					"out": 1
+				},
+				{
+					"in": "a",
+					"out": 1
+				},
+				{
+					"in": "one",
+					"out": 1
+				}
+			]
+		},
+		"half": {
+			"values": [
+				{
+					"in": "half an hour",
+					"out": 30
+				},
+				{
+					"in": "half hour",
+					"out": 30
+				}
+			]
+		},
+		"fraction": {
+			"values": [
+				{
+					"in": "a half",
+					"out": 30
+				},
+				{
+					"in": "half",
+					"out": 30
+				},
+				{
+					"in": "a quarter",
+					"out": 15
+				},
+				{
+					"in": "quarter",
+					"out": 15
+				},
+				{
+					"in": "three quarters",
+					"out": 45
+				}
+			]
+		},
+		"half_minute": {
+			"values": [
+				{
+					"in": "half a minute",
+					"out": 30
+				},
+				{
+					"in": "half minute",
+					"out": 30
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"start": "[please] [can you|could you] (set|start|make)",
+		"length": "({hours} hour[s] [and] [{minutes} minute[s]]|{hours} hour[s] and {fraction:minutes}|{hours} and {fraction:minutes} hour[s]|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes}|{minutes} minute[s])]|{half:minutes}|{minutes} minute[s] [and {seconds} second[s]]|{minutes} minute[s] and {fraction:seconds}|{minutes} and {fraction:seconds} minute[s]|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds}|{seconds} second[s])]|{half_minute:seconds}|{seconds} second[s])",
+		"where": "(in|for) [the] {area:room}"
+	}
+}

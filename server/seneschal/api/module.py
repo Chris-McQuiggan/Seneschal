@@ -53,6 +53,35 @@ class HomeAssistant(Protocol):
         ...
 
 
+class AreaRef(BaseModel):
+    """A Home Assistant area: a room (design 8)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    name: str
+
+
+class SatellitePlace(BaseModel):
+    """A voice satellite and the room Seneschal gives it: Home Assistant's area, or the
+    administrator's override (design 8)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    device_id: str
+    entity_id: str
+    name: str
+    area_id: str | None
+
+
+class Places(Protocol):
+    """The rooms and satellites the core knows, from Home Assistant's registries. Read-only."""
+
+    def areas(self) -> Sequence[AreaRef]: ...
+
+    def satellites(self) -> Sequence[SatellitePlace]: ...
+
+
 class ModuleHost(Protocol):
     """What the core offers a module while it runs."""
 
@@ -61,6 +90,9 @@ class ModuleHost(Protocol):
 
     @property
     def home_assistant(self) -> HomeAssistant: ...
+
+    @property
+    def places(self) -> Places: ...
 
     def report_health(self, health: Health) -> None: ...
 
