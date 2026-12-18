@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import sys
 
+import seneschal_telemetry as telemetry
+
+from seneschal import __version__
 from seneschal.core.app import run
 from seneschal.core.config import ConfigError, load_config
 
@@ -16,9 +18,8 @@ def main() -> None:
     except ConfigError as err:
         print(f"seneschal: {err}", file=sys.stderr)
         raise SystemExit(2) from err
-    logging.basicConfig(
-        level=config.log_level,
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    telemetry.configure(
+        config.log_level, "seneschal", __version__, json_lines=config.log_format == "json"
     )
     asyncio.run(run(config))
 

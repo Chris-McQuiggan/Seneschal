@@ -15,6 +15,7 @@ members = [
     "seneschal",
     "seneschal-speaker-id",
     "seneschal-surface",
+    "seneschal-telemetry",
     "seneschal-wire",
     "seneschal-workspace",
 ]
@@ -1414,6 +1415,7 @@ dependencies = [
     { name = "hassil" },
     { name = "pydantic" },
     { name = "seneschal-surface" },
+    { name = "seneschal-telemetry" },
     { name = "seneschal-wire" },
     { name = "whenever" },
     { name = "wyoming" },
@@ -1428,6 +1430,7 @@ requires-dist = [
     { name = "hassil", specifier = ">=3.13.1" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "seneschal-surface", editable = "protocol/surface" },
+    { name = "seneschal-telemetry", editable = "protocol/telemetry" },
     { name = "seneschal-wire", editable = "wire" },
     { name = "whenever", specifier = ">=0.11.0" },
     { name = "wyoming", specifier = ">=1.12.0" },
@@ -1442,6 +1445,7 @@ dependencies = [
     { name = "aiohttp" },
     { name = "numpy" },
     { name = "pydantic" },
+    { name = "seneschal-telemetry" },
     { name = "seneschal-wire" },
     { name = "sherpa-onnx" },
 ]
@@ -1451,6 +1455,7 @@ requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "numpy", specifier = ">=2.3" },
     { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "seneschal-telemetry", editable = "protocol/telemetry" },
     { name = "seneschal-wire", editable = "wire" },
     { name = "sherpa-onnx", specifier = "==2.0.4" },
 ]
@@ -1468,6 +1473,21 @@ dependencies = [
 requires-dist = [
     { name = "aiohttp", specifier = ">=3.14.5" },
     { name = "pydantic", specifier = ">=2.14.4" },
+]
+
+[[package]]
+name = "seneschal-telemetry"
+version = "0.1.0"
+source = { editable = "protocol/telemetry" }
+dependencies = [
+    { name = "pydantic" },
+    { name = "whenever" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pydantic", specifier = ">=2.14.4" },
+    { name = "whenever", specifier = ">=0.11.0" },
 ]
 
 [[package]]

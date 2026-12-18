@@ -20,6 +20,7 @@ embeddings. Run it from its container image; [packaging](../packaging/) pairs it
 | `SENESCHAL_THREADS`            | `2`                           | CPU threads for the speaker model                                             |
 | `SENESCHAL_MIN_SPEECH_MS`      | `1000`                        | Less speech than this, after trimming silence, is `too_short`                 |
 | `SENESCHAL_LOG_LEVEL`          | `INFO`                        | The log level; logs never hold audio or embeddings                            |
+| `SENESCHAL_LOG_FORMAT`         | `json`                        | `json` lines ([the log schema](../protocol/telemetry/README.md)), or `text`   |
 
 To pair it on another host, add a pairing under **General** in the admin panel and give the
 service the settings it shows. The service connects out to the core, so it needs no open port. It
