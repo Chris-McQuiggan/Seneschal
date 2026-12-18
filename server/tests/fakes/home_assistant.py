@@ -19,7 +19,13 @@ class FakeHomeAssistant:
     """Answers `auth` and the commands a test registers; records every command."""
 
     def __init__(self) -> None:
-        self.handlers: dict[str, Handler] = {}
+        #: An event to send straight after a command's result, as Home Assistant sends the
+        #: first event of `subscribe_entities`.
+        self.first_events: dict[str, Callable[[dict[str, object]], dict[str, object]]] = {}
+        self.handlers: dict[str, Handler] = {
+            # As in a real Home Assistant; a test removes it to see a refusal.
+            "subscribe_entities": lambda _m: None,
+        }
         self.received: list[dict[str, object]] = []
         self.sockets: list[web.WebSocketResponse] = []
         self.tokens = {TOKEN}
@@ -122,6 +128,9 @@ class FakeHomeAssistant:
             await ws.send_json(
                 {"id": data["id"], "type": "result", "success": True, "result": result}
             )
+            first = self.first_events.get(str(data["type"]))
+            if first is not None:
+                await ws.send_json({"id": data["id"], "type": "event", "event": first(data)})
         return ws
 
     async def _rest(self, request: web.Request) -> web.Response:
