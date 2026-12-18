@@ -32,8 +32,22 @@ describe("monitoring tokens", () => {
 		const calls = fakeCore({
 			...SIGNED_IN,
 			"GET /monitoring-tokens": () => ({ status: 200, body: tokens }),
-			"GET /settings/monitoring": { status: 200, body: { prometheus: false } },
-			"PUT /settings/monitoring": { status: 200, body: { prometheus: true } },
+			"GET /settings/monitoring": {
+				status: 200,
+				body: {
+					value: { prometheus: false, otlp_endpoint: "" },
+					otlp_headers_set: false,
+					secrets_unlocked: true,
+				},
+			},
+			"PUT /settings/monitoring": (call) => ({
+				status: 200,
+				body: {
+					value: (call.body as { value: object }).value,
+					otlp_headers_set: true,
+					secrets_unlocked: true,
+				},
+			}),
 			"POST /monitoring-tokens": () => {
 				tokens = [SENSOR];
 				return {
@@ -53,11 +67,28 @@ describe("monitoring tokens", () => {
 		expect(
 			calls.find((c) => c.path === "/settings/monitoring" && c.method === "PUT")
 				?.body,
-		).toEqual({ prometheus: true });
+		).toEqual({ value: { prometheus: true, otlp_endpoint: "" } });
+		await wrapper
+			.find('[data-test="otlp"] input')
+			.setValue("http://collector.example:4318");
+		await wrapper
+			.find('[data-test="otlp-headers"] textarea')
+			.setValue("X-Api-Key: k-123");
+		await wrapper.find('[data-test="save-otlp"]').trigger("click");
+		await flushPromises();
+		expect(calls.at(-1)?.body).toEqual({
+			value: {
+				prometheus: true,
+				otlp_endpoint: "http://collector.example:4318",
+			},
+			otlp_headers: "X-Api-Key: k-123",
+		});
+		expect(wrapper.find('[data-test="restart"]').exists()).toBe(true);
+		expect(wrapper.find('[data-test="otlp-saved"]').exists()).toBe(true);
 		await wrapper
 			.find('[data-test="monitoring-name"] input')
 			.setValue("HA sensor");
-		await wrapper.find("form").trigger("submit");
+		await wrapper.find('[data-test="token-form"]').trigger("submit");
 		await flushPromises();
 		expect(calls.find((c) => c.method === "POST")?.body).toEqual({
 			name: "HA sensor",

@@ -87,6 +87,13 @@
 		"issue": "Make a token",
 		"prometheus": "Serve metrics for Prometheus",
 		"prometheusHint": "At {url}, to a monitoring token. Off by default.",
+		"otlp": "Send traces and metrics to an OTLP receiver",
+		"otlpHint": "Its OTLP/HTTP address, or empty to send nothing. Only step names, timings, characters, modules, tools and outcomes are sent: no transcripts or names.",
+		"otlpSaved": "Saved. It takes effect when Seneschal restarts.",
+		"headers": "Headers the receiver needs, one per line",
+		"headersHint": "For example 'Authorization: Bearer …'. Stored encrypted, like the Home Assistant token, and never shown again.",
+		"headersStored": "Headers are stored. Enter new ones to replace them.",
+		"removeHeaders": "Remove the stored headers",
 		"showOnce": "The token for {name}, shown only now. Send it as this header:",
 		"confirmRevoke": "Revoke the token for {name}? Whatever uses it can no longer read Seneschal's health."
 	},
