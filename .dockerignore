@@ -12,6 +12,8 @@
 !protocol/surface/LICENSE
 !protocol/surface/README.md
 !protocol/surface/seneschal_surface/
+!protocol/telemetry/pyproject.toml
+!protocol/telemetry/seneschal_telemetry/
 !speaker-id/pyproject.toml
 !speaker-id/README.md
 !speaker-id/seneschal_speaker_id/
