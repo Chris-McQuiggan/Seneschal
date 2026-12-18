@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import sqlite3
+from collections.abc import Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from whenever import Instant
@@ -83,20 +84,26 @@ class SettingsStore:
 
     async def set(self, key: str, value: BaseModel, actor: str) -> None:
         """Store a settings section and record the change in the audit log, in one transaction."""
-        data = value.model_dump_json()
+        await self.set_many({key: value}, actor)
+
+    async def set_many(self, values: Mapping[str, BaseModel], actor: str) -> None:
+        """Store several settings sections, each change in the audit log, in one transaction:
+        all of them are stored or none."""
         now = _now_ms()
+        rows = [(key, value.model_dump_json()) for key, value in values.items()]
 
         def work(conn: sqlite3.Connection) -> None:
-            conn.execute(
-                "INSERT INTO settings (key, value, updated_ms) VALUES (?, ?, ?) "
-                "ON CONFLICT (key) DO UPDATE SET "
-                "value = excluded.value, updated_ms = excluded.updated_ms",
-                (key, data, now),
-            )
-            conn.execute(
-                "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
-                (now, actor, "settings.set", json.dumps({"key": key})),
-            )
+            for key, data in rows:
+                conn.execute(
+                    "INSERT INTO settings (key, value, updated_ms) VALUES (?, ?, ?) "
+                    "ON CONFLICT (key) DO UPDATE SET "
+                    "value = excluded.value, updated_ms = excluded.updated_ms",
+                    (key, data, now),
+                )
+                conn.execute(
+                    "INSERT INTO audit (at_ms, actor, action, detail) VALUES (?, ?, ?, ?)",
+                    (now, actor, "settings.set", json.dumps({"key": key})),
+                )
 
         await self._db.transaction(work)
 

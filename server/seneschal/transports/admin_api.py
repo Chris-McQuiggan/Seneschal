@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 import seneschal_surface as surface
 from aiohttp import web
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from pydantic.json_schema import models_json_schema
 from whenever import Instant
 
@@ -77,6 +77,14 @@ from seneschal.core.satellites import (
     SatelliteOut,
 )
 from seneschal.core.settings import RETENTION_SETTINGS, RetentionSettings
+from seneschal.core.settings_export import (
+    SectionCheck,
+    SettingsImportError,
+    changes,
+    check,
+    document,
+    fingerprint,
+)
 from seneschal.core.vault import SecretsLocked
 from seneschal.core.world import (
     LICENCE_MAX,
@@ -304,6 +312,64 @@ class WorldIn(Model):
     licence: str = Field(default="", max_length=LICENCE_MAX)
     calendar: CalendarFile = CalendarFile()
     bridges: BridgesFile = BridgesFile()
+
+
+class SettingsCheckIn(Model):
+    """A settings export to compare with the settings in use."""
+
+    document: JsonValue
+
+
+class SettingsChange(Model):
+    #: Dotted path within the section; empty for the whole section.
+    path: str
+    before: JsonValue
+    after: JsonValue
+
+
+class SettingsProblem(Model):
+    #: Dotted path within the section; empty for the whole section.
+    path: str
+    message: str
+
+
+class SettingsSectionCheck(Model):
+    """One section of an import, checked on its own. Only a section that is `changed` can be
+    applied; fix an `invalid` one in the file and check again, or skip it."""
+
+    section: str
+    status: Literal["changed", "unchanged", "invalid", "unknown"]
+    problems: list[SettingsProblem]
+    changes: list[SettingsChange]
+
+
+class SettingsCheckOut(Model):
+    """The dry run of an import: each section in the file, and the settings it was compared
+    with. Pass `base` back to apply it."""
+
+    base: str
+    sections: list[SettingsSectionCheck]
+
+
+class SettingsImportIn(Model):
+    document: JsonValue
+    base: str = Field(max_length=64)
+    #: The sections to apply; each must have no problems. A section that would not change is
+    #: left alone.
+    sections: list[str] = Field(max_length=500)
+
+
+class SettingsFailure(Model):
+    section: str
+    message: str
+
+
+class SettingsImported(Model):
+    """The chosen sections that changed, all stored in one transaction; and any of them that
+    were stored but failed to be put to use, which take effect at the next start."""
+
+    sections: list[str]
+    failed: list[SettingsFailure]
 
 
 class WorldOut(Model):
@@ -651,8 +717,6 @@ class AdminApi:
         r.add_post(f"{PREFIX}/session", self.post_session)
         r.add_delete(f"{PREFIX}/session", self.delete_session)
         r.add_get(f"{PREFIX}/health", self.get_health)
-        r.add_get(f"{PREFIX}/settings/core", self.get_core_settings)
-        r.add_put(f"{PREFIX}/settings/core", self.put_core_settings)
         r.add_get(f"{PREFIX}/accounts", self.get_accounts)
         r.add_post(f"{PREFIX}/accounts", self.post_account)
         r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
@@ -683,6 +747,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/companions", self.get_companions)
         self._add_displays(r)
         self._add_world(r)
+        self._add_settings(r)
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         self._add_people(r)
@@ -705,6 +770,13 @@ class AdminApi:
         r.add_post(f"{PREFIX}/world/reset", self.post_world_reset)
         r.add_get(f"{PREFIX}/world/export", self.get_world_export)
         r.add_post(f"{PREFIX}/world/import", self.post_world_import)
+
+    def _add_settings(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/settings/core", self.get_core_settings)
+        r.add_put(f"{PREFIX}/settings/core", self.put_core_settings)
+        r.add_get(f"{PREFIX}/settings/export", self.get_settings_export)
+        r.add_post(f"{PREFIX}/settings/import/check", self.post_settings_check)
+        r.add_post(f"{PREFIX}/settings/import", self.post_settings_import)
 
     def _add_displays(self, r: web.UrlDispatcher) -> None:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
@@ -1128,6 +1200,99 @@ class AdminApi:
             raise ApiError(422, "invalid_archive", str(err)) from err
         self.core.world.save(world)
         return await self._world_changed(self._actor(request), "world.import")
+
+    async def get_settings_export(self, request: web.Request) -> web.Response:
+        """Every settings section as one JSON file, without secrets (ADR-014 point 3)."""
+        current = await self.core.current_settings(self.core.settings_sections())
+        await self.core.audit.record(self._actor(request), "settings.export", {})
+        text = json.dumps(document(current), indent=2, ensure_ascii=False) + "\n"
+        return web.Response(
+            text=text,
+            content_type="application/json",
+            headers={"Content-Disposition": 'attachment; filename="seneschal-settings.json"'},
+        )
+
+    async def _settings_import(
+        self, raw: JsonValue
+    ) -> tuple[dict[str, SectionCheck], dict[str, BaseModel], str]:
+        sections = self.core.settings_sections()
+        try:
+            checked = check(raw, sections)
+        except SettingsImportError as err:
+            raise ApiError(422, "invalid_settings", str(err)) from err
+        current = await self.core.current_settings(sections)
+        return checked, current, fingerprint(current)
+
+    async def post_settings_check(self, request: web.Request) -> web.Response:
+        """The dry run of an import: what each section would change, or what is wrong with it.
+        Nothing changes."""
+        data = await body(request, SettingsCheckIn)
+        checked, current, base = await self._settings_import(data.document)
+        out: list[SettingsSectionCheck] = []
+        for key, result in checked.items():
+            problems = [SettingsProblem(path=p.path, message=p.message) for p in result.problems]
+            found = (
+                []
+                if result.value is None
+                else [
+                    SettingsChange(path=c.path, before=c.before, after=c.after)  # pyright: ignore[reportArgumentType]
+                    for c in changes({key: current[key]}, {key: result.value})
+                ]
+            )
+            status = (
+                "unknown"
+                if not result.known
+                else "invalid"
+                if result.value is None
+                else "changed"
+                if found
+                else "unchanged"
+            )
+            out.append(
+                SettingsSectionCheck(section=key, status=status, problems=problems, changes=found)
+            )
+        return reply(SettingsCheckOut(base=base, sections=out))
+
+    async def post_settings_import(self, request: web.Request) -> web.Response:
+        """Apply the sections the administrator chose from a dry run, if the settings have not
+        changed since it. The changed sections are stored in one transaction, then each is put
+        to use; one that fails to be put to use is reported and takes effect at the next
+        start."""
+        data = await body(request, SettingsImportIn)
+        checked, current, base = await self._settings_import(data.document)
+        if data.base != base:
+            raise ApiError(
+                409,
+                "settings_changed",
+                "The settings changed after the import was checked; check it again.",
+            )
+        chosen: dict[str, BaseModel] = {}
+        for key in sorted(set(data.sections)):
+            result = checked.get(key)
+            if result is None:
+                raise ApiError(422, "not_in_file", f"The file has no section '{key}'.")
+            if result.value is None:
+                raise ApiError(
+                    422, "section_invalid", f"Section '{key}' has problems; fix or skip it."
+                )
+            if result.value != current[key]:
+                chosen[key] = result.value
+        actor = self._actor(request)
+        await self.core.settings.set_many(chosen, actor)
+        sections = self.core.settings_sections()
+        failed: list[SettingsFailure] = []
+        for key, value in chosen.items():
+            try:
+                await sections[key].use(value)
+            except Exception as err:
+                log.warning("imported settings %s not put to use: %s", key, type(err).__name__)
+                failed.append(SettingsFailure(section=key, message=f"{type(err).__name__}: {err}"))
+        await self.core.audit.record(
+            actor,
+            "settings.import",
+            {"sections": list(chosen), "failed": [f.section for f in failed]},
+        )
+        return reply(SettingsImported(sections=list(chosen), failed=failed))
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
         """Which of a display's commands voice may use, and its speaking offset. The display
@@ -1800,6 +1965,10 @@ def json_schemas() -> dict[str, Any]:
         DisplayVoice,
         WorldIn,
         WorldOut,
+        SettingsCheckIn,
+        SettingsCheckOut,
+        SettingsImportIn,
+        SettingsImported,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

@@ -2024,6 +2024,7 @@
 			"title": "InstantFact",
 			"type": "object"
 		},
+		"JsonValue": {},
 		"LinePreviewOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -3348,6 +3349,199 @@
 				"csrf"
 			],
 			"title": "SessionOut",
+			"type": "object"
+		},
+		"SettingsChange": {
+			"additionalProperties": false,
+			"properties": {
+				"after": {
+					"$ref": "#/$defs/JsonValue"
+				},
+				"before": {
+					"$ref": "#/$defs/JsonValue"
+				},
+				"path": {
+					"title": "Path",
+					"type": "string"
+				}
+			},
+			"required": [
+				"path",
+				"before",
+				"after"
+			],
+			"title": "SettingsChange",
+			"type": "object"
+		},
+		"SettingsCheckIn": {
+			"additionalProperties": false,
+			"description": "A settings export to compare with the settings in use.",
+			"properties": {
+				"document": {
+					"$ref": "#/$defs/JsonValue"
+				}
+			},
+			"required": [
+				"document"
+			],
+			"title": "SettingsCheckIn",
+			"type": "object"
+		},
+		"SettingsCheckOut": {
+			"additionalProperties": false,
+			"description": "The dry run of an import: each section in the file, and the settings it was compared\nwith. Pass `base` back to apply it.",
+			"properties": {
+				"base": {
+					"title": "Base",
+					"type": "string"
+				},
+				"sections": {
+					"items": {
+						"$ref": "#/$defs/SettingsSectionCheck"
+					},
+					"title": "Sections",
+					"type": "array"
+				}
+			},
+			"required": [
+				"base",
+				"sections"
+			],
+			"title": "SettingsCheckOut",
+			"type": "object"
+		},
+		"SettingsFailure": {
+			"additionalProperties": false,
+			"properties": {
+				"message": {
+					"title": "Message",
+					"type": "string"
+				},
+				"section": {
+					"title": "Section",
+					"type": "string"
+				}
+			},
+			"required": [
+				"section",
+				"message"
+			],
+			"title": "SettingsFailure",
+			"type": "object"
+		},
+		"SettingsImportIn": {
+			"additionalProperties": false,
+			"properties": {
+				"base": {
+					"maxLength": 64,
+					"title": "Base",
+					"type": "string"
+				},
+				"document": {
+					"$ref": "#/$defs/JsonValue"
+				},
+				"sections": {
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 500,
+					"title": "Sections",
+					"type": "array"
+				}
+			},
+			"required": [
+				"document",
+				"base",
+				"sections"
+			],
+			"title": "SettingsImportIn",
+			"type": "object"
+		},
+		"SettingsImported": {
+			"additionalProperties": false,
+			"description": "The chosen sections that changed, all stored in one transaction; and any of them that\nwere stored but failed to be put to use, which take effect at the next start.",
+			"properties": {
+				"failed": {
+					"items": {
+						"$ref": "#/$defs/SettingsFailure"
+					},
+					"title": "Failed",
+					"type": "array"
+				},
+				"sections": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Sections",
+					"type": "array"
+				}
+			},
+			"required": [
+				"sections",
+				"failed"
+			],
+			"title": "SettingsImported",
+			"type": "object"
+		},
+		"SettingsProblem": {
+			"additionalProperties": false,
+			"properties": {
+				"message": {
+					"title": "Message",
+					"type": "string"
+				},
+				"path": {
+					"title": "Path",
+					"type": "string"
+				}
+			},
+			"required": [
+				"path",
+				"message"
+			],
+			"title": "SettingsProblem",
+			"type": "object"
+		},
+		"SettingsSectionCheck": {
+			"additionalProperties": false,
+			"description": "One section of an import, checked on its own. Only a section that is `changed` can be\napplied; fix an `invalid` one in the file and check again, or skip it.",
+			"properties": {
+				"changes": {
+					"items": {
+						"$ref": "#/$defs/SettingsChange"
+					},
+					"title": "Changes",
+					"type": "array"
+				},
+				"problems": {
+					"items": {
+						"$ref": "#/$defs/SettingsProblem"
+					},
+					"title": "Problems",
+					"type": "array"
+				},
+				"section": {
+					"title": "Section",
+					"type": "string"
+				},
+				"status": {
+					"enum": [
+						"changed",
+						"unchanged",
+						"invalid",
+						"unknown"
+					],
+					"title": "Status",
+					"type": "string"
+				}
+			},
+			"required": [
+				"section",
+				"status",
+				"problems",
+				"changes"
+			],
+			"title": "SettingsSectionCheck",
 			"type": "object"
 		},
 		"SetupReport": {
