@@ -8,7 +8,10 @@ import logging
 import signal
 import sys
 
+import seneschal_telemetry as telemetry
+
 import seneschal_wire as wire
+from seneschal_speaker_id import __version__
 from seneschal_speaker_id.config import ConfigError, ServiceConfig, load_config
 from seneschal_speaker_id.embedder import Embedder, SherpaEmbedder
 from seneschal_speaker_id.models import ModelError, ensure_model
@@ -59,8 +62,11 @@ def main() -> None:
     except ConfigError as err:
         print(f"seneschal-speaker-id: {err}", file=sys.stderr)
         sys.exit(2)
-    logging.basicConfig(
-        level=config.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
+    telemetry.configure(
+        config.log_level,
+        "seneschal-speaker-id",
+        __version__,
+        json_lines=config.log_format == "json",
     )
     asyncio.run(serve(config))
 
