@@ -189,6 +189,9 @@ class WyomingStt(Module[WyomingSttSettings]):
     def all_failed(self) -> None:
         self._all_failed = True
 
+    def server_states(self) -> dict[str, bool]:
+        return {uri: uri not in self._failures for uri in self.settings.servers}
+
     def health(self) -> Health:
         if not self.settings.servers:
             return Health.down("no speech-to-text server is configured")

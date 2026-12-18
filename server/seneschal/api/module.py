@@ -266,6 +266,14 @@ class VoiceCheck(BaseModel):
 
 
 @runtime_checkable
+class ServerStates(Protocol):
+    """A module that calls upstream servers and can say whether each answered its last call: for
+    the availability metric (ADR-022 point 2). Optional. A server not yet called counts as up."""
+
+    def server_states(self) -> Mapping[str, bool]: ...
+
+
+@runtime_checkable
 class VoiceChecker(Protocol):
     """A `tts` module that can ask each of its servers to speak a voice, so that a server which
     downloads or loads a voice on first use has it ready before a reply needs it. Optional."""

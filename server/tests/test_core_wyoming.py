@@ -217,6 +217,7 @@ async def test_tts_down_before_a_line_plays_the_chime(env: Env) -> None:
 
 
 async def test_stt_down_returns_empty_transcript(env: Env) -> None:
+    stt = env.stt.uri.removeprefix("tcp://")
     await env.stt.close()
     out = await exchange(
         env.port,
@@ -226,6 +227,11 @@ async def test_stt_down_returns_empty_transcript(env: Env) -> None:
         AudioStop().event(),
     )
     assert Transcript.from_event(out[-1]).text == ""
+    # Each upstream server's availability is a metric (ADR-022 point 2).
+    text = env.core.metrics.exposition().decode()
+    tts = env.tts.uri.removeprefix("tcp://")
+    assert f'seneschal_upstream_up{{module="stt.wyoming",server="tcp://{stt}"}} 0.0' in text
+    assert f'seneschal_upstream_up{{module="tts.wyoming",server="tcp://{tts}"}} 1.0' in text
 
 
 async def test_ha_down_reply_says_so(env: Env) -> None:
