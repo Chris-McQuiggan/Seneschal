@@ -1,7 +1,8 @@
-"""Voice satellites' states, followed from Home Assistant for display clients (design 11).
+"""Entities' states in one Home Assistant domain, followed as they change: voice satellites'
+for display clients (design 11), and weather entities' for the world's bridges (design 5.5).
 
-One `subscribe_entities` subscription for the `assist_satellite` domain, made again on every
-connection: a non-admin user may make it, and sees the states it may read.
+One `subscribe_entities` subscription for the domain, made again on every connection: a non-admin
+user may make it, and sees the states it may read.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from seneschal.core.followers import Followers
 
 log = logging.getLogger(__name__)
 
-DOMAIN = "assist_satellite"
+SATELLITES = "assist_satellite"
+WEATHER = "weather"
 
 
 class _Ha(Protocol):
@@ -30,26 +32,35 @@ def _dict(value: object) -> dict[str, object]:
     return cast("dict[str, object]", value) if isinstance(value, dict) else {}
 
 
-class SatelliteStates:
-    def __init__(self, ha: _Ha) -> None:
+class DomainStates:
+    def __init__(self, ha: _Ha, domain: str, wanted: Callable[[], bool] = lambda: True) -> None:
         self._ha = ha
-        #: Each satellite entity's state, such as `idle` or `responding`.
+        self.domain = domain
+        #: Whether to follow the domain now; asked on each connection.
+        self._wanted = wanted
+        #: Each entity's state, such as `idle` or `rainy`.
         self.states: dict[str, str] = {}
         self.followers = Followers[SatelliteState]()
         self.problem = ""
+        self.following = False
 
     def attach(self) -> None:
         self._ha.on_connect(self.follow)
 
     async def follow(self) -> None:
-        """Subscribe; made again on every connection."""
+        """Subscribe, when wanted; made again on every connection, and once more when it
+        becomes wanted."""
+        self.following = False
+        if not self._wanted():
+            return
         try:
             await self._ha.subscribe(
-                self._event, "subscribe_entities", include={"domains": [DOMAIN]}
+                self._event, "subscribe_entities", include={"domains": [self.domain]}
             )
             self.problem = ""
+            self.following = True
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
-            self.problem = f"cannot follow satellites' states: {err}"
+            self.problem = f"cannot follow {self.domain} states: {err}"
             log.warning("%s", self.problem)
 
     def _event(self, event: dict[str, object]) -> None:
@@ -70,7 +81,7 @@ class SatelliteStates:
                 if isinstance(entity_id, str) and self.states.pop(entity_id, None) is not None:
                     changed[entity_id] = "unavailable"
         for entity_id, state in changed.items():
-            if not entity_id.startswith(f"{DOMAIN}."):
+            if not entity_id.startswith(f"{self.domain}."):
                 continue
             if entity_id in self.states and self.states[entity_id] == state:
                 continue
