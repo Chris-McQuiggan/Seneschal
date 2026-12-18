@@ -55,8 +55,9 @@ sentences as `sentences/<locale>.json` in its package.
 
 - **Sources:** each installed module's sentence files per locale; each display client's declared
   sentences (design 12); the administrator's custom sentences.
-- **Lists:** areas and floors from Home Assistant's registries, characters, people's names, and
-  lists a module or client declares. A client's lists can change while it is connected (design 12);
+- **Lists:** areas and floors from Home Assistant's registries (`{area}` and `{floor}`, each
+  name and alias giving the area's or floor's ID; an area's own name wins over another area's
+  alias), characters, people's names, and lists a module or client declares. A client's lists can change while it is connected (design 12);
   an update recompiles only the sentences that use them, with ordinals ("the second one") resolved
   against the list's current order.
 - **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after

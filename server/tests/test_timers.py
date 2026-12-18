@@ -3,6 +3,7 @@ Assistant's own (design 10.1, ADR-008)."""
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -29,12 +30,14 @@ def configuration(msg: dict[str, Any]) -> dict[str, Any]:
 async def house(api: Api) -> Api:
     ha = api.ha
     ha.handlers["config/area_registry/list"] = lambda _m: [
-        {"area_id": "kitchen", "name": "Kitchen"},
-        {"area_id": "hall", "name": "Hall"},
+        {"area_id": "kitchen", "name": "Kitchen", "aliases": ["Scullery", " ", 3], "floor_id": "g"},
+        {"area_id": "hall", "name": "Hall", "aliases": ["kitchen"]},
         {"area_id": "attic", "name": "Attic"},
         {"area_id": "cellar", "name": "Cellar"},
     ]
-    ha.handlers["config/floor_registry/list"] = lambda _m: []
+    ha.handlers["config/floor_registry/list"] = lambda _m: [
+        {"floor_id": "g", "name": "Ground floor", "aliases": ["Downstairs"]}
+    ]
     ha.handlers["config/device_registry/list"] = lambda _m: [
         {"id": "dev-kb", "area_id": "kitchen", "name": "Kitchen B"},
         {"id": "dev-ka", "area_id": "kitchen", "name": "Kitchen A"},
@@ -222,3 +225,31 @@ async def test_the_devices_page_chooses_a_rooms_timer_satellite(house: Api) -> N
     assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
     _, audit = await house.call("GET", "/api/admin/audit")
     assert "module.skill.timers" in str(audit)
+
+
+async def test_rooms_by_their_aliases(house: Api) -> None:
+    """An area's aliases name it too; its own name wins over another area's alias."""
+    reply = await say(house, "set a timer for ten minutes in the scullery", "dev-hall")
+    assert reply.outcome_key == "timer.started"
+    assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
+    reply = await say(house, "set a timer for ten minutes in the kitchen", "dev-hall")
+    assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
+    assert (await say(house, "set a timer for 5 minutes", None, "c")).outcome_key == "ask.room"
+    reply = await say(house, "the Scullery", None, "c")
+    assert reply.outcome_key == "timer.started"
+    assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
+
+
+async def test_the_area_and_floor_lists(house: Api) -> None:
+    lists = json.loads(house.core._core_lists({"en"})["en"])["lists"]  # pyright: ignore[reportPrivateUsage]
+    areas = {v["in"]: v["out"] for v in lists["area"]["values"]}
+    assert areas["Scullery"] == areas["scullery"] == areas["Kitchen"] == "kitchen"
+    assert areas["Hall"] == "hall"
+    assert "  " not in areas
+    floors = {v["in"]: v["out"] for v in lists["floor"]["values"]}
+    assert floors == {
+        "Ground floor": "g",
+        "ground floor": "g",
+        "Downstairs": "g",
+        "downstairs": "g",
+    }
