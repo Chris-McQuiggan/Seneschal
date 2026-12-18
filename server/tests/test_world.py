@@ -875,7 +875,7 @@ async def test_holidays_come_from_home_assistant(api: Api) -> None:
     # Read once a day, and again for another calendar.
     read = len(asked)
     assert read in {2, 3}
-    await api.core.holidays.refresh_if_stale()
+    await api.core.housekeep()
     assert len(asked) == read
     api.ha.handlers.pop("call_service")
     await api.core.holidays.refresh()

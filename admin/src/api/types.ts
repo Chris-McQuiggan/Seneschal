@@ -992,6 +992,28 @@ export interface RemovalResult {
 	problem?: string | null;
 }
 /**
+ * How long the database keeps what it stores (design 13), applied by the hourly
+ * housekeeping; None keeps it all, never deleting. What an offline display client declared
+ * has its own setting, with displays; the memory's lifetimes are fixed.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "RetentionSettings".
+ */
+export interface RetentionSettings {
+	/**
+	 * Days an entry is kept; empty: never deleted.
+	 */
+	audit_days?: number | null;
+	/**
+	 * Days each person's match scores are kept; empty: never deleted.
+	 */
+	match_scores_days?: number | null;
+	/**
+	 * How many daily snapshots are kept; empty: all of them.
+	 */
+	snapshots?: number | null;
+}
+/**
  * The area to use for a device in Seneschal's own tools; None follows Home Assistant.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema

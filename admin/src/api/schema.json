@@ -3067,6 +3067,59 @@
 			"title": "RemovalResult",
 			"type": "object"
 		},
+		"RetentionSettings": {
+			"additionalProperties": false,
+			"description": "How long the database keeps what it stores (design 13), applied by the hourly\nhousekeeping; None keeps it all, never deleting. What an offline display client declared\nhas its own setting, with displays; the memory's lifetimes are fixed.",
+			"properties": {
+				"audit_days": {
+					"anyOf": [
+						{
+							"maximum": 36500,
+							"minimum": 1,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": 365,
+					"description": "Days an entry is kept; empty: never deleted.",
+					"title": "Audit log"
+				},
+				"match_scores_days": {
+					"anyOf": [
+						{
+							"maximum": 36500,
+							"minimum": 1,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": 30,
+					"description": "Days each person's match scores are kept; empty: never deleted.",
+					"title": "Voice match scores"
+				},
+				"snapshots": {
+					"anyOf": [
+						{
+							"maximum": 3650,
+							"minimum": 1,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": 7,
+					"description": "How many daily snapshots are kept; empty: all of them.",
+					"title": "Database snapshots"
+				}
+			},
+			"title": "RetentionSettings",
+			"type": "object"
+		},
 		"RoomFact": {
 			"additionalProperties": false,
 			"description": "A Home Assistant area, by ID and display name.",
