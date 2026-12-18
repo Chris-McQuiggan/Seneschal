@@ -52,6 +52,7 @@ async def house(api: Api) -> Api:
         ]
     }
     ha.handlers["assist_satellite/get_configuration"] = configuration
+    ha.handlers["get_states"] = lambda _m: []
     ha.handlers["conversation/process"] = lambda msg: {
         "response": {"response_type": "action_done", "speech": {"plain": {"speech": "HA did it"}}},
         "conversation_id": msg["conversation_id"],
@@ -197,3 +198,27 @@ async def test_spoken_lengths(house: Api, length: str, duration: str) -> None:
     reply = await say(house, f"set a timer for {length} in the kitchen", "dev-hall")
     assert reply.outcome_key == "timer.started", length
     assert created(house)[-1]["service_data"] == {"duration": duration}
+
+
+async def test_the_devices_page_chooses_a_rooms_timer_satellite(house: Api) -> None:
+    path = "/api/admin/areas/kitchen/timer-satellite"
+    status, devices = await house.call("GET", "/api/admin/satellites")
+    assert status == 200, devices
+    assert devices["timer_satellites"] == {}
+    assert (await house.call("PUT", "/api/admin/areas/nowhere/timer-satellite", {}))[0] == 404
+    status, err = await house.call("PUT", path, {"device_id": "dev-hall"})
+    assert (status, err["error"]["code"]) == (422, "not_in_room")
+    status, err = await house.call("PUT", path, {"device_id": "dev-ghost"})
+    assert (status, err["error"]["code"]) == (422, "unknown_satellite")
+
+    assert (await house.call("PUT", path, {"device_id": "dev-kb"}))[0] == 204
+    _, devices = await house.call("GET", "/api/admin/satellites")
+    assert devices["timer_satellites"] == {"kitchen": "dev-kb"}
+    await say(house, "set a timer for 3 minutes in the kitchen", "dev-hall")
+    assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_b"}
+
+    assert (await house.call("PUT", path, {"device_id": None}))[0] == 204
+    await say(house, "set a timer for 4 minutes in the kitchen", "dev-hall")
+    assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
+    _, audit = await house.call("GET", "/api/admin/audit")
+    assert "module.skill.timers" in str(audit)

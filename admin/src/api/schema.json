@@ -1054,11 +1054,19 @@
 					},
 					"title": "Satellites",
 					"type": "array"
+				},
+				"timer_satellites": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Timer Satellites",
+					"type": "object"
 				}
 			},
 			"required": [
 				"satellites",
-				"areas"
+				"areas",
+				"timer_satellites"
 			],
 			"title": "DevicesOut",
 			"type": "object"
@@ -2876,6 +2884,27 @@
 				"value"
 			],
 			"title": "TextFact",
+			"type": "object"
+		},
+		"TimerSatellite": {
+			"additionalProperties": false,
+			"description": "The satellite to hold a room's timers; None goes back to the first by name.",
+			"properties": {
+				"device_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Device Id"
+				}
+			},
+			"title": "TimerSatellite",
 			"type": "object"
 		},
 		"TlsOut": {
