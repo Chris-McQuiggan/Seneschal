@@ -67,8 +67,11 @@ from seneschal.core.satellites import (
     SatelliteOut,
 )
 from seneschal.core.vault import SecretsLocked
+from seneschal.modules.skill_display import DisplaySettings
 from seneschal.modules.skill_timers import TimersSettings
+from seneschal.modules.surface_display import PresenceSettings
 from seneschal.transports.character_endpoint import program_names
+from seneschal.transports.surface import Display
 
 if TYPE_CHECKING:
     from seneschal.core.app import Core
@@ -86,6 +89,8 @@ _OPEN = {
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
 TIMERS_MODULE = "skill.timers"
+DISPLAY_MODULE = "skill.display"
+PRESENCE_MODULE = "surface.display"
 _LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
 _ID = "[a-z][a-z0-9_-]{0,31}"
 # The well-known URL for changing passwords, and the panel page it leads to (ADR-023 10).
@@ -235,6 +240,27 @@ class PairingCreated(Model):
     fingerprint: str | None
 
 
+class DisplayCommandOut(Model):
+    """A voice command a display client declared."""
+
+    id: str
+    description: str
+    #: Its sentences in the core's languages, as the client wrote them.
+    sentences: list[str]
+    #: Whether Seneschal offers it to voice (`skill.display` `disabled_commands`).
+    voice: bool
+    #: Why the client says it is not available on its screen now; None when it is.
+    unavailable: str | None
+
+
+class DisplayVoice(Model):
+    """What Seneschal does with a display client's voice commands and presence."""
+
+    disabled_commands: list[str] = Field(default_factory=list[str], max_length=64)
+    #: The delay from the satellite's reply starting to the display showing it speaking.
+    speaking_offset_ms: int = Field(default=0, ge=0, le=5000)
+
+
 class DisplayOut(Model):
     """A paired display client, and what it said of itself when it last connected."""
 
@@ -249,6 +275,9 @@ class DisplayOut(Model):
     address: str | None
     connected_ms: int | None
     refusal: str | None
+    #: Its commands, while it is connected or within its grace period after.
+    commands: list[DisplayCommandOut]
+    voice: DisplayVoice
 
 
 class DisplaysOut(Model):
@@ -596,6 +625,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
         r.add_post(f"{PREFIX}/displays", self.post_display)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}", self.delete_display)
+        r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/voice", self.put_display_voice)
 
     def _add_people(self, r: web.UrlDispatcher) -> None:
         person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
@@ -832,25 +862,41 @@ class AdminApi:
 
     # Display clients (design 12).
 
+    async def _display_voice(self) -> tuple[DisplaySettings, PresenceSettings]:
+        return (
+            await self.core.settings.get(settings_key(DISPLAY_MODULE), DisplaySettings),
+            await self.core.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
+        )
+
     async def get_displays(self, _request: web.Request) -> web.Response:
         core = self.core
         out: list[DisplayOut] = []
+        commands_settings, presence = await self._display_voice()
         for pairing in await core.display_pairings.all():
-            display = core.displays.connected.get(pairing.id)
+            connected = core.displays.connected.get(pairing.id)
+            display = connected or core.displays.gone.get(pairing.id)
             hello = display.hello if display else None
+            instance = hello.instance if hello else ""
+            off = commands_settings.disabled_commands.get(instance, ())
+            voice = DisplayVoice(
+                disabled_commands=list(off),
+                speaking_offset_ms=presence.speaking_offset_ms.get(instance, 0),
+            )
             out.append(
                 DisplayOut(
                     pairing=pairing,
-                    connected=display is not None,
+                    connected=connected is not None,
                     instance=hello.instance if hello else None,
                     name=hello.name if hello else None,
                     satellite_device_id=hello.satellite_device_id if hello else None,
                     area_id=hello.area_id if hello else None,
                     capabilities=list(hello.capabilities) if hello else [],
                     software=hello.software if hello else "",
-                    address=display.address if display else None,
-                    connected_ms=display.connected_ms if display else None,
+                    address=connected.address if connected else None,
+                    connected_ms=connected.connected_ms if connected else None,
                     refusal=core.displays.refusals.get(pairing.id),
+                    commands=_commands(display, off) if display else [],
+                    voice=voice,
                 )
             )
         cert = core.certificate
@@ -861,6 +907,46 @@ class AdminApi:
                 fingerprint=cert.fingerprint if cert else None,
             )
         )
+
+    async def put_display_voice(self, request: web.Request) -> web.Response:
+        """Which of a display's commands voice may use, and its speaking offset. The display
+        must be connected, or have just gone, so that its instance name is known."""
+        data = await body(request, DisplayVoice)
+        pairing_id = int(request.match_info["id"])
+        displays = self.core.displays
+        display = displays.connected.get(pairing_id) or displays.gone.get(pairing_id)
+        if display is None:
+            if pairing_id not in {p.id for p in await self.core.display_pairings.all()}:
+                raise ApiError(404, "not_found", "No such display client.")
+            raise ApiError(409, "not_connected", "Connect the display client first.")
+        for module in (DISPLAY_MODULE, PRESENCE_MODULE):
+            if module not in self.core.modules.modules:
+                raise ApiError(503, "module_missing", f"The module {module} is not installed.")
+        instance = display.hello.instance
+        commands_settings, presence = await self._display_voice()
+        disabled = dict(commands_settings.disabled_commands)
+        disabled[instance] = tuple(sorted(set(data.disabled_commands)))
+        if not disabled[instance]:
+            del disabled[instance]
+        offsets = dict(presence.speaking_offset_ms)
+        offsets[instance] = data.speaking_offset_ms
+        if not offsets[instance]:
+            del offsets[instance]
+        actor = self._actor(request)
+        await self.core.modules.configure(
+            DISPLAY_MODULE,
+            commands_settings.model_copy(update={"disabled_commands": disabled}),
+            actor,
+        )
+        await self.core.modules.configure(
+            PRESENCE_MODULE, presence.model_copy(update={"speaking_offset_ms": offsets}), actor
+        )
+        await self.core.audit.record(
+            actor,
+            "display.voice",
+            {"pairing": pairing_id, "instance": instance, **data.model_dump()},
+        )
+        return web.Response(status=204)
 
     async def post_display(self, request: web.Request) -> web.Response:
         data = await body(request, NewDisplay)
@@ -1391,6 +1477,29 @@ class ErrorOut(Model):
     error: ErrorBody
 
 
+def _commands(display: Display, off: tuple[str, ...]) -> list[DisplayCommandOut]:
+    """A display client's commands for the panel, with their sentences in English (the panel's
+    language) or else the first the client gives."""
+    out: list[DisplayCommandOut] = []
+    for command in sorted(display.commands.values(), key=lambda c: c.id):
+        sentences = command.sentences.get("en") or next(iter(command.sentences.values()), ())
+        reasons = display.unavailable.get(command.id)
+        out.append(
+            DisplayCommandOut(
+                id=command.id,
+                description=command.description,
+                sentences=list(sentences),
+                voice=command.id not in off,
+                unavailable=(
+                    None
+                    if reasons is None
+                    else reasons.get("en") or next(iter(reasons.values()), "")
+                ),
+            )
+        )
+    return out
+
+
 def _person_out(person: Person, model: str | None, state: EnrolmentState | None) -> PersonOut:
     return PersonOut(
         person=person,
@@ -1445,6 +1554,7 @@ def json_schemas() -> dict[str, Any]:
         DisplaysOut,
         NewDisplay,
         DisplayCreated,
+        DisplayVoice,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

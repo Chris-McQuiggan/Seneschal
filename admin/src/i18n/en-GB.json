@@ -419,6 +419,12 @@
 		"pairTitle": "Pair a display client",
 		"nameHint": "A name for people, such as \"Kitchen display\".",
 		"pair": "Pair",
-		"showOnce": "Give these settings to the display client \"{name}\". The token is shown only this once."
+		"showOnce": "Give these settings to the display client \"{name}\". The token is shown only this once.",
+		"voiceTitle": "Voice on {name}",
+		"voiceIntro": "The commands this display offers to voice, as it declared them. Switch one off to keep Seneschal from using it; the display's own rules still apply to the rest.",
+		"noCommands": "This display has declared no voice commands.",
+		"notNow": "Not now: {reason}",
+		"offset": "Speaking delay (ms)",
+		"offsetHint": "From the satellite starting its reply to this display showing the assistant speaking."
 	}
 }
