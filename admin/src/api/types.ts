@@ -789,6 +789,10 @@ export interface Meta3 {
 	url?: string;
 	version?: string;
 }
+export interface MonitoringIn {
+	otlp_headers?: string | null;
+	value: MonitoringSettings;
+}
 /**
  * Monitoring the administrator turns on (ADR-022); everything is off by default.
  *
@@ -796,7 +800,13 @@ export interface Meta3 {
  * via the `definition` "MonitoringSettings".
  */
 export interface MonitoringSettings {
+	otlp_endpoint?: string;
 	prometheus?: boolean;
+}
+export interface MonitoringOut {
+	otlp_headers_set: boolean;
+	secrets_unlocked: boolean;
+	value: MonitoringSettings;
 }
 /**
  * A monitoring token as the panel sees it: never the token itself.

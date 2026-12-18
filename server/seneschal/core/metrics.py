@@ -14,10 +14,11 @@ from collections.abc import Callable, Iterable, Mapping
 from opentelemetry.exporter.prometheus import PrometheusMetricReader
 from opentelemetry.metrics import CallbackOptions, Observation
 from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import MetricReader
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor
 from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, generate_latest
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal import __version__
 
@@ -35,16 +36,21 @@ class MonitoringSettings(BaseModel):
 
     #: Serve `/metrics` for Prometheus, to a monitoring token.
     prometheus: bool = False
+    #: An OTLP/HTTP receiver's base address, such as `http://collector.example:4318`, to push
+    #: spans and metrics to; empty sends nothing. Takes effect at the next start.
+    otlp_endpoint: str = Field(default="", max_length=500, pattern=r"^(https?://[^\s]+)?$")
 
 
 class Metrics:
-    def __init__(self, states: Callable[[], Mapping[str, str]]) -> None:
+    def __init__(
+        self, states: Callable[[], Mapping[str, str]], export: MetricReader | None = None
+    ) -> None:
         self._states = states
         self.registry = CollectorRegistry(auto_describe=True)
         self._reader = PrometheusMetricReader(registry=self.registry, scope_info_enabled=False)
         self._provider = MeterProvider(
             resource=Resource.create({"service.name": "seneschal", "service.version": __version__}),
-            metric_readers=[self._reader],
+            metric_readers=[self._reader] if export is None else [self._reader, export],
         )
         meter = self._provider.get_meter("seneschal", __version__)
         self.step_duration = meter.create_histogram(
@@ -66,7 +72,6 @@ class Metrics:
             callbacks=[self._observe],
             description="1 for each component's current state: ok, degraded or down",
         )
-        self.processor = MetricsProcessor(self)
 
     def _observe(self, _options: CallbackOptions) -> Iterable[Observation]:
         for component, state in self._states().items():
@@ -83,14 +88,15 @@ class Metrics:
 
 
 class MetricsProcessor(SpanProcessor):
-    """Records metrics from request spans as they end."""
+    """Records metrics from request spans as they end, into the core's current `Metrics`."""
 
-    def __init__(self, metrics: Metrics) -> None:
-        self._metrics = metrics
+    def __init__(self, metrics: Callable[[], Metrics]) -> None:
+        self._current = metrics
 
     def on_end(self, span: ReadableSpan) -> None:
         if span.start_time is None or span.end_time is None:
             return
+        self._metrics = self._current()
         attributes = span.attributes or {}
         seconds = (span.end_time - span.start_time) / 1e9
         self._metrics.step_duration.record(seconds, {"step": span.name})
