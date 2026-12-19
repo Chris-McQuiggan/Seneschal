@@ -222,8 +222,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   calendar that cannot be read leaves the last holidays read, and the world degraded. Bridges map
   the season, the time of day, real days and world events to world facts. Each request's context
   carries `world`, which pack conditions read. The weather bridge follows Home Assistant's
-  `weather` entities (one `subscribe_entities` subscription, only while a bridge names one). Not
-  yet: the panel's world pages, and world archives.
+  `weather` entities (one `subscribe_entities` subscription, only while a bridge names one). The
+  **World** page edits the world's name, credits, lore, calendar (the holiday calendar, and days
+  and events by rule) and bridges, shows today and the coming 60 days, exports and imports the
+  world as an archive, and restores the shipped world. A world whose files stop loading leaves the
+  last one in use, with the problem on the page and the health page.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an

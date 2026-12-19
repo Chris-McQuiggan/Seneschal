@@ -74,7 +74,7 @@ from seneschal.core.displays import (
     DisplayPairings,
     Remembered,
 )
-from seneschal.core.entity_states import SATELLITES, WEATHER, DomainStates
+from seneschal.core.entity_states import CALENDARS, SATELLITES, WEATHER, DomainStates
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
@@ -176,6 +176,8 @@ class Core:
         self.weather_states = DomainStates(
             self.ha, WEATHER, lambda: bool(self.world.world and self.world.world.weather_entities())
         )
+        #: The calendars the world may take its holidays from, for the panel to offer.
+        self.calendar_states = DomainStates(self.ha, CALENDARS)
         self.holidays = HolidayCalendar(
             self.ha,
             lambda: self.world.world.calendar_file.holidays if self.world.world else None,
@@ -243,6 +245,7 @@ class Core:
         self.rooms.attach()
         self.satellite_states.attach()
         self.weather_states.attach()
+        self.calendar_states.attach()
         self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
@@ -333,6 +336,14 @@ class Core:
             recognizer.load_sentences(sources, tools)
             self._compiled = (recognizer, compiled)
         self._load_lists()
+
+    async def world_changed(self) -> None:
+        """Follow the weather if a changed world now wants it (on every connection, too), and
+        read the holidays if it names another calendar."""
+        if not self.weather_states.following:
+            self._spawn(self.weather_states.follow())
+        if self.ha.connected:
+            await self.holidays.refresh_if_stale()
 
     def _today(self) -> Date:
         return Instant.now().to_tz(self.conversation.timezone).date()  # pyright: ignore[reportUnknownMemberType]
