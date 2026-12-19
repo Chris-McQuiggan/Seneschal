@@ -162,6 +162,10 @@ def test_the_published_schema_is_current() -> None:
     assert SCHEMA.read_text(encoding="utf-8") == module.render(), (
         "protocol/surface/schema.json is out of date: run `uv run python scripts/surface_schema.py`"
     )
+    schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["$id"].endswith("/master/protocol/surface/schema.json")
+    assert schema["title"] == f"Seneschal Surface API {surface.PROTOCOL}"
 
 
 async def test_requests_go_both_ways(api: Api) -> None:

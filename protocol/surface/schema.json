@@ -643,5 +643,7 @@
 			"type": "object"
 		}
 	},
+	"$id": "https://raw.githubusercontent.com/Chris-McQuiggan/Seneschal/master/protocol/surface/schema.json",
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"title": "Seneschal Surface API 0.1"
 }

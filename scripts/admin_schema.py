@@ -14,9 +14,17 @@ from seneschal.transports.admin_api import json_schemas
 
 TARGET = Path(__file__).resolve().parent.parent / "admin" / "src" / "api" / "schema.json"
 
+#: The JSON Schema dialect Pydantic writes.
+DIALECT = "https://json-schema.org/draft/2020-12/schema"
+#: Where the released schema is published: the file on the release branch.
+SCHEMA_ID = (
+    "https://raw.githubusercontent.com/Chris-McQuiggan/Seneschal/master/admin/src/api/schema.json"
+)
+
 
 def render() -> str:
-    return json.dumps(json_schemas(), indent="\t", sort_keys=True, ensure_ascii=False) + "\n"
+    schema = {"$schema": DIALECT, "$id": SCHEMA_ID, **json_schemas()}
+    return json.dumps(schema, indent="\t", sort_keys=True, ensure_ascii=False) + "\n"
 
 
 def main() -> None:
