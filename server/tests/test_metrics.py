@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import pytest
+
+from seneschal.core.metrics import server_label
 from tests.test_admin_api import Api
 from tests.test_monitoring import health
 from tests.test_permissions import ask
@@ -50,3 +53,18 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
 async def test_the_monitoring_section_is_in_the_settings_export(api: Api) -> None:
     r = await api.http.get(f"{api.base}/api/admin/settings/export", ssl=False)
     assert "monitoring" in (await r.json())["settings"]
+
+
+@pytest.mark.parametrize(
+    ("uri", "label"),
+    [
+        ("tcp://192.0.2.1:10300", "tcp://192.0.2.1:10300"),
+        ("tcp://user:secret@whisper.example:10300", "tcp://whisper.example:10300"),
+        ("tcp://[2001:db8::1]:10200", "tcp://[2001:db8::1]:10200"),
+        ("tcp://piper.example", "tcp://piper.example"),
+        ("tcp://piper.example:notaport", "invalid"),
+        ("user@piper.example", "piper.example"),
+    ],
+)
+def test_a_server_label_never_holds_credentials(uri: str, label: str) -> None:
+    assert server_label(uri) == label

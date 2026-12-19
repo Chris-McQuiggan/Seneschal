@@ -36,6 +36,7 @@ from seneschal.api import (
     Reference,
     RequestContext,
     Responder,
+    ServerStates,
     Skill,
     SlotLists,
     SpeechChunk,
@@ -191,7 +192,7 @@ class Core:
         )
         self.display_pairings = DisplayPairings(self.db)
         self.monitoring_tokens = MonitoringTokens(self.db)
-        self.metrics = Metrics(self._component_states)
+        self.metrics = Metrics(self._component_states, servers=self._server_states)
         self.tracing.add_processor(MetricsProcessor(lambda: self.metrics))
         self.monitoring_settings = MonitoringSettings()
         self.displays = Displays(self.display_pairings, self.audit.record)
@@ -1254,6 +1255,21 @@ class Core:
     def _companion_connected(self, kind: str) -> None:
         self.metrics.companion_connections.add(1, {"kind": kind})
 
+    def _server_states(self) -> list[tuple[str, str, bool]]:
+        """Each running module's upstream servers, and whether each answered its last call."""
+        out: list[tuple[str, str, bool]] = []
+        for module_id in sorted(self.modules.modules):
+            module = self.modules.instance(module_id)
+            if not isinstance(module, ServerStates):
+                continue
+            try:
+                states = module.server_states()
+            except Exception:
+                log.exception("module %s could not say how its servers are", module_id)
+                continue
+            out += [(module_id, uri, up) for uri, up in states.items()]
+        return out
+
     def _component_states(self) -> dict[str, str]:
         return {k: h.state for k, h in self.health().components.items()}
 
@@ -1272,7 +1288,11 @@ class Core:
             log.warning("the stored OTLP headers are not valid: exporting without them")
         self.tracing.add_processor(export.span_processor(endpoint, headers))
         self.metrics.shutdown()
-        self.metrics = Metrics(self._component_states, export.metric_reader(endpoint, headers))
+        self.metrics = Metrics(
+            self._component_states,
+            export.metric_reader(endpoint, headers),
+            servers=self._server_states,
+        )
         log.info("exporting spans and metrics over OTLP")
 
     async def _monitor(self, request: web.Request) -> web.Response | None:
