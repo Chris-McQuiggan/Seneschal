@@ -39,7 +39,9 @@ async function send(
 ): Promise<Response> {
 	const headers: Record<string, string> = { Accept: accept };
 	const file = body instanceof Blob;
-	if (body !== undefined) {
+	const form = body instanceof FormData;
+	// A form sets its own Content-Type, with the boundary between its parts.
+	if (body !== undefined && !form) {
 		headers["Content-Type"] = file
 			? body.type || "application/octet-stream"
 			: "application/json";
@@ -49,7 +51,12 @@ async function send(
 		method,
 		headers,
 		credentials: "same-origin",
-		body: body === undefined ? null : file ? body : JSON.stringify(body),
+		body:
+			body === undefined
+				? null
+				: file || form
+					? (body as BodyInit)
+					: JSON.stringify(body),
 	});
 	if (!response.ok) {
 		const data: unknown = await response.json().catch(() => null);
@@ -72,6 +79,15 @@ export async function apiUpload<T>(
 	file: Blob,
 ): Promise<T> {
 	return api<T>(method, path, file);
+}
+
+/** Sends a multipart form, such as a backup with its passphrase, and reads a JSON reply. */
+export async function apiForm<T>(
+	method: Method,
+	path: string,
+	form: FormData,
+): Promise<T> {
+	return api<T>(method, path, form);
 }
 
 export async function api<T>(

@@ -136,6 +136,25 @@ export interface AuditEntry {
 		[k: string]: unknown | undefined;
 	};
 }
+export interface BackupIn {
+	include_voice?: boolean;
+	passphrase: string;
+}
+export interface BackupInfo {
+	core_version: string;
+	created_ms: number;
+	voice: boolean;
+}
+/**
+ * A restore staged for the next start, and what the last restore replaced, if kept.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "BackupStatus".
+ */
+export interface BackupStatus {
+	pending: BackupInfo | null;
+	undo: BackupInfo | null;
+}
 /**
  * Maps a real value to world facts: a season (`winter`), a time of day (`evening`), a
  * real day or world event that is on today (by ID), or a Home Assistant weather condition

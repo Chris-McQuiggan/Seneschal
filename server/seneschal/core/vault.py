@@ -132,6 +132,10 @@ class Secrets:
             raise SecretsLocked(self.problem or "secrets are locked")
         return self._data_key
 
+    def data_key(self) -> bytes:
+        """The data key itself, for a backup to wrap under its passphrase (ADR-017 point 7)."""
+        return self._key()
+
     def seal(self, plain: bytes, aad: bytes) -> bytes:
         """Encrypt other data at rest with the data key, such as voice profiles (design 13).
         `aad` binds the ciphertext to its place, so it cannot be moved to another row."""

@@ -25,6 +25,17 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   sections that differ, and is refused if the settings changed after the check. Each changed
   section is put to use at once, and a module restarts with its new settings. Version 1 is the
   only format, so no migration exists yet.
+- Backup and restore (ADR-017 point 7, design 3.5, roadmap step 7): **Download a backup** on the
+  **General** page makes a zip of a database snapshot, the characters, the world and any wake-word
+  models. In the snapshot the data key is wrapped by a key derived from the passphrase (Argon2id),
+  so every secret needs the passphrase; voice profiles, match scores, sessions and the setup code
+  are deleted and the file vacuumed. **Restore** validates the archive (manifest, paths, size,
+  schema, integrity, the passphrase), rewraps the data key for this install and stages it; the
+  next start swaps it in before the database opens, migrating an older schema, and keeps the data
+  it replaced, which **Undo** stages back. Once a restore or an undo is staged, the panel offers
+  to restart Seneschal now (`POST /restart`: the process starts itself again). Voice profiles are
+  included only when the administrator ticks **Include voice profiles** for that backup; they
+  stay sealed with the data key, which the passphrase wraps.
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
