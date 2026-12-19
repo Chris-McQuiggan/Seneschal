@@ -66,6 +66,7 @@ from seneschal.core.identity import (
     EnrolmentState,
 )
 from seneschal.core.modules import settings_key
+from seneschal.core.monitoring import MonitoringToken, NewMonitoringToken
 from seneschal.core.packs import CatalogueEntry
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
@@ -430,6 +431,13 @@ class DisplayCreated(Model):
     fingerprint: str | None
 
 
+class MonitoringTokenCreated(Model):
+    """A new monitoring token: shown this once and never again."""
+
+    monitoring_token: MonitoringToken
+    token: str
+
+
 class PersonOut(Model):
     person: Person
     #: Their voice profile was made with another speaker model than the one in use.
@@ -771,6 +779,9 @@ class AdminApi:
         r.add_post(f"{PREFIX}/settings/import", self.post_settings_import)
         r.add_post(f"{PREFIX}/backup", self.post_backup)
         r.add_post(f"{PREFIX}/restart", self.post_restart)
+        r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
+        r.add_post(f"{PREFIX}/monitoring-tokens", self.post_monitoring_token)
+        r.add_delete(f"{PREFIX}/monitoring-tokens/{{id:\\d+}}", self.delete_monitoring_token)
         r.add_get(f"{PREFIX}/backup/restore", self.get_restore)
         r.add_post(f"{PREFIX}/backup/restore", self.post_restore)
         r.add_delete(f"{PREFIX}/backup/restore", self.delete_restore)
@@ -1375,6 +1386,26 @@ class AdminApi:
         )
         return web.Response(status=204)
 
+    async def get_monitoring_tokens(self, _request: web.Request) -> web.Response:
+        return reply(await self.core.monitoring_tokens.all())
+
+    async def post_monitoring_token(self, request: web.Request) -> web.Response:
+        data = await body(request, NewMonitoringToken)
+        issued, token = await self.core.monitoring_tokens.issue(data.name)
+        await self.core.audit.record(
+            self._actor(request), "monitoring.issue", {"token": issued.id, "name": data.name}
+        )
+        return reply(MonitoringTokenCreated(monitoring_token=issued, token=token), status=201)
+
+    async def delete_monitoring_token(self, request: web.Request) -> web.Response:
+        revoked = await self.core.monitoring_tokens.revoke(int(request.match_info["id"]))
+        if revoked is None:
+            raise ApiError(404, "not_found", "No such monitoring token.")
+        await self.core.audit.record(
+            self._actor(request), "monitoring.revoke", {"token": revoked.id, "name": revoked.name}
+        )
+        return web.Response(status=204)
+
     async def post_pairing(self, request: web.Request) -> web.Response:
         data = await body(request, NewPairing)
         pairing_id, token = await self.core.pairings.issue(data.kind, data.name)
@@ -1968,6 +1999,9 @@ def json_schemas() -> dict[str, Any]:
         SettingsImported,
         BackupIn,
         BackupStatus,
+        MonitoringToken,
+        NewMonitoringToken,
+        MonitoringTokenCreated,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,
