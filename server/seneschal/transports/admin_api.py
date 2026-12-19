@@ -18,6 +18,7 @@ import seneschal_surface as surface
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pydantic.json_schema import models_json_schema
+from whenever import Instant
 
 import seneschal_wire as wire
 from seneschal import __version__
@@ -31,6 +32,7 @@ from seneschal.api import (
     Voice,
     VoiceCheck,
     VoiceOption,
+    WorldState,
 )
 from seneschal.core import markup
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
@@ -75,6 +77,23 @@ from seneschal.core.satellites import (
     SatelliteOut,
 )
 from seneschal.core.vault import SecretsLocked
+from seneschal.core.world import (
+    LICENCE_MAX,
+    LORE_MAX,
+    WORLD_SETTINGS,
+    BridgesFile,
+    CalendarFile,
+    Hemisphere,
+    World,
+    WorldError,
+    WorldInfo,
+    WorldMeta,
+    WorldSettings,
+    read_archive,
+    read_world,
+    world_texts,
+    write_archive,
+)
 from seneschal.modules.skill_timers import TimersSettings
 from seneschal.transports.character_endpoint import program_names
 
@@ -94,6 +113,8 @@ _OPEN = {
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
 TIMERS_MODULE = "skill.timers"
+#: How far ahead the world page lists what is on.
+COMING_DAYS = 60
 _LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
 _ID = "[a-z][a-z0-9_-]{0,31}"
 # The well-known URL for changing passwords, and the panel page it leads to (ADR-023 10).
@@ -262,6 +283,51 @@ class DisplayVoice(Model):
     disabled_commands: list[str] = Field(default_factory=list[str], max_length=64)
     #: The delay from the satellite's reply starting to the display showing it speaking.
     speaking_offset_ms: int = Field(default=0, ge=0, le=5000)
+
+
+class WorldDayOut(Model):
+    """One coming day with something on: the real days, days off and world events."""
+
+    date: str
+    days: list[str]
+    days_off: list[str]
+    events: list[str]
+
+
+class WorldIn(Model):
+    """The world as the panel edits it: every file of `world/`."""
+
+    info: WorldInfo
+    meta: WorldMeta = WorldMeta()
+    lore: str = Field(default="", max_length=LORE_MAX)
+    licence: str = Field(default="", max_length=LICENCE_MAX)
+    calendar: CalendarFile = CalendarFile()
+    bridges: BridgesFile = BridgesFile()
+
+
+class WorldOut(Model):
+    """The world, today in it and the coming weeks; or, for a world that does not load, why."""
+
+    world: WorldIn | None
+    problem: str | None
+    today: WorldState | None
+    coming: list[WorldDayOut]
+    #: The names of the calendar's entries, and of the holidays read from Home Assistant, by ID.
+    names: dict[str, str]
+    #: Home Assistant's weather entities and their conditions, while the core follows them.
+    weather: dict[str, str]
+    #: Home Assistant's calendars, for the world's holidays to come from.
+    calendars: list[str] = []
+    #: Home Assistant's sun entities and moon sensors (the Moon integration's, whatever their
+    #: names), for the sun and moon bridges.
+    suns: list[str] = []
+    moons: list[str] = []
+    #: Why the holidays could not be read, if they could not.
+    holidays_problem: str | None = None
+    #: The household's settings for the world, which are not in its files or its archive.
+    settings: WorldSettings = WorldSettings()
+    #: The hemisphere in use for the seasons: the one set, or from Home Assistant's latitude.
+    hemisphere: Hemisphere = "north"
 
 
 class DisplayOut(Model):
@@ -615,6 +681,7 @@ class AdminApi:
         r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
         r.add_get(f"{PREFIX}/companions", self.get_companions)
         self._add_displays(r)
+        self._add_world(r)
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         self._add_people(r)
@@ -629,6 +696,14 @@ class AdminApi:
     async def change_password(self, _request: web.Request) -> web.Response:
         """Password managers open this to change a password (ADR-023 10)."""
         raise web.HTTPFound(CHANGE_PASSWORD_PAGE)
+
+    def _add_world(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/world", self.get_world)
+        r.add_put(f"{PREFIX}/world", self.put_world)
+        r.add_put(f"{PREFIX}/world/settings", self.put_world_settings)
+        r.add_post(f"{PREFIX}/world/reset", self.post_world_reset)
+        r.add_get(f"{PREFIX}/world/export", self.get_world_export)
+        r.add_post(f"{PREFIX}/world/import", self.post_world_import)
 
     def _add_displays(self, r: web.UrlDispatcher) -> None:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
@@ -922,6 +997,134 @@ class AdminApi:
                 fingerprint=cert.fingerprint if cert else None,
             )
         )
+
+    # The world (design 5.5, ADR-025).
+
+    def _world_out(self) -> WorldOut:
+        store = self.core.world
+        world = store.world
+        settings = self.core.world_settings
+        hemisphere = settings.resolve(self.core.latitude)
+        if world is None or store.problem:
+            return WorldOut(
+                world=None,
+                problem=store.problem,
+                today=None,
+                coming=[],
+                names={},
+                weather={},
+                settings=settings,
+                hemisphere=hemisphere,
+            )
+        holidays = self.core.holidays
+        timezone = self.core.conversation.timezone
+        now = Instant.now()
+        coming: list[WorldDayOut] = []
+        start = now.to_tz(timezone).date()  # pyright: ignore[reportUnknownMemberType]
+        for n in range(1, COMING_DAYS + 1):
+            day = start.add(days=n)
+            real, events, _numbers, off = world.calendar.on(day, holidays.days)
+            if real or events or off:
+                coming.append(
+                    WorldDayOut(date=day.format_iso(), days=real, days_off=off, events=events)
+                )
+        return WorldOut(
+            world=WorldIn(
+                info=world.info,
+                meta=world.meta,
+                lore=world.lore,
+                licence=world.licence,
+                calendar=world.calendar_file,
+                bridges=world.bridges_file,
+            ),
+            problem=None,
+            today=world.state(
+                now, timezone, self.core.weather_states.states, holidays.days, hemisphere
+            ),
+            coming=coming,
+            names={**holidays.names, **{e.id: e.name for e in world.calendar_file.entries}},
+            weather=dict(sorted(self.core.weather_states.states.items())),
+            calendars=sorted(self.core.calendar_states.states),
+            suns=sorted(self.core.sun_states.states),
+            moons=sorted(e for e, p in self.core.rooms.platforms.items() if p == "moon"),
+            holidays_problem=holidays.problem or None,
+            settings=settings,
+            hemisphere=hemisphere,
+        )
+
+    async def get_world(self, _request: web.Request) -> web.Response:
+        return reply(self._world_out())
+
+    async def _world_changed(self, actor: str, action: str) -> web.Response:
+        await self.core.audit.record(actor, action, {})
+        await self.core.world_changed()
+        return reply(self._world_out())
+
+    async def put_world(self, request: web.Request) -> web.Response:
+        if request.content_type != "application/json":
+            raise ApiError(415, "json_required", "Send JSON.")
+        try:
+            data = WorldIn.model_validate_json(await request.text())
+        except ValidationError as err:
+            first = err.errors()[0]
+            where = ".".join(str(p) for p in first["loc"])
+            raise ApiError(422, "invalid_world", f"{where}: {first['msg']}") from err
+        try:
+            world = read_world(
+                world_texts(
+                    World(
+                        data.info,
+                        data.meta,
+                        data.lore,
+                        data.calendar,
+                        data.bridges,
+                        data.licence,
+                    )
+                )
+            )
+        except WorldError as err:
+            raise ApiError(422, "invalid_world", str(err)) from err
+        self.core.world.save(world)
+        return await self._world_changed(self._actor(request), "world.update")
+
+    async def put_world_settings(self, request: web.Request) -> web.Response:
+        """The household's settings for the world, such as the hemisphere for the seasons."""
+        if request.content_type != "application/json":
+            raise ApiError(415, "json_required", "Send JSON.")
+        try:
+            data = WorldSettings.model_validate_json(await request.text())
+        except ValidationError as err:
+            raise ApiError(422, "invalid_settings", str(err.errors()[0]["msg"])) from err
+        await self.core.settings.set(WORLD_SETTINGS, data, self._actor(request))
+        self.core.world_settings = data
+        return reply(self._world_out())
+
+    async def post_world_reset(self, request: web.Request) -> web.Response:
+        self.core.world.reset()
+        return await self._world_changed(self._actor(request), "world.reset")
+
+    async def get_world_export(self, request: web.Request) -> web.Response:
+        world = self.core.world.world
+        if world is None or self.core.world.problem:
+            raise ApiError(
+                409, "world_broken", "The world does not load, so it cannot be exported."
+            )
+        await self.core.audit.record(self._actor(request), "world.export", {})
+        return web.Response(
+            body=write_archive(world),
+            content_type="application/zip",
+            headers={"Content-Disposition": f'attachment; filename="{world.info.id}.world.zip"'},
+        )
+
+    async def post_world_import(self, request: web.Request) -> web.Response:
+        if request.content_type != "application/zip":
+            raise ApiError(415, "zip_required", "Send the world archive (a zip file).")
+        try:
+            world = read_archive(await request.read())
+        except WorldError as err:
+            raise ApiError(422, "invalid_archive", str(err)) from err
+        self.core.world.save(world)
+        return await self._world_changed(self._actor(request), "world.import")
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
         """Which of a display's commands voice may use, and its speaking offset. The display
@@ -1580,6 +1783,8 @@ def json_schemas() -> dict[str, Any]:
         NewDisplay,
         DisplayCreated,
         DisplayVoice,
+        WorldIn,
+        WorldOut,
         PeopleOut,
         PersonDraft,
         EnrolmentStart,

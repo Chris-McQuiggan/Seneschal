@@ -135,6 +135,103 @@ export interface AuditEntry {
 	};
 }
 /**
+ * Maps a real value to world facts: a season (`winter`), a time of day (`evening`), a
+ * real day or world event that is on today (by ID), or a Home Assistant entity's: a weather
+ * condition (`rainy`, from a `weather` entity), where the sun is (`dusk`, from the Sun
+ * integration's `sun` entity) or the moon's phase (`full_moon`, from the Moon integration's
+ * sensor). Those three name their entity, `entity_id`; while it is missing from Home
+ * Assistant, the bridge gives nothing.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Bridge".
+ */
+export interface Bridge {
+	entity_id?: string | null;
+	map: {
+		[k: string]: WorldFacts | undefined;
+	};
+	source: "season" | "time_of_day" | "day" | "event" | "weather" | "sun" | "moon";
+}
+export interface WorldFacts {
+	/**
+	 * This interface was referenced by `WorldFacts`'s JSON-Schema definition
+	 * via the `patternProperty` "^[a-z][a-z0-9_]*$".
+	 */
+	[k: string]: string | undefined;
+}
+export interface BridgesFile {
+	/**
+	 * @maxItems 50
+	 */
+	bridges?: Bridge[];
+}
+/**
+ * `calendar.json`: the Home Assistant calendar whose events are the household's holidays,
+ * if any (such as the Holiday integration's), and the world's own entries.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CalendarFile".
+ */
+export interface CalendarFile {
+	/**
+	 * @maxItems 1000
+	 */
+	entries?: Entry[];
+	holidays?: string | null;
+}
+/**
+ * A calendar entry: a real day (a household date, a local holiday) or a world event, on a
+ * date rule, lasting `length` days. A real day with `substitute` is also a day off on the next
+ * weekday that is not already one, when it falls on a weekend.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Entry".
+ */
+export interface Entry {
+	date: DateRule;
+	day_off?: boolean;
+	id: string;
+	kind: "real" | "world";
+	length?: number;
+	name: string;
+	substitute?: boolean;
+}
+/**
+ * Exactly one of: a fixed day, the nth weekday of a month, days after Easter Sunday
+ * (negative before it: Good Friday is -2), or one dated day (`on`, ISO).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DateRule".
+ */
+export interface DateRule {
+	easter?: number | null;
+	fixed?: Fixed | null;
+	on?: string | null;
+	weekday?: NthWeekday | null;
+}
+/**
+ * The same day each year: 25 December.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Fixed".
+ */
+export interface Fixed {
+	day: number;
+	month: number;
+}
+/**
+ * The nth weekday of a month, or with a negative `nth` counted from its end: the last
+ * Monday in May is `{"month": 5, "weekday": "monday", "nth": -1}`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "NthWeekday".
+ */
+export interface NthWeekday {
+	month: number;
+	nth: number;
+	weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
+}
+/**
  * An outcome key the pack editor offers, who declares it and the facts it carries.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1023,4 +1120,147 @@ export interface VoiceOption {
 export interface VoicesOut {
 	listed: boolean;
 	voices: VoiceOption[];
+}
+/**
+ * One coming day with something on: the real days, days off and world events.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldDayOut".
+ */
+export interface WorldDayOut {
+	date: string;
+	days: string[];
+	days_off: string[];
+	events: string[];
+}
+/**
+ * The world as the panel edits it: every file of `world/`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldIn".
+ */
+export interface WorldIn {
+	bridges?: BridgesFile1;
+	calendar?: CalendarFile1;
+	info: WorldInfo;
+	licence?: string;
+	lore?: string;
+	meta?: WorldMeta;
+}
+export interface BridgesFile1 {
+	/**
+	 * @maxItems 50
+	 */
+	bridges?: Bridge[];
+}
+/**
+ * `calendar.json`: the Home Assistant calendar whose events are the household's holidays,
+ * if any (such as the Holiday integration's), and the world's own entries.
+ */
+export interface CalendarFile1 {
+	/**
+	 * @maxItems 1000
+	 */
+	entries?: Entry[];
+	holidays?: string | null;
+}
+/**
+ * `world.json`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldInfo".
+ */
+export interface WorldInfo {
+	id: string;
+	name: string;
+}
+/**
+ * `meta.json`: the layout's schema version and optional credits, as for a character.
+ */
+export interface WorldMeta {
+	author?: string;
+	schema_version?: number;
+	url?: string;
+	version?: string;
+}
+/**
+ * `meta.json`: the layout's schema version and optional credits, as for a character.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldMeta".
+ */
+export interface WorldMeta1 {
+	author?: string;
+	schema_version?: number;
+	url?: string;
+	version?: string;
+}
+/**
+ * The world, today in it and the coming weeks; or, for a world that does not load, why.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldOut".
+ */
+export interface WorldOut {
+	calendars?: string[];
+	coming: WorldDayOut[];
+	hemisphere?: "north" | "south";
+	holidays_problem?: string | null;
+	moons?: string[];
+	names: {
+		[k: string]: string | undefined;
+	};
+	problem: string | null;
+	settings?: WorldSettings;
+	suns?: string[];
+	today: WorldState | null;
+	weather: {
+		[k: string]: string | undefined;
+	};
+	world: WorldIn | null;
+}
+/**
+ * The household's settings for the world, stored under `world`: these describe the real
+ * home, so they are not in the world's folder.
+ */
+export interface WorldSettings {
+	/**
+	 * For the seasons. Auto: from Home Assistant's home location.
+	 */
+	hemisphere?: "auto" | "north" | "south";
+}
+/**
+ * The world on the day of a request (design 5.5, ADR-025): the real days and world events
+ * that are on, each one's day number, the days off, and the facts the world's bridges give.
+ * IDs are the calendar's (`harvest_fair`), or the holiday calendar's (`holiday.christmas_day`).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldState".
+ */
+export interface WorldState {
+	date: string;
+	days?: string[];
+	days_off?: string[];
+	event_day?: {
+		[k: string]: number | undefined;
+	};
+	events?: string[];
+	facts?: {
+		[k: string]: string | undefined;
+	};
+	sunrise_ms?: number | null;
+	sunset_ms?: number | null;
+}
+/**
+ * The household's settings for the world, stored under `world`: these describe the real
+ * home, so they are not in the world's folder.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WorldSettings".
+ */
+export interface WorldSettings1 {
+	/**
+	 * For the seasons. Auto: from Home Assistant's home location.
+	 */
+	hemisphere?: "auto" | "north" | "south";
 }

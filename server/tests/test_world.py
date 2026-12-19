@@ -32,6 +32,7 @@ from seneschal.core.world import (
 )
 from seneschal.modules.responder_templates import conditions
 from tests.test_admin_api import Api
+from tests.test_archives import upload
 
 
 def days_off(calendar: Calendar, year: int) -> list[str]:
@@ -716,8 +717,135 @@ async def test_a_sensor_named_later_is_followed_on_its_own(api: Api) -> None:
     assert core.sky_states.problem == ""
 
 
-async def test_holidays_come_from_home_assistant(api: Api) -> None:
+async def test_the_hemisphere_setting(api: Api) -> None:
+    """The hemisphere is the household's: a setting of its own, not in the world's files."""
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
+    assert out["settings"] == {"hemisphere": "auto"}
+    assert out["hemisphere"] == "north"
+    api.core.latitude = -33.9
+    status, out = await api.call("GET", "/api/admin/world")
+    assert out["hemisphere"] == "south"
+    status, out = await api.call("PUT", "/api/admin/world/settings", {"hemisphere": "north"})
+    assert status == 200, out
+    assert out["settings"] == {"hemisphere": "north"}
+    assert out["hemisphere"] == "north"
+    assert (await api.core.settings.get("world", WorldSettings)).hemisphere == "north"
+    status, problem = await api.call("PUT", "/api/admin/world/settings", {"hemisphere": "east"})
+    assert status == 422, problem
+    # A broken world still shows the setting.
+    (api.core.config.data_dir / "world" / "calendar.json").write_text("{", encoding="utf-8")
+    api.core.world.load()
+    status, out = await api.call("GET", "/api/admin/world")
+    assert out["world"] is None
+    assert out["settings"] == {"hemisphere": "north"}
+
+
+async def test_the_page_offers_sun_and_moon_entities(api: Api) -> None:
+    """Sun entities from their domain's states, moon sensors by their integration, whatever
+    their names; a saved world follows the entities it now names."""
     core = api.core
+    for name in ("area", "floor", "device"):
+        api.ha.handlers[f"config/{name}_registry/list"] = lambda _m: []
+    api.ha.handlers["config/entity_registry/list_for_display"] = lambda _m: {
+        "entities": [
+            {"ei": "sensor.mondphase", "pl": "moon"},
+            {"ei": "sensor.sun_next_rising", "pl": "sun"},
+            {"ei": "light.lamp"},
+        ]
+    }
+    assert await core.rooms.refresh()
+    await until(lambda: any(m.get("include") == {"domains": ["sun"]} for m in api.ha.received))
+    await api.ha.push_to("subscribe_entities", {"a": {"sun.sun": {"s": "above_horizon"}}})
+    await until(lambda: "sun.sun" in core.sun_states.states)
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
+    assert out["suns"] == ["sun.sun"]
+    assert out["moons"] == ["sensor.mondphase"]
+
+    edited = dict(out["world"])
+    edited["bridges"] = {
+        "bridges": [
+            {"source": "moon", "entity_id": "sensor.mondphase", "map": {"full_moon": {"m": "x"}}}
+        ]
+    }
+    status, out = await api.call("PUT", "/api/admin/world", edited)
+    assert status == 200, out
+    assert sky_subscriptions(api)[-1] == ["sensor.mondphase"]
+
+
+async def test_the_world_page(api: Api) -> None:
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
+    assert out["problem"] is None
+    assert out["world"]["info"] == {"id": "manor", "name": "The Manor"}
+    assert out["names"] == {}
+    assert out["calendars"] == []
+    assert out["today"]["facts"]["season"] in {"winter", "spring", "summer", "autumn"}
+    assert all(day["date"] > out["today"]["date"] for day in out["coming"])
+
+    edited = dict(out["world"])
+    edited["calendar"] = {
+        "entries": [
+            {
+                "id": "fair",
+                "kind": "world",
+                "name": "Fair",
+                "date": {"easter": 0},
+                "length": 3,
+            }
+        ],
+    }
+    edited["lore"] = "# A different manor\n"
+    edited["licence"] = "CC BY 4.0"
+    status, out = await api.call("PUT", "/api/admin/world", edited)
+    assert status == 200, out
+    folder = api.core.config.data_dir / "world"
+    assert (folder / "lore.md").read_text(encoding="utf-8") == "# A different manor\n"
+    assert (folder / "LICENCE").exists()
+    assert (
+        json.loads((folder / "calendar.json").read_text(encoding="utf-8"))["entries"][0]["id"]
+        == "fair"
+    )
+
+    # Refused whole, with the reason.
+    bad = {**edited, "calendar": {"entries": [edited["calendar"]["entries"][0]] * 2}}
+    status, problem = await api.call("PUT", "/api/admin/world", bad)
+    assert status == 422
+    assert "used twice" in problem["error"]["message"]
+
+    # Exported, and imported back after a reset.
+    exported = await api.http.get(f"{api.base}/api/admin/world/export", ssl=False)
+    assert exported.status == 200
+    archive = await exported.read()
+    status, out = await api.call("POST", "/api/admin/world/reset")
+    assert status == 200
+    assert out["world"]["lore"].startswith("# The Manor")
+    assert not (folder / "LICENCE").exists()
+    status, out = await upload(api, "/api/admin/world/import", archive, "application/zip")
+    assert status == 200, out
+    assert out["world"]["lore"] == "# A different manor\n"
+    status, out = await upload(api, "/api/admin/world/import", b"not a zip", "application/zip")
+    assert (status, out["error"]["code"]) == (422, "invalid_archive")
+    status, _ = await upload(api, "/api/admin/world/import", archive, "text/plain")
+    assert status == 415
+    _, audit = await api.call("GET", "/api/admin/audit")
+    for action in ("world.update", "world.export", "world.reset", "world.import"):
+        assert action in json.dumps(audit)
+
+    # A broken world says why, and cannot be exported until fixed.
+    (folder / "world.json").write_text("{", encoding="utf-8")
+    api.core.world.load()
+    _, out = await api.call("GET", "/api/admin/world")
+    assert out["world"] is None
+    assert out["problem"].startswith("world.json")
+    exported = await api.http.get(f"{api.base}/api/admin/world/export", ssl=False)
+    assert exported.status == 409
+
+
+async def test_holidays_come_from_home_assistant(api: Api) -> None:
+    status, out = await api.call("GET", "/api/admin/world")
+    assert status == 200
     asked: list[dict[str, object]] = []
 
     def get_events(message: dict[str, object]) -> object:
@@ -735,21 +863,22 @@ async def test_holidays_come_from_home_assistant(api: Api) -> None:
         }
 
     api.ha.handlers["call_service"] = get_events
-    folder = core.config.data_dir / "world"
-    (folder / "calendar.json").write_text(
-        json.dumps({"holidays": "calendar.holidays", "entries": []}), encoding="utf-8"
-    )
-    assert core.world.load() is not None
-    await core.holidays.refresh_if_stale()
-    assert core.holidays.names == {"holiday.saint_andrews_day": "Saint Andrew's Day"}
+    edited = dict(out["world"])
+    edited["calendar"] = {"holidays": "calendar.holidays", "entries": []}
+    status, out = await api.call("PUT", "/api/admin/world", edited)
+    assert status == 200, out
+    assert out["names"]["holiday.saint_andrews_day"] == "Saint Andrew's Day"
+    assert out["holidays_problem"] is None
     assert asked[0]["domain"] == "calendar"
     assert asked[0]["service"] == "get_events"
     assert asked[0]["return_response"] is True
-    # Read once a day.
+    # Read once a day, and again for another calendar.
     read = len(asked)
     assert read in {2, 3}
-    await core.holidays.refresh_if_stale()
+    await api.core.holidays.refresh_if_stale()
     assert len(asked) == read
     api.ha.handlers.pop("call_service")
-    await core.holidays.refresh()
-    assert core.health().components["world"].state == "degraded"
+    await api.core.holidays.refresh()
+    assert api.core.health().components["world"].state == "degraded"
+    status, out = await api.call("GET", "/api/admin/world")
+    assert "calendar.holidays" in out["holidays_problem"]
