@@ -9,9 +9,11 @@ it is stored.
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import shutil
+import zipfile
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from importlib import resources
@@ -537,7 +539,8 @@ def read_world(texts: Mapping[str, str]) -> World:
 
 
 class WorldStore:
-    """`world/` in the data directory, filled from the shipped world the first time."""
+    """`world/` in the data directory, filled from the shipped world the first time. A world
+    that stops loading leaves the last one that loaded in use, with the problem reported."""
 
     def __init__(self, folder: Path) -> None:
         self.folder = folder
@@ -546,13 +549,8 @@ class WorldStore:
 
     def load(self) -> World | None:
         if not self.folder.exists():
-            shipped = resources.files("seneschal.core") / "default_world"
             self.folder.mkdir(parents=True)
-            for name in FILES:
-                source = shipped / name
-                if source.is_file():
-                    with resources.as_file(source) as path:
-                        shutil.copyfile(path, self.folder / name)
+            self._ship()
         texts: dict[str, str] = {}
         for name in FILES:
             path = self.folder / name
@@ -572,7 +570,94 @@ class WorldStore:
         self.problem = ""
         return self.world
 
+    def _ship(self) -> None:
+        shipped = resources.files("seneschal.core") / "default_world"
+        for name in FILES:
+            source = shipped / name
+            if source.is_file():
+                with resources.as_file(source) as path:
+                    shutil.copyfile(path, self.folder / name)
+
+    def save(self, world: World) -> World:
+        """Write a world's files, each replaced whole, and remove a LICENCE it lacks."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        texts = world_texts(world)
+        for name, text in texts.items():
+            temporary = self.folder / f".{name}.new"
+            temporary.write_text(text, encoding="utf-8")
+            temporary.replace(self.folder / name)
+        if "LICENCE" not in texts:
+            (self.folder / "LICENCE").unlink(missing_ok=True)
+        self.world, self.problem = world, ""
+        return world
+
+    def reset(self) -> World | None:
+        """Put the shipped world back, replacing the folder's files."""
+        self.folder.mkdir(parents=True, exist_ok=True)
+        for name in FILES:
+            (self.folder / name).unlink(missing_ok=True)
+        self._ship()
+        return self.load()
+
 
 def dump(model: BaseModel) -> str:
     """A world file's JSON as Seneschal writes it: tabs, as rumdl and the shipped files do."""
     return json.dumps(model.model_dump(mode="json", exclude_defaults=True), indent="\t") + "\n"
+
+
+# Saving, and archives (ADR-025 2): a zip of the folder's files, and nothing else.
+
+ARCHIVE_MAX_FILE = 256 * 1024
+ARCHIVE_MAX_TOTAL = 1024 * 1024
+
+
+def world_texts(world: World) -> dict[str, str]:
+    """The world as its folder's files."""
+    meta = world.meta.model_dump(exclude_defaults=True, exclude={"schema_version"})
+    texts = {
+        "meta.json": json.dumps({"schema_version": SCHEMA_VERSION, **meta}, indent="\t") + "\n",
+        "world.json": dump(world.info),
+        "lore.md": world.lore,
+        "calendar.json": dump(world.calendar_file),
+        "bridges.json": dump(world.bridges_file),
+    }
+    if world.licence.strip():
+        texts["LICENCE"] = world.licence
+    return texts
+
+
+def write_archive(world: World) -> bytes:
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for name, text in world_texts(world).items():
+            archive.writestr(name, text)
+    return out.getvalue()
+
+
+def read_archive(data: bytes) -> World:
+    """The world in an archive; raises WorldError saying what is wrong. Reads only the files a
+    world has, within size limits, and writes nothing."""
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as err:
+        raise WorldError("This is not a world archive (a zip file).") from err
+    with archive:
+        entries = [i for i in archive.infolist() if not i.is_dir()]
+        unknown = sorted(i.filename for i in entries if i.filename not in FILES)
+        if unknown:
+            raise WorldError(
+                f"The archive holds files a world does not have: {', '.join(unknown)}."
+            )
+        if sum(i.file_size for i in entries) > ARCHIVE_MAX_TOTAL:
+            raise WorldError("The archive is too large.")
+        texts: dict[str, str] = {}
+        for info in entries:
+            with archive.open(info) as f:
+                raw = f.read(ARCHIVE_MAX_FILE + 1)  # the size in the header may lie
+            if len(raw) > ARCHIVE_MAX_FILE:
+                raise WorldError(f"{info.filename} is too large.")
+            try:
+                texts[info.filename] = raw.decode("utf-8")
+            except UnicodeDecodeError as err:
+                raise WorldError(f"{info.filename} is not UTF-8 text.") from err
+    return read_world(texts)

@@ -110,6 +110,8 @@ class Rooms:
         self._device_area: dict[str, str] = {}
         self._entity_area: dict[str, str] = {}
         self._entity_device: dict[str, str] = {}
+        #: Each registered entity's integration (`moon`), to offer entities by integration.
+        self.platforms: dict[str, str] = {}
         self.device_names: dict[str, str] = {}
         self.satellites: dict[str, SatelliteEntities] = {}
         self.overrides: dict[str, str] = {}
@@ -177,6 +179,9 @@ class Rooms:
         }
         self._entity_device = {
             e: d for row in listed if (e := _text(row, "ei")) and (d := _text(row, "di"))
+        }
+        self.platforms = {
+            e: p for row in listed if (e := _text(row, "ei")) and (p := _text(row, "pl"))
         }
         self.device_names = {
             d: _text(row, "name_by_user") or _text(row, "name") or d

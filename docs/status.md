@@ -228,7 +228,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `weather` entities (one `subscribe_entities` subscription, only while a bridge names one), and
   the sun and moon bridges and sunrise and sunset follow the entities they name (`entity_ids`). An
   entity not in Home Assistant gives nothing; one that is there with no value degrades the world.
-  Not yet: the panel's world pages, and world archives.
+  The **World** page edits the world's name, credits, lore, calendar (the holiday calendar, and
+  days and events by rule) and bridges (offering HA's weather and sun entities and moon sensors,
+  whatever their names), and the home's hemisphere, shows today and the coming 60
+  days, exports and imports the world as an archive, and restores the shipped world. A world whose
+  files stop loading leaves the last one in use, with the problem on the page and the health page.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
