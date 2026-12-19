@@ -93,8 +93,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   not yet checked against expression maps, which arrive with the portrait (roadmap step 5).
 - `intent.templates` on hassil, with sentences from each module and the administrator's
   `sentences/<locale>/`, and the router: a matched sentence runs that tool, anything else goes to
-  Home Assistant. Not yet: area and floor lists, claims, answers to questions and display
-  clients' sentences.
+  Home Assistant. The `area` and `floor` lists hold each name and alias from Home Assistant's
+  registries, in any case, and an area's aliases answer "which room?" too. Claims, answers and
+  display clients' sentences are described below.
 - `skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
 - `skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
   measures, temperature with gas marks, speed, area, and volume to weight for five ingredients),

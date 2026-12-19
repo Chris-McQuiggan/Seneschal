@@ -18,7 +18,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from typing import Protocol, cast
 
@@ -77,6 +77,15 @@ class Area:
     id: str
     name: str
     floor_id: str | None = None
+    #: The other names Home Assistant knows it by ("lounge" for the living room).
+    aliases: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Floor:
+    id: str
+    name: str
+    aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -101,12 +110,34 @@ def _text(row: dict[str, object], key: str) -> str | None:
     return value if isinstance(value, str) and value else None
 
 
+def _aliases(row: dict[str, object]) -> tuple[str, ...]:
+    """A registry row's aliases, trimmed, without blanks and repeats, in order."""
+    value = row.get("aliases")
+    if not isinstance(value, list):
+        return ()
+    found = (a.strip() for a in cast("list[object]", value) if isinstance(a, str))
+    return tuple(dict.fromkeys(a for a in found if a))
+
+
+def spoken_names(places: Iterable[Area | Floor]) -> dict[str, str]:
+    """Each name and alias, as said in any case, to its area or floor ID. A name two places
+    share goes to the first by ID, and a place's own name wins over another's alias."""
+    found: dict[str, str] = {}
+    ordered = sorted(places, key=lambda p: p.id)
+    for place in ordered:
+        found.setdefault(place.name.casefold(), place.id)
+    for place in ordered:
+        for alias in place.aliases:
+            found.setdefault(alias.casefold(), place.id)
+    return found
+
+
 class Rooms:
     def __init__(self, ha: _Ha, debounce_s: float = DEBOUNCE_S) -> None:
         self._ha = ha
         self._debounce_s = debounce_s
         self.areas: dict[str, Area] = {}
-        self.floors: dict[str, str] = {}
+        self.floors: dict[str, Floor] = {}
         self._device_area: dict[str, str] = {}
         self._entity_area: dict[str, str] = {}
         self._entity_device: dict[str, str] = {}
@@ -157,12 +188,15 @@ class Rooms:
             return False
         before = self.areas
         self.areas = {
-            a: Area(a, _text(row, "name") or a, _text(row, "floor_id"))
+            a: Area(a, _text(row, "name") or a, _text(row, "floor_id"), _aliases(row))
             for row in areas
             if (a := _text(row, "area_id"))
         }
+        before_floors = self.floors
         self.floors = {
-            f: _text(row, "name") or f for row in floors if (f := _text(row, "floor_id"))
+            f: Floor(f, _text(row, "name") or f, _aliases(row))
+            for row in floors
+            if (f := _text(row, "floor_id"))
         }
         self._device_area = {
             d: a for row in devices if (d := _text(row, "id")) and (a := _text(row, "area_id"))
@@ -186,7 +220,7 @@ class Rooms:
         self.satellites = _satellites(listed)
         self._loaded = True
         self.problem = ""
-        if self.areas != before:
+        if self.areas != before or self.floors != before_floors:
             try:
                 self.on_areas_changed()
             except Exception:
