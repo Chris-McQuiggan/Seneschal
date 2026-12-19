@@ -30,6 +30,7 @@ from seneschal.core.identity import (
     Identity,
 )
 from seneschal.core.ledger import UtteranceLedger
+from seneschal.core.metrics import Metrics, MetricsProcessor
 from seneschal.core.people import (
     IdentitySettings,
     People,
@@ -41,6 +42,7 @@ from seneschal.core.people import (
 )
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.storage import Database
+from seneschal.core.tracing import Tracing
 from seneschal.core.vault import Secrets, SecretsLocked
 from seneschal.transports.companion import CompanionInfo, CompanionUnavailable
 from seneschal_speaker_id.config import ServiceConfig
@@ -284,6 +286,46 @@ async def test_a_request_is_matched_and_joined_through_the_ledger(
     assert companions.streams[-1].fed == b"\x00\x01"
     [score] = await found.people.scores(sam.id)
     assert score.accepted
+
+
+async def test_each_match_is_a_span_saying_only_its_result(
+    store: tuple[People, Secrets, Database],
+) -> None:
+    people, _, db = store
+    tracing = Tracing(db)
+    metrics = Metrics(dict)
+    tracing.add_processor(MetricsProcessor(lambda: metrics))
+    companions = Companions()
+    tasks: list[asyncio.Task[None]] = []
+    found = Identity(
+        people,
+        cast(Any, companions),
+        lambda: SETTINGS,
+        lambda work: tasks.append(asyncio.create_task(work)),
+        tracer=tracing.tracer,
+    )
+    sam = await people.add("Sam")
+    await enrol(found, sam.id)
+    companions.vectors = [(0.99, 0.05), (-1.0, 0.0), None]
+    for _ in range(3):
+        utterance = await found.listen("alpha", FMT)
+        assert utterance is not None
+        utterance.heard("Turn on the light.")
+    await asyncio.gather(*tasks)
+    await tracing.flush()
+    outcomes: list[str] = []
+    for summary in await tracing.recent():
+        outcomes += [
+            str(s.attributes["seneschal.outcome"]) for s in await tracing.spans(summary.trace_id)
+        ]
+    assert sorted(outcomes) == ["speaker.known", "speaker.too_short", "speaker.unknown"]
+    text = metrics.exposition().decode()
+    for result in ("known", "unknown", "too_short"):
+        assert f'seneschal_speaker_results_total{{result="{result}"}} 1.0' in text
+    assert "Sam" not in text
+    assert sam.id not in text
+    metrics.shutdown()
+    tracing.shutdown()
 
 
 async def test_an_unknown_voice_or_a_stalled_service_gives_nobody(

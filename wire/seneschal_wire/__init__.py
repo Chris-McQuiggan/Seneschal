@@ -13,6 +13,9 @@ certificate pinned, sending its pairing token as `Authorization: Bearer <token>`
 - **Speaker ID.** The core sends `embed.open` ([OpenStream]), then the audio as binary frames,
   then `embed.close` ([StreamRef]), answered with [Embedding]; or `embed.cancel` ([StreamRef]),
   a notification, to drop a stream. The companion service keeps nothing once it has answered.
+- **Traces** (ADR-022 1). A request may carry the core's W3C `traceparent`; the companion
+  service then sends its finished spans for that request in a `spans` notification ([Spans]).
+  A span's attributes never hold audio, embeddings, scores or anything about a person.
 - **Binary frames** carry audio for an open stream: the stream number as 4 big-endian bytes,
   then the stream's PCM samples.
 """
@@ -42,6 +45,9 @@ UNKNOWN_STREAM = -32003
 NOT_READY = -32004
 
 MAX_STREAM = 2**32 - 1
+TRACEPARENT = r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+MAX_SPANS = 100
+MAX_SPAN_ATTRIBUTES = 16
 
 
 class Message(BaseModel):
@@ -72,6 +78,8 @@ class OpenStream(Message):
     rate: int = Field(ge=8000, le=48000)
     width: Literal[2] = 2
     channels: int = Field(default=1, ge=1, le=2)
+    #: The core's span this stream belongs to, as a W3C `traceparent`.
+    traceparent: str | None = Field(default=None, pattern=TRACEPARENT)
 
 
 class StreamRef(Message):
@@ -91,6 +99,34 @@ class Embedding(Message):
         if (self.vector is None) != self.too_short:
             raise ValueError("an embedding has a vector or is too short, not both or neither")
         return self
+
+
+type AttributeValue = str | int | float | bool
+
+
+class WireSpan(Message):
+    """One finished span from a companion service, with its times in epoch nanoseconds."""
+
+    trace_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    span_id: str = Field(pattern=r"^[0-9a-f]{16}$")
+    parent_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{16}$")
+    name: str = Field(min_length=1, max_length=64)
+    start_ns: int = Field(ge=0)
+    end_ns: int = Field(ge=0)
+    error: bool = False
+    attributes: dict[str, AttributeValue] = Field(
+        default_factory=dict[str, AttributeValue], max_length=MAX_SPAN_ATTRIBUTES
+    )
+
+    @model_validator(mode="after")
+    def _ordered(self) -> Self:
+        if self.end_ns < self.start_ns:
+            raise ValueError("a span ends before it starts")
+        return self
+
+
+class Spans(Message):
+    spans: tuple[WireSpan, ...] = Field(max_length=MAX_SPANS)
 
 
 class RpcError(Message):

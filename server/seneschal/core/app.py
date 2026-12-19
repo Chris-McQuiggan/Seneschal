@@ -181,12 +181,18 @@ class Core:
         self.audit = AuditLog(self.db)
         self.accounts = Accounts(self.db, config.data_dir)
         self.pairings = Pairings(self.db)
-        self.companions = Companions(self.pairings, self.audit.record, self.refresh_pairings)
+        self.tracing = Tracing(self.db)
+        self.companions = Companions(
+            self.pairings,
+            self.audit.record,
+            self.refresh_pairings,
+            on_spans=self.tracing.ingest,
+            on_connect=self._companion_connected,
+        )
         self.display_pairings = DisplayPairings(self.db)
         self.monitoring_tokens = MonitoringTokens(self.db)
-        self.tracing = Tracing(self.db)
         self.metrics = Metrics(self._component_states)
-        self.tracing.provider.add_span_processor(MetricsProcessor(lambda: self.metrics))
+        self.tracing.add_processor(MetricsProcessor(lambda: self.metrics))
         self.monitoring_settings = MonitoringSettings()
         self.displays = Displays(self.display_pairings, self.audit.record)
         #: The kinds of companion service set up (`in_use`); the others are not.
@@ -195,7 +201,11 @@ class Core:
         self.identity_settings = IdentitySettings()
         self.person_needs = PersonNeeds()
         self.identity = Identity(
-            self.people, self.companions, lambda: self.identity_settings, self._spawn
+            self.people,
+            self.companions,
+            lambda: self.identity_settings,
+            self._spawn,
+            tracer=self.tracing.tracer,
         )
         self.core_settings = CoreSettings()
         self.ha = HomeAssistantClient(None)
@@ -1241,6 +1251,9 @@ class Core:
             if taken is not None:
                 log.info("database snapshot %s taken", taken.name)
 
+    def _companion_connected(self, kind: str) -> None:
+        self.metrics.companion_connections.add(1, {"kind": kind})
+
     def _component_states(self) -> dict[str, str]:
         return {k: h.state for k, h in self.health().components.items()}
 
@@ -1257,7 +1270,7 @@ class Core:
             log.warning("secrets are locked: exporting over OTLP without its headers")
         except export.HeadersError:
             log.warning("the stored OTLP headers are not valid: exporting without them")
-        self.tracing.provider.add_span_processor(export.span_processor(endpoint, headers))
+        self.tracing.add_processor(export.span_processor(endpoint, headers))
         self.metrics.shutdown()
         self.metrics = Metrics(self._component_states, export.metric_reader(endpoint, headers))
         log.info("exporting spans and metrics over OTLP")
