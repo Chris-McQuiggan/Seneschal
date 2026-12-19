@@ -15,12 +15,21 @@ from pydantic.json_schema import models_json_schema
 
 TARGET = Path(__file__).resolve().parent.parent / "protocol" / "surface" / "schema.json"
 
+#: The JSON Schema dialect Pydantic writes.
+DIALECT = "https://json-schema.org/draft/2020-12/schema"
+#: Where the released schema is published: the file on the release branch.
+SCHEMA_ID = (
+    "https://raw.githubusercontent.com/Chris-McQuiggan/Seneschal/master/"
+    "protocol/surface/schema.json"
+)
+
 
 def render() -> str:
     _, schema = models_json_schema(
         [(m, "validation") for m in surface.MESSAGES],
         title=f"Seneschal Surface API {surface.PROTOCOL}",
     )
+    schema = {"$schema": DIALECT, "$id": SCHEMA_ID, **schema}
     return json.dumps(schema, indent="\t", sort_keys=True, ensure_ascii=False) + "\n"
 
 

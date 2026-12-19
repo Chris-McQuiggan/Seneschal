@@ -4527,5 +4527,7 @@
 			"type": "object"
 		}
 	},
+	"$id": "https://raw.githubusercontent.com/Chris-McQuiggan/Seneschal/master/admin/src/api/schema.json",
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
 	"title": "Seneschal Admin API"
 }
