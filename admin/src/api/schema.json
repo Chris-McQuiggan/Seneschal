@@ -3729,6 +3729,79 @@
 			"title": "SourceTool",
 			"type": "object"
 		},
+		"SpanOut": {
+			"additionalProperties": false,
+			"description": "A span as the panel sees it.",
+			"properties": {
+				"attributes": {
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "integer"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					},
+					"title": "Attributes",
+					"type": "object"
+				},
+				"duration_us": {
+					"title": "Duration Us",
+					"type": "integer"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"parent_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Parent Id"
+				},
+				"span_id": {
+					"title": "Span Id",
+					"type": "string"
+				},
+				"start_ms": {
+					"title": "Start Ms",
+					"type": "integer"
+				},
+				"status": {
+					"enum": [
+						"ok",
+						"error",
+						"unset"
+					],
+					"title": "Status",
+					"type": "string"
+				}
+			},
+			"required": [
+				"span_id",
+				"parent_id",
+				"name",
+				"start_ms",
+				"duration_us",
+				"status",
+				"attributes"
+			],
+			"title": "SpanOut",
+			"type": "object"
+		},
 		"TextFact": {
 			"additionalProperties": false,
 			"description": "Free text that a responder may say as it is, such as Home Assistant's own speech.",
@@ -3839,6 +3912,75 @@
 				"person_default"
 			],
 			"title": "ToolOut",
+			"type": "object"
+		},
+		"TraceSummary": {
+			"additionalProperties": false,
+			"description": "A request's trace, by its root span.",
+			"properties": {
+				"character": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Character"
+				},
+				"duration_us": {
+					"title": "Duration Us",
+					"type": "integer"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"outcome": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Outcome"
+				},
+				"spans": {
+					"title": "Spans",
+					"type": "integer"
+				},
+				"start_ms": {
+					"title": "Start Ms",
+					"type": "integer"
+				},
+				"status": {
+					"enum": [
+						"ok",
+						"error",
+						"unset"
+					],
+					"title": "Status",
+					"type": "string"
+				},
+				"trace_id": {
+					"title": "Trace Id",
+					"type": "string"
+				}
+			},
+			"required": [
+				"trace_id",
+				"name",
+				"start_ms",
+				"duration_us",
+				"status",
+				"spans",
+				"character",
+				"outcome"
+			],
+			"title": "TraceSummary",
 			"type": "object"
 		},
 		"Voice": {

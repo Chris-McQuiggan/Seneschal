@@ -124,4 +124,19 @@ MIGRATIONS: tuple[str, ...] = (
         last_used_ms INTEGER
     ) STRICT;
     """,
+    # 9: request traces (ADR-022 point 1), with the retention of design 13.
+    """
+    CREATE TABLE trace_spans (
+        trace_id TEXT NOT NULL,
+        span_id TEXT PRIMARY KEY,
+        parent_id TEXT,
+        name TEXT NOT NULL,
+        start_ms INTEGER NOT NULL,
+        duration_us INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        attributes TEXT NOT NULL
+    ) STRICT;
+    CREATE INDEX trace_spans_trace ON trace_spans (trace_id);
+    CREATE INDEX trace_spans_roots ON trace_spans (start_ms) WHERE parent_id IS NULL;
+    """,
 )
