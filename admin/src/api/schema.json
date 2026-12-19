@@ -53,6 +53,11 @@
 					"title": "Packs",
 					"type": "array"
 				},
+				"portrait": {
+					"default": false,
+					"title": "Portrait",
+					"type": "boolean"
+				},
 				"problems": {
 					"items": {
 						"type": "string"
@@ -697,6 +702,11 @@
 					},
 					"title": "Ha Problems",
 					"type": "array"
+				},
+				"portrait": {
+					"default": false,
+					"title": "Portrait",
+					"type": "boolean"
 				},
 				"problem": {
 					"anyOf": [
@@ -3682,6 +3692,33 @@
 				"needs_account"
 			],
 			"title": "SetupState",
+			"type": "object"
+		},
+		"ShippedCharacterOut": {
+			"additionalProperties": false,
+			"description": "A character Seneschal ships that is not in use, for the panel to offer.",
+			"properties": {
+				"character": {
+					"$ref": "#/$defs/ArchivedCharacter"
+				},
+				"packs": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Packs",
+					"type": "array"
+				},
+				"portrait": {
+					"title": "Portrait",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"character",
+				"packs",
+				"portrait"
+			],
+			"title": "ShippedCharacterOut",
 			"type": "object"
 		},
 		"SignIn": {

@@ -18,6 +18,7 @@ export interface ArchiveSummary {
 	clash: string | null;
 	copy_name: string;
 	packs: string[];
+	portrait?: boolean;
 	problems: string[];
 	voice_offered: boolean | null;
 }
@@ -482,6 +483,7 @@ export interface Voice2 {
 export interface CharacterOut {
 	character: Character;
 	ha_problems: string[];
+	portrait?: boolean;
 	problem: string | null;
 	renamed: boolean;
 	running: boolean;
@@ -1135,6 +1137,17 @@ export interface SetupRequest {
 }
 export interface SetupState {
 	needs_account: boolean;
+}
+/**
+ * A character Seneschal ships that is not in use, for the panel to offer.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ShippedCharacterOut".
+ */
+export interface ShippedCharacterOut {
+	character: ArchivedCharacter;
+	packs: string[];
+	portrait: boolean;
 }
 export interface SignIn {
 	name: string;

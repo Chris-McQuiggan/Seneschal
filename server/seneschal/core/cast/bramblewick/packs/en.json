@@ -1,0 +1,351 @@
+{
+	"_default": [
+		{
+			"say": "Done."
+		}
+	],
+	"ha.done": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": [
+				"[nod] Done.",
+				"Right you are. Done.",
+				"That's seen to.",
+				"Done, {person}.",
+				"All sorted, {person}."
+			]
+		}
+	],
+	"ha.query_answer": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": "I've had a look, and there's nothing to tell, I'm afraid."
+		}
+	],
+	"ha.no_match": [
+		{
+			"say": [
+				"[puzzled] Sorry, I didn't quite follow that.",
+				"[puzzled] Come again? I had my head in the tomatoes.",
+				"I'm not sure what you're after. Try it another way?"
+			]
+		}
+	],
+	"ha.denied": [
+		{
+			"say": [
+				"That's not mine to do, I'm afraid.",
+				"I'd best leave that one alone."
+			]
+		}
+	],
+	"ha.unavailable": [
+		{
+			"say": [
+				"[sad] I can't reach the house just now.",
+				"[sad] The house isn't answering. Like a seed that's not come up yet."
+			]
+		}
+	],
+	"ha.error": [
+		{
+			"when": "facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "{ha_speech}"
+		},
+		{
+			"when": "facts.ha_speech == none or facts.ha_speech == ''",
+			"say": "[puzzled] Something went wrong there. I'll not pretend I know what."
+		}
+	],
+	"ha.state": [
+		{
+			"say": [
+				"{entity} is {state}.",
+				"The {entity}'s {state}."
+			]
+		}
+	],
+	"stt.unavailable": [
+		{
+			"say": "[puzzled] Sorry, I didn't catch that. Wind in the leaves."
+		}
+	],
+	"voice.unavailable": [
+		{
+			"say": "Sorry, I've lost my voice for a moment."
+		}
+	],
+	"error.internal": [
+		{
+			"say": [
+				"[sad] Something's gone wrong on my side, I'm afraid.",
+				"[sad] I've made a pig's ear of that. Sorry."
+			]
+		}
+	],
+	"clock.time": [
+		{
+			"say": [
+				"It's {now:time}.",
+				"{now:time}, near enough.",
+				"By the sundial it's {now:time}. And the sundial's never wrong."
+			]
+		}
+	],
+	"clock.date": [
+		{
+			"when": "'christmas_feast' in world.events",
+			"say": [
+				"[smile] It's {date}, Christmas Day. Feast in the great hall, and I've brought in the best of the greenhouse.",
+				"[smile] {date}. Christmas. There's a feast in the great hall, so mind the parsnips."
+			]
+		},
+		{
+			"when": "not ('christmas_feast' in world.events)",
+			"say": [
+				"It's {date}.",
+				"Today's {date}."
+			]
+		}
+	],
+	"clock.day": [
+		{
+			"say": [
+				"It's {date:day}.",
+				"{date:day}, today."
+			]
+		}
+	],
+	"maths.result": [
+		{
+			"when": "facts.spoken != none",
+			"say": [
+				"That's {spoken}.",
+				"{spoken}, I make it."
+			]
+		},
+		{
+			"when": "facts.spoken == none and facts.approximate != none",
+			"say": [
+				"About {result}.",
+				"Round about {result}."
+			]
+		},
+		{
+			"when": "facts.spoken == none and facts.approximate == none",
+			"say": [
+				"That's {result}.",
+				"{result}, by my reckoning."
+			]
+		}
+	],
+	"maths.converted": [
+		{
+			"when": "facts.approximate != none and facts.ingredient != none",
+			"say": "{from} of {ingredient} is about {to}."
+		},
+		{
+			"when": "facts.approximate != none and facts.ingredient == none",
+			"say": [
+				"{from} is about {to}.",
+				"About {to}."
+			]
+		},
+		{
+			"when": "facts.approximate == none and facts.ingredient != none",
+			"say": "{from} of {ingredient} is {to}."
+		},
+		{
+			"when": "facts.approximate == none and facts.ingredient == none",
+			"say": [
+				"{from} is {to}.",
+				"That's {to}."
+			]
+		}
+	],
+	"maths.error.not_understood": [
+		{
+			"say": [
+				"[puzzled] I couldn't make head nor tail of that sum.",
+				"[puzzled] That one's got me, I'm afraid."
+			]
+		}
+	],
+	"maths.error.divide_by_zero": [
+		{
+			"say": [
+				"Can't divide by zero. Like splitting nothing between friends.",
+				"[smile] Not even I can divide by zero, and I've split a lot of marrows."
+			]
+		}
+	],
+	"maths.error.too_large": [
+		{
+			"say": "That's too big a number for me. Bigger than my biggest marrow."
+		}
+	],
+	"maths.error.incompatible_units": [
+		{
+			"say": "[puzzled] Can't turn {from_unit} into {to_unit}, I'm afraid."
+		}
+	],
+	"maths.error.unknown_ingredient": [
+		{
+			"say": "I don't know what {ingredient} weighs, I'm afraid. I'd have to grow some."
+		}
+	],
+	"character.not_permitted": [
+		{
+			"when": "facts.others != none",
+			"say": [
+				"That's one for {others}.",
+				"Best ask {others} about that."
+			]
+		},
+		{
+			"when": "facts.others == none",
+			"say": [
+				"[sad] That's not something I can do, I'm afraid.",
+				"That's beyond me, I'm afraid."
+			]
+		}
+	],
+	"person.claimed": [
+		{
+			"say": [
+				"Good to hear you, {person}.",
+				"[nod] Hello, {person}."
+			]
+		}
+	],
+	"person.claim_refused": [
+		{
+			"say": "Sorry, but you sound like {person}, not {claimed}."
+		}
+	],
+	"person.unknown": [
+		{
+			"say": "I need to know who's asking, for that one."
+		}
+	],
+	"person.voice_unavailable": [
+		{
+			"say": "I can't tell voices apart just now, I'm afraid."
+		}
+	],
+	"ask.person": [
+		{
+			"say": [
+				"Who's asking?",
+				"And who've I got here?"
+			]
+		}
+	],
+	"ask.person_between": [
+		{
+			"say": "Is that {first} or {second}?"
+		}
+	],
+	"ask.room": [
+		{
+			"say": [
+				"Which room?",
+				"Which room's that for?"
+			]
+		}
+	],
+	"room.unknown": [
+		{
+			"when": "facts.room != none",
+			"say": "I don't know a room called {room}, I'm afraid."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "I can't tell which room you mean."
+		}
+	],
+	"timer.started": [
+		{
+			"when": "facts.name != none",
+			"say": "The {name} timer's set: {duration}, in {room}."
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] {duration}, in {room}. Right you are.",
+				"A timer for {duration}, in {room}."
+			]
+		}
+	],
+	"timer.no_timer_list": [
+		{
+			"say": "There's nothing in {room} that can keep a timer, I'm afraid."
+		}
+	],
+	"timer.failed": [
+		{
+			"say": "The timer in {room} wouldn't start, I'm afraid."
+		}
+	],
+	"display.done": [
+		{
+			"say": [
+				"[nod] Done.",
+				"There you go."
+			]
+		}
+	],
+	"display.refused": [
+		{
+			"when": "facts.reason != none",
+			"say": "{display} won't, I'm afraid: {reason}"
+		},
+		{
+			"when": "facts.reason == none",
+			"say": "The display won't do that, I'm afraid."
+		}
+	],
+	"display.not_here": [
+		{
+			"when": "facts.reason != none",
+			"say": "Not just now: {reason}"
+		},
+		{
+			"when": "facts.reason == none",
+			"say": "That doesn't fit what's on the screen, I'm afraid."
+		}
+	],
+	"display.no_client": [
+		{
+			"say": "There's no display here that can do that."
+		}
+	],
+	"display.ambiguous": [
+		{
+			"say": "Which display: {displays}?"
+		}
+	],
+	"display.no_offer": [
+		{
+			"say": "There's nothing like that on offer, I'm afraid."
+		}
+	],
+	"display.unavailable": [
+		{
+			"when": "facts.display != none",
+			"say": "{display} isn't answering, I'm afraid."
+		},
+		{
+			"when": "facts.display == none",
+			"say": "The display isn't answering, I'm afraid."
+		}
+	]
+}

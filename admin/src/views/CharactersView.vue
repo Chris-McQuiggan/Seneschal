@@ -13,6 +13,7 @@ import { api, apiBlob } from "../api/client";
 import type {
 	CharacterDraft,
 	CharacterOut,
+	ShippedCharacterOut,
 	SkillOut,
 	VoiceCheck,
 	VoiceChecksOut,
@@ -41,6 +42,9 @@ const checks = ref<Record<string, VoiceCheck[] | string>>({});
 const checking = ref<Set<string>>(new Set());
 const skills = ref<SkillOut[]>([]);
 const exporting = ref<string | null>(null);
+const shipped = ref<ShippedCharacterOut[]>([]);
+const adding = ref<string | null>(null);
+const added = ref("");
 
 function blank(): CharacterDraft {
 	return {
@@ -82,6 +86,29 @@ async function load(): Promise<void> {
 		skills.value = await api<SkillOut[]>("GET", "/skills");
 	} catch {
 		skills.value = [];
+	}
+	try {
+		shipped.value = await api<ShippedCharacterOut[]>(
+			"GET",
+			"/shipped-characters",
+		);
+	} catch {
+		shipped.value = [];
+	}
+}
+
+/** Adds one of the characters Seneschal ships, with its packs and portrait. */
+async function addShipped(id: string): Promise<void> {
+	adding.value = id;
+	error.value = "";
+	try {
+		const out = await api<CharacterOut>("POST", `/shipped-characters/${id}`);
+		added.value = t("characters.cast.added", { name: out.character.name });
+		await load();
+	} catch (err) {
+		error.value = message(err);
+	} finally {
+		adding.value = null;
 	}
 }
 
@@ -260,6 +287,15 @@ onMounted(load);
 		</v-btn>
 	</div>
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
+	<v-alert
+		v-if="added"
+		type="success"
+		class="mb-4"
+		closable
+		:text="added"
+		data-test="cast-added"
+		@click:close="added = ''"
+	/>
 
 	<v-card
 		v-for="out in characters"
@@ -273,6 +309,16 @@ onMounted(load);
 		:data-character="out.character.id"
 	>
 		<v-card-item>
+			<template v-if="out.portrait" #prepend>
+				<v-avatar size="72" rounded="lg">
+					<v-img
+						:src="`/api/admin/characters/${out.character.id}/portrait`"
+						:alt="t('characters.portraitOf', { name: out.character.name })"
+						cover
+						data-test="portrait"
+					/>
+				</v-avatar>
+			</template>
 			<v-card-title class="d-flex align-center flex-wrap ga-2">
 				{{ out.character.name }}
 				<v-chip v-if="out.character.pronouns" size="x-small">
@@ -387,6 +433,45 @@ onMounted(load);
 				{{ t("common.delete") }}
 			</v-btn>
 		</v-card-actions>
+	</v-card>
+
+	<v-card
+		v-if="shipped.length"
+		:title="t('characters.cast.title')"
+		:subtitle="t('characters.cast.intro')"
+		class="mb-4"
+		data-test="cast"
+	>
+		<v-list lines="three">
+			<v-list-item
+				v-for="s in shipped"
+				:key="s.character.id"
+				:title="s.character.name"
+				:subtitle="s.character.description"
+				:data-shipped="s.character.id"
+			>
+				<template v-if="s.portrait" #prepend>
+					<v-avatar size="64" rounded="lg">
+						<v-img
+							:src="`/api/admin/shipped-characters/${s.character.id}/portrait`"
+							:alt="t('characters.portraitOf', { name: s.character.name })"
+							cover
+						/>
+					</v-avatar>
+				</template>
+				<template #append>
+					<v-btn
+						variant="tonal"
+						:loading="adding === s.character.id"
+						:disabled="adding !== null"
+						data-test="add-shipped"
+						@click="addShipped(s.character.id)"
+					>
+						{{ t("characters.cast.add") }}
+					</v-btn>
+				</template>
+			</v-list-item>
+		</v-list>
 	</v-card>
 
 	<v-dialog v-model="open" max-width="720" scrollable>

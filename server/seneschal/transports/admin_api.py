@@ -7,6 +7,7 @@ in `X-CSRF-Token`, and is refused if its `Origin` is another site's.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from collections.abc import Awaitable, Callable, Iterable, Mapping
@@ -45,7 +46,16 @@ from seneschal.core.backup import (
     stage_undo,
     undo_available,
 )
-from seneschal.core.characters import ArchiveSummary, Character, CharacterDraft, CharacterError
+from seneschal.core.characters import (
+    PORTRAIT_FILE,
+    ArchivedCharacter,
+    ArchiveSummary,
+    Character,
+    CharacterDraft,
+    CharacterError,
+    portrait_problem,
+    shipped_cast,
+)
 from seneschal.core.companions import KINDS, NewPairing, Pairing, PairingError, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreSettings
 from seneschal.core.displays import (
@@ -145,6 +155,8 @@ _STATUS = {
     "setup_done": 409,
     "name_taken": 409,
     "not_found": 404,
+    "exists": 409,
+    "invalid_portrait": 422,
     "last_account": 409,
     "password_wrong": 403,
     "no_such_slot": 422,
@@ -559,6 +571,16 @@ class CharacterOut(Model):
     problem: str | None
     ha_problems: list[str]
     renamed: bool
+    #: Whether it has a portrait (`GET /characters/{id}/portrait`).
+    portrait: bool = False
+
+
+class ShippedCharacterOut(Model):
+    """A character Seneschal ships that is not in use, for the panel to offer."""
+
+    character: ArchivedCharacter
+    packs: list[str]
+    portrait: bool
 
 
 class VoicesOut(Model):
@@ -759,6 +781,7 @@ class AdminApi:
         r.add_post(f"{pack}/preview", self.post_pack_preview)
         r.add_post(f"{pack}/sample", self.post_pack_sample)
         r.add_get(f"{PREFIX}/shipped-packs/{{locale:{_LOCALE}}}", self.get_shipped_pack)
+        self._add_cast(r)
         r.add_get(f"{PREFIX}/ha-setup", self.get_ha_setup)
         r.add_post(f"{PREFIX}/ha-setup/start", self.post_ha_setup_start)
         r.add_post(f"{PREFIX}/ha-setup/finish", self.post_ha_setup_finish)
@@ -1649,6 +1672,7 @@ class AdminApi:
             problem=core.endpoint_problems.get(c.id),
             ha_problems=list(core.pipelines.problems(c.id)),
             renamed=bool(core.ha_setup.former(c.id)),
+            portrait=(core.characters.root / c.id / PORTRAIT_FILE).is_file(),
         )
 
     async def get_characters(self, _request: web.Request) -> web.Response:
@@ -1788,6 +1812,63 @@ class AdminApi:
             ]
             found.append(SkillOut(id=module_id, running=loaded.instance is not None, tools=tools))
         return reply(found)
+
+    # Portraits and the shipped cast.
+
+    def _add_cast(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.get_portrait)
+        r.add_put(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.put_portrait)
+        r.add_delete(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.delete_portrait)
+        r.add_get(f"{PREFIX}/shipped-characters", self.get_shipped_characters)
+        r.add_post(f"{PREFIX}/shipped-characters/{{id:{_ID}}}", self.post_shipped_character)
+        r.add_get(f"{PREFIX}/shipped-characters/{{id:{_ID}}}/portrait", self.get_shipped_portrait)
+
+    @staticmethod
+    def _image(data: bytes | None) -> web.Response:
+        if data is None:
+            raise ApiError(404, "not_found", "There is no portrait.")
+        return web.Response(
+            body=data, content_type="image/webp", headers={"Cache-Control": "no-cache"}
+        )
+
+    async def get_portrait(self, request: web.Request) -> web.Response:
+        cid = request.match_info["id"]
+        self.core.character(cid)  # 404 for no such character
+        return self._image(await asyncio.to_thread(self.core.characters.portrait, cid))
+
+    async def put_portrait(self, request: web.Request) -> web.Response:
+        cid = request.match_info["id"]
+        if request.content_type != "image/webp":
+            raise ApiError(415, "webp_required", "Send the portrait as a WebP image.")
+        data = await request.read()
+        if problem := portrait_problem(data):
+            raise ApiError(422, "invalid_portrait", problem)
+        await self.core.set_portrait(cid, data, self._actor(request))
+        return web.Response(status=204)
+
+    async def delete_portrait(self, request: web.Request) -> web.Response:
+        await self.core.set_portrait(request.match_info["id"], None, self._actor(request))
+        return web.Response(status=204)
+
+    async def get_shipped_characters(self, _request: web.Request) -> web.Response:
+        return reply(
+            [
+                ShippedCharacterOut(
+                    character=s.character,
+                    packs=sorted(s.packs),
+                    portrait=s.portrait is not None,
+                )
+                for s in self.core.shipped_missing()
+            ]
+        )
+
+    async def post_shipped_character(self, request: web.Request) -> web.Response:
+        character = await self.core.add_shipped(request.match_info["id"], self._actor(request))
+        return reply(self._character_out(character), status=201)
+
+    async def get_shipped_portrait(self, request: web.Request) -> web.Response:
+        shipped = shipped_cast().get(request.match_info["id"])
+        return self._image(shipped.portrait if shipped else None)
 
     async def get_shipped_pack(self, request: web.Request) -> web.Response:
         locale = request.match_info["locale"]
@@ -2017,6 +2098,7 @@ def json_schemas() -> dict[str, Any]:
 
     models: list[type[BaseModel]] = [
         SetupState,
+        ShippedCharacterOut,
         SetupRequest,
         SignIn,
         SessionOut,

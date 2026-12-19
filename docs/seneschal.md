@@ -484,8 +484,10 @@ licence, its voice and whether a speech server offers it, its packs, and any pac
 load, which stops the import. When a character with the same ID exists, the administrator adds the
 archive as a new character (a new ID, port and, if needed, name) or replaces that character, which
 keeps its port so Home Assistant's setup stays valid, and takes the archive's packs in place of its
-own. Seneschal ships one default character, with an original name, packs and a placeholder portrait
-the project owns the rights to, speaking in a stock Piper voice.
+own. Seneschal ships the cast of its world, the Holo-Scriptorium: Isabeau, Peregrine, Bramblewick, Verity and
+Tumbletoe, each with lore, English packs, a portrait (CC BY 4.0) and a stock Piper voice. Isabeau is the
+default character, created at the first start; the panel offers the others to add. A portrait is
+`portrait.webp` in the character's folder and archive, at most 1 MiB.
 
 ### 5.2 Several characters
 
@@ -586,7 +588,9 @@ playing in; the administrator can edit or replace it.
 - **Guardrails** (v2): per topic, `allow`, `facts_only`, `refer` (to a parent, a doctor, a faith
   leader) or `decline`; shipped defaults, every rule changeable by the administrator for the
   household or per character; enforced in the LLM's instructions and by checking each reply, which
-  a pack line replaces if it fails.
+  a pack line replaces if it fails. Shipped rules stay neutral on faith; a household that wants
+  advice shaped by its own (for example, Christian teaching, with doctrine questions referred to
+  Scripture or a pastor) adds that as a rule of its own.
 
 ## 6. Replies
 

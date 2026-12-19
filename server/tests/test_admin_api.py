@@ -12,7 +12,7 @@ import pytest
 from seneschal.core import app as core_app
 from seneschal.core.accounts import SETUP_CODE_FILE
 from seneschal.core.app import Core
-from seneschal.core.characters import DEFAULT_CHARACTER
+from seneschal.core.characters import default_character
 from seneschal.core.config import CoreConfig, Seed
 from seneschal.core.rooms import Area
 from seneschal.core.satellites import Satellites
@@ -381,7 +381,7 @@ async def test_devices(api: Api) -> None:
 async def test_set_up_in_home_assistant(api: Api) -> None:
     home = Home(api.ha)
     home.origin = api.base
-    home.registry.extend(entities(DEFAULT_CHARACTER))
+    home.registry.extend(entities(default_character()))
     await api.set_up()
 
     status, info = await api.call("GET", "/api/admin/ha-setup")
@@ -389,9 +389,9 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     assert info["ha_url"] == api.ha.url.rstrip("/")
     assert info["announce_address"] is None
     (character,) = info["characters"]
-    assert character["pipeline_name"] == "Seneschal - Seneschal"
-    assert character["voice"] == "seneschal"
-    assert character["agent_name"] == "Seneschal - Seneschal agent"
+    assert character["pipeline_name"] == "Seneschal - Isabeau"
+    assert character["voice"] == "isabeau"
+    assert character["agent_name"] == "Seneschal - Isabeau agent"
 
     status, data = await api.call(
         "POST", "/api/admin/ha-setup/start", {"ha_url": "javascript:alert(1)"}
@@ -420,6 +420,6 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
 
     status, audit = await api.call("GET", "/api/admin/audit")
     run = next(e for e in audit if e["action"] == "ha_setup.run")
-    assert run["detail"]["characters"] == {"seneschal": "entry existing, pipeline created"}
+    assert run["detail"]["characters"] == {"isabeau": "entry existing, pipeline created"}
     assert "admin-access" not in str(audit)
     assert "admin-refresh" not in str(audit)
