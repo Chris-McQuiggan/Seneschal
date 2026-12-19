@@ -1,0 +1,168 @@
+{
+	"additionalProperties": false,
+	"description": "One structured log line.",
+	"properties": {
+		"body": {
+			"title": "Body",
+			"type": "string"
+		},
+		"exception.message": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Exception.Message"
+		},
+		"exception.stacktrace": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Exception.Stacktrace"
+		},
+		"exception.type": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Exception.Type"
+		},
+		"seneschal.character": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Seneschal.Character"
+		},
+		"seneschal.health": {
+			"anyOf": [
+				{
+					"enum": [
+						"ok",
+						"degraded",
+						"down"
+					],
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Seneschal.Health"
+		},
+		"seneschal.logger": {
+			"title": "Seneschal.Logger",
+			"type": "string"
+		},
+		"seneschal.module": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Seneschal.Module"
+		},
+		"seneschal.outcome": {
+			"anyOf": [
+				{
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Seneschal.Outcome"
+		},
+		"service.name": {
+			"enum": [
+				"seneschal",
+				"seneschal-speaker-id"
+			],
+			"title": "Service.Name",
+			"type": "string"
+		},
+		"service.version": {
+			"title": "Service.Version",
+			"type": "string"
+		},
+		"severity_text": {
+			"enum": [
+				"TRACE",
+				"DEBUG",
+				"INFO",
+				"WARN",
+				"ERROR",
+				"FATAL"
+			],
+			"title": "Severity Text",
+			"type": "string"
+		},
+		"span_id": {
+			"anyOf": [
+				{
+					"pattern": "^[0-9a-f]{16}$",
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Span Id"
+		},
+		"timestamp": {
+			"description": "RFC 3339, UTC, with milliseconds.",
+			"title": "Timestamp",
+			"type": "string"
+		},
+		"trace_id": {
+			"anyOf": [
+				{
+					"pattern": "^[0-9a-f]{32}$",
+					"type": "string"
+				},
+				{
+					"type": "null"
+				}
+			],
+			"default": null,
+			"title": "Trace Id"
+		}
+	},
+	"required": [
+		"timestamp",
+		"severity_text",
+		"body",
+		"service.name",
+		"service.version",
+		"seneschal.logger"
+	],
+	"title": "Seneschal log line",
+	"type": "object"
+}

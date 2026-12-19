@@ -13,6 +13,7 @@ import os
 from collections.abc import Mapping
 from pathlib import Path
 
+import seneschal_telemetry as telemetry
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -62,6 +63,8 @@ class CoreConfig(BaseModel):
     #: A directory shared with companion services on this host, which the core pairs through.
     pairing_dir: Path | None = None
     log_level: str = "INFO"
+    #: JSON lines (ADR-022), or text for a developer.
+    log_format: telemetry.LogFormat = "json"
     seed: Seed = Seed()
 
     @field_validator("log_level")
@@ -114,6 +117,7 @@ def load_config(env: Mapping[str, str] | None = None) -> CoreConfig:
             tls_names=_split(e.get("SENESCHAL_TLS_NAMES")) or (),
             pairing_dir=Path(p) if (p := e.get("SENESCHAL_PAIRING_DIR")) else None,
             log_level=e.get("SENESCHAL_LOG_LEVEL", "INFO"),
+            log_format=telemetry.log_format(e.get("SENESCHAL_LOG_FORMAT", "json")),
             seed=Seed(
                 ha_url=e.get("SENESCHAL_HA_URL") or None,
                 ha_token=token,

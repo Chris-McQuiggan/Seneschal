@@ -1,10 +1,12 @@
 """Fixtures shared by several test modules."""
 
-from collections.abc import AsyncIterator
+import logging
+from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 
 import aiohttp
 import pytest
+import seneschal_telemetry as telemetry
 
 from seneschal.core import app as core_app
 from seneschal.core.app import Core
@@ -13,6 +15,21 @@ from tests.fakes.wyoming_servers import FakeTts
 from tests.test_admin_api import Api, make_config
 
 VOICE = "en_GB-test-medium"
+SERVICE = "seneschal"
+
+
+@pytest.fixture(autouse=True)
+def log_lines_follow_the_schema() -> Iterator[None]:
+    """Every line a test logs must follow the log schema (ADR-022 point 3)."""
+    recorder = telemetry.Recorder(SERVICE)
+    root = logging.getLogger()
+    level = root.level
+    root.addHandler(recorder)
+    root.setLevel(logging.DEBUG)
+    yield
+    root.removeHandler(recorder)
+    root.setLevel(level)
+    assert not recorder.problems, "log lines outside the schema:\n" + "\n".join(recorder.problems)
 
 
 @pytest.fixture
