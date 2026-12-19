@@ -75,8 +75,10 @@ from seneschal.core.displays import (
     Remembered,
 )
 from seneschal.core.entity_states import (
+    CALENDARS,
     NO_VALUE,
     SATELLITES,
+    SUN,
     WEATHER,
     DomainStates,
     EntityStates,
@@ -184,14 +186,18 @@ class Core:
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
         self.satellite_states = DomainStates(self.ha, SATELLITES)
-        #: The weather, and the sun and moon entities, the world's bridges read.
-        self.weather_states, self.sky_states = (
+        #: The weather, and the sun and moon entities, the world's bridges read; and the
+        #: calendars and sun entities, for the panel to offer (the Sun integration's entity is
+        #: not in the entity registry list Seneschal reads).
+        self.weather_states, self.sky_states, self.calendar_states, self.sun_states = (
             DomainStates(
                 self.ha,
                 WEATHER,
                 lambda: bool(self.world.world and self.world.world.weather_entities()),
             ),
             EntityStates(self.ha, self._sky_entities),
+            DomainStates(self.ha, CALENDARS),
+            DomainStates(self.ha, SUN),
         )
         self.holidays = HolidayCalendar(
             self.ha,
@@ -262,6 +268,8 @@ class Core:
         self.satellite_states.attach()
         self.weather_states.attach()
         self.sky_states.attach()
+        self.calendar_states.attach()
+        self.sun_states.attach()
         self.holidays.attach()
         self.pipelines.attach()
         await self.ha.start()
@@ -355,6 +363,16 @@ class Core:
             recognizer.load_sentences(sources, tools)
             self._compiled = (recognizer, compiled)
         self._load_lists()
+
+    async def world_changed(self) -> None:
+        """Follow the weather if a changed world now wants it (on every connection, too), and
+        the sun and moon entities it now names, and read the holidays if it names another
+        calendar."""
+        if not self.weather_states.following:
+            self._spawn(self.weather_states.follow())
+        if self.ha.connected:
+            await self.sky_states.follow()
+            await self.holidays.refresh_if_stale()
 
     def _today(self) -> Date:
         return Instant.now().to_tz(self.conversation.timezone).date()  # pyright: ignore[reportUnknownMemberType]
