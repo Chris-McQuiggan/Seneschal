@@ -205,8 +205,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `lore.md`, an optional `LICENCE`, its packs; ADR-024); **Import** shows what an archive holds,
   then adds it as a new character or replaces the one with its ID. **Sharing**, in a character's
   editor, sets the credits and licence. Portraits (`portrait.webp`, WebP, at most 1 MiB) live in
-  the folder and travel in archives; the page shows them, and the Admin API sets or removes one
-  (no upload control in the panel yet).
+  the folder and travel in archives; the page shows them, and **Portrait**, in a character's
+  editor, uploads one, also while the character is being added, or removes one. It takes a JPEG,
+  PNG or WebP image; the browser shrinks and converts what is not already a WebP of at most 1 MiB.
+  Safari cannot write WebP, so there only such a WebP can be chosen.
 - The shipped cast: Isabeau (the default, created at the first start), Peregrine, Bramblewick, Verity and
   Tumbletoe, each with lore, an English pack, a portrait and a stock Piper voice; the **Characters** page
   offers the ones not in use. Each says a Christmas line naming the feast in the great hall on

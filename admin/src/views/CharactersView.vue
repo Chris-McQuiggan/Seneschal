@@ -22,7 +22,9 @@ import type {
 } from "../api/types";
 import ImportCharacter from "../components/ImportCharacter.vue";
 import PermissionsEditor from "../components/PermissionsEditor.vue";
+import PortraitEditor from "../components/PortraitEditor.vue";
 import { player } from "../media";
+import { uploadPortrait } from "../portrait";
 
 const DEFAULT_VOICE = "en_GB-cori-medium";
 
@@ -45,6 +47,14 @@ const exporting = ref<string | null>(null);
 const shipped = ref<ShippedCharacterOut[]>([]);
 const adding = ref<string | null>(null);
 const added = ref("");
+// Bumped when a portrait changes, so its image is fetched again.
+const portraitStamp = ref(0);
+// A portrait chosen for a character not saved yet; sent once the character is.
+const pendingPortrait = ref<Blob | null>(null);
+const convertingPortrait = ref(false);
+// Counts the times the editor was opened, so that an image still being converted for one
+// character never lands on the next.
+const opened = ref(0);
 
 function blank(): CharacterDraft {
 	return {
@@ -161,6 +171,9 @@ function checkText(check: VoiceCheck): string {
 
 function edit(out: CharacterOut | null): void {
 	dialogError.value = "";
+	pendingPortrait.value = null;
+	convertingPortrait.value = false;
+	opened.value += 1;
 	if (out === null) {
 		editing.value = "";
 		draft.value = blank();
@@ -241,10 +254,22 @@ async function save(): Promise<void> {
 			...draft.value,
 			accent: draft.value.accent || null,
 		};
-		if (editing.value) {
-			await api<CharacterOut>("PUT", `/characters/${editing.value}`, body);
-		} else {
-			await api<CharacterOut>("POST", "/characters", body);
+		const out = editing.value
+			? await api<CharacterOut>("PUT", `/characters/${editing.value}`, body)
+			: await api<CharacterOut>("POST", "/characters", body);
+		if (pendingPortrait.value) {
+			const id = out.character.id;
+			try {
+				await uploadPortrait(id, pendingPortrait.value);
+			} catch (err) {
+				// The character exists now: saving again must not add another.
+				editing.value = id;
+				await load();
+				dialogError.value = t("portrait.notSaved", { reason: message(err) });
+				return;
+			}
+			pendingPortrait.value = null;
+			portraitStamp.value += 1;
 		}
 		editing.value = null;
 		await load();
@@ -266,6 +291,18 @@ async function remove(): Promise<void> {
 		deleting.value = null;
 		error.value = message(err);
 	}
+}
+
+const editingOut = computed(() =>
+	characters.value.find((c) => c.character.id === editing.value),
+);
+
+function portraitChanged(has: boolean): void {
+	portraitStamp.value += 1;
+	pendingPortrait.value = null;
+	characters.value = characters.value.map((c) =>
+		c.character.id === editing.value ? { ...c, portrait: has } : c,
+	);
 }
 
 const open = computed({
@@ -312,7 +349,7 @@ onMounted(load);
 			<template v-if="out.portrait" #prepend>
 				<v-avatar size="72" rounded="lg">
 					<v-img
-						:src="`/api/admin/characters/${out.character.id}/portrait`"
+						:src="`/api/admin/characters/${out.character.id}/portrait?v=${portraitStamp}`"
 						:alt="t('characters.portraitOf', { name: out.character.name })"
 						cover
 						data-test="portrait"
@@ -589,6 +626,24 @@ onMounted(load);
 									</v-expansion-panel-text>
 								</v-expansion-panel>
 								<v-expansion-panel
+									:title="t('portrait.title')"
+									data-test="portrait-panel"
+								>
+									<v-expansion-panel-text>
+										<PortraitEditor
+											:key="opened"
+											:character-id="editing || null"
+											:name="draft.name"
+											:has-portrait="editingOut?.portrait ?? false"
+											:stamp="portraitStamp"
+											:pending="pendingPortrait"
+											@changed="portraitChanged"
+											@pending="(p) => (pendingPortrait = p)"
+											@busy="(b) => (convertingPortrait = b)"
+										/>
+									</v-expansion-panel-text>
+								</v-expansion-panel>
+								<v-expansion-panel
 									:title="t('sharing.title')"
 									data-test="sharing"
 								>
@@ -656,6 +711,7 @@ onMounted(load);
 					form="character-form"
 					color="primary"
 					:loading="saving"
+					:disabled="convertingPortrait"
 					data-test="save"
 				>
 					{{ t("common.save") }}
