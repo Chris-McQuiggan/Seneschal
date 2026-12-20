@@ -7,7 +7,9 @@ from collections.abc import Awaitable, Callable
 
 from seneschal.api import HomeAssistantError, HomeAssistantUnavailable
 from seneschal.core.characters import Character
+from seneschal.core.ledger import MISSES
 from seneschal.core.pipelines import PipelineCheck
+from tests.test_admin_api import Api
 
 ALPHA = Character(id="alpha", name="Alpha", port=10700)
 BRAVO = Character(id="bravo", name="Bravo", port=10701)
@@ -79,6 +81,8 @@ async def test_problems_are_named() -> None:
         "pipeline 'Local' has Prefer handling commands locally on",
         "pipeline 'Mixed' uses another speech-to-text",
         "pipeline 'Mixed' uses another voice",
+        "pipeline 'HA' uses this character's speech-to-text but another conversation agent",
+        "pipeline 'Nothing' uses this character's speech-to-text but another conversation agent",
     )
     assert check.problems("bravo") == ("no Home Assistant pipeline uses this character",)
 
@@ -88,7 +92,11 @@ async def test_unreachable_home_assistant() -> None:
     ha.down = True
     check = PipelineCheck(ha, lambda: [ALPHA])
     assert not await check.check()
+    assert not check.readable
     assert check.problems("alpha") == ()
+    ha.down = False
+    assert await check.check()
+    assert check.readable
 
 
 async def test_checks_on_connect_and_keeps_checking() -> None:
@@ -116,3 +124,18 @@ async def test_a_renamed_character_is_still_found_under_its_old_name() -> None:
     assert await found.check()
     assert found.problems("alpha") == ()
     assert found.owner("Alpha") == prime
+
+
+async def test_missed_transcripts_degrade_the_character(api: Api) -> None:
+    assert not api.core.pipelines.readable
+    for _ in range(MISSES):
+        for expired in api.core.identity.ledger.on_expired:
+            expired("isabeau")
+    _, health = await api.call("GET", "/api/admin/health")
+    character = health["components"]["character.isabeau"]
+    assert character["state"] == "degraded"
+    assert "never reached its conversation agent" in character["reason"]
+    # Settings that can be read say it all: a sentence trigger or a cancelled run is no fault.
+    api.core.pipelines.readable = True
+    _, health = await api.call("GET", "/api/admin/health")
+    assert health["components"]["character.isabeau"]["state"] == "ok"

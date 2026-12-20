@@ -13,6 +13,7 @@ import asyncio
 import contextlib
 import time
 import unicodedata
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -20,6 +21,9 @@ from seneschal.api import PersonRef
 
 KEEP_S = 30.0
 WAIT_FOR_PERSON_S = 0.3
+#: How many transcripts in a row that never reach a character's conversation agent degrade its
+#: health.
+MISSES = 3
 
 
 def normalise(text: str) -> str:
@@ -51,6 +55,10 @@ class UtteranceLedger:
     def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._entries: list[Entry] = []
+        #: Called with an entry's endpoint when a conversation request takes it, and when it
+        #: expires with none having taken it.
+        self.on_taken: list[Callable[[str], None]] = []
+        self.on_expired: list[Callable[[str], None]] = []
 
     def __len__(self) -> int:
         self._expire()
@@ -89,6 +97,8 @@ class UtteranceLedger:
             return None
         entry = found[0]
         self._entries.remove(entry)
+        for callback in self.on_taken:
+            callback(endpoint)
         if not entry.person.done():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(asyncio.shield(entry.person), wait_s)
@@ -96,12 +106,57 @@ class UtteranceLedger:
             entry.person.cancel()
         return entry
 
+    def sweep(self) -> None:
+        """Expire old entries now, rather than at the next record or take."""
+        self._expire()
+
     def _expire(self) -> None:
         now = self._clock()
         kept: list[Entry] = []
+        gone: list[Entry] = []
         for e in self._entries:
             if now - e.at < KEEP_S:
                 kept.append(e)
-            elif not e.person.done():
-                e.person.cancel()
+            else:
+                gone.append(e)
+                if not e.person.done():
+                    e.person.cancel()
         self._entries = kept
+        for e in gone:
+            for callback in self.on_expired:
+                callback(e.endpoint)
+
+
+class TranscriptReach:
+    """Whether each character's recent transcripts reached its conversation agent, for when the
+    pipelines' settings cannot be read. A transcript that no conversation request takes within
+    KEEP_S never did: Home Assistant handled it itself, or sent it to another agent, or the run
+    was cancelled. MISSES in a row is a problem; the next one that arrives clears it.
+
+    While `settings_known`, nothing counts: the settings show every wrong pipeline, so what is
+    missed then is a cancelled run or an automation's sentence trigger, which Home Assistant
+    handles before any agent."""
+
+    def __init__(
+        self, ledger: UtteranceLedger, settings_known: Callable[[], bool] = lambda: False
+    ) -> None:
+        self._settings_known = settings_known
+        self._recent: dict[str, deque[bool]] = {}
+        ledger.on_taken.append(lambda endpoint: self._note(endpoint, reached=True))
+        ledger.on_expired.append(lambda endpoint: self._note(endpoint, reached=False))
+
+    def _note(self, endpoint: str, *, reached: bool) -> None:
+        if self._settings_known():
+            self._recent.clear()
+            return
+        self._recent.setdefault(endpoint, deque(maxlen=MISSES)).append(reached)
+
+    def problem(self, endpoint: str) -> str | None:
+        recent = self._recent.get(endpoint)
+        if self._settings_known() or recent is None or len(recent) < MISSES or any(recent):
+            return None
+        return (
+            f"the last {MISSES} transcripts never reached its conversation agent, and its "
+            "pipelines cannot be read: they may use another agent or have Prefer handling "
+            "commands locally on"
+        )

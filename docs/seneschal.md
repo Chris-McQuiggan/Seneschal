@@ -527,8 +527,8 @@ entry with three entities. Each character is then one Assist pipeline:
   short chime when every target is in the satellite's area. For those requests Seneschal has no
   person, no trace, no asking back (section 6.5) and no say in the wording, and HA's sentences win
   over Seneschal's. Requests HA's sentences do not match still reach the character. The core
-  reads each character's pipeline settings, which a non-admin user may do (spike S14), and also
-  notices transcripts that never reach the character's agent; either way the panel and the health
+  reads each character's pipeline settings, which a non-admin user may do (spike S14), and, while it
+  cannot read them, notices transcripts that never reach the character's agent; either way the panel and the health
   summary show that character's pipeline as misconfigured (section 14.2)
   ([the HA document](integrations/home-assistant.md)).
 - **Assigning characters to satellites.** Since HA 2025.10 a satellite has two wake words, each
@@ -1199,7 +1199,8 @@ Assistant's built-in RESTful sensor can poll the health summary (`/api/health`) 
 token, so that a dashboard or an automation shows or alerts on a degraded Seneschal
 ([ADR-022](adr/ADR-022-observability.md)). A character whose pipeline has
 **Prefer handling commands locally** on is reported as misconfigured, from its pipeline's settings
-or from transcripts that never come back as conversation requests (section 5.3). Metrics and
+or, while those cannot be read, from transcripts that never come back as conversation requests
+(section 5.3). Metrics and
 structured logs cover the rest.
 
 ### 14.3 Performance targets

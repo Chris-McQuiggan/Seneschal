@@ -124,7 +124,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - The pipeline check: each character's Assist pipelines, found by the original names of its
   Wyoming entities, are read as the non-admin user every five minutes; Prefer handling commands
   locally switched on, another speech-to-text or voice, or no pipeline at all degrade that
-  character's health with the reason. Not yet: noticing transcripts that never reach the agent.
+  character's health with the reason, and so does a pipeline that uses the character's
+  speech-to-text with another conversation agent. While the pipelines cannot be read, a character
+  whose last three transcripts were never taken by a conversation request within 30 seconds is
+  degraded too, until the next one arrives; speaker ID is not needed for this. While they can be
+  read, missed transcripts do not count: a cancelled run and an automation's sentence trigger,
+  which Home Assistant handles before any agent, look the same.
 - The core's image builds for arm64 too: under QEMU emulation on amd64 it started, connected to
   Home Assistant, read the rooms, rendered the fallback line and answered `/healthz`. Not run on
   a Pi.

@@ -239,7 +239,7 @@ class CharacterEndpoint:
             )
             writer.close()
             return
-        session = _Connection(self, writer)
+        session = _Connection(self, reader, writer)
         try:
             while True:
                 event = await async_read_event(reader)
@@ -257,8 +257,14 @@ class CharacterEndpoint:
 class _Connection:
     """One Home Assistant connection: one pipeline stage."""
 
-    def __init__(self, endpoint: CharacterEndpoint, writer: asyncio.StreamWriter) -> None:
+    def __init__(
+        self,
+        endpoint: CharacterEndpoint,
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> None:
         self._endpoint = endpoint
+        self._reader = reader
         self._writer = writer
         self._stt: SttSession | None = None
         self._listener: Listener | None = None
@@ -306,7 +312,8 @@ class _Connection:
                 text = await self._finish_stt()
                 listener, self._listener = self._listener, None
                 if listener is not None:
-                    if text:
+                    # Home Assistant hangs up on a cancelled run: no request will follow.
+                    if text and not self._reader.at_eof():
                         listener.heard(text)  # before Home Assistant can ask the conversation
                     else:
                         await listener.abort()
