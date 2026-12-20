@@ -25,6 +25,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from whenever import Instant
 
 SCHEMA_VERSION = "0.1"
+#: OpenTelemetry's `service.namespace` for every Seneschal service: on log lines, and on the
+#: resource of the spans and metrics the core sends.
+SERVICE_NAMESPACE = "seneschal"
 
 Severity = Literal["TRACE", "DEBUG", "INFO", "WARN", "ERROR", "FATAL"]
 
@@ -63,7 +66,8 @@ class LogLine(BaseModel):
     body: str
     trace_id: str | None = Field(default=None, pattern="^[0-9a-f]{32}$")
     span_id: str | None = Field(default=None, pattern="^[0-9a-f]{16}$")
-    service_name: Literal["seneschal", "seneschal-speaker-id"] = Field(alias="service.name")
+    service_namespace: Literal["seneschal"] = Field(alias="service.namespace")
+    service_name: Literal["seneschal-core", "seneschal-speaker-id"] = Field(alias="service.name")
     service_version: str = Field(alias="service.version")
     exception_type: str | None = Field(default=None, alias="exception.type")
     exception_message: str | None = Field(default=None, alias="exception.message")
@@ -95,6 +99,7 @@ class JsonFormatter(logging.Formatter):
             "timestamp": Instant.from_timestamp(record.created).format_iso(unit="millisecond"),
             "severity_text": _SEVERITY.get(record.levelno, "INFO"),
             "body": record.getMessage(),
+            "service.namespace": SERVICE_NAMESPACE,
             "service.name": self._service,
             "service.version": self._version,
             "seneschal.logger": record.name,
@@ -158,6 +163,7 @@ def validate(text: str) -> LogLine:
 
 __all__ = [
     "SCHEMA_VERSION",
+    "SERVICE_NAMESPACE",
     "JsonFormatter",
     "LogFormat",
     "LogLine",

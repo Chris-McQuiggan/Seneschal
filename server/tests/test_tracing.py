@@ -148,7 +148,7 @@ async def test_a_log_line_names_its_trace(tmp_path: Path) -> None:
     db = Database(tmp_path / "seneschal.db", MIGRATIONS)
     await db.open()
     tracing = Tracing(db)
-    formatter = telemetry.JsonFormatter("seneschal", "0.0.0", log_context)
+    formatter = telemetry.JsonFormatter("seneschal-core", "0.0.0", log_context)
     record = logging.LogRecord("seneschal.test", logging.INFO, __file__, 1, "hi", (), None)
     assert telemetry.validate(formatter.format(record)).trace_id is None
     with tracing.tracer.start_as_current_span("conversation") as span:
@@ -156,5 +156,44 @@ async def test_a_log_line_names_its_trace(tmp_path: Path) -> None:
         context = span.get_span_context()
     assert line.trace_id == f"{context.trace_id:032x}"
     assert line.span_id == f"{context.span_id:016x}"
+    tracing.shutdown()
+    await db.close()
+
+
+class Captured(SpanProcessor):
+    def __init__(self) -> None:
+        self.spans: list[ReadableSpan] = []
+
+    def on_end(self, span: ReadableSpan) -> None:
+        self.spans.append(span)
+
+
+async def test_spans_name_their_service_and_namespace(tmp_path: Path) -> None:
+    db = Database(tmp_path / "seneschal.db", MIGRATIONS)
+    await db.open()
+    tracing = Tracing(db)
+    captured = Captured()
+    tracing.add_processor(captured)
+    with tracing.tracer.start_as_current_span("conversation"):
+        pass
+    tracing.ingest(
+        wire.SPEAKER_ID,
+        [
+            wire.WireSpan(
+                trace_id="a" * 32, span_id="b" * 16, name="speaker_id.embed", start_ns=1, end_ns=2
+            )
+        ],
+    )
+    services = {
+        s.name: {k: s.resource.attributes.get(k) for k in ("service.namespace", "service.name")}
+        for s in captured.spans
+    }
+    assert services == {
+        "conversation": {"service.namespace": "seneschal", "service.name": "seneschal-core"},
+        "speaker_id.embed": {
+            "service.namespace": "seneschal",
+            "service.name": "seneschal-speaker-id",
+        },
+    }
     tracing.shutdown()
     await db.close()

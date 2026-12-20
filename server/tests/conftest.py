@@ -15,7 +15,7 @@ from tests.fakes.wyoming_servers import FakeTts
 from tests.test_admin_api import Api, make_config
 
 VOICE = "en_GB-test-medium"
-SERVICE = "seneschal"
+SERVICE = "seneschal-core"
 
 
 @pytest.fixture(autouse=True)

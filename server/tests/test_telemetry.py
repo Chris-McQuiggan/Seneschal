@@ -23,7 +23,7 @@ def record(
 
 
 def test_a_line_has_the_otel_fields_and_seneschals() -> None:
-    formatter = telemetry.JsonFormatter("seneschal", "1.2.3", lambda: TRACE)
+    formatter = telemetry.JsonFormatter("seneschal-core", "1.2.3", lambda: TRACE)
     line = json.loads(
         formatter.format(
             record("module started", logging.WARNING, {"seneschal.module": "skill.clock"})
@@ -31,7 +31,8 @@ def test_a_line_has_the_otel_fields_and_seneschals() -> None:
     )
     assert line["severity_text"] == "WARN"
     assert line["body"] == "module started"
-    assert line["service.name"] == "seneschal"
+    assert line["service.namespace"] == "seneschal"
+    assert line["service.name"] == "seneschal-core"
     assert line["service.version"] == "1.2.3"
     assert line["seneschal.logger"] == "seneschal.core.app"
     assert line["seneschal.module"] == "skill.clock"
@@ -53,7 +54,7 @@ def test_an_exception_is_recorded() -> None:
 
 
 def test_a_field_outside_the_schema_fails() -> None:
-    formatter = telemetry.JsonFormatter("seneschal", "0.0.0")
+    formatter = telemetry.JsonFormatter("seneschal-core", "0.0.0")
     with pytest.raises(ValidationError):
         telemetry.validate(formatter.format(record("hi", extra={"seneschal.person": "Ada"})))
     with pytest.raises(ValidationError):
@@ -61,7 +62,7 @@ def test_a_field_outside_the_schema_fails() -> None:
 
 
 def test_the_recorder_keeps_lines_outside_the_schema() -> None:
-    recorder = telemetry.Recorder("seneschal")
+    recorder = telemetry.Recorder("seneschal-core")
     recorder.handle(record("fine"))
     recorder.handle(record("not fine", extra={"seneschal.transcript": "set a timer"}))
     assert recorder.count == 2
@@ -76,7 +77,7 @@ def test_configure_writes_json_or_text(monkeypatch: pytest.MonkeyPatch) -> None:
         for json_lines in (True, False):
             out = io.StringIO()
             monkeypatch.setattr("sys.stdout", out)
-            telemetry.configure("INFO", "seneschal", "0.0.0", json_lines=json_lines)
+            telemetry.configure("INFO", "seneschal-core", "0.0.0", json_lines=json_lines)
             logging.getLogger("seneschal.test").info("hello")
             text = out.getvalue().strip()
             if json_lines:

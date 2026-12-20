@@ -34,6 +34,9 @@ async def test_metrics_are_off_until_turned_on(api: Api) -> None:
     assert 'seneschal_requests_total{character="isabeau",outcome="maths"' in text
     assert 'seneschal_step_duration_seconds_count{step="tool"} 1.0' in text
     assert 'component="home_assistant",state="ok"' in text
+    (target,) = [line for line in text.splitlines() if line.startswith("target_info{")]
+    assert 'service_namespace="seneschal"' in target
+    assert 'service_name="seneschal-core"' in target
     names = {
         line.split("{")[0].split(" ")[0]
         for line in text.splitlines()
