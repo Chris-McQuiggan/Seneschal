@@ -2238,6 +2238,185 @@
 			"title": "Meta",
 			"type": "object"
 		},
+		"ModuleEnabledIn": {
+			"additionalProperties": false,
+			"properties": {
+				"enabled": {
+					"title": "Enabled",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"enabled"
+			],
+			"title": "ModuleEnabledIn",
+			"type": "object"
+		},
+		"ModuleOut": {
+			"additionalProperties": false,
+			"description": "An installed module, from its manifest, and how it is now (ADR-014: the Modules page).",
+			"properties": {
+				"enabled": {
+					"title": "Enabled",
+					"type": "boolean"
+				},
+				"ha_actions": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Ha Actions",
+					"type": "array"
+				},
+				"ha_commands": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Ha Commands",
+					"type": "array"
+				},
+				"ha_domains": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Ha Domains",
+					"type": "array"
+				},
+				"health": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Health"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"isolation": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Isolation"
+				},
+				"kinds": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Kinds",
+					"type": "array"
+				},
+				"locales": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Locales",
+					"type": "array"
+				},
+				"network": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Network",
+					"type": "array"
+				},
+				"resources": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Resources"
+				},
+				"restartable": {
+					"title": "Restartable",
+					"type": "boolean"
+				},
+				"running": {
+					"title": "Running",
+					"type": "boolean"
+				},
+				"runtime_tools": {
+					"title": "Runtime Tools",
+					"type": "boolean"
+				},
+				"secrets": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Secrets",
+					"type": "array"
+				},
+				"tools": {
+					"items": {
+						"$ref": "#/$defs/ModuleToolOut"
+					},
+					"title": "Tools",
+					"type": "array"
+				},
+				"version": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Version"
+				}
+			},
+			"required": [
+				"id",
+				"version",
+				"kinds",
+				"enabled",
+				"running",
+				"health",
+				"restartable",
+				"isolation",
+				"resources",
+				"locales",
+				"network",
+				"ha_domains",
+				"ha_actions",
+				"ha_commands",
+				"secrets",
+				"tools",
+				"runtime_tools"
+			],
+			"title": "ModuleOut",
+			"type": "object"
+		},
+		"ModuleToolOut": {
+			"additionalProperties": false,
+			"properties": {
+				"description": {
+					"title": "Description",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"description"
+			],
+			"title": "ModuleToolOut",
+			"type": "object"
+		},
 		"MonitoringIn": {
 			"additionalProperties": false,
 			"properties": {

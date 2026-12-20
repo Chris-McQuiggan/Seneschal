@@ -9,9 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import EntryPoint, entry_points
-from typing import cast
+from typing import Annotated, cast
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from seneschal.api import (
     MODULE_API_VERSION,
@@ -37,6 +37,8 @@ from seneschal.core.settings import SettingsStore
 log = logging.getLogger(__name__)
 
 ENTRY_POINT_GROUP = "seneschal.modules"
+#: The settings key of which modules are switched off (ADR-014: the Modules page).
+MODULES_SETTINGS = "modules"
 
 type ModuleClass = type[Module[BaseModel]]
 
@@ -72,6 +74,16 @@ class NoDisplays:
 
     def clients(self) -> list[DisplayClient]:
         return []
+
+
+class ModulesSettings(BaseModel):
+    """Which installed modules the administrator has switched off. A module that is off is not
+    started, so its kind's fallback applies (design 4.1) and it reports no health; its tools
+    and sentences go with it, as when it is removed (design 4.4). Its settings are kept."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    disabled: tuple[Annotated[str, Field(max_length=200)], ...] = Field(default=(), max_length=200)
 
 
 @dataclass
@@ -154,6 +166,8 @@ class ModuleHost:
         self._displays = NoDisplays() if displays is None else displays
         self._activity = NoActivity() if activity is None else activity
         self.modules: dict[str, LoadedModule] = {}
+        #: The modules switched off; read from settings by `start_all`.
+        self.disabled: frozenset[str] = frozenset()
         #: Called with a module's ID once `configure` has restarted it.
         self.restarted: list[Callable[[str], None]] = []
 
@@ -203,11 +217,18 @@ class ModuleHost:
         return loaded
 
     async def start_all(self) -> None:
+        stored = await self._settings.get(MODULES_SETTINGS, ModulesSettings)
+        self.disabled = frozenset(stored.disabled)
         for loaded in self.modules.values():
             await self.start(loaded)
 
     async def start(self, loaded: LoadedModule) -> None:
-        if loaded.cls is None or loaded.problem or loaded.instance is not None:
+        if (
+            loaded.cls is None
+            or loaded.problem
+            or loaded.instance is not None
+            or loaded.id in self.disabled
+        ):
             return
         try:
             settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
@@ -238,38 +259,72 @@ class ModuleHost:
         loaded = self.modules[module_id]
         if loaded.start_failed:
             loaded.problem, loaded.start_failed = "", False
-        if loaded.instance is not None:
-            try:
-                await loaded.instance.stop()
-            except Exception as err:
-                log.warning("module %s did not stop cleanly: %s", module_id, err)
-            loaded.instance = None
+        await self._stop(loaded)
         await self.start(loaded)
         for callback in self.restarted:
             callback(module_id)
 
+    def enabled(self, module_id: str) -> bool:
+        return module_id not in self.disabled
+
+    async def set_enabled(self, module_id: str, enabled: bool, actor: str) -> None:
+        """Switch a module on or off, keeping the choice in settings: a module switched on is
+        started, one switched off is stopped. Raises KeyError for a module the host does not
+        know."""
+        if module_id not in self.modules:
+            raise KeyError(module_id)
+        disabled = (self.disabled - {module_id}) if enabled else (self.disabled | {module_id})
+        settings = ModulesSettings(disabled=tuple(sorted(disabled)))
+        await self._settings.set(MODULES_SETTINGS, settings, actor)
+        await self.apply_disabled(settings)
+
+    async def apply_disabled(self, settings: ModulesSettings) -> None:
+        """Put stored on and off choices to use: stop the modules now off and start those now
+        on. A name the host does not know is kept, for a module installed later."""
+        before = self.disabled
+        self.disabled = frozenset(settings.disabled)
+        changed = sorted((before ^ self.disabled) & self.modules.keys())
+        for module_id in changed:
+            loaded = self.modules[module_id]
+            if module_id in self.disabled:
+                await self._stop(loaded)
+            else:
+                if loaded.start_failed:
+                    loaded.problem, loaded.start_failed = "", False
+                await self.start(loaded)
+            for callback in self.restarted:
+                callback(module_id)
+
+    @staticmethod
+    async def _stop(loaded: LoadedModule) -> None:
+        if loaded.instance is None:
+            return
+        try:
+            await loaded.instance.stop()
+        except Exception as err:
+            log.warning("module %s did not stop cleanly: %s", loaded.id, err)
+        loaded.instance = None
+        loaded.reported = None
+
     async def stop_all(self) -> None:
         for loaded in self.modules.values():
-            if loaded.instance is None:
-                continue
-            try:
-                await loaded.instance.stop()
-            except Exception as err:
-                log.warning("module %s did not stop cleanly: %s", loaded.id, err)
-            loaded.instance = None
+            await self._stop(loaded)
 
     def instance(self, module_id: str) -> Module[BaseModel] | None:
         loaded = self.modules.get(module_id)
         return loaded.instance if loaded else None
 
     def health(self) -> dict[str, Health]:
-        return {mid: m.health() for mid, m in sorted(self.modules.items())}
+        """Each module's health; a module switched off has none."""
+        return {
+            mid: m.health() for mid, m in sorted(self.modules.items()) if mid not in self.disabled
+        }
 
     def restartable(self, module_id: str) -> bool:
         """Whether a module failed to start, so that restarting it may help. A running module
         that is down recovers by itself (an upstream server reconnects), and one that could not
         be loaded, or whose manifest was refused, needs the core to restart once it is fixed."""
-        return self.modules[module_id].start_failed
+        return self.modules[module_id].start_failed and module_id not in self.disabled
 
     def tools(self) -> dict[str, tuple[str, ToolSpec]]:
         """The tools of the running modules: tool ID to (module ID, spec). The first module

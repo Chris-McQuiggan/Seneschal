@@ -101,7 +101,12 @@ from seneschal.core.metrics import (
     MetricsProcessor,
     MonitoringSettings,
 )
-from seneschal.core.modules import ModuleHost, settings_key
+from seneschal.core.modules import (
+    MODULES_SETTINGS,
+    ModuleHost,
+    ModulesSettings,
+    settings_key,
+)
 from seneschal.core.monitoring import MonitoringTokens
 from seneschal.core.packs import (
     LOCALE_PATTERN,
@@ -275,8 +280,7 @@ class Core:
             self.activity,
         )
         self.displays.on_change.append(self._displays_changed)
-        # A module restarted with new settings may offer other tools or sentences.
-        self.modules.restarted.append(lambda _module: self._load_sentences())
+        self.modules.restarted.append(self._module_restarted)
         self.ha_setup = HaSetup(self.settings, lambda: self.core_settings.ha_url)
         self.pipelines = PipelineCheck(
             self.ha,
@@ -420,6 +424,16 @@ class Core:
     async def _check_pipelines(self) -> None:
         if await self.ha.wait_connected(within_s=30):
             await self.pipelines.check()
+
+    def _module_restarted(self, module_id: str) -> None:
+        """Give a module that was restarted, or switched on, what the core gave the old one; it
+        may also offer other tools or sentences, as may one switched off."""
+        self._load_sentences()
+        if module_id == RESPONDER_MODULE:
+            for character in self.known.values():
+                self._load_packs(character)
+        elif module_id == TTS_MODULE:
+            self._keep_voices_ready()
 
     def _load_sentences(self) -> None:
         recognizer = self.modules.instance(INTENT_MODULE)
@@ -759,6 +773,10 @@ class Core:
             assert isinstance(value, UpdateSettings)
             self.update_settings = value
 
+        async def modules(value: BaseModel) -> None:
+            assert isinstance(value, ModulesSettings)
+            await self.modules.apply_disabled(value)
+
         sections = {
             CORE_SETTINGS: Section(CoreSettings, core),
             MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
@@ -768,6 +786,7 @@ class Core:
             WORLD_SETTINGS: Section(WorldSettings, world),
             RETENTION_SETTINGS: Section(RetentionSettings, retention),
             UPDATE_SETTINGS: Section(UpdateSettings, updates),
+            MODULES_SETTINGS: Section(ModulesSettings, modules),
         }
         for module_id, loaded in self.modules.modules.items():
             if loaded.cls is None or loaded.cls.settings_model is NoSettings:

@@ -25,6 +25,7 @@ import seneschal_wire as wire
 from seneschal import __version__
 from seneschal.api import (
     Fact,
+    Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
     LinePreview,
@@ -77,7 +78,7 @@ from seneschal.core.identity import (
     EnrolmentState,
 )
 from seneschal.core.metrics import MONITORING_SETTINGS, MonitoringSettings
-from seneschal.core.modules import settings_key
+from seneschal.core.modules import LoadedModule, settings_key
 from seneschal.core.monitoring import MonitoringToken, NewMonitoringToken
 from seneschal.core.packs import CatalogueEntry
 from seneschal.core.people import (
@@ -693,6 +694,43 @@ class ToolOut(Model):
     person_default: PersonNeed
 
 
+class ModuleToolOut(Model):
+    id: str
+    description: str
+
+
+class ModuleOut(Model):
+    """An installed module, from its manifest, and how it is now (ADR-014: the Modules page)."""
+
+    id: str
+    #: Null for a module whose manifest could not be read.
+    version: str | None
+    kinds: list[str]
+    #: False when the administrator has switched it off: it is not started and has no health.
+    enabled: bool
+    running: bool
+    #: Null while switched off.
+    health: Health | None
+    #: Whether restarting it alone may help: it failed to start.
+    restartable: bool
+    isolation: str | None
+    resources: str | None
+    locales: list[str]
+    #: Hosts it may contact (design 4.2).
+    network: list[str]
+    ha_domains: list[str]
+    ha_actions: list[str]
+    ha_commands: list[str]
+    secrets: list[str]
+    tools: list[ModuleToolOut]
+    #: True when it adds tools at run time, such as display clients' commands.
+    runtime_tools: bool
+
+
+class ModuleEnabledIn(Model):
+    enabled: bool
+
+
 class PersonNeedIn(Model):
     """What a tool needs of a person; null goes back to what the tool declares."""
 
@@ -875,6 +913,8 @@ class AdminApi:
         r.add_put(f"{PREFIX}/updates/settings", self.put_update_settings)
         r.add_post(f"{PREFIX}/restart", self.post_restart)
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
+        r.add_get(f"{PREFIX}/modules", self.get_modules)
+        r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
         r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
@@ -1440,6 +1480,48 @@ class AdminApi:
             await self.core.settings.set(UPDATE_SETTINGS, data.value, self._actor(request))
             self.core.update_settings = data.value
         return await self.get_updates(request)
+
+    def _module_out(self, loaded: LoadedModule) -> ModuleOut:
+        host = self.core.modules
+        m = loaded.manifest
+        enabled = host.enabled(loaded.id)
+        return ModuleOut(
+            id=loaded.id,
+            version=m.version if m else None,
+            kinds=list(m.kinds) if m else [],
+            enabled=enabled,
+            running=loaded.instance is not None,
+            health=loaded.health() if enabled else None,
+            restartable=host.restartable(loaded.id),
+            isolation=m.isolation if m else None,
+            resources=m.resources if m else None,
+            locales=list(m.locales) if m else [],
+            network=list(m.network) if m else [],
+            ha_domains=list(m.ha.domains) if m else [],
+            ha_actions=list(m.ha.actions) if m else [],
+            ha_commands=list(m.ha.commands) if m else [],
+            secrets=list(m.secrets) if m else [],
+            tools=[ModuleToolOut(id=t.id, description=t.description) for t in m.tools] if m else [],
+            runtime_tools=m.runtime_tools if m else False,
+        )
+
+    async def get_modules(self, _request: web.Request) -> web.Response:
+        modules = self.core.modules.modules
+        return reply([self._module_out(modules[mid]) for mid in sorted(modules)])
+
+    async def put_module_enabled(self, request: web.Request) -> web.Response:
+        """Switch a module on or off at once (acceptance criterion 9); answers with the module
+        as it now is, so the panel shows whether it started."""
+        module_id = request.match_info["id"]
+        if module_id not in self.core.modules.modules:
+            raise ApiError(404, "not_found", "No such module.")
+        data = await body(request, ModuleEnabledIn)
+        actor = self._actor(request)
+        if data.enabled != self.core.modules.enabled(module_id):
+            await self.core.modules.set_enabled(module_id, data.enabled, actor)
+            action = "module.enable" if data.enabled else "module.disable"
+            await self.core.audit.record(actor, action, {"module": module_id})
+        return reply(self._module_out(self.core.modules.modules[module_id]))
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2294,6 +2376,8 @@ def json_schemas() -> dict[str, Any]:
         PackSampleIn,
         PackSampleOut,
         SkillOut,
+        ModuleOut,
+        ModuleEnabledIn,
         ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,
