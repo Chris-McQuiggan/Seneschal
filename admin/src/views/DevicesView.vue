@@ -225,6 +225,14 @@ onMounted(load);
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<p v-if="!loaded">{{ t("common.loading") }}</p>
 	<v-alert v-if="empty" type="info" :text="t('devices.none')" />
+	<v-alert
+		v-if="satellites.length"
+		type="info"
+		variant="tonal"
+		class="mb-4"
+		:text="t('devices.timersLost')"
+		data-test="timers-lost"
+	/>
 
 	<v-card
 		v-for="sat in satellites"
