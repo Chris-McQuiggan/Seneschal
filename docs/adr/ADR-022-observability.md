@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-16; accepted 2026-12-16
+Date: 2026-12-16; accepted 2026-12-16; point 3 amended on 2026-12-20: log lines, spans and
+metrics also carry `service.namespace`, and the core is `seneschal-core`
 
 ## Context
 
@@ -49,13 +50,19 @@ between Seneschal's own spans.
    logging and a formatter of the project's own, so that a line leads to its trace. OpenTelemetry
    log export may follow later.
    - **Field names follow OpenTelemetry's log data model and semantic conventions**, not a
-     vendor's: `timestamp`, `severity_text`, `body`, `trace_id`, `span_id`, `service.name`
-     (`seneschal` or `seneschal-speaker-id`), `service.version`, and for errors
+     vendor's: `timestamp`, `severity_text`, `body`, `trace_id`, `span_id`, `service.namespace`
+     (always `seneschal`), `service.name` (`seneschal-core` or `seneschal-speaker-id`),
+     `service.version`, and for errors
      `exception.type`, `exception.message` and `exception.stacktrace`. Elastic's Common Schema has
      been merging into these conventions, so Elastic and common log shippers read them.
    - **Seneschal's own fields** use a `seneschal.` prefix: `seneschal.module`,
      `seneschal.character`, `seneschal.outcome`, `seneschal.health`, and others added to the
      schema as needed. Spans and metric attributes use the same names.
+   - (Amended 2026-12-20.) The resource of the spans and metrics the core sends carries the same
+     `service.namespace`, `service.name` and `service.version`, so a collector can group a
+     service's logs, spans and metrics and tell Seneschal's services from others. The core's
+     `service.name`, `seneschal` before, is `seneschal-core`, so that it names the service and not
+     the namespace.
    - **One JSON Schema for a log line**, in `protocol/telemetry/`, with no additional fields
      allowed. The test suite validates every line it logs against it, which also enforces the
      export rules in point 5: a field that is not in the schema fails the build.

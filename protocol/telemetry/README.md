@@ -17,7 +17,8 @@ plain text instead, for a developer.
 | `severity_text`                                               | `DEBUG`, `INFO`, `WARN`, `ERROR` or `FATAL`                        |
 | `body`                                                        | The message                                                        |
 | `trace_id`, `span_id`                                         | The request's trace and span, as hex, while one is current         |
-| `service.name`, `service.version`                             | `seneschal` or `seneschal-speaker-id`, and its version             |
+| `service.name`, `service.version`                             | `seneschal-core` or `seneschal-speaker-id`, and its version        |
+| `service.namespace`                                           | Always `seneschal`                                                 |
 | `exception.type`, `exception.message`, `exception.stacktrace` | For an error with an exception                                     |
 | `seneschal.logger`                                            | The Python logger, such as `seneschal.core.app`                    |
 | `seneschal.module`                                            | The module a line is about, by ID                                  |

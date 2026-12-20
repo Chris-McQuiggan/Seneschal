@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
 
+import seneschal_telemetry as telemetry
 from opentelemetry.exporter.prometheus import PrometheusMetricReader
 from opentelemetry.metrics import CallbackOptions, Observation
 from opentelemetry.sdk.metrics import MeterProvider
@@ -57,7 +58,13 @@ class Metrics:
         self.registry = CollectorRegistry(auto_describe=True)
         self._reader = PrometheusMetricReader(registry=self.registry, scope_info_enabled=False)
         self._provider = MeterProvider(
-            resource=Resource.create({"service.name": "seneschal", "service.version": __version__}),
+            resource=Resource.create(
+                {
+                    "service.namespace": telemetry.SERVICE_NAMESPACE,
+                    "service.name": "seneschal-core",
+                    "service.version": __version__,
+                }
+            ),
             metric_readers=[self._reader] if export is None else [self._reader, export],
         )
         meter = self._provider.get_meter("seneschal", __version__)

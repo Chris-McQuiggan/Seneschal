@@ -22,7 +22,7 @@ def main() -> None:
         raise SystemExit(2) from err
     telemetry.configure(
         config.log_level,
-        "seneschal",
+        "seneschal-core",
         __version__,
         json_lines=config.log_format == "json",
         trace=log_context,

@@ -24,6 +24,7 @@ import threading
 from collections.abc import Sequence
 from typing import Literal
 
+import seneschal_telemetry as telemetry
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import ReadableSpan, SpanProcessor, TracerProvider
@@ -163,7 +164,13 @@ class Tracing:
         self._db = db
         self.processor = StoreProcessor()
         self.provider = TracerProvider(
-            resource=Resource.create({"service.name": "seneschal", "service.version": __version__})
+            resource=Resource.create(
+                {
+                    "service.namespace": telemetry.SERVICE_NAMESPACE,
+                    "service.name": "seneschal-core",
+                    "service.version": __version__,
+                }
+            )
         )
         self._processors: list[SpanProcessor] = []
         self.add_processor(self.processor)
@@ -182,6 +189,7 @@ class Tracing:
         if resource is None:
             resource = Resource.create(
                 {
+                    "service.namespace": telemetry.SERVICE_NAMESPACE,
                     "service.name": f"seneschal-{kind.replace('_', '-')}",
                     "service.version": __version__,
                 }
