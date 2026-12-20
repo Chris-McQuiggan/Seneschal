@@ -963,6 +963,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/modules", self.get_modules)
         r.add_get(f"{PREFIX}/speech", self.get_speech)
         r.add_post(f"{PREFIX}/speech/describe", self.post_speech_describe)
+        r.add_post(f"{PREFIX}/speech/discover", self.post_speech_discover)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
         r.add_get(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.get_module_settings)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
@@ -1653,6 +1654,14 @@ class AdminApi:
         except ValueError as err:
             raise ApiError(422, "invalid_uri", "Give the server as tcp://host:port.") from err
         return reply(info)
+
+    async def post_speech_discover(self, _request: web.Request) -> web.Response:
+        """Find speech servers on the LAN for the administrator to add: announced ones, and
+        the compose file's and Home Assistant's usual addresses. Takes a few seconds."""
+        ha_host = urlparse(self.core.core_settings.ha_url).hostname
+        stt = await self.core.settings.get(settings_key(STT_MODULE), WyomingSttSettings)
+        tts = await self.core.settings.get(settings_key(TTS_MODULE), WyomingTtsSettings)
+        return reply(await speech.discover(ha_host, (*stt.servers, *tts.servers)))
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2516,6 +2525,7 @@ def json_schemas() -> dict[str, Any]:
         SpeechOut,
         DescribeIn,
         speech.ServerInfo,
+        speech.FoundServer,
         ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,

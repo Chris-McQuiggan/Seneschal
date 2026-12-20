@@ -227,3 +227,133 @@ describe("the Speech page", () => {
 		expect(stt.text()).toContain("It broke. Not a server.");
 	});
 });
+
+describe("finding servers on the network", () => {
+	it("lists what answers and adds a server to the kind it offers", async () => {
+		const P = "tcp://192.0.2.7:10200";
+		fakeCore({
+			...SIGNED_IN,
+			"GET /speech": { status: 200, body: speech() },
+			"POST /speech/discover": {
+				status: 200,
+				body: [
+					{
+						source: "zeroconf",
+						name: "piper",
+						info: {
+							uri: P,
+							reachable: true,
+							stt: [],
+							tts: [
+								{
+									name: "piper",
+									languages: ["en_GB"],
+									count: 1,
+									installed: 1,
+									names: ["v"],
+								},
+							],
+						},
+					},
+				],
+			},
+		});
+		const { wrapper } = await mountAt("/speech", SpeechView);
+		await wrapper.find('[data-test="find-servers"]').trigger("click");
+		await flushPromises();
+		const row = wrapper.find('[data-test="found"]');
+		expect(row.text()).toContain("Announced as piper");
+		expect(row.find('[data-test="add-stt"]').exists()).toBe(false);
+		await row.find('[data-test="add-tts"]').trigger("click");
+		expect(
+			wrapper
+				.findAll('[data-test="speech-tts"] [data-test="server"]')
+				.map((s) => s.attributes("data-uri")),
+		).toEqual([P]);
+		const add = row.find('[data-test="add-tts"]');
+		expect(add.attributes("disabled")).toBeDefined();
+		await wrapper
+			.find('[data-test="speech-tts"] [data-test="remove"]')
+			.trigger("click");
+		expect(add.attributes("disabled")).toBeUndefined();
+	});
+
+	it("does not add a server listed under its other address", async () => {
+		const info = {
+			uri: "tcp://192.0.2.7:10300",
+			reachable: true,
+			stt: [
+				{ name: "w", languages: ["en"], count: 1, installed: 1, names: ["m"] },
+			],
+			tts: [],
+		};
+		fakeCore({
+			...SIGNED_IN,
+			"GET /speech": { status: 200, body: speech() },
+			"POST /speech/discover": {
+				status: 200,
+				body: [{ source: "zeroconf", name: "w", info, also: [A] }],
+			},
+		});
+		const { wrapper } = await mountAt("/speech", SpeechView);
+		await wrapper.find('[data-test="find-servers"]').trigger("click");
+		await flushPromises();
+		expect(
+			wrapper.find('[data-test="add-stt"]').attributes("disabled"),
+		).toBeDefined();
+	});
+
+	it("keeps an unsaved server when the other kind is saved", async () => {
+		const tts = "tcp://192.0.2.7:10200";
+		let saved = [A, B];
+		fakeCore({
+			...SIGNED_IN,
+			"GET /speech": () => ({
+				status: 200,
+				body: speech({
+					stt: {
+						...speech().stt,
+						servers: saved.map((uri) => ({ uri, answered: true })),
+					},
+				}),
+			}),
+			"GET /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/stt.wyoming/settings": () => {
+				saved = [B];
+				return { status: 200, body: SETTINGS };
+			},
+		});
+		const { wrapper } = await mountAt("/speech", SpeechView);
+		const card = wrapper.find('[data-test="speech-tts"]');
+		await card.find('[data-test="add-uri"] input').setValue(tts);
+		await card.find("form").trigger("submit");
+		const stt = wrapper.find('[data-test="speech-stt"]');
+		await stt.find('[data-test="remove"]').trigger("click");
+		await stt.find('[data-test="save-servers"]').trigger("click");
+		await flushPromises();
+		expect(uris(wrapper, "stt")).toEqual([B]);
+		expect(uris(wrapper, "tts")).toEqual([tts]);
+	});
+
+	it("says when nothing answers, and shows errors", async () => {
+		let calls = 0;
+		fakeCore({
+			...SIGNED_IN,
+			"GET /speech": { status: 200, body: speech() },
+			"POST /speech/discover": () =>
+				calls++ === 0
+					? { status: 200, body: [] }
+					: {
+							status: 500,
+							body: { error: { code: "x", message: "No network." } },
+						},
+		});
+		const { wrapper } = await mountAt("/speech", SpeechView);
+		await wrapper.find('[data-test="find-servers"]').trigger("click");
+		await flushPromises();
+		expect(wrapper.find('[data-test="none-found"]').exists()).toBe(true);
+		await wrapper.find('[data-test="find-servers"]').trigger("click");
+		await flushPromises();
+		expect(wrapper.text()).toContain("No network.");
+	});
+});

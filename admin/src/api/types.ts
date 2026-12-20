@@ -723,6 +723,46 @@ export interface SettingsProblem {
 export interface ErrorOut {
 	error: ErrorBody;
 }
+/**
+ * A speech server found on the LAN, with what it offers.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "FoundServer".
+ */
+export interface FoundServer {
+	also?: string[];
+	info: ServerInfo;
+	name?: string;
+	source: "zeroconf" | "compose" | "home_assistant";
+}
+/**
+ * What a server said of itself, or why it could not be asked.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ServerInfo".
+ */
+export interface ServerInfo {
+	problem?: string;
+	reachable: boolean;
+	stt?: ProgramInfo[];
+	tts?: ProgramInfo[];
+	uri: string;
+}
+/**
+ * A speech-to-text or text-to-speech program a server runs.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ProgramInfo".
+ */
+export interface ProgramInfo {
+	count: number;
+	description?: string;
+	installed: number;
+	languages: string[];
+	name: string;
+	names: string[];
+	version?: string | null;
+}
 export interface HaSetupFinish {
 	code: string;
 	state: string;
@@ -1112,21 +1152,6 @@ export interface Voice3 {
 	speaker?: string | null;
 	volume?: number;
 }
-/**
- * A speech-to-text or text-to-speech program a server runs.
- *
- * This interface was referenced by `AdminApi`'s JSON-Schema
- * via the `definition` "ProgramInfo".
- */
-export interface ProgramInfo {
-	count: number;
-	description?: string;
-	installed: number;
-	languages: string[];
-	name: string;
-	names: string[];
-	version?: string | null;
-}
 export interface Release {
 	published?: string | null;
 	url: string;
@@ -1201,19 +1226,6 @@ export interface Score {
 	at_ms: number;
 	margin: number;
 	score: number;
-}
-/**
- * What a server said of itself, or why it could not be asked.
- *
- * This interface was referenced by `AdminApi`'s JSON-Schema
- * via the `definition` "ServerInfo".
- */
-export interface ServerInfo {
-	problem?: string;
-	reachable: boolean;
-	stt?: ProgramInfo[];
-	tts?: ProgramInfo[];
-	uri: string;
 }
 export interface SessionOut {
 	account: AccountOut;

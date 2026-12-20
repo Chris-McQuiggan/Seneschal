@@ -1922,6 +1922,43 @@
 			"title": "Fixed",
 			"type": "object"
 		},
+		"FoundServer": {
+			"additionalProperties": false,
+			"description": "A speech server found on the LAN, with what it offers.",
+			"properties": {
+				"also": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Also",
+					"type": "array"
+				},
+				"info": {
+					"$ref": "#/$defs/ServerInfo"
+				},
+				"name": {
+					"default": "",
+					"title": "Name",
+					"type": "string"
+				},
+				"source": {
+					"enum": [
+						"zeroconf",
+						"compose",
+						"home_assistant"
+					],
+					"title": "Source",
+					"type": "string"
+				}
+			},
+			"required": [
+				"source",
+				"info"
+			],
+			"title": "FoundServer",
+			"type": "object"
+		},
 		"HaSetupFinish": {
 			"additionalProperties": false,
 			"properties": {

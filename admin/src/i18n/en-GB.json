@@ -91,7 +91,22 @@
 		},
 		"speakerId": "Speaker ID service",
 		"speakerIdNone": "No speaker ID service is paired, so every speaker is unknown.",
-		"pairOnGeneral": "Pair one on the General page"
+		"pairOnGeneral": "Pair one on the General page",
+		"find": {
+			"title": "Find servers",
+			"intro": "Looks for Wyoming servers on the network for a few seconds: those announced over zeroconf (Wyoming servers started with --zeroconf), the compose file's whisper and piper services, and Home Assistant's host, where its Whisper and Piper apps answer once their ports are published in each app's network settings. In a container, announced servers are found only with host networking.",
+			"button": "Find servers",
+			"none": "No speech server answered.",
+			"source": {
+				"zeroconf": "Announced as {name}",
+				"compose": "Compose file",
+				"home_assistant": "Home Assistant's host"
+			},
+			"add": {
+				"stt": "Add to speech-to-text",
+				"tts": "Add to text-to-speech"
+			}
+		}
 	},
 	"modules": {
 		"title": "Modules",
@@ -448,6 +463,9 @@
 	},
 	"setup": {
 		"title": "Setup",
+		"speechTitle": "Speech servers",
+		"speechIntro": "Seneschal hears and speaks through Wyoming speech servers. Find them on the network and put them in order on the Speech page before setting up in Home Assistant.",
+		"speechGo": "Go to the Speech page",
 		"haTitle": "Set up in Home Assistant",
 		"haIntro": "Seneschal makes each character's Assist pipeline in Home Assistant, and adds the character to Home Assistant if it has not been added yet. This needs a Home Assistant administrator to sign in once. Seneschal revokes that sign-in as soon as it has finished, and never changes or deletes a pipeline it did not make.",
 		"character": "Character",

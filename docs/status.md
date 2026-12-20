@@ -194,7 +194,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   entry added by address, pipelines created then updated on a second run, hand-made ones untouched,
   and no token left in HA. The run also reloads the entry of a renamed character so HA shows its
   new name, and removes a deleted character's entry and Seneschal's pipeline once the administrator
-  confirms. Not yet: the wizard's other steps (finding speech servers, profiles).
+  confirms. Finding speech servers is on the Speech page, which the Setup page points to. Not
+  yet: choosing a profile in the wizard.
 - The panel's **Characters** page: list, add, edit and delete characters (name, pronouns,
   description, language, accent colour, lore, and a voice chosen from those the TTS servers list,
   with speaker, volume and a spoken preview). An added character's endpoint starts at once on a free
@@ -368,8 +369,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   speaker ID service's health. Servers are added (`tcp://host:port`), moved and removed, and saved
   into the module's settings, which restarts it. **Check** asks a server with Wyoming's `describe`
   what it offers: its programs, their languages, and how many models or voices are installed.
-  Tested with fake Wyoming servers.
-  The servers are edited here only: the **Modules** page links to it.
+  Tested with fake Wyoming servers. The servers are edited here only: the **Modules** page links
+  to it. **Find servers** looks on the LAN for three seconds: Wyoming services announced over zeroconf (as servers started with `--zeroconf` are), the compose file's
+  `whisper` and `piper` services, and Home Assistant's host on ports 10300 and 10200, where its
+  Whisper and Piper apps answer once their ports are published. Each answer is asked what it
+  offers, Seneschal's own character endpoints are left out, and each found server can be added to
+  the kind it offers. A server found by several addresses is listed once, by its host name if it
+  has one, and is not offered again when it is already in use under another. The Setup page points to it. Tested with fake servers announced over
+  zeroconf on one machine; servers announced from other machines were not tried.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
