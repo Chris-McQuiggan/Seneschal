@@ -91,14 +91,24 @@ may name an outcome declared on any of the client's commands.
 
 To clients paired with a satellite, from the core:
 
-| Method                | To                     | What                                                       |
-| --------------------- | ---------------------- | ---------------------------------------------------------- |
-| `assistant.character` | `avatar` clients       | The character answering: ID, name and accent colour        |
-| `assistant.state`     | `avatar` and `media`   | `idle`, `listening`, `thinking` or `speaking`              |
+| Method                   | To                   | What                                                       |
+| ------------------------ | -------------------- | ---------------------------------------------------------- |
+| `assistant.character`    | `avatar` clients     | The character answering: ID, name, accent colour, portrait |
+| `assistant.no_character` | `avatar` clients     | That character was deleted: show none until the next one   |
+| `assistant.state`        | `avatar` and `media` | `idle`, `listening`, `thinking` or `speaking`              |
 
 `speaking` starts when the satellite starts its reply, plus the offset set for the client in
 Seneschal, so that a portrait speaks while the satellite plays the reply.
 
-## Still to come in 0.x
+`assistant.character` comes with each answer. It comes again when that character's name, accent
+colour or portrait changes, and when a client connects, with the character that last answered on
+its satellite, so a client never needs to ask. It may repeat what the client already has. The core
+remembers who answered last in memory: after a core restart, a client is told at the next answer,
+and keeps what it shows until then.
 
-The character's portrait, served with the client's token.
+`assistant.character` carries `portrait`, the path of the character's portrait on the core, or
+null when it has none. The client fetches it over HTTPS from the core's address, pinning the
+certificate, with `Authorization: Bearer <token>`; without a paired token the answer is 401, and
+404 when there is no portrait. It is a WebP image of at most 1 MiB. The path changes when the
+portrait does, so a client may keep an image by its path. How the portrait shows each state is
+the client's choice. The reference client's `portrait(path)` fetches one.

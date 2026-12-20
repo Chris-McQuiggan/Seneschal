@@ -20,6 +20,7 @@ from seneschal_surface import (
     CommandResult,
     ListValue,
     Message,
+    NoCharacter,
     Offer,
     Value,
 )
@@ -144,6 +145,7 @@ __all__ = [
     "DisplayUnavailable",
     "ListValue",
     "Message",
+    "NoCharacter",
     "Offer",
     "RuntimeTools",
     "SlotList",

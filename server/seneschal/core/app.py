@@ -16,13 +16,13 @@ from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlparse
 
+import seneschal_surface as surface
 from aiohttp import web
 from pydantic import BaseModel, ConfigDict
 from whenever import Date, Instant
 
 from seneschal import __version__
 from seneschal.api import (
-    Activity,
     Fact,
     Health,
     HomeAssistantError,
@@ -53,6 +53,7 @@ from seneschal.api import (
 )
 from seneschal.core import backup, export, tls
 from seneschal.core.accounts import Accounts
+from seneschal.core.answering import Answering
 from seneschal.core.characters import (
     Archive,
     ArchiveSummary,
@@ -89,7 +90,6 @@ from seneschal.core.entity_states import (
     EntityStates,
 )
 from seneschal.core.fallback import FallbackLines
-from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
@@ -220,7 +220,9 @@ class Core:
         self.metrics = Metrics(self._component_states, servers=self._server_states)
         self.tracing.add_processor(MetricsProcessor(lambda: self.metrics))
         self.monitoring_settings = MonitoringSettings()
-        self.displays = Displays(self.display_pairings, self.audit.record)
+        self.displays = Displays(
+            self.display_pairings, self.audit.record, portraits=self.characters_portrait
+        )
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
@@ -259,7 +261,7 @@ class Core:
             lambda: self.world.world.calendar_file.holidays if self.world.world else None,
             self._today,
         )
-        self.activity = Followers[Activity]()
+        self.activity = Answering()
         self.modules = ModuleHost(
             self.settings,
             self.ha,
@@ -288,6 +290,7 @@ class Core:
             areas=lambda: spoken_names(self.rooms.areas.values()),
             world=self._world_state,
             tracer=self.tracing.tracer,
+            portrait=self.portrait_path,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -838,12 +841,31 @@ class Core:
         """The character with this ID; raises CharacterError("not_found")."""
         return self._get(character_id)
 
+    def characters_portrait(self, character_id: str) -> bytes | None:
+        """A character's portrait, for display clients; None for no such character."""
+        if character_id not in self.known:
+            return None
+        return self.characters.portrait(character_id)
+
+    def portrait_path(self, character_id: str) -> str | None:
+        """Where display clients fetch a character's portrait, tagged so that the path changes
+        when the portrait does; None when it has none."""
+        tag = self.characters.portrait_tag(character_id)
+        if tag is None:
+            return None
+        return f"{surface.PORTRAIT_PATH.format(id=character_id)}?v={tag}"
+
     async def set_portrait(self, character_id: str, data: bytes | None, actor: str) -> None:
         """Replace the character's portrait, or remove it with None; `data` is checked."""
         self._get(character_id)
         await asyncio.to_thread(self.characters.save_portrait, character_id, data)
         action = "character.portrait" if data is not None else "character.portrait_remove"
+        self._shown_changed(character_id)
         await self.audit.record(actor, action, {"character": character_id})
+
+    def _shown_changed(self, character_id: str) -> None:
+        """Tell the displays showing a character what it looks like now."""
+        self.activity.changed(self._get(character_id), self.portrait_path(character_id))
 
     async def add_character(
         self, draft: CharacterDraft, actor: str, preferred_id: str | None = None
@@ -882,6 +904,7 @@ class Core:
         endpoint = self.endpoint(new.id)
         if endpoint is not None:
             endpoint.character = new
+        self._shown_changed(new.id)
         if old.name != new.name:
             await self.ha_setup.renamed(old, new, actor)
             if self.announcer is not None and endpoint is not None:
@@ -910,6 +933,7 @@ class Core:
         await self.ha_setup.deleted(character, actor)
         await asyncio.to_thread(self.characters.delete, character_id)
         del self.known[character_id]
+        self.activity.removed(character_id)
         self._keep_voices_ready()
         await self.audit.record(actor, "character.delete", {"character": character_id})
 
@@ -979,6 +1003,7 @@ class Core:
             body = text if text.endswith("\n") else f"{text}\n"
             await asyncio.to_thread(self.characters.save_pack, character.id, locale, body)
         await asyncio.to_thread(self.characters.save_portrait, character.id, archive.portrait)
+        self._shown_changed(character.id)
         self._load_packs(character)
         await self.audit.record(
             actor,

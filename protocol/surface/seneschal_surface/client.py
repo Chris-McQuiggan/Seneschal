@@ -91,6 +91,19 @@ class SurfaceClient:
             raise
         return result_of(Welcome, answer)
 
+    async def portrait(self, path: str) -> bytes | None:
+        """Fetch a portrait an `assistant.character` names; None when there is none."""
+        if self._session is None:
+            raise RuntimeError("connect first")
+        url = self._url.removesuffix(PATH) + path
+        async with self._session.get(
+            url, ssl=self._pin, headers={"Authorization": f"Bearer {self._token}"}
+        ) as response:
+            if response.status == 404:
+                return None
+            response.raise_for_status()
+            return await response.read()
+
     async def call(self, method: str, message: Message, timeout_s: float = 5.0) -> Envelope:
         """Send a request and wait for its answer; raises Refused on an error."""
         if self._ws is None:

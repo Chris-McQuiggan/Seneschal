@@ -21,6 +21,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_valida
 #: The Surface API version these messages are.
 PROTOCOL = "0.1"
 PATH = "/api/surface"
+#: Where a character's portrait is served, over HTTPS with the client's token (design 11).
+PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
 
 #: What a client can do (design 12): show things; render the assistant's presence; play media
 #: it can duck while the assistant listens or speaks.
@@ -286,12 +288,22 @@ class CommandResult(Message):
 
 class CharacterInfo(Message):
     """`assistant.character`, from the core to avatar clients: the character answering on the
-    client's satellite."""
+    client's satellite. Sent with each answer, again when that character changes, and to a client
+    that connects."""
 
     id: str
     name: str
     #: The character's accent colour, `#rrggbb`, if it has one.
     accent: str | None = None
+    #: The path of the character's portrait on the core, a WebP image fetched over HTTPS with
+    #: the client's token; it changes when the portrait does. None when it has none.
+    portrait: str | None = None
+
+
+class NoCharacter(Message):
+    """`assistant.no_character`, from the core to avatar clients: the character last shown for the
+    client's satellite no longer exists. The client shows none until the next
+    `assistant.character`."""
 
 
 class AssistantState(Message):
@@ -387,6 +399,7 @@ MESSAGES: tuple[type[Message], ...] = (
     AcceptOffer,
     CommandResult,
     CharacterInfo,
+    NoCharacter,
     AssistantState,
     Envelope,
 )

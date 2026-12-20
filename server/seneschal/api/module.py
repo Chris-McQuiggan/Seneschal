@@ -103,20 +103,30 @@ class Places(Protocol):
 
 class Activity(BaseModel):
     """The core at work on a request: `thinking` when one arrives, `answered` with the reply's
-    words decided. Never the request's text or the person."""
+    words decided. Never the request's text or the person.
+
+    Later, for the satellite where a character last answered: `changed` when its name, accent or
+    portrait does, `removed` when it is deleted."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    phase: Literal["thinking", "answered"]
+    phase: Literal["thinking", "answered", "changed", "removed"]
     character_id: str
     character_name: str
     accent: str | None = None
+    #: The character's portrait path for display clients, which changes with the portrait.
+    portrait: str | None = None
     device_id: str | None = None
 
 
 class ActivityFeed(Protocol):
     def follow(self, callback: Callable[[Activity], None]) -> Callable[[], None]:
         """Call `callback` as requests arrive and are answered; returns what stops it."""
+        ...
+
+    def last(self, device_id: str) -> Activity | None:
+        """The last activity on a satellite that says who its character is: `answered`,
+        `changed` or `removed`; None if nobody has answered there since the core started."""
         ...
 
 

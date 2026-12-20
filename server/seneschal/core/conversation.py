@@ -137,8 +137,11 @@ class Conversation:
         world: Callable[[str], WorldState | None] = lambda _tz: None,
         clock: Callable[[], float] = time.monotonic,
         tracer: Tracer | None = None,
+        portrait: Callable[[str], str | None] = lambda _c: None,
     ) -> None:
         self._modules = modules
+        #: A character's portrait path for display clients, by its ID.
+        self._portrait = portrait
         #: Each request is a trace, each step a span (ADR-022 point 1).
         self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._room = room
@@ -175,6 +178,7 @@ class Conversation:
                 character_id=character.id,
                 character_name=character.name,
                 accent=character.accent,
+                portrait=self._portrait(character.id),
                 device_id=device_id,
             )
 
