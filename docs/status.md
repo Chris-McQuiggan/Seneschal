@@ -203,6 +203,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   offers the ones not in use. Each says a Christmas line naming the feast in the great hall on
   Christmas Day (acceptance criterion 12, in tests). Their VCTK speakers were chosen from the
   dataset's notes, not heard.
+- The secret scanner ([ADR-012](adr/ADR-012-security-model.md) point 12): CI's `secrets` job runs
+  gitleaks, pinned by version and SHA-256, over the whole history; it found nothing when added.
 - The licence check (SEN003, [ADR-015](adr/ADR-015-licence-and-dependencies.md)) in
   `scripts/lint.sh` and `pnpm check`: every direct runtime dependency has an approved entry in the
   dependency register, and every entry and package Seneschal ships (29 Python packages from
@@ -345,10 +347,6 @@ with holidays from Home Assistant and a repeating background story, and bridges 
 response packs in v1 (roadmap step 6); person notes, relationships and guardrails with the LLM in
 v2; memory in vx; none of it built yet. Prose such as lore is Markdown in files of its own: a
 character's lore is in `lore.md`, which is built.
-
-## Promised but not yet set up
-
-- A secret scanner (gitleaks) in CI ([ADR-012](adr/ADR-012-security-model.md)).
 
 ## Next
 
