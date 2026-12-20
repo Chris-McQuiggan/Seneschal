@@ -3252,6 +3252,37 @@
 			"title": "Reference",
 			"type": "object"
 		},
+		"Release": {
+			"additionalProperties": false,
+			"properties": {
+				"published": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Published"
+				},
+				"url": {
+					"title": "Url",
+					"type": "string"
+				},
+				"version": {
+					"title": "Version",
+					"type": "string"
+				}
+			},
+			"required": [
+				"version",
+				"url"
+			],
+			"title": "Release",
+			"type": "object"
+		},
 		"RemovalResult": {
 			"additionalProperties": false,
 			"properties": {
@@ -4273,6 +4304,109 @@
 				"outcome"
 			],
 			"title": "TraceSummary",
+			"type": "object"
+		},
+		"UpdateSettings": {
+			"additionalProperties": false,
+			"properties": {
+				"check": {
+					"default": true,
+					"title": "Check",
+					"type": "boolean"
+				},
+				"url": {
+					"default": "https://api.github.com/repos/Chris-McQuiggan/Seneschal/releases/latest",
+					"maxLength": 500,
+					"pattern": "^https?://\\S+$",
+					"title": "Url",
+					"type": "string"
+				}
+			},
+			"title": "UpdateSettings",
+			"type": "object"
+		},
+		"UpdateSettingsIn": {
+			"additionalProperties": false,
+			"properties": {
+				"value": {
+					"$ref": "#/$defs/UpdateSettings"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "UpdateSettingsIn",
+			"type": "object"
+		},
+		"UpdateState": {
+			"additionalProperties": false,
+			"description": "What the last check found.",
+			"properties": {
+				"check": {
+					"title": "Check",
+					"type": "boolean"
+				},
+				"checked_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Checked Ms"
+				},
+				"current": {
+					"title": "Current",
+					"type": "string"
+				},
+				"latest": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Release"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"newer": {
+					"default": false,
+					"title": "Newer",
+					"type": "boolean"
+				},
+				"problem": {
+					"default": "",
+					"title": "Problem",
+					"type": "string"
+				}
+			},
+			"required": [
+				"current",
+				"check"
+			],
+			"title": "UpdateState",
+			"type": "object"
+		},
+		"UpdatesOut": {
+			"additionalProperties": false,
+			"description": "The panel's Updates card: what the last check found, and its settings.",
+			"properties": {
+				"state": {
+					"$ref": "#/$defs/UpdateState"
+				},
+				"value": {
+					"$ref": "#/$defs/UpdateSettings"
+				}
+			},
+			"required": [
+				"state",
+				"value"
+			],
+			"title": "UpdatesOut",
 			"type": "object"
 		},
 		"Voice": {

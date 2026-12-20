@@ -1052,6 +1052,11 @@ export interface Voice3 {
 	speaker?: string | null;
 	volume?: number;
 }
+export interface Release {
+	published?: string | null;
+	url: string;
+	version: string;
+}
 export interface RemovalResult {
 	character_id: string;
 	entry: "removed" | "absent" | "failed";
@@ -1282,6 +1287,37 @@ export interface TraceSummary {
 	start_ms: number;
 	status: "ok" | "error" | "unset";
 	trace_id: string;
+}
+export interface UpdateSettings {
+	check?: boolean;
+	url?: string;
+}
+export interface UpdateSettingsIn {
+	value: UpdateSettings;
+}
+/**
+ * What the last check found.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "UpdateState".
+ */
+export interface UpdateState {
+	check: boolean;
+	checked_ms?: number | null;
+	current: string;
+	latest?: Release | null;
+	newer?: boolean;
+	problem?: string;
+}
+/**
+ * The panel's Updates card: what the last check found, and its settings.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "UpdatesOut".
+ */
+export interface UpdatesOut {
+	state: UpdateState;
+	value: UpdateSettings;
 }
 /**
  * Whether one server spoke a voice, from a check an administrator ran (design 5.1).

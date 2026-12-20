@@ -29,6 +29,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   put to use, and one that cannot be is reported and takes effect at the next start. A module
   restarts with its new settings, and one that had failed to start is tried again. Version 1 is
   the only format, so no migration exists yet.
+- A release check: once a day, starting a minute after start, the core asks the project's latest
+  release (GitHub's releases API by default; the address is a setting, so a Forgejo mirror works)
+  and compares versions. The **Updates** card on the **General** page shows this version, the
+  newer release with a link to its notes, when it last checked and why a check failed, and has
+  **Check now** and a switch for the daily check, which is on by default. A newer release adds a
+  notice to `/api/health`; a failed check is shown on the card only. Nothing is downloaded or
+  installed, and the request carries only the core's version in its User-Agent.
 - Backup and restore (ADR-017 point 7, design 3.5, roadmap step 7): **Download a backup** on the
   **General** page makes a zip of a database snapshot, the characters, the world and any wake-word
   models. In the snapshot the data key is wrapped by a key derived from the passphrase (Argon2id),

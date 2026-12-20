@@ -342,6 +342,7 @@ display client on the same host lowers its own media while the satellite listens
 | Module API                     | Module → core (in Python) | `seneschal.api`                              | Only installed modules run                 | Internal until third-party modules are supported                  |
 | Metrics and health             | Prometheus, HA → core     | HTTPS: `/metrics`, `/api/health`; `/healthz` | Monitoring token; `/healthz` none          | Metric names 0.x ([ADR-022](adr/ADR-022-observability.md))        |
 | OTLP export                    | Core → collector          | HTTPS, OTLP with protobuf                    | The collector's, if any                    | OpenTelemetry's                                                   |
+| Release check                  | Core → releases API       | HTTPS, JSON                                  | None                                       | The forge's; daily, on by default, can be switched off            |
 | LLM (v2)                       | Core → LLM server         | HTTPS, OpenAI-compatible                     | Optional API key                           | The endpoint's                                                    |
 
 While v1 is being built, the APIs stay at 0.x: the core and its consumer are upgraded together,

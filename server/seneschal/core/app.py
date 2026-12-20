@@ -138,6 +138,7 @@ from seneschal.core.settings import (
 from seneschal.core.settings_export import Section
 from seneschal.core.storage import Database
 from seneschal.core.tracing import Tracing
+from seneschal.core.updates import UPDATE_SETTINGS, UpdateCheck, UpdateSettings
 from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
@@ -198,6 +199,10 @@ class Core:
     retention: RetentionSettings = RetentionSettings()
     #: How OTLP export is going; None while it is not set up, so health shows nothing for it.
     export_status: export.ExportStatus | None = None
+    #: The monitoring the administrator turned on, once read (ADR-022).
+    monitoring_settings: MonitoringSettings = MonitoringSettings()
+    #: Whether, and where, to check for a newer release, once read.
+    update_settings: UpdateSettings = UpdateSettings()
 
     def __init__(self, config: CoreConfig) -> None:
         self.config = config
@@ -219,7 +224,7 @@ class Core:
         self.monitoring_tokens = MonitoringTokens(self.db)
         self.metrics = Metrics(self._component_states, servers=self._server_states)
         self.tracing.add_processor(MetricsProcessor(lambda: self.metrics))
-        self.monitoring_settings = MonitoringSettings()
+        self.updates = UpdateCheck(lambda: self.update_settings)
         self.displays = Displays(
             self.display_pairings, self.audit.record, portraits=self.characters_portrait
         )
@@ -327,6 +332,7 @@ class Core:
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
         self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
         self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
+        self.update_settings = await self.settings.get(UPDATE_SETTINGS, UpdateSettings)
         await self._start_export(self.monitoring_settings.otlp_endpoint)
         self.world.load()
         self.rooms.attach()
@@ -749,6 +755,10 @@ class Core:
             assert isinstance(value, MonitoringSettings)
             self.monitoring_settings = value
 
+        async def updates(value: BaseModel) -> None:
+            assert isinstance(value, UpdateSettings)
+            self.update_settings = value
+
         sections = {
             CORE_SETTINGS: Section(CoreSettings, core),
             MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
@@ -757,6 +767,7 @@ class Core:
             PERSON_NEEDS: Section(PersonNeeds, needs),
             WORLD_SETTINGS: Section(WorldSettings, world),
             RETENTION_SETTINGS: Section(RetentionSettings, retention),
+            UPDATE_SETTINGS: Section(UpdateSettings, updates),
         }
         for module_id, loaded in self.modules.modules.items():
             if loaded.cls is None or loaded.cls.settings_model is NoSettings:
@@ -1273,6 +1284,7 @@ class Core:
             *self.settings.notices,
             *self.characters.notices,
             *self.notices,
+            *filter(None, [self.updates.notice()]),
         )
         return HealthSummary(
             status=worst(list(components.values())),
@@ -1314,6 +1326,7 @@ class Core:
         )
         await site.start()
         self._spawn(self._housekeeping())
+        self._spawn(self.updates.run())
         self._spawn(self._flush_traces())
 
     async def _pair_locally(self) -> None:
