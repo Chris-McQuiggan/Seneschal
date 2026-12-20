@@ -60,6 +60,11 @@ export const routes: RouteRecordRaw[] = [
 		component: () => import("./views/DisplaysView.vue"),
 	},
 	{
+		path: "/speech",
+		name: "speech",
+		component: () => import("./views/SpeechView.vue"),
+	},
+	{
 		path: "/modules",
 		name: "modules",
 		component: () => import("./views/ModulesView.vue"),

@@ -604,6 +604,9 @@ export interface DeletedOut {
 	name: string;
 	pipeline: boolean;
 }
+export interface DescribeIn {
+	uri: string;
+}
 export interface DevicesOut {
 	areas: AreaOut[];
 	satellites: SatelliteOut[];
@@ -1109,6 +1112,21 @@ export interface Voice3 {
 	speaker?: string | null;
 	volume?: number;
 }
+/**
+ * A speech-to-text or text-to-speech program a server runs.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ProgramInfo".
+ */
+export interface ProgramInfo {
+	count: number;
+	description?: string;
+	installed: number;
+	languages: string[];
+	name: string;
+	names: string[];
+	version?: string | null;
+}
 export interface Release {
 	published?: string | null;
 	url: string;
@@ -1183,6 +1201,19 @@ export interface Score {
 	at_ms: number;
 	margin: number;
 	score: number;
+}
+/**
+ * What a server said of itself, or why it could not be asked.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ServerInfo".
+ */
+export interface ServerInfo {
+	problem?: string;
+	reachable: boolean;
+	stt?: ProgramInfo[];
+	tts?: ProgramInfo[];
+	uri: string;
 }
 export interface SessionOut {
 	account: AccountOut;
@@ -1311,6 +1342,34 @@ export interface SpanOut {
 	span_id: string;
 	start_ms: number;
 	status: "ok" | "error" | "unset";
+}
+/**
+ * One kind of speech module (speech-to-text or text-to-speech) and its servers in order.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SpeechKindOut".
+ */
+export interface SpeechKindOut {
+	enabled: boolean;
+	health: Health | null;
+	installed: boolean;
+	module: string;
+	servers: SpeechServerOut[];
+}
+export interface SpeechServerOut {
+	answered: boolean;
+	uri: string;
+}
+/**
+ * The Speech page (ADR-014): the upstream servers in order, and the speaker ID service.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SpeechOut".
+ */
+export interface SpeechOut {
+	speaker_id: Health | null;
+	stt: SpeechKindOut;
+	tts: SpeechKindOut;
 }
 /**
  * The satellite to hold a room's timers; None goes back to the first by name.

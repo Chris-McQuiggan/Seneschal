@@ -125,7 +125,7 @@ function module(id: string): ModuleOut {
 
 const STT_SCHEMA = {
 	properties: {
-		servers: { type: "array", items: { type: "string" }, title: "Servers" },
+		hosts: { type: "array", items: { type: "string" }, title: "Hosts" },
 		connect_timeout_ms: { type: "integer", minimum: 50, title: "Connect" },
 		offsets: { type: "object", title: "Offsets" },
 	},
@@ -158,7 +158,7 @@ async function openSettings(answers: Record<string, unknown>) {
 		"GET /modules/stt.wyoming/settings": {
 			status: 200,
 			body: settings({
-				servers: ["tcp://stt.example:10300"],
+				hosts: ["tcp://stt.example:10300"],
 				connect_timeout_ms: 1000,
 				offsets: {},
 			}),
@@ -177,16 +177,16 @@ describe("a module's settings on the Modules page", () => {
 			"PUT /modules/stt.wyoming/settings": {
 				status: 200,
 				body: settings({
-					servers: ["tcp://a.example:1", "tcp://b.example:2"],
+					hosts: ["tcp://a.example:1", "tcp://b.example:2"],
 					connect_timeout_ms: 500,
 					offsets: {},
 				}),
 			},
 		});
 		const form = wrapper.find('[data-test="settings-form"]');
-		expect(form.text()).toContain("Speech-to-text servers");
+		expect(form.text()).toContain("Connect timeout (ms)");
 		await form
-			.find('[data-field="servers"] textarea')
+			.find('[data-field="hosts"] textarea')
 			.setValue("tcp://a.example:1\ntcp://b.example:2");
 		await form.find('[data-field="connect_timeout_ms"] input').setValue("500");
 		await form.find("form").trigger("submit");
@@ -194,7 +194,7 @@ describe("a module's settings on the Modules page", () => {
 		const put = calls.find((c) => c.method === "PUT");
 		expect(put?.body).toEqual({
 			value: {
-				servers: ["tcp://a.example:1", "tcp://b.example:2"],
+				hosts: ["tcp://a.example:1", "tcp://b.example:2"],
 				connect_timeout_ms: 500,
 				offsets: {},
 			},
@@ -209,7 +209,7 @@ describe("a module's settings on the Modules page", () => {
 		const { wrapper } = await openSettings({
 			"PUT /modules/stt.wyoming/settings": {
 				status: 200,
-				body: settings({ servers: [], connect_timeout_ms: 500 }, now),
+				body: settings({ hosts: [], connect_timeout_ms: 500 }, now),
 			},
 		});
 		await wrapper.find('[data-test="settings-form"] form').trigger("submit");
@@ -281,6 +281,39 @@ describe("a module's settings on the Modules page", () => {
 		expect(wrapper.find('[data-test="settings-form"] form').exists()).toBe(
 			false,
 		);
+	});
+
+	it("keeps what another page saved while the form was open", async () => {
+		let servers = ["tcp://old.example:1"];
+		const body = () => ({
+			value: { servers, connect_timeout_ms: 1000 },
+			json_schema: {
+				properties: {
+					servers: { type: "array", items: { type: "string" } },
+					connect_timeout_ms: { type: "integer" },
+				},
+			},
+			module: module("stt.wyoming"),
+		});
+		const { calls, wrapper } = await openSettings({
+			"GET /modules/stt.wyoming/settings": () => ({
+				status: 200,
+				body: body(),
+			}),
+			"PUT /modules/stt.wyoming/settings": () => ({
+				status: 200,
+				body: body(),
+			}),
+		});
+		expect(wrapper.find('[data-test="elsewhere"] a').attributes("href")).toBe(
+			"/speech",
+		);
+		servers = ["tcp://new.example:1"];
+		await wrapper.find('[data-test="settings-form"] form').trigger("submit");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+			value: { servers: ["tcp://new.example:1"], connect_timeout_ms: 1000 },
+		});
 	});
 
 	it("warns while the patterns allow what is denied by default", async () => {
