@@ -84,6 +84,86 @@
 			"responder": "replies use the plain, neutral wording",
 			"skill": "requests for its tools go to Home Assistant's agent",
 			"surface": "displays are not told who is answering or what the assistant is doing"
+		},
+		"settings": "Settings",
+		"hideSettings": "Hide settings",
+		"noSettings": "This module has no settings.",
+		"settingsSaved": "Saved; the module is running with these settings.",
+		"settingsSavedOff": "Saved, for when the module is switched on.",
+		"settingsSavedFailed": "Saved, but the module did not start with these settings.",
+		"setOn": "set on the {page} page",
+		"guardedAllowed": "Anyone who can speak to a satellite can control: {items}.",
+		"guarded": {
+			"lock": "locks",
+			"alarm_control_panel": "alarms",
+			"cover": "covers (blinds, garage doors and gates)",
+			"valve": "valves",
+			"script": "scripts"
+		},
+		"default": "Default",
+		"emptyIsDefault": "Leave empty for the default.",
+		"linesHint": "One per line, in order.",
+		"jsonHint": "As JSON.",
+		"notJson": "This is not valid JSON.",
+		"fields": {
+			"stt": {
+				"wyoming": {
+					"servers": "Speech-to-text servers",
+					"serversHint": "Wyoming servers as tcp://host:port, one per line, tried in order.",
+					"language": "Language",
+					"languageHint": "Leave empty for each request's language.",
+					"connect_timeout_ms": "Connect timeout (ms)",
+					"transcribe_timeout_ms": "Transcribe timeout (ms)"
+				}
+			},
+			"tts": {
+				"wyoming": {
+					"servers": "Text-to-speech servers",
+					"serversHint": "Wyoming servers as tcp://host:port, one per line, tried in order.",
+					"connect_timeout_ms": "Connect timeout (ms)",
+					"first_audio_timeout_ms": "First audio timeout (ms)",
+					"describe_timeout_ms": "Voice list timeout (ms)",
+					"watch_interval_ms": "Watch servers every (ms)",
+					"watch_interval_msHint": "How often unreachable servers are tried, to ready voices on one that comes back; 0 stops watching.",
+					"ready_timeout_ms": "Voice readying timeout (ms)"
+				}
+			},
+			"skill": {
+				"homeassistant": {
+					"delegate": "Pass requests Seneschal has no sentence for to Home Assistant",
+					"control": "Seneschal may control directly",
+					"controlHint": "One per line: light.* (every light), light.kitchen (just that one) or * (everything). Put ! in front to deny. Empty = deny all. Requests passed to Home Assistant follow its own list of exposed devices instead."
+				},
+				"maths": {
+					"system": "Measures",
+					"systemHint": "UK or US measures; Default follows the request's language (US for en-US).",
+					"cup": "Cups",
+					"cupHint": "Metric (250 ml) or US cups; Default follows the request's language."
+				},
+				"timers": {
+					"room_timer_satellite": "The satellite holding each room's timers"
+				},
+				"display": {
+					"disabled_commands": "Commands switched off for voice"
+				}
+			},
+			"surface": {
+				"display": {
+					"speaking_offset_ms": "Speaking offsets"
+				}
+			},
+			"intent": {
+				"templates": {
+					"disabled_tools": "Tools switched off",
+					"disabled_toolsHint": "Tool IDs whose sentences are not matched, one per line; their requests go to Home Assistant."
+				}
+			},
+			"responder": {
+				"templates": {
+					"avoid_repeats": "Lines kept from repeating",
+					"avoid_repeatsHint": "How many recent lines of each outcome are not said again."
+				}
+			}
 		}
 	},
 	"general": {

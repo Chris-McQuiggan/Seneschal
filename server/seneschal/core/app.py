@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 
 import seneschal_surface as surface
 from aiohttp import web
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, ValidationError
 from whenever import Date, Instant
 
 from seneschal import __version__
@@ -663,18 +663,23 @@ class Core:
         )
         if seed.ha_token and self.secrets.unlocked:
             await self.secrets.set(HA_TOKEN_SECRET, seed.ha_token, actor="environment")
-        if seed.stt_servers and settings_key(STT_MODULE) not in keys:
-            await self.settings.set(
-                settings_key(STT_MODULE),
-                WyomingSttSettings(servers=seed.stt_servers),
-                actor="environment",
-            )
-        if seed.tts_servers and settings_key(TTS_MODULE) not in keys:
-            await self.settings.set(
-                settings_key(TTS_MODULE),
-                WyomingTtsSettings(servers=seed.tts_servers),
-                actor="environment",
-            )
+        for module_id, model, servers, variable in (
+            (STT_MODULE, WyomingSttSettings, seed.stt_servers, "SENESCHAL_STT_SERVERS"),
+            (TTS_MODULE, WyomingTtsSettings, seed.tts_servers, "SENESCHAL_TTS_SERVERS"),
+        ):
+            if not servers or settings_key(module_id) in keys:
+                continue
+            try:
+                value = model.model_validate({"servers": servers})
+            except ValidationError:
+                note = (
+                    f"{variable} is not used: its servers must be tcp://host:port. Set them on "
+                    "the panel's Modules page."
+                )
+                self.notices.append(note)
+                log.warning("%s", note)
+                continue
+            await self.settings.set(settings_key(module_id), value, actor="environment")
 
     async def _ha_config(self) -> HomeAssistantConfig | None:
         if not self.core_settings.ha_url or not self.secrets.unlocked:

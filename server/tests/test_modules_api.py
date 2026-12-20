@@ -10,14 +10,17 @@ from pathlib import Path
 import pytest
 
 from seneschal.api import Outcome, ReadyVoice, RequestContext
+from seneschal.core.app import Core
 from seneschal.core.modules import MODULES_SETTINGS, ModuleHost, ModulesSettings
 from seneschal.core.responder import plain_reply
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.settings import SettingsStore
 from seneschal.core.storage import Database
-from seneschal.modules.tts_wyoming import WyomingTts
+from seneschal.modules.stt_wyoming import WyomingSttSettings
+from seneschal.modules.tts_wyoming import WyomingTts, WyomingTtsSettings
+from tests.fakes.home_assistant import FakeHomeAssistant
 from tests.fakes.host import FakeHa
-from tests.test_admin_api import Api
+from tests.test_admin_api import Api, make_config
 from tests.test_core_parts import Crashes, Good
 
 
@@ -169,3 +172,89 @@ async def test_switching_on_a_module_that_failed_tries_it_again(store: SettingsS
     assert host.instance("skill.crashes") is not None
     assert restarted == ["skill.crashes", "skill.crashes"]
     await host.stop_all()
+
+
+async def test_a_module_s_settings_are_read_and_stored_with_their_schema(api: Api) -> None:
+    core = api.core
+    status, out = await api.call("GET", "/api/admin/modules/stt.wyoming/settings")
+    assert status == 200
+    assert out["value"]["connect_timeout_ms"] == 1000
+    assert "servers" in out["json_schema"]["properties"]
+    assert out["module"]["id"] == "stt.wyoming"
+    before = core.modules.instance("stt.wyoming")
+    value = {**out["value"], "servers": ["tcp://stt.example:10300"], "language": "en"}
+    status, out = await api.call("PUT", "/api/admin/modules/stt.wyoming/settings", {"value": value})
+    assert status == 200, out
+    assert out["value"]["servers"] == ["tcp://stt.example:10300"]
+    assert core.modules.instance("stt.wyoming") is not before
+    audit = [(r[2], r[3]) for r in await core.audit.recent()]
+    assert ("settings.set", '{"key": "module.stt.wyoming"}') in audit
+
+    # The same settings again do not restart the module.
+    after = core.modules.instance("stt.wyoming")
+    await api.call("PUT", "/api/admin/modules/stt.wyoming/settings", {"value": value})
+    assert core.modules.instance("stt.wyoming") is after
+
+
+async def test_settings_with_problems_change_nothing(api: Api) -> None:
+    status, out = await api.call(
+        "PUT",
+        "/api/admin/modules/stt.wyoming/settings",
+        {"value": {"connect_timeout_ms": 1, "volume": 3}},
+    )
+    assert status == 422
+    assert out["error"]["code"] == "invalid_settings"
+    paths = {p["path"] for p in out["error"]["problems"]}
+    assert paths == {"connect_timeout_ms", "volume"}
+    _, out = await api.call("GET", "/api/admin/modules/stt.wyoming/settings")
+    assert out["value"]["connect_timeout_ms"] == 1000
+
+
+async def test_a_server_address_that_cannot_work_is_refused(api: Api) -> None:
+    for module_id in ("stt.wyoming", "tts.wyoming"):
+        path = f"/api/admin/modules/{module_id}/settings"
+        servers = ["tcp://speech.example:10300", "whisper"]
+        status, out = await api.call("PUT", path, {"value": {"servers": servers}})
+        assert status == 422
+        assert out["error"]["problems"] == [
+            {"path": "servers.1", "message": "not a tcp://host:port URI: whisper"}
+        ]
+        assert api.core.modules.instance(module_id) is not None
+
+
+async def test_a_seeded_server_address_that_cannot_work_is_left_out(tmp_path: Path) -> None:
+    ha = FakeHomeAssistant()
+    await ha.start()
+    core = Core(
+        make_config(tmp_path, ha, stt_servers=("whisper",), tts_servers=("tcp://tts.example:1",))
+    )
+    await core.start()
+    try:
+        assert await core.settings.get("module.stt.wyoming", WyomingSttSettings) == (
+            WyomingSttSettings()
+        )
+        tts = await core.settings.get("module.tts.wyoming", WyomingTtsSettings)
+        assert tts.servers == ("tcp://tts.example:1",)
+        notices = core.health().notices
+        assert any(n.startswith("SENESCHAL_STT_SERVERS is not used") for n in notices)
+    finally:
+        await core.stop()
+        await ha.close()
+
+
+async def test_settings_of_a_module_off_are_kept_for_when_it_is_on(api: Api) -> None:
+    await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False})
+    status, out = await api.call(
+        "PUT", "/api/admin/modules/skill.maths/settings", {"value": {"system": "us"}}
+    )
+    assert status == 200, out
+    assert out["module"]["running"] is False
+    assert out["value"]["system"] == "us"
+
+
+async def test_settings_need_a_loaded_module(api: Api) -> None:
+    status, _ = await api.call("GET", "/api/admin/modules/skill.nothing/settings")
+    assert status == 404
+    api.core.modules.modules["skill.maths"].cls = None
+    status, _ = await api.call("GET", "/api/admin/modules/skill.maths/settings")
+    assert status == 409

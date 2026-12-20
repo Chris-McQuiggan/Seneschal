@@ -731,6 +731,18 @@ class ModuleEnabledIn(Model):
     enabled: bool
 
 
+class ModuleSettingsOut(Model):
+    """A module's settings, with the JSON Schema the panel builds its form from (design 4.2)."""
+
+    value: dict[str, Any]
+    json_schema: dict[str, Any]
+    module: ModuleOut
+
+
+class ModuleSettingsIn(Model):
+    value: dict[str, Any]
+
+
 class PersonNeedIn(Model):
     """What a tool needs of a person; null goes back to what the tool declares."""
 
@@ -915,6 +927,8 @@ class AdminApi:
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
         r.add_get(f"{PREFIX}/modules", self.get_modules)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
+        r.add_get(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.get_module_settings)
+        r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
         r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
@@ -1522,6 +1536,51 @@ class AdminApi:
             action = "module.enable" if data.enabled else "module.disable"
             await self.core.audit.record(actor, action, {"module": module_id})
         return reply(self._module_out(self.core.modules.modules[module_id]))
+
+    def _settings_module(self, request: web.Request) -> tuple[LoadedModule, type[BaseModel]]:
+        loaded = self.core.modules.modules.get(request.match_info["id"])
+        if loaded is None:
+            raise ApiError(404, "not_found", "No such module.")
+        if loaded.cls is None:
+            raise ApiError(409, "not_loaded", "This module could not be loaded.")
+        return loaded, loaded.cls.settings_model
+
+    async def _module_settings_out(
+        self, loaded: LoadedModule, model: type[BaseModel]
+    ) -> ModuleSettingsOut:
+        value = await self.core.settings.get(settings_key(loaded.id), model)
+        return ModuleSettingsOut(
+            value=value.model_dump(mode="json"),
+            json_schema=model.model_json_schema(),
+            module=self._module_out(loaded),
+        )
+
+    async def get_module_settings(self, request: web.Request) -> web.Response:
+        loaded, model = self._settings_module(request)
+        return reply(await self._module_settings_out(loaded, model))
+
+    async def put_module_settings(self, request: web.Request) -> web.Response:
+        """Store a module's settings and restart it with them. Settings that do not validate
+        change nothing, and each problem is named with its field."""
+        loaded, model = self._settings_module(request)
+        data = await body(request, ModuleSettingsIn)
+        try:
+            value = model.model_validate(data.value)
+        except ValidationError as err:
+            problems = [
+                {
+                    "path": ".".join(str(p) for p in e["loc"]),
+                    "message": e["msg"].removeprefix("Value error, "),
+                }
+                for e in err.errors()
+            ]
+            return error(
+                422, "invalid_settings", "These settings have problems.", problems=problems
+            )
+        current = await self.core.settings.get(settings_key(loaded.id), model)
+        if value != current:
+            await self.core.modules.configure(loaded.id, value, self._actor(request))
+        return reply(await self._module_settings_out(loaded, model))
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2302,6 +2361,8 @@ class AdminApi:
 class ErrorBody(Model):
     code: str
     message: str
+    #: For settings that do not validate: each problem, by its field's dotted path.
+    problems: list[SettingsProblem] | None = None
 
 
 class ErrorOut(Model):
@@ -2378,6 +2439,8 @@ def json_schemas() -> dict[str, Any]:
         SkillOut,
         ModuleOut,
         ModuleEnabledIn,
+        ModuleSettingsOut,
+        ModuleSettingsIn,
         ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,

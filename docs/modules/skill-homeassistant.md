@@ -35,8 +35,8 @@ Approved
 
 - "Turn on the kitchen lights", "is the back door open?" and anything else Home Assistant's own
   agent understands work, answered in the character's words.
-- The administrator sees the allowlist and the deny list on the module's page, with the default
-  deny list marked.
+- The administrator edits what direct tools may control in the module's settings on the
+  **Modules** page, with a warning while the list allows a domain denied by default.
 
 ## Configuration
 
@@ -48,11 +48,12 @@ Required:
 Optional:
 
 - `delegate`: hand unmatched requests to Home Assistant; default on.
-- `allowlist`: domains or entities direct tools may act on; default empty (direct tools off
-  until set).
-- `deny_list`: domains and device classes direct tools may never act on; default `lock`,
-  `alarm_control_panel`, `cover` (garage door and gate), `valve`. A starting point the
-  administrator can change either way.
+- `control`: what direct tools may control, as patterns in any order. `light.*` is every light,
+  `light.kitchen` is one, and `*` is everything; `!` in front denies, and always wins. What no
+  pattern allows is denied, so an empty list denies everything. Default `*`, `!lock.*`,
+  `!alarm_control_panel.*`, `!cover.*`, `!valve.*`, `!script.*`: a starting point the administrator can change
+  either way. It does not limit delegated requests, which follow Home Assistant's list of exposed
+  entities.
 
 ## Integration
 
@@ -68,8 +69,14 @@ Optional:
   `action_done` → `ha.done` with the targets; `query_answer` → `ha.query_answer`; `error` →
   `ha.error.<code>` (for example `no_intent_match` → `ha.no_match`). HA's speech is always kept as
   `ha_speech`, so a pack can reword it or say it as it is.
-- **Direct tools** check the action's domain against the manifest, the allowlist and the deny
-  list before calling it, and return `ha.denied` otherwise.
+- **Direct tools** check `control` before calling an action, and return `ha.denied` when it allows
+  nothing asked for. An entity named on its own must be allowed. A room, floor, label, device or
+  `group.*` entity is resolved to its entities with `extract_from_target`; those denied are left
+  out, and the action names the rest. An action with no target, such as `notify.send`, is matched
+  by its own name, as is one that works on another integration's entities.
+- Two things `control` cannot see into: an entity that combines others, such as a light group made
+  as one `light.*` entity, controls all its members; and a script or scene does all it was written
+  to do. Deny those entities themselves; scripts are denied by default.
 
 ## Privacy
 
@@ -93,5 +100,6 @@ Request text and the device go to Home Assistant, on the LAN. Nothing is stored 
 - [ ] Each HA response type maps to its outcome, with `ha_speech` kept.
 - [ ] A later request that refers back ("turn it off") completes under Seneschal's own
       conversation ID, and a ULID is never used as that ID (spike S2).
-- [ ] Direct tools refuse domains outside the manifest, the allowlist, or inside the deny list.
+- [ ] Direct tools control only what `control` allows, and what is denied is left out of a room,
+      floor, label, device or `group.*` entity.
 - [ ] The token never appears in logs or traces.

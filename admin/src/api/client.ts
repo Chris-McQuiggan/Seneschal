@@ -1,6 +1,6 @@
 // The Admin API client (ADR-023 5): JSON over the core's own origin, with the session's CSRF
 // token on every request that changes something.
-import type { ErrorOut } from "./types";
+import type { ErrorOut, SettingsProblem } from "./types";
 
 export type Method = "GET" | "POST" | "PUT" | "DELETE";
 
@@ -9,6 +9,8 @@ export class ApiError extends Error {
 		readonly status: number,
 		readonly code: string,
 		message: string,
+		/** Each problem with settings that do not validate, by field. */
+		readonly problems: SettingsProblem[] = [],
 	) {
 		super(message);
 		this.name = "ApiError";
@@ -67,6 +69,7 @@ async function send(
 			response.status,
 			code,
 			error?.message ?? (response.statusText || `HTTP ${response.status}`),
+			error?.problems ?? [],
 		);
 	}
 	return response;

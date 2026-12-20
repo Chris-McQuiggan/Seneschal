@@ -14,9 +14,10 @@ import logging
 import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
+from typing import Annotated
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.client import AsyncTcpClient
 from wyoming.info import Describe, Info
@@ -47,10 +48,22 @@ VOICES_TTL_S = 60.0
 RECOVERY_PROBE_S = 10.0
 
 
+def parse_server(uri: str) -> tuple[str, int]:
+    parsed = urlparse(uri)
+    if parsed.scheme != "tcp" or not parsed.hostname or parsed.port is None:
+        raise ValueError(f"not a tcp://host:port URI: {uri}")
+    return parsed.hostname, parsed.port
+
+
+def _server(uri: str) -> str:
+    parse_server(uri)
+    return uri
+
+
 class WyomingTtsSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    servers: tuple[str, ...] = ()
+    servers: tuple[Annotated[str, AfterValidator(_server)], ...] = ()
     connect_timeout_ms: int = Field(default=1000, ge=50)
     first_audio_timeout_ms: int = Field(default=3000, ge=100)
     describe_timeout_ms: int = Field(default=5000, ge=100)
@@ -59,13 +72,6 @@ class WyomingTtsSettings(BaseModel):
     watch_interval_ms: int = Field(default=15000, ge=0)
     # The wait for a readying request's first audio, which may include fetching the voice.
     ready_timeout_ms: int = Field(default=60000, ge=100)
-
-
-def parse_server(uri: str) -> tuple[str, int]:
-    parsed = urlparse(uri)
-    if parsed.scheme != "tcp" or not parsed.hostname or parsed.port is None:
-        raise ValueError(f"not a tcp://host:port URI: {uri}")
-    return parsed.hostname, parsed.port
 
 
 def scale_volume(audio: bytes, width: int, volume: float) -> bytes:
@@ -111,8 +117,6 @@ class WyomingTts(Module[WyomingTtsSettings]):
         )
 
     async def start(self) -> None:
-        for uri in self.settings.servers:
-            parse_server(uri)
         if self.settings.watch_interval_ms and self.settings.servers:
             self._watch = asyncio.create_task(self._watch_servers(), name="tts-watch")
 
