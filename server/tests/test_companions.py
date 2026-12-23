@@ -385,9 +385,11 @@ async def test_a_failed_embedding_says_the_companion_is_unavailable(
     monkeypatch: pytest.MonkeyPatch,
     answer: Callable[[wire.Envelope], Any],
 ) -> None:
-    monkeypatch.setattr("seneschal.transports.companion.EMBED_TIMEOUT_S", 0.2)
     companion.answers["embed.close"] = answer
     stream = await core.core.companions.open_stream(16000, 2, 1)
+    # Only the close is meant to time out; opening keeps the full timeout, as a slow runner
+    # may take longer than this short one to answer it.
+    monkeypatch.setattr("seneschal.transports.companion.EMBED_TIMEOUT_S", 0.2)
     with pytest.raises(CompanionUnavailable):
         await stream.close()
 
