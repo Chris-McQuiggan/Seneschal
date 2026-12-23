@@ -43,6 +43,7 @@ its own.
 | How Seneschal uses Home Assistant, the HA permissions, and the HA facts the design relies on | [docs/integrations/home-assistant.md](docs/integrations/home-assistant.md)       |
 | Changes proposed to Skyhold                                                                  | [docs/integrations/skyhold-proposals.md](docs/integrations/skyhold-proposals.md) |
 | What is built and what is unverified                                                         | [docs/status.md](docs/status.md)                                                 |
+| How a release is built, signed and checked                                                   | [docs/releasing.md](docs/releasing.md)                                           |
 
 ## Documentation authority
 

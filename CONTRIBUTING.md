@@ -39,6 +39,7 @@
 - `dev` is the default branch. Branch from it and open pull requests against it.
 - `master` holds releases only. A release fast-forwards `master` to a commit on `dev` and tags it,
   so the two branches share one history; it never goes through a merge button.
+  [Releasing](docs/releasing.md) has the steps.
 - Both branches take changes only through pull requests that pass CI, and keep a linear history.
 - Rebase a branch onto its target before merging; a pull request must be up to date to merge.
 - A pull request that does one thing is squash-merged. A larger one is tidied into commits that
