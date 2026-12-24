@@ -63,6 +63,9 @@ class NoActivity:
     def follow(self, callback: Callable[[Activity], None]) -> Callable[[], None]:
         return lambda: None
 
+    def last(self, device_id: str) -> Activity | None:
+        return None
+
 
 class NoDisplays:
     """Display clients before the core accepts any."""

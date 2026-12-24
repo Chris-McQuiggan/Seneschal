@@ -51,8 +51,12 @@ Over the Surface API, to clients that declared `avatar` (and the state alone to 
 declared `media`, so that they can duck):
 
 - **Character** (`assistant.character`) when a character answers on the client's satellite: its
-  ID, name and accent colour. HTTPS URLs (with the client's token) for its portrait, VRM file and
-  maps follow once characters have portraits.
+  ID, name, accent colour and the path of its portrait, fetched over HTTPS with the client's
+  token; the path changes with the portrait. It is sent again when that character's name, accent or
+  portrait changes, and to a client that connects, from the core's memory of who last answered on
+  each satellite. When the character is deleted the client is sent `assistant.no_character`, and
+  shows none until the next answer. The VRM file and its maps come with performances
+  (vx).
 - **Assistant state** from the satellite entity's state (`idle`, `listening`, `processing`,
   `responding`) and the core's own processing, as `idle`, `listening`, `thinking`, `speaking`.
   `speaking` starts at `responding` plus the client's offset; any other state before the offset
@@ -86,5 +90,5 @@ Clients receive reply text and the character's files; never the request's text, 
 - [ ] State changes reach the client within 100 ms of Home Assistant's. (Sent as each event
       arrives, with no polling; not measured against real hardware.)
 - [x] Clients with only `media` receive the state, and nothing else.
-- [ ] The portrait is served to paired clients with their token. (Characters have no portrait
-      yet.)
+- [x] The portrait is served to paired clients with their token; tested through the reference
+      client.

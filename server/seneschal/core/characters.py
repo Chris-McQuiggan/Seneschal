@@ -12,6 +12,7 @@ character, so the core answers out of the box; the administrator adds the others
 
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import logging
@@ -217,6 +218,8 @@ class CharacterStore:
 
     def __init__(self, root: Path) -> None:
         self.root = root
+        #: Each portrait's tag, by character, with the file's size and time it was for.
+        self._portrait_tags: dict[str, tuple[tuple[int, int], str]] = {}
         self.notices: list[str] = []
 
     def load(self) -> list[Character]:
@@ -339,6 +342,24 @@ class CharacterStore:
         except OSError as err:
             log.error("character %s: portrait unreadable: %s", character_id, err)
             return None
+
+    def portrait_tag(self, character_id: str) -> str | None:
+        """A short hash of the character's portrait, which changes when it does; None without
+        one. The file is read only when its size or time changes."""
+        try:
+            stat = (self.root / character_id / PORTRAIT_FILE).stat()
+        except OSError:
+            self._portrait_tags.pop(character_id, None)
+            return None
+        key = (stat.st_size, stat.st_mtime_ns)
+        cached = self._portrait_tags.get(character_id)
+        if cached is None or cached[0] != key:
+            data = self.portrait(character_id)
+            if data is None:
+                return None
+            cached = (key, hashlib.sha256(data).hexdigest()[:16])
+            self._portrait_tags[character_id] = cached
+        return cached[1]
 
     def save_portrait(self, character_id: str, data: bytes | None) -> None:
         """Write the character's portrait, or remove it with None; the caller has checked it."""

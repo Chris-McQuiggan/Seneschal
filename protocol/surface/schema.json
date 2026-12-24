@@ -62,7 +62,7 @@
 			"type": "object"
 		},
 		"CharacterInfo": {
-			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite.",
+			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite. Sent with each answer, again when that character changes, and to a client\nthat connects.",
 			"properties": {
 				"accent": {
 					"anyOf": [
@@ -83,6 +83,18 @@
 				"name": {
 					"title": "Name",
 					"type": "string"
+				},
+				"portrait": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Portrait"
 				}
 			},
 			"required": [
@@ -539,6 +551,12 @@
 				"seq"
 			],
 			"title": "ListsUpdate",
+			"type": "object"
+		},
+		"NoCharacter": {
+			"description": "`assistant.no_character`, from the core to avatar clients: the character last shown for the\nclient's satellite no longer exists. The client shows none until the next\n`assistant.character`.",
+			"properties": {},
+			"title": "NoCharacter",
 			"type": "object"
 		},
 		"Offer": {

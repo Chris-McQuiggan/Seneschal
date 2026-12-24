@@ -7,9 +7,11 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 
+import aiohttp
 import pytest
 from seneschal_surface.client import SurfaceClient
 
+from seneschal.core.characters import CharacterDraft
 from seneschal.core.entity_states import SATELLITES, DomainStates
 from seneschal.modules.surface_display import PresenceSettings
 from tests.test_admin_api import Api
@@ -131,3 +133,82 @@ async def test_satellite_events() -> None:
     followed._event({"r": [KITCHEN]})  # pyright: ignore[reportPrivateUsage]
     assert seen == [(KITCHEN, "idle"), (KITCHEN, "unavailable")]
     assert followed.states == {}
+
+
+async def test_avatar_clients_get_the_portrait_with_their_token(home: Api) -> None:
+    avatar = await connect(home, "kitchen", "avatar")
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: bool(sent(avatar, "assistant.character")))
+    path = sent(avatar, "assistant.character")[0]["portrait"]
+    assert isinstance(path, str)
+    assert path.startswith("/api/surface/characters/isabeau/portrait?v=")
+    shipped = home.core.characters.portrait("isabeau")
+    assert shipped is not None
+    assert await avatar.portrait(path) == shipped
+
+    async with aiohttp.ClientSession() as http:
+        url = home.base + path
+        async with http.get(url, ssl=False) as r:
+            assert r.status == 401
+        async with http.get(url, ssl=False, headers={"Authorization": "Bearer nope"}) as r:
+            assert r.status == 401
+    assert await avatar.portrait("/api/surface/characters/nobody/portrait") is None
+
+    # A new portrait has a new path; no portrait, none.
+    new = b"RIFF\x04\x00\x00\x00WEBPVP8 " + b"\x00" * 20
+    await home.core.set_portrait("isabeau", new, "test")
+    changed = home.core.portrait_path("isabeau")
+    assert changed is not None
+    assert changed != path
+    assert home.core.portrait_path("isabeau") == changed
+    assert await avatar.portrait(changed) == new
+    await home.core.set_portrait("isabeau", None, "test")
+    assert home.core.portrait_path("isabeau") is None
+    assert await avatar.portrait(path) is None
+
+
+async def test_displays_follow_changes_to_the_character_they_show(home: Api) -> None:
+    core = home.core
+    avatar = await connect(home, "kitchen", "avatar")
+    media = await connect(home, "speaker", "media")
+    elsewhere = await connect(home, "hall", "avatar", device="dev-hall")
+    for display in (avatar, media, elsewhere):
+        await wait_for(lambda display=display: states(display) == ["idle"])
+    assert sent(avatar, "assistant.character") == []  # nobody has answered there yet
+
+    def shown(display: SurfaceClient) -> dict[str, object]:
+        return sent(display, "assistant.character")[-1]
+
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 1)
+    before = shown(avatar)
+    await core.set_portrait("isabeau", None, "test")
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 2)
+    assert shown(avatar) == {**before, "portrait": None}
+
+    def draft(**changed: object) -> CharacterDraft:
+        fields = {f: getattr(core.known["isabeau"], f) for f in CharacterDraft.model_fields}
+        return CharacterDraft.model_validate({**fields, **changed})
+
+    await core.update_character("isabeau", draft(lore="Unseen."), "test")  # shows no difference
+    await core.update_character("isabeau", draft(name="Isa", accent="#112233"), "test")
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 3)
+    assert shown(avatar)["name"] == "Isa"
+    assert shown(avatar)["accent"] == "#112233"
+
+    # A client that connects later gets the character that answered last.
+    late = await connect(home, "late", "avatar")
+    await wait_for(lambda: bool(sent(late, "assistant.character")))
+    assert shown(late) == shown(avatar)
+
+    # Deleted: the displays showing it show none, and one that connects then is told so.
+    await core.add_shipped("peregrine", "test")
+    await core.delete_character("isabeau", "test")
+    for display in (avatar, late):
+        await wait_for(lambda display=display: bool(sent(display, "assistant.no_character")))
+    later = await connect(home, "later", "avatar")
+    await wait_for(lambda: bool(sent(later, "assistant.no_character")))
+    assert sent(later, "assistant.character") == []
+    for display in (media, elsewhere):
+        assert sent(display, "assistant.character") == []
+        assert sent(display, "assistant.no_character") == []

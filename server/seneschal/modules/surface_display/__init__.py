@@ -6,7 +6,9 @@ declared only `media`, the state alone, so that they can duck. The state follows
 in Home Assistant (`idle`, `listening`, `processing`, `responding`) and the core's own work on a
 request: `thinking` as a request arrives, and `speaking` from `responding` plus the client's
 offset, so that the portrait speaks while the satellite plays the reply. A client that has just
-connected is sent the state of its satellite. Clients receive no request text, audio or person.
+connected is sent the character that last answered there and the state of its satellite; clients
+showing a character are told when it changes or is deleted. Clients receive no request text,
+audio or person.
 """
 
 from __future__ import annotations
@@ -27,6 +29,7 @@ from seneschal.api import (
     Manifest,
     Module,
     ModuleHost,
+    NoCharacter,
     SatelliteState,
 )
 
@@ -131,15 +134,27 @@ class DisplayPresence(Module[PresenceSettings]):
                 if self._sent.get(client.instance) != "speaking":
                     self._set(client, "thinking")
             return
-        info = CharacterInfo(
-            id=activity.character_id, name=activity.character_name, accent=activity.accent
-        )
         for client in clients:
-            if "avatar" in client.capabilities:
-                self._send(client, "assistant.character", info)
+            self._show(client, activity)
+
+    def _show(self, client: DisplayClient, activity: Activity) -> None:
+        """Tell an avatar client which character its satellite has, or that it is gone."""
+        if "avatar" not in client.capabilities:
+            return
+        if activity.phase == "removed":
+            self._send(client, "assistant.no_character", NoCharacter())
+            return
+        info = CharacterInfo(
+            id=activity.character_id,
+            name=activity.character_name,
+            accent=activity.accent,
+            portrait=activity.portrait,
+        )
+        self._send(client, "assistant.character", info)
 
     async def _watch_clients(self) -> None:
-        """Tell each client that connects what its satellite is doing now."""
+        """Tell each client that connects who last answered on its satellite, and what the
+        satellite is doing now."""
         while True:
             connected = {c.instance: c for c in self.host.displays.clients() if c.connected}
             for instance in set(connected) - self._seen:
@@ -148,6 +163,9 @@ class DisplayPresence(Module[PresenceSettings]):
                 entity = self._entity(client.satellite_device_id or "")
                 now = self.host.places.satellite_state(entity) if entity else None
                 if client in self._clients(client.satellite_device_id):
+                    last = self.host.activity.last(client.satellite_device_id or "")
+                    if last is not None:
+                        self._show(client, last)
                     self._set(client, FROM_SATELLITE.get(now or "idle", "idle"), at_once=True)
             self._seen = set(connected)
             await asyncio.sleep(WATCH_S)
@@ -174,7 +192,10 @@ class DisplayPresence(Module[PresenceSettings]):
         self._send(client, "assistant.state", AssistantState(state=state))
 
     def _send(
-        self, client: DisplayClient, method: str, message: AssistantState | CharacterInfo
+        self,
+        client: DisplayClient,
+        method: str,
+        message: AssistantState | CharacterInfo | NoCharacter,
     ) -> None:
         task = asyncio.create_task(client.notify(method, message))
         self._tasks.add(task)

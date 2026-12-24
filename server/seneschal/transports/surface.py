@@ -195,9 +195,12 @@ class Displays:
         self,
         pairings: DisplayPairings,
         audit: Callable[[str, str, dict[str, object]], Awaitable[None]],
+        portraits: Callable[[str], bytes | None] = lambda _c: None,
     ) -> None:
         self._pairings = pairings
         self._audit = audit
+        #: A character's portrait by its ID, or None.
+        self.portraits = portraits
         self.connected: dict[int, Display] = {}
         #: Requests clients may send after hello, by method; modules add theirs.
         self.handlers: dict[str, Handler] = {}
@@ -239,6 +242,35 @@ class Displays:
 
     def add_to(self, app: web.Application) -> None:
         app.router.add_get(surface.PATH, self.handle)
+        app.router.add_get(surface.PORTRAIT_PATH, self.portrait)
+
+    async def _paired(self, request: web.Request) -> DisplayPairing | None:
+        auth = request.headers.get("Authorization", "")
+        token = auth.removeprefix("Bearer ").strip() if auth.startswith("Bearer ") else ""
+        return await self._pairings.find(token)
+
+    @staticmethod
+    def _not_paired() -> web.Response:
+        return web.json_response(
+            {"error": {"code": "not_paired", "message": "Not paired with this core."}},
+            status=401,
+        )
+
+    async def portrait(self, request: web.Request) -> web.Response:
+        """A character's portrait, for a paired client (design 11: files over HTTPS with the
+        client's token)."""
+        if await self._paired(request) is None:
+            return self._not_paired()
+        data = await asyncio.to_thread(self.portraits, request.match_info["id"])
+        if data is None:
+            return web.json_response(
+                {"error": {"code": "not_found", "message": "There is no portrait."}}, status=404
+            )
+        return web.Response(
+            body=data,
+            content_type="image/webp",
+            headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
+        )
 
     async def disconnect(self, pairing_id: int) -> None:
         """Close the connection that uses a pairing, once the pairing is revoked."""
@@ -251,15 +283,10 @@ class Displays:
             await display.ws.close()
 
     async def handle(self, request: web.Request) -> web.StreamResponse:
-        auth = request.headers.get("Authorization", "")
-        token = auth.removeprefix("Bearer ").strip() if auth.startswith("Bearer ") else ""
-        pairing = await self._pairings.find(token)
+        pairing = await self._paired(request)
         if pairing is None:
             log.warning("a display client with no valid pairing was refused")
-            return web.json_response(
-                {"error": {"code": "not_paired", "message": "Not paired with this core."}},
-                status=401,
-            )
+            return self._not_paired()
         ws = web.WebSocketResponse(heartbeat=HEARTBEAT_S, max_msg_size=1024**2)
         await ws.prepare(request)
         display = await self._welcome(ws, pairing, request.remote or "unknown")

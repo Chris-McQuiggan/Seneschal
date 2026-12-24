@@ -303,7 +303,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   with `speaking` delayed by a per-client offset. The core follows satellites with one
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
   the reference client and a fake Home Assistant. The offset is set on the **Display clients**
-  page. Not yet: portraits, and the 100 ms target measured on hardware.
+  page. `assistant.character` names the character's portrait, which avatar clients fetch over
+  HTTPS with their token (design 11); its path changes with the portrait. It is sent again when the
+  character changes and when a client connects, and `assistant.no_character` when it is deleted. Tested through the
+  reference client. Not yet: the 100 ms target measured on hardware.
 - The world (roadmap step 6, first part): `world/` in the data directory, seeded with the
   Veilhaven (its lore, and world events: the Christmas feast, the Easter egg hunt, Midsummer lantern night and
   the three-day harvest fair), loaded and checked file by file, its problems on the
