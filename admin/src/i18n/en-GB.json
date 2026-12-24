@@ -480,6 +480,18 @@
 		"refusal": "Asked for something it may not use, the character refuses in its own words (the character.not_permitted lines on its Responses page), and can name the characters that may.",
 		"unknown": "Also denied, though no running skill offers them: {names}."
 	},
+	"portrait": {
+		"title": "Portrait",
+		"intro": "A JPEG, PNG or WebP image. A large one is made smaller. It is kept with the character and in its exports.",
+		"choose": "Choose a portrait",
+		"replace": "Replace the portrait",
+		"remove": "Remove the portrait",
+		"confirmRemove": "Remove {name}'s portrait?",
+		"tooLarge": "This image is still over 1 MiB after making it smaller. Choose a simpler one.",
+		"notImage": "This file could not be read as an image. Choose a JPEG, PNG or WebP image.",
+		"noWebp": "This browser cannot convert images. Use Chrome, Edge or Firefox, or choose a WebP image of at most 1 MiB.",
+		"notSaved": "The character was saved, but its portrait was not: {reason} Save again to retry."
+	},
 	"sharing": {
 		"title": "Sharing",
 		"intro": "Credits and terms that travel with the character when it is exported. All optional.",
