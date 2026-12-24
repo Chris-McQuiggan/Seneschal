@@ -7,6 +7,7 @@ import CompanionsCard from "../components/CompanionsCard.vue";
 import MonitoringCard from "../components/MonitoringCard.vue";
 import RetentionCard from "../components/RetentionCard.vue";
 import SettingsTransferCard from "../components/SettingsTransferCard.vue";
+import UpdatesCard from "../components/UpdatesCard.vue";
 import type {
 	CoreSettings,
 	CoreSettingsIn,
@@ -162,6 +163,7 @@ onMounted(load);
 	<SettingsTransferCard @applied="load" />
 	<BackupCard />
 	<MonitoringCard />
+	<UpdatesCard />
 	<v-card v-if="tlsInfo?.fingerprint" :title="t('general.certificate')">
 		<v-card-text>
 			<p class="text-body-2 mb-2">

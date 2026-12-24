@@ -108,6 +108,7 @@ from seneschal.core.settings_export import (
     fingerprint,
 )
 from seneschal.core.tracing import SpanOut, TraceSummary
+from seneschal.core.updates import UPDATE_SETTINGS, UpdateSettings, UpdateState
 from seneschal.core.vault import SecretsLocked
 from seneschal.core.world import (
     LICENCE_MAX,
@@ -739,6 +740,17 @@ class HaSetupFinish(Model):
     code: str = Field(max_length=4096)
 
 
+class UpdatesOut(Model):
+    """The panel's Updates card: what the last check found, and its settings."""
+
+    state: UpdateState
+    value: UpdateSettings
+
+
+class UpdateSettingsIn(Model):
+    value: UpdateSettings
+
+
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str) -> None:
         super().__init__(message)
@@ -858,6 +870,9 @@ class AdminApi:
         r.add_post(f"{PREFIX}/settings/import/check", self.post_settings_check)
         r.add_post(f"{PREFIX}/settings/import", self.post_settings_import)
         r.add_post(f"{PREFIX}/backup", self.post_backup)
+        r.add_get(f"{PREFIX}/updates", self.get_updates)
+        r.add_post(f"{PREFIX}/updates/check", self.post_updates_check)
+        r.add_put(f"{PREFIX}/updates/settings", self.put_update_settings)
         r.add_post(f"{PREFIX}/restart", self.post_restart)
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
@@ -1410,6 +1425,21 @@ class AdminApi:
         await self.core.audit.record(self._actor(request), "module.restart", {"module": module_id})
         await self.core.modules.restart(module_id)
         return reply(self.core.health())
+
+    async def get_updates(self, _request: web.Request) -> web.Response:
+        return reply(UpdatesOut(state=self.core.updates.state(), value=self.core.update_settings))
+
+    async def post_updates_check(self, request: web.Request) -> web.Response:
+        """Ask now whether a newer release is out."""
+        await self.core.updates.check()
+        return await self.get_updates(request)
+
+    async def put_update_settings(self, request: web.Request) -> web.Response:
+        data = await body(request, UpdateSettingsIn)
+        if data.value != self.core.update_settings:
+            await self.core.settings.set(UPDATE_SETTINGS, data.value, self._actor(request))
+            self.core.update_settings = data.value
+        return await self.get_updates(request)
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2248,6 +2278,8 @@ def json_schemas() -> dict[str, Any]:
         CoreSettingsOut,
         CoreSettingsIn,
         RetentionSettings,
+        UpdatesOut,
+        UpdateSettingsIn,
         AuditEntry,
         TlsOut,
         CharacterOut,

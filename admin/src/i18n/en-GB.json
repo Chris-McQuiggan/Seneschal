@@ -79,6 +79,17 @@
 		"announceAddresses": "Addresses to announce",
 		"announceAddressesHint": "Leave empty to announce this host's own addresses."
 	},
+	"updates": {
+		"title": "Updates",
+		"current": "This is Seneschal {version}.",
+		"newer": "Seneschal {version} is available.",
+		"notes": "Release notes and how to upgrade",
+		"upToDate": "This is the latest release.",
+		"checked": "Last checked {when}.",
+		"daily": "Check for a newer release once a day",
+		"dailyHint": "Asks the project's releases page; the request carries only Seneschal's version.",
+		"checkNow": "Check now"
+	},
 	"monitoring": {
 		"title": "Monitoring",
 		"about": "Home Assistant's RESTful sensor, or another monitor, can read Seneschal's health from {url} with a monitoring token. A token opens nothing else.",
