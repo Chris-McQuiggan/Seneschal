@@ -137,6 +137,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   install only. The forms work with password managers: standard `autocomplete` tokens and field
   names, the account's name in the password change, and `/.well-known/change-password`. Checked in
   headless Chromium for the markup and the redirect; not yet with a real password manager.
+- Acceptance criterion 10's refusals, in tests read from the running core's own routes: every
+  Admin API route except setup and signing in answers 401 (or 403 for a change from another
+  origin) without a session, and `/api/health`, the Surface API and the companion endpoint answer
+  401 without their tokens.
 - The Admin API's first part: setup, sessions, health, the core settings with Home Assistant's
   token (applied without a restart), accounts, passwords, the audit log and the certificate's
   fingerprint; the core serves the built panel.
