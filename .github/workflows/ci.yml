@@ -79,3 +79,19 @@ jobs:
         run: pnpm check
       - name: Build
         run: pnpm build
+
+  # Installing and upgrading from the image with the compose file (ADR-020 point 6): the core is
+  # installed from the image of the branch a pull request targets (or of the commit before a
+  # push), then upgraded in place to this commit's.
+  image:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Install, then upgrade, from the image
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=""; fi
+          scripts/image_test.sh ${BASE:+"$BASE"}

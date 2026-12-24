@@ -106,7 +106,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   chime plays only before a line exists. After fallback audio, Home Assistant's TTS cache is
   cleared once a server can speak again.
 - The core's image (`packaging/Dockerfile`, 223 MB on amd64, no ML library) and the compose file
-  with `whisper` and `piper` profiles (`packaging/compose.yaml`).
+  with `whisper` and `piper` profiles (`packaging/compose.yaml`). CI's `image` job
+  (`scripts/image_test.sh`) installs the core with the compose file from the image of the branch
+  a pull request targets, then upgrades it in place to the pull request's image: it must become
+  healthy, keep its install (the same certificate) and log no traceback.
 - The satellite deployment (`packaging/satellite/`): Linux Voice Assistant 2.2.1 pinned by digest,
   host networking, the host's audio socket, noise suppression, ESPHome API encryption on, and a
   guide to PipeWire's echo cancellation.
