@@ -272,6 +272,7 @@
 		"intro": "Satellites in Home Assistant: the room each is in, its wake words and the character answering each.",
 		"refresh": "Read again from Home Assistant",
 		"none": "Home Assistant has no voice satellites yet. Add one there, then read again.",
+		"timersLost": "Home Assistant keeps timers in memory: when it restarts, the timers on a satellite are lost, unless a display client paired with that satellite keeps a copy and starts them again.",
 		"online": "Online",
 		"offline": "Offline",
 		"room": "Room",

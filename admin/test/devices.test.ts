@@ -148,6 +148,9 @@ describe("the Devices page", () => {
 		expect(card(wrapper, "dev-bare").text()).toContain(
 			"offers no wake word or assistant settings",
 		);
+		expect(wrapper.find('[data-test="timers-lost"]').text()).toContain(
+			"when it restarts, the timers on a satellite are lost",
+		);
 	});
 
 	it("applies only what changed and says whether the satellite agreed", async () => {

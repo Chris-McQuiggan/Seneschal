@@ -266,7 +266,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   was left to Home Assistant, and a request with no device asked for a room. While Home Assistant
   is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. The
   Devices page chooses which satellite holds the timers of a room with several; otherwise the first
-  by name does.
+  by name does. The Devices page says that Home Assistant loses timers when it restarts unless a
+  display client keeps a copy (design 10.1).
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.1 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
