@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-13; accepted 2026-12-16
+Date: 2026-12-13; accepted 2026-12-16; point 12 amended on 2026-12-20: the secret scanner runs
+in CI
 
 ## Context
 
@@ -71,8 +72,8 @@ call any action on any entity.
     use placeholders: `example.com` and `.example` hosts, documentation address ranges
     (192.0.2.0/24, 2001:db8::/32), invented names and generic hardware classes. Public
     information is fine, such as links to the project's public repositories. Test audio is
-    synthesised, never recorded from people ([ADR-021](ADR-021-testing.md)). CI is to run a
-    secret scanner (gitleaks; not yet set up), and contributors may keep a local, untracked list
+    synthesised, never recorded from people ([ADR-021](ADR-021-testing.md)). CI runs a
+    secret scanner (gitleaks, over the whole history; amended 2026-12-20), and contributors may keep a local, untracked list
     of their own names, hosts and addresses for a pre-commit check.
 
 ## Consequences
