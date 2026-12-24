@@ -1,0 +1,161 @@
+# Releases (ADR-020 point 6; docs/releasing.md): on a v<version> tag, build the wheels and both
+# images for amd64 and arm64, put each image's two architectures under the version's tag, sign
+# SHA256SUMS with the Ed25519 key from the "release" environment, and publish the release.
+# Portable between GitHub Actions and Forgejo Actions: only actions/checkout, actions/setup-python
+# and actions/setup-node; release assets travel through a draft release
+# (scripts/forge_release.py), which the release check never reads. Runner labels come from the
+# repository variables RUNNER_AMD64 and RUNNER_ARM64, and the image registry from IMAGE_REGISTRY
+# and IMAGE_NAMESPACE, when set.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  UV_VERSION: "0.13.15"
+  # A token that may write releases: the job's own on GitHub; on Forgejo, set FORGE_TOKEN if the
+  # automatic one cannot. REGISTRY_TOKEN likewise for pushing images.
+  FORGE_TOKEN: ${{ secrets.FORGE_TOKEN || github.token }}
+  REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN || github.token }}
+  IMAGE_REGISTRY: ${{ vars.IMAGE_REGISTRY || 'ghcr.io' }}
+  IMAGE_NAMESPACE: ${{ vars.IMAGE_NAMESPACE || github.repository_owner }}
+
+# Steps use bash, which Forgejo runners do not always default to.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  draft:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    environment: release
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Fail before building anything when this repository cannot sign.
+      - name: Signing key
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$RELEASE_SIGNING_KEY" ] || [ ! -f packaging/release-key.pub ]; then
+            echo "::error::No RELEASE_SIGNING_KEY in the release environment, or no packaging/release-key.pub. See docs/releasing.md, Before the first release."
+            exit 1
+          fi
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+      - name: Install packages
+        run: uv sync --locked --all-packages
+      - name: Tag matches the version
+        id: version
+        run: uv run python scripts/release.py version "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - name: Draft release
+        run: >-
+          python scripts/forge_release.py draft "$GITHUB_REF_NAME"
+          ${{ steps.version.outputs.prerelease == 'true' && '--prerelease' || '' }}
+
+  wheels:
+    needs: draft
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pnpm and uv
+        run: |
+          npm install --global "pnpm@$(node -p "require('./admin/package.json').packageManager.split('@')[1]")"
+          python -m pip install "uv==${UV_VERSION}"
+      # The panel is built into the core's wheel (ADR-020 point 1).
+      - name: Build the panel
+        working-directory: admin
+        run: pnpm install --frozen-lockfile && pnpm build
+      - name: Build the wheels
+        run: uv build --all-packages --wheel --out-dir dist
+      - name: Add the wheels to the draft
+        run: python scripts/forge_release.py upload "$GITHUB_REF_NAME" dist/*.whl
+
+  images:
+    needs: draft
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+          - arch: arm64
+            runner: ${{ vars.RUNNER_ARM64 || 'ubuntu-24.04-arm' }}
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.draft.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Sign in to the registry
+        run: echo "$REGISTRY_TOKEN" | docker login "$IMAGE_REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+      # Each architecture builds natively and pushes under <version>-<arch>; the release job puts
+      # the two under <version>.
+      - name: Build and push the images
+        run: |
+          base="$IMAGE_REGISTRY/${IMAGE_NAMESPACE,,}"
+          docker build --file packaging/Dockerfile --tag "$base/seneschal:$VERSION-$ARCH" .
+          docker build --file packaging/speaker-id.Dockerfile --tag "$base/seneschal-speaker-id:$VERSION-$ARCH" .
+          docker push "$base/seneschal:$VERSION-$ARCH"
+          docker push "$base/seneschal-speaker-id:$VERSION-$ARCH"
+
+  release:
+    needs: [draft, wheels, images]
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    environment: release
+    env:
+      VERSION: ${{ needs.draft.outputs.version }}
+      PRERELEASE: ${{ needs.draft.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        run: python -m pip install "uv==${UV_VERSION}"
+      - name: Install packages
+        run: uv sync --locked --all-packages
+      # Only the wheels: anything else on the draft is from an earlier attempt and is made again.
+      - name: Fetch the wheels
+        run: |
+          python scripts/forge_release.py download "$GITHUB_REF_NAME" dist
+          find dist -type f ! -name '*.whl' -delete
+      - name: Sign in to the registry
+        run: echo "$REGISTRY_TOKEN" | docker login "$IMAGE_REGISTRY" --username "$GITHUB_ACTOR" --password-stdin
+      # A pre-release never moves `latest`. IMAGES names each image by digest, so the signed
+      # checksums cover the images too.
+      - name: Tag the images
+        run: |
+          base="$IMAGE_REGISTRY/${IMAGE_NAMESPACE,,}"
+          for image in seneschal seneschal-speaker-id; do
+            ref="$base/$image"
+            tags=(--tag "$ref:$VERSION")
+            if [ "$PRERELEASE" = false ]; then tags+=(--tag "$ref:latest"); fi
+            docker buildx imagetools create "${tags[@]}" "$ref:$VERSION-amd64" "$ref:$VERSION-arm64"
+            echo "$ref:$VERSION@$(docker buildx imagetools inspect "$ref:$VERSION" --format '{{.Manifest.Digest}}')" >> dist/IMAGES
+          done
+      - name: Compose file
+        run: uv run python scripts/release.py compose dist "$(sed -n 1p dist/IMAGES)" "$(sed -n 2p dist/IMAGES)"
+      - name: Sign
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: uv run python scripts/release.py sign dist
+      - name: Publish
+        run: |
+          python scripts/forge_release.py upload "$GITHUB_REF_NAME" dist/IMAGES dist/compose.yaml dist/env.example dist/SHA256SUMS dist/SHA256SUMS.sig
+          python scripts/forge_release.py publish "$GITHUB_REF_NAME"

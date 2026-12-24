@@ -110,6 +110,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   (`scripts/image_test.sh`) installs the core with the compose file from the image of the branch
   a pull request targets, then upgrades it in place to the pull request's image: it must become
   healthy, keep its install (the same certificate) and log no traceback.
+- The release workflow (ADR-020 point 6, [releasing](releasing.md)): on a `v<version>` tag that
+  matches every released package's version, it builds the wheels with the panel inside and both
+  images natively for amd64 and arm64, names the images by digest in `IMAGES`, writes a compose
+  file that runs them, signs `SHA256SUMS` with an Ed25519 key from the `release` environment and
+  publishes, through a draft release on GitHub or Forgejo. The helpers are tested with a fake
+  forge, and `openssl` checks their signature. The key pair (`packaging/release-key.pub`) and the
+  `release` environment, which only `v*` tags may use, are set up. The workflow passes actionlint
+  but has not run: no release has been made.
 - The satellite deployment (`packaging/satellite/`): Linux Voice Assistant 2.2.1 pinned by digest,
   host networking, the host's audio socket, noise suppression, ESPHome API encryption on, and a
   guide to PipeWire's echo cancellation.
