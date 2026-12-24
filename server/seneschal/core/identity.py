@@ -62,12 +62,15 @@ _FEED_BYTES = 32 * 1024
 
 
 class Utterance:
-    """One request's audio on its way to the speaker ID service, as speech-to-text hears it."""
+    """One request's audio on its way to the speaker ID service, as speech-to-text hears it;
+    without a stream, only its transcript is recorded."""
 
-    def __init__(self, identity: Identity, character_id: str, stream: EmbeddingStream) -> None:
+    def __init__(
+        self, identity: Identity, character_id: str, stream: EmbeddingStream | None
+    ) -> None:
         self._identity = identity
         self._character_id = character_id
-        self._stream: EmbeddingStream | None = stream
+        self._stream = stream
 
     async def feed(self, audio: bytes) -> None:
         if self._stream is None:
@@ -173,15 +176,15 @@ class Identity:
 
     # Requests.
 
-    async def listen(self, character_id: str, fmt: AudioFormat) -> Utterance | None:
-        """Start embedding a request's audio, or None when speaker ID cannot (then the request's
-        person is unknown)."""
+    async def listen(self, character_id: str, fmt: AudioFormat) -> Utterance:
+        """Start embedding a request's audio. When speaker ID cannot, the transcript still goes
+        into the ledger, with the person unknown, so that health sees whether it is answered."""
         if self._model() is None:
-            return None
+            return Utterance(self, character_id, None)
         try:
             stream = await self._companions.open_stream(fmt.rate, fmt.width, fmt.channels)
         except CompanionUnavailable:
-            return None
+            return Utterance(self, character_id, None)
         return Utterance(self, character_id, stream)
 
     async def resolve(self, entry: Entry, stream: EmbeddingStream) -> None:

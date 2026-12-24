@@ -278,7 +278,6 @@ async def test_a_request_is_matched_and_joined_through_the_ledger(
     await enrol(found, sam.id)
     companions.vectors = [(0.99, 0.05)]
     utterance = await found.listen("alpha", FMT)
-    assert utterance is not None
     await utterance.feed(b"\x00\x01")
     utterance.heard("Turn on the light.")
     person = await found.person_for("alpha", "turn on the light", None)
@@ -309,7 +308,6 @@ async def test_each_match_is_a_span_saying_only_its_result(
     companions.vectors = [(0.99, 0.05), (-1.0, 0.0), None]
     for _ in range(3):
         utterance = await found.listen("alpha", FMT)
-        assert utterance is not None
         utterance.heard("Turn on the light.")
     await asyncio.gather(*tasks)
     await tracing.flush()
@@ -337,19 +335,16 @@ async def test_an_unknown_voice_or_a_stalled_service_gives_nobody(
     companions.vectors = [(0.0, 1.0), None]
     for text in ("one", "two"):
         utterance = await found.listen("alpha", FMT)
-        assert utterance is not None
         utterance.heard(text)
         assert await found.person_for("alpha", text, None) is None
     # A failed feed still records the transcript, as unknown.
     utterance = await found.listen("alpha", FMT)
-    assert utterance is not None
     companions.streams[-1].fail = True
     await utterance.feed(b"\x00\x00")
     utterance.heard("three")
     assert await found.person_for("alpha", "three", None) is None
     # An aborted utterance cancels its stream.
     utterance = await found.listen("alpha", FMT)
-    assert utterance is not None
     await utterance.abort()
     assert companions.streams[-1].cancelled
     await utterance.abort()
@@ -366,7 +361,12 @@ async def test_no_listening_while_speaker_id_is_not_ready(
         companions.connected = False
     else:
         companions.fail_open = True
-    assert await found.listen("alpha", FMT) is None
+    # Its transcript still goes into the ledger, with the person unknown.
+    utterance = await found.listen("alpha", FMT)
+    await utterance.feed(b"\0\0")
+    utterance.heard("what time is it")
+    assert len(found.ledger) == 1
+    assert await found.person_for("alpha", "what time is it", None) is None
 
 
 async def test_a_follow_up_keeps_its_person_unless_a_match_replaces_them(
@@ -383,7 +383,6 @@ async def test_a_follow_up_keeps_its_person_unless_a_match_replaces_them(
     async def ask(text: str, vector: tuple[float, ...], conversation: str | None) -> str | None:
         companions.vectors = [vector]
         utterance = await found.listen("alpha", FMT)
-        assert utterance is not None
         utterance.heard(text)
         person = await found.person_for("alpha", text, conversation)
         return None if person is None else person.name
@@ -751,7 +750,6 @@ async def test_a_satellite_sentence_needs_a_voice_to_embed(
     await found.start_enrolment(sam.id, satellite="dev-hall")
     companions.vectors = [None]  # too short to embed
     utterance = await found.listen("alpha", FMT)
-    assert utterance is not None
     utterance.heard(PROMPTS[0])
     turn = await found.turn("alpha", PROMPTS[0], "c1", "dev-hall")
     assert turn.outcome is not None
@@ -765,7 +763,6 @@ async def test_a_satellite_sentence_needs_a_voice_to_embed(
     found.cancel_enrolment(sam.id)
     companions.vectors = [(1.0, 0.0)]
     utterance = await found.listen("alpha", FMT)
-    assert utterance is not None
     utterance.heard("hello")
     entry = await found.ledger.take("alpha", "hello")
     assert entry is not None

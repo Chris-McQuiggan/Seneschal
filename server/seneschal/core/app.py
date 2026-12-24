@@ -93,6 +93,7 @@ from seneschal.core.followers import Followers
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
+from seneschal.core.ledger import TranscriptReach
 from seneschal.core.metrics import (
     CONTENT_TYPE,
     MONITORING_SETTINGS,
@@ -231,6 +232,9 @@ class Core:
             lambda: self.identity_settings,
             self._spawn,
             tracer=self.tracing.tracer,
+        )
+        self.reach = TranscriptReach(
+            self.identity.ledger, lambda: self.ha.connected and self.pipelines.readable
         )
         self.core_settings = CoreSettings()
         self.ha = HomeAssistantClient(None)
@@ -1213,8 +1217,11 @@ class Core:
             companion = self.companions.health(kind, kind in self.paired_kinds)
             if companion is not None:
                 components[kind] = companion
+        self.identity.ledger.sweep()
         for endpoint in self.endpoints:
             problems = self.pipelines.problems(endpoint.character.id)
+            if missed := self.reach.problem(endpoint.character.id):
+                problems = (*problems, missed)
             components[f"character.{endpoint.character.id}"] = (
                 Health.degraded("; ".join(problems)) if problems else Health.ok()
             )

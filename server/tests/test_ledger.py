@@ -1,7 +1,7 @@
 import asyncio
 
 from seneschal.api import PersonRef
-from seneschal.core.ledger import UtteranceLedger, normalise
+from seneschal.core.ledger import KEEP_S, MISSES, TranscriptReach, UtteranceLedger, normalise
 
 SAM = PersonRef(id="p1", name="Sam", source="voice")
 ALEX = PersonRef(id="p2", name="Alex", source="voice")
@@ -65,3 +65,50 @@ async def test_entries_expire_after_thirty_seconds() -> None:
     now[0] = 31
     assert await ledger.match("alpha", "hello") is None
     assert len(ledger) == 0
+
+
+async def test_transcripts_that_never_reach_the_agent_are_noticed() -> None:
+    now = [0.0]
+    ledger = UtteranceLedger(clock=lambda: now[0])
+    reach = TranscriptReach(ledger)
+    for i in range(MISSES - 1):
+        ledger.record("alpha", f"turn on light {i}")
+    ledger.record("bravo", "what time is it")
+    assert await ledger.take("bravo", "What time is it?") is not None
+    now[0] = KEEP_S + 1
+    ledger.sweep()
+    assert reach.problem("alpha") is None  # not yet MISSES in a row
+    ledger.record("alpha", "one more")
+    now[0] = 2 * KEEP_S + 2
+    ledger.sweep()
+    problem = reach.problem("alpha")
+    assert problem is not None
+    assert "never reached its conversation agent" in problem
+    assert reach.problem("bravo") is None
+    assert reach.problem("charlie") is None
+    # The next transcript that arrives clears it.
+    ledger.record("alpha", "turn it off")
+    assert await ledger.take("alpha", "turn it off", wait_s=0) is not None
+    assert reach.problem("alpha") is None
+
+
+async def test_misses_do_not_count_while_the_pipelines_can_be_read() -> None:
+    now, known = [0.0], [True]
+    ledger = UtteranceLedger(clock=lambda: now[0])
+    reach = TranscriptReach(ledger, lambda: known[0])
+
+    def miss() -> None:
+        ledger.record("alpha", "good night")
+        now[0] += KEEP_S + 1
+        ledger.sweep()
+
+    for _ in range(MISSES):
+        miss()
+    assert reach.problem("alpha") is None
+    known[0] = False  # what was missed before does not count either
+    assert reach.problem("alpha") is None
+    for _ in range(MISSES):
+        miss()
+    assert reach.problem("alpha") is not None
+    known[0] = True
+    assert reach.problem("alpha") is None

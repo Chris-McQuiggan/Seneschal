@@ -5,7 +5,8 @@ to a character when its conversation agent is the character's: Home Assistant na
 Wyoming entities after the program names the endpoint reports, and keeps that original name
 whatever a user renames the entity to. The check flags "Prefer handling commands locally"
 switched on (a setup requirement: off), and a speech-to-text or voice that is not the
-character's own; a character no pipeline uses is flagged too.
+character's own; a character no pipeline uses is flagged too, and so is a pipeline that hears
+through a character's speech-to-text but asks another conversation agent.
 """
 
 from __future__ import annotations
@@ -50,6 +51,8 @@ class PipelineCheck:
         self._problems: dict[str, tuple[str, ...]] = {}
         self._names: dict[str, str | None] = {}
         self._owners: dict[str, Character] = {}
+        #: Whether the last check could read the pipelines, so that `problems` is the whole story.
+        self.readable = False
         self._loop: asyncio.Task[None] | None = None
         self._lock = asyncio.Lock()
 
@@ -97,7 +100,8 @@ class PipelineCheck:
     async def check(self) -> bool:
         """Check every character's pipelines; False when Home Assistant cannot be asked."""
         async with self._lock:
-            return await self._check()
+            self.readable = await self._check()
+            return self.readable
 
     async def _check(self) -> bool:
         try:
@@ -112,20 +116,28 @@ class PipelineCheck:
         # After a rename Home Assistant keeps the old names until setup reloads the entry, so a
         # pipeline is matched under any of the character's names, and checked under that name.
         by_agent: dict[str, tuple[Character, ProgramNames]] = {}
+        by_stt: dict[str, Character] = {}
         for c in self._characters():
             for name in [*self._former(c.id), c.name]:
                 names = program_names(c.model_copy(update={"name": name}))
                 by_agent[names.agent] = (c, names)
+                by_stt[names.stt] = c
         owners: dict[str, Character] = {}
         try:
             for pipeline in pipelines:
                 agent = await self._original_name(_text(pipeline, "conversation_engine"))
                 match = by_agent.get(agent or "")
+                label = _text(pipeline, "name") or "unnamed"
                 if match is None:
+                    stt = await self._original_name(_text(pipeline, "stt_engine"))
+                    if (heard_by := by_stt.get(stt or "")) is not None:
+                        found[heard_by.id].append(
+                            f"pipeline '{label}' uses this character's speech-to-text but "
+                            "another conversation agent"
+                        )
                     continue
                 character, names = match
                 used.add(character.id)
-                label = _text(pipeline, "name") or "unnamed"
                 owners.setdefault(label, character)
                 if pipeline.get("prefer_local_intents"):
                     found[character.id].append(

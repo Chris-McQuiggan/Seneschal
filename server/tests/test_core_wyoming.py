@@ -20,7 +20,14 @@ from seneschal.core.app import Core
 from seneschal.core.characters import Character, CharacterStore
 from seneschal.core.config import CoreConfig, Seed
 from seneschal.core.conversation import Reply
-from seneschal.transports.character_endpoint import CharacterEndpoint, chime, parse_networks
+from seneschal.core.identity import Utterance
+from seneschal.core.ledger import KEEP_S, MISSES
+from seneschal.transports.character_endpoint import (
+    CharacterEndpoint,
+    _Connection,  # pyright: ignore[reportPrivateUsage]
+    chime,
+    parse_networks,
+)
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
 from tests.fakes.wyoming_servers import FakeStt, FakeTts, tone
 from tests.ports import free_port
@@ -181,6 +188,63 @@ async def test_pipeline_sequence(env: Env) -> None:
     assert AudioStart.is_type(speech[0].type)
     assert AudioStop.is_type(speech[-1].type)
     assert env.tts.texts[-1] == handled.text
+
+
+async def test_transcripts_home_assistant_keeps_are_noticed_without_speaker_id(env: Env) -> None:
+    now = [0.0]
+    env.core.identity.ledger._clock = lambda: now[0]  # pyright: ignore[reportPrivateUsage]
+    component = f"character.{env.core.endpoints[0].character.id}"
+    listen = (
+        Transcribe(language="en").event(),
+        AudioStart(rate=16000, width=2, channels=1).event(),
+        AudioChunk(rate=16000, width=2, channels=1, audio=tone(100)).event(),
+        AudioStop().event(),
+    )
+
+    def missed() -> bool:
+        return "never reached" in (env.core.health().components[component].reason or "")
+
+    for _ in range(MISSES):
+        assert not missed()
+        [heard] = await exchange(env.port, *listen)
+        now[0] += KEEP_S + 1  # no conversation request came for it
+    assert missed()
+    [heard] = await exchange(env.port, *listen)
+    await exchange(env.port, Transcript(text=Transcript.from_event(heard).text).event())
+    assert not missed()
+
+
+async def test_a_run_home_assistant_hangs_up_on_is_not_a_missed_transcript(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    heard = asyncio.Event()
+    hung_up = asyncio.Event()
+
+    async def finish(_connection: _Connection) -> str:
+        heard.set()
+        await hung_up.wait()
+        return "turn on the kitchen light"
+
+    monkeypatch.setattr(_Connection, "_finish_stt", finish)
+    aborted = asyncio.Event()
+    abort = Utterance.abort
+
+    async def noted(utterance: Utterance) -> None:
+        await abort(utterance)
+        aborted.set()
+
+    monkeypatch.setattr(Utterance, "abort", noted)
+    client = AsyncTcpClient("127.0.0.1", env.port)
+    await client.connect()
+    await client.write_event(AudioStart(rate=16000, width=2, channels=1).event())
+    await client.write_event(AudioChunk(rate=16000, width=2, channels=1, audio=tone(50)).event())
+    await client.write_event(AudioStop().event())
+    await asyncio.wait_for(heard.wait(), 5)
+    await client.disconnect()
+    await asyncio.sleep(0.1)  # for the endpoint to see it
+    hung_up.set()
+    await asyncio.wait_for(aborted.wait(), 5)
+    assert len(env.core.identity.ledger) == 0
 
 
 async def test_tts_down_plays_the_fallback_line(env: Env) -> None:
