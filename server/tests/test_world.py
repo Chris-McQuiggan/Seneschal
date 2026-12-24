@@ -720,7 +720,8 @@ async def test_a_sensor_named_later_is_followed_on_its_own(api: Api) -> None:
     api.ha.handlers["subscribe_entities"] = lambda _m: None
     await api.ha.drop_connections()
     await until(lambda: sky_subscriptions(api)[-1] == ["sensor.moon_2", "sun.sun"])
-    assert core.sky_states.problem == ""
+    # The fake notes the subscription before the core has its result.
+    await until(lambda: core.sky_states.problem == "")
 
 
 async def test_the_hemisphere_setting(api: Api) -> None:
