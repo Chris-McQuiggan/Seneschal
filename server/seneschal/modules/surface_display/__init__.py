@@ -63,7 +63,8 @@ class DisplayPresence(Module[PresenceSettings]):
         self._sent: dict[str, State] = {}
         self._later: dict[str, asyncio.TimerHandle] = {}
         self._tasks: set[asyncio.Task[None]] = set()
-        self._seen: set[str] = set()
+        #: The clients connected at the last look, by instance.
+        self._seen: dict[str, DisplayClient] = {}
         self._watch: asyncio.Task[None] | None = None
 
     @classmethod
@@ -157,8 +158,10 @@ class DisplayPresence(Module[PresenceSettings]):
         satellite is doing now."""
         while True:
             connected = {c.instance: c for c in self.host.displays.clients() if c.connected}
-            for instance in set(connected) - self._seen:
-                client = connected[instance]
+            for instance, client in connected.items():
+                # One that went and came back between two looks is another connection.
+                if self._seen.get(instance) is client:
+                    continue
                 self._sent.pop(instance, None)
                 entity = self._entity(client.satellite_device_id or "")
                 now = self.host.places.satellite_state(entity) if entity else None
@@ -167,7 +170,7 @@ class DisplayPresence(Module[PresenceSettings]):
                     if last is not None:
                         self._show(client, last)
                     self._set(client, FROM_SATELLITE.get(now or "idle", "idle"), at_once=True)
-            self._seen = set(connected)
+            self._seen = connected
             await asyncio.sleep(WATCH_S)
 
     # Sending.

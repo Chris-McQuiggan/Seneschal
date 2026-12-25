@@ -115,6 +115,46 @@ async def test_a_client_must_be_paired_and_speak_this_version(api: Api) -> None:
     await wait_for(lambda: pairing_id not in api.core.displays.connected)
 
 
+async def test_a_client_that_goes_as_it_is_welcomed_can_connect_again(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, token = await pair(api)
+    displays = api.core.displays
+    record = displays._audit  # pyright: ignore[reportPrivateUsage]
+
+    async def lost(*_args: object) -> None:
+        raise ConnectionResetError("Cannot write to closing transport")
+
+    monkeypatch.setattr(displays, "_audit", lost)
+    first = client(api, token)
+    await first.connect()  # welcomed, then the connection fails
+    await wait_for(lambda: displays.connected == {})
+    await first.close()
+    monkeypatch.setattr(displays, "_audit", record)
+    again = client(api, token)
+    await again.connect()
+    assert len(displays.connected) == 1
+    await again.close()
+
+
+async def test_a_pairing_revoked_as_its_client_connects_admits_no_one(api: Api) -> None:
+    pairing_id, token = await pair(api)
+    cert = api.core.certificate
+    assert cert is not None
+    pin = aiohttp.Fingerprint(bytes.fromhex(cert.fingerprint.replace(":", "")))
+    url = f"wss://127.0.0.1:{api.core.config.http_port}{surface.PATH}"
+    hello = client(api, token).hello
+    headers = {"Authorization": f"Bearer {token}"}
+    async with (
+        aiohttp.ClientSession() as http,
+        http.ws_connect(url, ssl=pin, headers=headers) as ws,
+    ):
+        assert (await api.call("DELETE", f"/api/admin/displays/{pairing_id}"))[0] == 204
+        await ws.send_str(surface.request(1, "hello", hello))
+        assert (await ws.receive(timeout=2)).type is aiohttp.WSMsgType.CLOSE
+    assert api.core.displays.connected == {}
+
+
 async def test_the_first_message_must_be_hello(api: Api) -> None:
     _, token = await pair(api)
     cert = api.core.certificate
