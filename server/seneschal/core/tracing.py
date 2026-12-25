@@ -59,6 +59,8 @@ COMPANION_SPANS: dict[wire.Kind, frozenset[str]] = {
 #: The default retention: days, and the newest requests kept.
 TRACES_DAYS = 7
 TRACES_KEPT = 1000
+#: How long steps are kept whose request never ended, as when the core stopped during it.
+UNFINISHED_MS = DAY_MS
 #: Spans waiting to be written; past this, the oldest are dropped.
 BUFFER_MAX = 5000
 
@@ -238,10 +240,16 @@ class Tracing:
                 )
             if kept is not None:
                 conn.execute(
-                    "DELETE FROM trace_spans WHERE trace_id NOT IN (SELECT trace_id FROM "
-                    "trace_spans WHERE parent_id IS NULL ORDER BY start_ms DESC LIMIT ?)",
+                    "DELETE FROM trace_spans WHERE trace_id IN (SELECT trace_id FROM "
+                    "trace_spans WHERE parent_id IS NULL ORDER BY start_ms DESC LIMIT -1 OFFSET ?)",
                     (kept,),
                 )
+            # Not at once: a request still under way has no root span yet.
+            conn.execute(
+                "DELETE FROM trace_spans WHERE start_ms < ? AND trace_id NOT IN "
+                "(SELECT trace_id FROM trace_spans WHERE parent_id IS NULL)",
+                (now - UNFINISHED_MS,),
+            )
 
         await self._db.transaction(work)
 
