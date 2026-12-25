@@ -3491,6 +3491,89 @@
 			"title": "PreviewIn",
 			"type": "object"
 		},
+		"ProfileIn": {
+			"additionalProperties": false,
+			"description": "Where speech runs, as the setup wizard asks it (ADR-013 point 4).",
+			"properties": {
+				"host": {
+					"default": "",
+					"maxLength": 300,
+					"title": "Host",
+					"type": "string"
+				},
+				"keep_local": {
+					"default": true,
+					"title": "Keep Local",
+					"type": "boolean"
+				},
+				"profile": {
+					"enum": [
+						"all_local",
+						"remote_speech"
+					],
+					"title": "Profile",
+					"type": "string"
+				}
+			},
+			"required": [
+				"profile"
+			],
+			"title": "ProfileIn",
+			"type": "object"
+		},
+		"ProfilePlan": {
+			"additionalProperties": false,
+			"description": "The servers a profile would use, in order, and what was tried and did not answer.",
+			"properties": {
+				"home_assistant": {
+					"default": false,
+					"title": "Home Assistant",
+					"type": "boolean"
+				},
+				"host": {
+					"default": "",
+					"title": "Host",
+					"type": "string"
+				},
+				"missed": {
+					"items": {
+						"$ref": "#/$defs/ServerInfo"
+					},
+					"title": "Missed",
+					"type": "array"
+				},
+				"profile": {
+					"enum": [
+						"all_local",
+						"remote_speech"
+					],
+					"title": "Profile",
+					"type": "string"
+				},
+				"stt": {
+					"items": {
+						"$ref": "#/$defs/ServerInfo"
+					},
+					"title": "Stt",
+					"type": "array"
+				},
+				"tts": {
+					"items": {
+						"$ref": "#/$defs/ServerInfo"
+					},
+					"title": "Tts",
+					"type": "array"
+				}
+			},
+			"required": [
+				"profile",
+				"stt",
+				"tts",
+				"missed"
+			],
+			"title": "ProfilePlan",
+			"type": "object"
+		},
 		"ProgramInfo": {
 			"additionalProperties": false,
 			"description": "A speech-to-text or text-to-speech program a server runs.",

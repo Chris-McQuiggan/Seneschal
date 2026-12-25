@@ -1152,6 +1152,31 @@ export interface Voice3 {
 	speaker?: string | null;
 	volume?: number;
 }
+/**
+ * Where speech runs, as the setup wizard asks it (ADR-013 point 4).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ProfileIn".
+ */
+export interface ProfileIn {
+	host?: string;
+	keep_local?: boolean;
+	profile: "all_local" | "remote_speech";
+}
+/**
+ * The servers a profile would use, in order, and what was tried and did not answer.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ProfilePlan".
+ */
+export interface ProfilePlan {
+	home_assistant?: boolean;
+	host?: string;
+	missed: ServerInfo[];
+	profile: "all_local" | "remote_speech";
+	stt: ServerInfo[];
+	tts: ServerInfo[];
+}
 export interface Release {
 	published?: string | null;
 	url: string;

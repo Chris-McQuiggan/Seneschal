@@ -89,7 +89,7 @@ describe("Set up in Home Assistant", () => {
 		const alpha = wrapper.find('[data-character="alpha"]');
 		expect(alpha.text()).toContain("no Home Assistant pipeline");
 		expect(wrapper.find('[data-character="bravo"]').text()).toContain("Ready");
-		const inputs = wrapper.findAll("input");
+		const inputs = wrapper.find("form").findAll("input");
 		expect((inputs[0]?.element as HTMLInputElement).value).toBe(
 			"http://ha.example:8123",
 		);

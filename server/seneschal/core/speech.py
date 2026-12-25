@@ -13,6 +13,7 @@ import logging
 import socket
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict
 from wyoming.client import AsyncTcpClient
@@ -294,3 +295,100 @@ async def discover(
             update |= {"source": source, "name": name}
         found[same] = kept.model_copy(update=update)
     return found
+
+
+# --- Setup profiles (ADR-013 point 4) ---------------------------------------------------------
+#
+# The setup wizard asks where speech runs, in plain words, and fills in both modules' server
+# lists from what answers: `all_local` uses the speech servers on the core's own host (the
+# compose file's `whisper` and `piper`, or servers on the host itself); `remote_speech` uses those
+# on another host first, keeping this host's as the fallback when asked to.
+
+Profile = Literal["all_local", "remote_speech"]
+
+
+class ProfilePlan(BaseModel):
+    """The servers a profile would use, in order, and what was tried and did not answer."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    profile: Profile
+    #: The other host, for `remote_speech`, as it was understood.
+    host: str = ""
+    #: Whether that host is Home Assistant's, whose Whisper and Piper apps publish no ports
+    #: until their Network settings give them one.
+    home_assistant: bool = False
+    stt: list[ServerInfo]
+    tts: list[ServerInfo]
+    #: Addresses that were tried and did not answer, or answered with no speech.
+    missed: list[ServerInfo]
+
+
+def local_addresses() -> list[str]:
+    """Where this host's speech servers listen: the compose file's services by name, or the host
+    itself when the core runs outside a container or with host networking."""
+    return [
+        f"tcp://whisper:{STT_PORT}",
+        f"tcp://piper:{TTS_PORT}",
+        _uri("127.0.0.1", STT_PORT),
+        _uri("127.0.0.1", TTS_PORT),
+    ]
+
+
+def host_of(text: str) -> str:
+    """The host in what a person typed: a name, an address, or a URL such as Home Assistant's.
+    Raises ValueError when there is none."""
+    text = text.strip()
+    if "://" in text:
+        text = urlsplit(text).hostname or ""
+    elif text.startswith("[") and "]" in text:
+        text = text[1 : text.index("]")]
+    elif text.count(":") == 1:
+        text = text.split(":", 1)[0]
+    if not text or any(c.isspace() or c in "/?#@[]" for c in text):
+        raise ValueError("no host")
+    return text.lower()
+
+
+async def plan_profile(
+    profile: Profile,
+    host: str = "",
+    *,
+    keep_local: bool = True,
+    ha_host: str | None = None,
+    describe_one: Callable[[str, float], Awaitable[ServerInfo]] | None = None,
+    resolve: Callable[[str], Awaitable[frozenset[str]]] | None = None,
+) -> ProfilePlan:
+    """What a profile would use, each server asked what it offers. A server with two of the
+    addresses is given once, by the first. Raises ValueError for a `remote_speech` plan without a
+    host."""
+    describe_one = describe_one or describe
+    resolve = resolve or ip_uris
+    remote = ""
+    uris: list[str] = []
+    if profile == "remote_speech":
+        remote = host_of(host)
+        uris += [_uri(remote, STT_PORT), _uri(remote, TTS_PORT)]
+    if profile == "all_local" or keep_local:
+        uris += [u for u in local_addresses() if u not in uris]
+    # The full time, as a slow computer listing many voices must not be called missing.
+    answers, ips = await asyncio.gather(
+        asyncio.gather(*(describe_one(u, DESCRIBE_TIMEOUT_S) for u in uris)),
+        asyncio.gather(*(resolve(u) for u in uris)),
+    )
+    infos: list[ServerInfo] = []
+    seen: set[str] = set()
+    for info, addresses in zip(answers, ips, strict=True):
+        if info.reachable:
+            if addresses & seen:
+                continue
+            seen |= addresses
+        infos.append(info)
+    return ProfilePlan(
+        profile=profile,
+        host=remote,
+        home_assistant=bool(remote) and remote == (ha_host or "").lower(),
+        stt=[i for i in infos if i.reachable and i.stt],
+        tts=[i for i in infos if i.reachable and i.tts],
+        missed=[i for i in infos if not (i.reachable and (i.stt or i.tts))],
+    )
