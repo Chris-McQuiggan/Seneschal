@@ -32,8 +32,8 @@
 	},
 	"firstAccount": {
 		"title": "Create the first administrator",
-		"intro": "Seneschal has no administrator yet. The setup code is in the file admin-setup-code in Seneschal's data directory; in a container, read it with:",
-		"command": "docker exec seneschal cat /data/admin-setup-code",
+		"intro": "Seneschal has no administrator yet. The setup code is in the file admin-setup-code in Seneschal's data directory. With Docker, read it by running this in the folder with compose.yaml:",
+		"command": "docker compose exec seneschal cat /data/admin-setup-code",
 		"code": "Setup code",
 		"passwordHint": "At least 12 characters.",
 		"submit": "Create account"
