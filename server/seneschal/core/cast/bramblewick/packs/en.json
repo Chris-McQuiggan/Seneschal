@@ -771,6 +771,15 @@
 			]
 		}
 	],
+	"display.shown": [
+		{
+			"say": [
+				"There, on the screen.",
+				"Up it comes.",
+				"Have a look at the screen."
+			]
+		}
+	],
 	"display.refused": [
 		{
 			"when": "facts.reason != none",

@@ -370,6 +370,18 @@ def test_endpoint_allow_list() -> None:
     assert not closed.allowed(("127.0.0.1", 1))
 
 
+async def test_home_assistant_keeps_listening_only_after_a_question(env: Env) -> None:
+    async def listens(text: str) -> bool | None:
+        said = Transcript(text=text, language="en").event()
+        assert said.data is not None
+        said.data["context"] = {"conversation_id": "typed"}
+        [handled] = await exchange(env.port, said)
+        return Handled.from_event(handled).continue_conversation
+
+    assert await listens("set a timer for five minutes") is True  # which room?
+    assert await listens("what time is it") is False
+
+
 async def test_pack_line_without_cues(env: Env) -> None:
     env.ha.handlers["conversation/process"] = lambda msg: {
         "response": {

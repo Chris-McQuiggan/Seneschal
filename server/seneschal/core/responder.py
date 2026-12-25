@@ -45,6 +45,7 @@ PLAIN_LINES: dict[str, str] = {
     "room.unknown": "Sorry, I don't know that room.",
     "ask.person_between": "Is that {first} or {second}?",
     "display.done": "Done.",
+    "display.shown": "It's on the screen.",
     "display.refused": "Sorry, {display} won't: {reason}",
     "display.not_here": "Sorry, not now: {reason}",
     "display.no_client": "Sorry, there's no display here that can do that.",

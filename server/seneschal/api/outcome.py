@@ -129,6 +129,8 @@ class Outcome(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
     facts: dict[str, Fact] = Field(default_factory=dict[str, Fact])
     severity: Severity = "info"
+    #: False when a display shows the result: its line is a short acknowledgement, left out when
+    #: another outcome in the reply speaks.
     speakable: bool = True
     continue_conversation: bool = False
     #: Set when the outcome asks the person to choose; see `Ask`.
