@@ -40,7 +40,11 @@
 	},
 	"signIn": {
 		"title": "Sign in",
-		"submit": "Sign in"
+		"submit": "Sign in",
+		"code": "Code",
+		"codeHint": "From your authenticator app, or one of your recovery codes.",
+		"codeIntro": "Your password is right. Now enter the code from your authenticator app.",
+		"startAgain": "Start again"
 	},
 	"health": {
 		"title": "Health",
@@ -857,5 +861,32 @@
 		"saved": "Saved. Seneschal uses these from now on.",
 		"advanced": "To add, remove or reorder servers by hand, use the",
 		"speechPage": "Speech page"
+	},
+	"twoStep": {
+		"column": "Two-step sign-in",
+		"on": "On",
+		"off": "Off",
+		"title": "Two-step sign-in",
+		"turnOn": "Turn on two-step sign-in",
+		"intro": "Signing in will also need a code from an authenticator app on your phone, so a stolen password is not enough. Any authenticator app works, including most password managers.",
+		"next": "Next",
+		"scan": "Scan this with your authenticator app.",
+		"qr": "QR code for your authenticator app",
+		"cannotScan": "If you can't scan it, choose to enter a setup key in the app and type this:",
+		"enterCode": "Then enter the 6-digit code the app shows",
+		"confirm": "Turn on",
+		"recoveryTitle": "Save your recovery codes",
+		"recoveryIntro": "If you lose your phone, sign in with one of these instead. Each works once. They are not shown again, so keep them somewhere safe, such as a password manager or on paper.",
+		"copy": "Copy",
+		"copied": "Copied",
+		"saved": "I have saved them",
+		"newCodes": "New recovery codes",
+		"newCodesIntro": "The codes you have now stop working. Confirm with your password.",
+		"left": "No recovery codes left | 1 recovery code left | {count} recovery codes left",
+		"turnOff": "Turn off two-step sign-in",
+		"turnOffFor": "Turn off two-step sign-in for {name}",
+		"turnOffIntro": "Signing in will need only the password.",
+		"turnOffOther": "Do this if they have lost their phone and their recovery codes. They then sign in with only their password, and can turn it on again.",
+		"yourPassword": "Your password"
 	}
 }

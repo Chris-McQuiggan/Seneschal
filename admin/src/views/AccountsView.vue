@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { mdiDelete } from "@mdi/js";
-import { onMounted, ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { api } from "../api/client";
 import type { AccountOut, NewAccount, PasswordChange } from "../api/types";
+import TwoStepDialog from "../components/TwoStepDialog.vue";
 import { formatInstant } from "../format";
 import { session, signedOut } from "../session";
 
@@ -18,6 +19,13 @@ const newAccount = ref<NewAccount>({ name: "", password: "" });
 const changing = ref(false);
 const change = ref<PasswordChange>({ current: "", new: "" });
 const dialogError = ref("");
+const twoStep = ref<{
+	action: "on" | "codes" | "off";
+	account: AccountOut;
+} | null>(null);
+const mine = computed(() =>
+	accounts.value.find((account) => account.id === session.account?.id),
+);
 
 function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -92,6 +100,7 @@ onMounted(async () => {
 			<tr>
 				<th>{{ t("common.name") }}</th>
 				<th>{{ t("accounts.created") }}</th>
+				<th>{{ t("twoStep.column") }}</th>
 				<th />
 			</tr>
 		</thead>
@@ -108,6 +117,18 @@ onMounted(async () => {
 					</v-chip>
 				</td>
 				<td>{{ formatInstant(account.created_ms) }}</td>
+				<td>
+					{{ account.two_step ? t("twoStep.on") : t("twoStep.off") }}
+					<v-btn
+						v-if="account.two_step && account.id !== session.account?.id"
+						variant="text"
+						size="small"
+						:aria-label="t('twoStep.turnOffFor', { name: account.name })"
+						@click="twoStep = { action: 'off', account }"
+					>
+						{{ t("twoStep.turnOff") }}
+					</v-btn>
+				</td>
 				<td class="text-right">
 					<v-btn
 						v-if="account.id !== session.account?.id"
@@ -121,6 +142,50 @@ onMounted(async () => {
 			</tr>
 		</tbody>
 	</v-table>
+
+	<v-card v-if="mine" class="mt-6" :title="t('twoStep.title')">
+		<v-card-text>
+			<p v-if="!mine.two_step">{{ t("twoStep.intro") }}</p>
+			<v-alert
+				v-else
+				:type="mine.recovery_codes < 3 ? 'warning' : 'success'"
+				variant="tonal"
+				:text="t('twoStep.left', mine.recovery_codes)"
+			/>
+		</v-card-text>
+		<v-card-actions>
+			<v-btn
+				v-if="!mine.two_step"
+				color="primary"
+				data-test="two-step-on"
+				@click="twoStep = { action: 'on', account: mine }"
+			>
+				{{ t("twoStep.turnOn") }}
+			</v-btn>
+			<template v-else>
+				<v-btn
+					data-test="new-codes"
+					@click="twoStep = { action: 'codes', account: mine }"
+				>
+					{{ t("twoStep.newCodes") }}
+				</v-btn>
+				<v-btn
+					data-test="two-step-off"
+					@click="twoStep = { action: 'off', account: mine }"
+				>
+					{{ t("twoStep.turnOff") }}
+				</v-btn>
+			</template>
+		</v-card-actions>
+	</v-card>
+
+	<TwoStepDialog
+		v-if="twoStep"
+		:action="twoStep.action"
+		:account="twoStep.account"
+		@close="twoStep = null"
+		@changed="load"
+	/>
 
 	<v-dialog v-model="adding" max-width="480">
 		<v-card :title="t('accounts.add')">

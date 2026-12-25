@@ -163,6 +163,12 @@ _SESSION = web.RequestKey("session", Session)
 _STATUS = {
     "rate_limited": 429,
     "sign_in_failed": 401,
+    "code_needed": 401,
+    "code_wrong": 403,
+    "code_locked": 503,
+    "two_step_on": 409,
+    "two_step_off": 409,
+    "no_authenticator": 409,
     "setup_code_wrong": 401,
     "setup_done": 409,
     "name_taken": 409,
@@ -226,12 +232,17 @@ class SetupRequest(Model):
 class SignIn(Model):
     name: str = Field(max_length=256)
     password: str = Field(max_length=4096)
+    #: From the authenticator app, or a recovery code; asked for with `code_needed` (ADR-027).
+    code: str | None = Field(default=None, max_length=64, repr=False)
 
 
 class AccountOut(Model):
     id: int
     name: str
     created_ms: int
+    two_step: bool
+    #: Recovery codes not used yet.
+    recovery_codes: int
 
 
 class SessionOut(Model):
@@ -247,6 +258,25 @@ class NewAccount(Model):
 class PasswordChange(Model):
     current: str = Field(max_length=4096)
     new: str = Field(max_length=4096)
+
+
+class PasswordCheck(Model):
+    """The signed-in administrator's own password, for a step that asks for it again."""
+
+    password: str = Field(max_length=4096, repr=False)
+
+
+class NewAuthenticatorOut(Model):
+    secret: str
+    uri: str
+
+
+class AuthenticatorCode(Model):
+    code: str = Field(max_length=64, repr=False)
+
+
+class RecoveryCodesOut(Model):
+    codes: list[str]
 
 
 class CoreSettingsOut(Model):
@@ -876,7 +906,13 @@ async def body[M: BaseModel](request: web.Request, model: type[M]) -> M:
 
 
 def _account(a: Account) -> AccountOut:
-    return AccountOut(id=a.id, name=a.name, created_ms=a.created_ms)
+    return AccountOut(
+        id=a.id,
+        name=a.name,
+        created_ms=a.created_ms,
+        two_step=a.two_step,
+        recovery_codes=a.recovery_codes,
+    )
 
 
 def _same_origin(request: web.Request) -> bool:
@@ -903,10 +939,7 @@ class AdminApi:
         r.add_post(f"{PREFIX}/session", self.post_session)
         r.add_delete(f"{PREFIX}/session", self.delete_session)
         r.add_get(f"{PREFIX}/health", self.get_health)
-        r.add_get(f"{PREFIX}/accounts", self.get_accounts)
-        r.add_post(f"{PREFIX}/accounts", self.post_account)
-        r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
-        r.add_post(f"{PREFIX}/account/password", self.post_password)
+        self._add_accounts(r)
         r.add_get(f"{PREFIX}/audit", self.get_audit)
         r.add_get(f"{PREFIX}/tls", self.get_tls)
         r.add_get(f"{PREFIX}/characters", self.get_characters)
@@ -945,6 +978,16 @@ class AdminApi:
         r.add_route("*", f"{PREFIX}/{{tail:.*}}", self.not_found)
         r.add_get(CHANGE_PASSWORD_URL, self.change_password)
         r.add_get("/{tail:.*}", self.panel)
+
+    def _add_accounts(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/accounts", self.get_accounts)
+        r.add_post(f"{PREFIX}/accounts", self.post_account)
+        r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
+        r.add_post(f"{PREFIX}/account/password", self.post_password)
+        r.add_post(f"{PREFIX}/account/authenticator", self.post_authenticator)
+        r.add_put(f"{PREFIX}/account/authenticator", self.put_authenticator)
+        r.add_post(f"{PREFIX}/account/recovery-codes", self.post_recovery_codes)
+        r.add_post(f"{PREFIX}/accounts/{{id:\\d+}}/two-step-off", self.post_two_step_off)
 
     async def change_password(self, _request: web.Request) -> web.Response:
         """Password managers open this to change a password (ADR-023 10)."""
@@ -1113,7 +1156,7 @@ class AdminApi:
     async def post_session(self, request: web.Request) -> web.Response:
         data = await body(request, SignIn)
         session_id, session = await self.core.accounts.sign_in(
-            data.name, data.password, self._client(request)
+            data.name, data.password, self._client(request), data.code
         )
         return self._signed_in(session_id, session)
 
@@ -1178,6 +1221,35 @@ class AdminApi:
         response = web.Response(status=204)
         response.del_cookie(COOKIE, path="/")
         return response
+
+    async def post_authenticator(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        new = await self.core.accounts.new_authenticator(
+            self._current(request).account.id, data.password
+        )
+        return reply(NewAuthenticatorOut(secret=new.secret, uri=new.uri))
+
+    async def put_authenticator(self, request: web.Request) -> web.Response:
+        data = await body(request, AuthenticatorCode)
+        account = self._current(request).account
+        codes = await self.core.accounts.confirm_authenticator(
+            account.id, data.code, request.cookies[COOKIE], account.name
+        )
+        return reply(RecoveryCodesOut(codes=codes))
+
+    async def post_recovery_codes(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        account = self._current(request).account
+        codes = await self.core.accounts.new_recovery_codes(account.id, data.password, account.name)
+        return reply(RecoveryCodesOut(codes=codes))
+
+    async def post_two_step_off(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        account_id = int(request.match_info["id"])
+        await self.core.accounts.two_step_off(
+            account_id, self._current(request).account, data.password
+        )
+        return web.Response(status=204)
 
     async def get_audit(self, request: web.Request) -> web.Response:
         try:
@@ -2525,6 +2597,10 @@ def json_schemas() -> dict[str, Any]:
         SessionOut,
         NewAccount,
         PasswordChange,
+        PasswordCheck,
+        NewAuthenticatorOut,
+        AuthenticatorCode,
+        RecoveryCodesOut,
         CoreSettingsOut,
         CoreSettingsIn,
         RetentionSettings,

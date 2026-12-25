@@ -1,6 +1,8 @@
 """The Admin API over HTTPS against a running core (ADR-014, ADR-023)."""
 
 import asyncio
+import base64
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -10,6 +12,7 @@ import aiohttp
 import pytest
 
 from seneschal.core import app as core_app
+from seneschal.core import totp
 from seneschal.core.accounts import SETUP_CODE_FILE
 from seneschal.core.app import Core
 from seneschal.core.characters import default_character
@@ -423,3 +426,37 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     assert run["detail"]["characters"] == {"isabeau": "entry existing, pipeline created"}
     assert "admin-access" not in str(audit)
     assert "admin-refresh" not in str(audit)
+
+
+async def test_two_step_sign_in_over_the_api(api: Api) -> None:
+    await api.set_up()
+    status, new = await api.call("POST", "/api/admin/account/authenticator", {"password": PASSWORD})
+    assert status == 200
+    assert new["uri"].startswith("otpauth://totp/Seneschal:admin?")
+    secret = base64.b32decode(new["secret"])
+    code = totp.code_at(secret, int(time.time()) // 30)
+    status, data = await api.call("PUT", "/api/admin/account/authenticator", {"code": code})
+    assert status == 200
+    assert len(data["codes"]) == 10
+    account = (await api.call("GET", "/api/admin/session"))[1]["account"]
+    assert account["two_step"]
+    assert account["recovery_codes"] == 10
+    status, data = await api.call(
+        "POST", "/api/admin/account/recovery-codes", {"password": PASSWORD}
+    )
+    assert status == 200
+    recovery = data["codes"][0]
+
+    await api.call("DELETE", "/api/admin/session")
+    sign_in = {"name": "admin", "password": PASSWORD}
+    status, data = await api.call("POST", "/api/admin/session", sign_in)
+    assert (status, data["error"]["code"]) == (401, "code_needed")
+    status, data = await api.call("POST", "/api/admin/session", sign_in | {"code": "nonsense"})
+    assert (status, data["error"]["code"]) == (403, "code_wrong")
+    status, data = await api.call("POST", "/api/admin/session", sign_in | {"code": recovery})
+    assert status == 200
+    api.csrf = data["csrf"]
+    off = f"/api/admin/accounts/{account['id']}/two-step-off"
+    assert (await api.call("POST", off, {"password": "not the password"}))[0] == 403
+    assert (await api.call("POST", off, {"password": PASSWORD}))[0] == 204
+    assert not (await api.call("GET", "/api/admin/session"))[1]["account"]["two_step"]
