@@ -62,6 +62,7 @@ from seneschal.api import (
 from seneschal.core import backup, export, speech, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.answering import Answering
+from seneschal.core.capture import CAPTURE_SETTINGS, CAPTURE_TABLE, Captures, CaptureSettings
 from seneschal.core.characters import (
     Archive,
     ArchiveSummary,
@@ -205,6 +206,8 @@ SAMPLE_TIMEOUT_S = 10.0
 class Core:
     """The Seneschal core service."""
 
+    #: The core's own settings, once read.
+    core_settings: CoreSettings = CoreSettings()
     #: The household's settings for the world, once read.
     world_settings: WorldSettings = WorldSettings()
     #: Home Assistant's home latitude, once read, for the hemisphere.
@@ -222,7 +225,9 @@ class Core:
 
     def __init__(self, config: CoreConfig) -> None:
         self.config = config
-        self.db = Database(config.data_dir / "seneschal.db", MIGRATIONS)
+        self.db = Database(
+            config.data_dir / "seneschal.db", MIGRATIONS, not_in_snapshots=(CAPTURE_TABLE,)
+        )
         self.settings = SettingsStore(self.db)
         self.secrets = Secrets(self.db)
         self.audit = AuditLog(self.db)
@@ -259,7 +264,9 @@ class Core:
         self.reach = TranscriptReach(
             self.identity.ledger, lambda: self.ha.connected and self.pipelines.readable
         )
-        self.core_settings = CoreSettings()
+        self.captures = Captures(
+            self.db, self.secrets, self._spawn, self.identity.satellite_enrolling
+        )
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
@@ -311,6 +318,7 @@ class Core:
             world=self._world_state,
             tracer=self.tracing.tracer,
             portrait=self.portrait_path,
+            capture=self.captures.note,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -346,6 +354,7 @@ class Core:
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
         self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
+        self.captures.settings = await self.settings.get(CAPTURE_SETTINGS, CaptureSettings)
         self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
         self.update_settings = await self.settings.get(UPDATE_SETTINGS, UpdateSettings)
         await self._start_export(self.monitoring_settings.otlp_endpoint)
@@ -832,6 +841,7 @@ class Core:
             assert isinstance(value, ModulesSettings)
             await self.modules.apply_disabled(value)
 
+        # Debug capture is not one: a settings file must never start recording.
         sections = {
             CORE_SETTINGS: Section(CoreSettings, core),
             MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
@@ -909,6 +919,7 @@ class Core:
             speech=self._speech,
             fallback=self.fallback.audio,
             listen=lambda c, fmt: self.identity.listen(c.id, fmt),
+            record=self.captures.record,
             tracer=self.tracing.tracer,
         )
         try:
@@ -1507,6 +1518,7 @@ class Core:
                 log.exception("the holidays could not be read")
         if not self.db.read_only:
             try:
+                await self.captures.prune()
                 await self.accounts.prune()
                 await self.people.prune_scores()
                 await self.audit.prune(self.retention.audit_days)

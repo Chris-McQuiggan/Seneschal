@@ -19,6 +19,7 @@ from wyoming.tts import Synthesize
 from seneschal.api import SpeechChunk, Voice
 from seneschal.core import characters
 from seneschal.core.app import Core
+from seneschal.core.capture import CaptureSettings
 from seneschal.core.characters import Character, CharacterStore
 from seneschal.core.config import CoreConfig, CoreSettings, Seed
 from seneschal.core.conversation import Reply
@@ -167,6 +168,8 @@ async def test_pipeline_sequence(env: Env) -> None:
     await env.core.tracing.flush()
     listen = next(t for t in await env.core.tracing.recent() if t.name == "listen")
     assert listen.character == "alpha"
+    assert not listen.captured  # off unless the administrator turns it on
+    assert await env.core.captures.traces() == set()
     names = [(s.name, s.parent_id) for s in await env.core.tracing.spans(listen.trace_id)]
     root = (await env.core.tracing.spans(listen.trace_id))[0].span_id
     assert names == [("listen", None), ("stt", root)]
@@ -481,3 +484,31 @@ async def test_room_comes_from_the_requesting_device(env: Env) -> None:
     elsewhere = Transcript(text="what day is it", language="en").event()
     [other] = await exchange(env.port, elsewhere)
     assert (Handled.from_event(other).text or "").startswith("It's ")
+
+
+async def test_debug_capture_keeps_a_spoken_request_beside_its_trace(env: Env) -> None:
+    env.core.captures.settings = CaptureSettings(enabled=True)
+    audio = tone(200)
+    await exchange(
+        env.port,
+        Transcribe(language="en").event(),
+        AudioStart(rate=16000, width=2, channels=1).event(),
+        AudioChunk(rate=16000, width=2, channels=1, audio=audio).event(),
+        AudioStop().event(),
+    )
+    captured: set[str] = set()
+    for _ in range(200):  # kept in the background
+        captured = await env.core.captures.traces()
+        if captured:
+            break
+        await asyncio.sleep(0.02)
+    await env.core.tracing.flush()
+    listen = next(t for t in await env.core.tracing.recent() if t.name == "listen")
+    assert captured == {listen.trace_id}
+    found = await env.core.captures.get(listen.trace_id)
+    assert found is not None
+    assert found.text == "turn on the kitchen light"
+    assert found.audio_ms == len(audio) * 1000 // 32000
+    wav = await env.core.captures.audio(listen.trace_id)
+    assert wav is not None
+    assert wav.endswith(audio)

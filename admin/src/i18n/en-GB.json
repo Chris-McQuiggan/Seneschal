@@ -445,7 +445,7 @@
 	},
 	"traces": {
 		"title": "Traces",
-		"about": "The latest requests and how long each step took, kept for 7 days, at most 1,000 of them. They hold no transcripts and no names.",
+		"about": "The latest requests and how long each step took, kept for 7 days, at most 1,000 of them. They hold no transcripts and no names. While debug capture is on, what was said is kept separately.",
 		"refresh": "Refresh",
 		"none": "No requests yet.",
 		"when": "When",
@@ -454,6 +454,24 @@
 		"outcome": "Outcome",
 		"took": "Took",
 		"error": "error"
+	},
+	"capture": {
+		"title": "Debug capture",
+		"intro": "To find out why something was misheard, keep the audio of each request and the full text of what was said, for a short time. Everyone who speaks to a satellite is recorded while this is on, so tell your household. It is kept encrypted, and left out of backups and snapshots. Turning this off stops new recordings; those already made go when their time is up, or when you delete them.",
+		"enabled": "Record requests",
+		"keep": "Keep each for",
+		"hours": "hours",
+		"keepHint": "1 to 168 (a week).",
+		"clear": "Delete all recordings",
+		"clearConfirm": "Delete the audio and text of every captured request? The traces themselves stay.",
+		"cleared": "Deleted.",
+		"warning": "Debug capture is on: the audio and text of every request are recorded and kept for {n} hours.",
+		"warningLink": "Turn it off on the Traces page",
+		"captured": "recorded",
+		"heard": "What was said",
+		"nothingHeard": "Nothing was made out.",
+		"listen": "Load the audio ({s} s)",
+		"truncated": "The recording is longer than Seneschal keeps, so only its beginning is here."
 	},
 	"audit": {
 		"title": "Audit log",

@@ -77,7 +77,8 @@ not used in v1.
 
 Request audio is forwarded to the administrator's upstream server and to the speaker ID service,
 and held in memory only for the request. Transcripts go to the utterance ledger (30 seconds) and
-to request traces, redacted unless debug capture is on. Nothing is written to disk.
+to request traces, redacted unless debug capture is on. Nothing is written to disk, except by debug capture, which
+keeps both encrypted for a set time (design 13).
 
 ## Health and fallback
 

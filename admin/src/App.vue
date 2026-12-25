@@ -15,13 +15,15 @@ import {
 	mdiPuzzle,
 	mdiSpeaker,
 } from "@mdi/js";
-import { ref } from "vue";
+import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
+import { capture, loadCapture } from "./capture";
 import { session, signOut } from "./session";
 
 const { t } = useI18n();
 const router = useRouter();
+const route = useRoute();
 const drawer = ref<boolean | null>(null);
 
 const pages = [
@@ -39,6 +41,15 @@ const pages = [
 	{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },
 	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
 ] as const;
+
+// Asked again on every page: another administrator may have turned debug capture on or off.
+watch(
+	() => [route.path, session.account?.id],
+	() => {
+		if (session.account) loadCapture().catch(() => undefined);
+	},
+	{ immediate: true },
+);
 
 async function leave(): Promise<void> {
 	await signOut();
@@ -75,6 +86,16 @@ async function leave(): Promise<void> {
 		</template>
 		<v-main>
 			<v-container class="py-6" max-width="1100">
+				<v-alert
+					v-if="session.account && capture.settings?.enabled"
+					type="warning"
+					variant="tonal"
+					class="mb-6"
+					data-test="capture-warning"
+				>
+					{{ t("capture.warning", { n: capture.settings.hours }) }}
+					<router-link to="/traces">{{ t("capture.warningLink") }}</router-link>
+				</v-alert>
 				<router-view />
 			</v-container>
 		</v-main>

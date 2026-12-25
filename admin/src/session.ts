@@ -1,6 +1,7 @@
 // The signed-in administrator, if any, and whether the install still needs its first account.
 import { reactive, readonly } from "vue";
 import { api, ApiError, setCsrf, whenSignedOut } from "./api/client";
+import { forgetCapture } from "./capture";
 import type {
 	AccountOut,
 	SessionOut,
@@ -32,6 +33,7 @@ function signedIn(out: SessionOut): void {
 export function signedOut(): void {
 	state.account = null;
 	setCsrf("");
+	forgetCapture();
 }
 
 whenSignedOut(signedOut);

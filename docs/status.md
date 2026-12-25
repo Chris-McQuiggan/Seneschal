@@ -74,6 +74,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   those names, for traces it handed out, with the same attribute allowlist. The voice match's span
   says known, unknown or too short, never who. The two hosts' clocks are not reconciled, so the
   service's spans can look shifted against the core's when they differ.
+- Debug capture (design 13), off by default: the panel's **Traces** page turns it on and sets how
+  long each recording is kept (24 hours by default, 1 to 168). While it is on, each request's full
+  text, and the audio of a spoken one, are kept encrypted beside the request's trace, which shows
+  them; every page of the panel warns, and all recordings can be deleted at once. At most about a
+  minute of audio per request and 1,000 requests are kept. Recordings are left out of snapshots,
+  backups and the copy a restore replaces; nothing is recorded while someone enrols through a
+  satellite; the audit log records each time text or audio is read, and every deletion. The setting is
+  not in the settings file, so importing one never starts recording. Tested against fake speech
+  servers; not on a real satellite.
 - Metrics (ADR-022 point 2): `/metrics` for Prometheus, off until turned on in the panel's
   **Monitoring** card, to a monitoring token. Recorded from the request spans: each step's
   duration (`seneschal_step_duration_seconds`), requests by character and outcome kind

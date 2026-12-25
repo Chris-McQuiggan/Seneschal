@@ -39,6 +39,7 @@ from seneschal import __version__
 from seneschal.api import AudioFormat, SpeechChunk, SpeechUnavailable, SttProvider, SttSession
 from seneschal.core.characters import Character
 from seneschal.core.conversation import Reply
+from seneschal.core.tracing import trace_id_of
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +70,14 @@ class Listener(Protocol):
     def heard(self, transcript: str) -> None: ...
 
     async def abort(self) -> None: ...
+
+
+class Recorder(Protocol):
+    """A request's audio, kept with its transcript by debug capture (design 13)."""
+
+    def feed(self, audio: bytes, fmt: AudioFormat) -> None: ...
+
+    def finish(self, text: str) -> None: ...
 
 
 async def _no_listener(_character: Character, _fmt: AudioFormat) -> Listener | None:
@@ -118,6 +127,7 @@ class CharacterEndpoint:
         speech: Callable[[str, Character], AsyncIterator[SpeechChunk]],
         fallback: Callable[[Character], tuple[AudioFormat, bytes] | None] = lambda _c: None,
         listen: Callable[[Character, AudioFormat], Awaitable[Listener | None]] = _no_listener,
+        record: Callable[[str, str], Recorder | None] = lambda _character, _trace: None,
         host: str = "0.0.0.0",
         tracer: Tracer | None = None,
     ) -> None:
@@ -129,6 +139,7 @@ class CharacterEndpoint:
         self._speech = speech
         self._fallback = fallback
         self._listen = listen
+        self._record = record
         self._host = host
         self._server: asyncio.Server | None = None
         self.refused = 0
@@ -269,6 +280,7 @@ class _Connection:
         self._stt: SttSession | None = None
         self._listener: Listener | None = None
         self._listening = False
+        self._recorder: Recorder | None = None
         #: The request's audio, from its first frame to its transcript: speech-to-text and
         #: speaker ID are its children.
         self._listen_span: Span | None = None
@@ -295,10 +307,13 @@ class _Connection:
             return True
         if AudioChunk.is_type(event.type):
             chunk = AudioChunk.from_event(event)
+            fmt = AudioFormat(rate=chunk.rate, width=chunk.width, channels=chunk.channels)
+            self._start_listening()
+            if self._recorder is not None:
+                self._recorder.feed(chunk.audio, fmt)
             if self._stt is None:
                 await self._open_stt()
             if self._stt is not None:
-                fmt = AudioFormat(rate=chunk.rate, width=chunk.width, channels=chunk.channels)
                 await self._stt.feed(chunk.audio, fmt)
                 if not self._listening:
                     with trace.use_span(self._start_listening(), end_on_exit=False):
@@ -317,6 +332,8 @@ class _Connection:
                         listener.heard(text)  # before Home Assistant can ask the conversation
                     else:
                         await listener.abort()
+                if self._recorder is not None:
+                    self._recorder.finish(text)
             self._end_listening()
             await self.write(Transcript(text=text).event())
             return False
@@ -334,10 +351,15 @@ class _Connection:
             self._listen_span = tracer.start_span(
                 "listen", attributes={"seneschal.character": self._endpoint.character.id}
             )
+            if (trace_id := trace_id_of(self._listen_span)) is not None:
+                self._recorder = self._endpoint._record(  # pyright: ignore[reportPrivateUsage]
+                    self._endpoint.character.id, trace_id
+                )
         return self._listen_span
 
     def _end_listening(self) -> None:
         span, self._listen_span = self._listen_span, None
+        self._recorder = None
         if span is not None:
             span.end()
 
