@@ -331,8 +331,8 @@ class MathsSkill(Module[MathsSettings]):
             approximate = approximate or Fraction(Decimal(to_text)) != value
         from_text, _ = spoken(amount, exact=True)
         facts: dict[str, Fact] = {
-            "from": NumberFact(value=from_text, unit=_name(source, amount)),
-            "to": NumberFact(value=to_text, unit=_name(target, value)),
+            "from": NumberFact(value=from_text, unit=_name(source, from_text)),
+            "to": NumberFact(value=to_text, unit=_name(target, to_text)),
         }
         if ingredient_text is not None:
             facts["ingredient"] = TextFact(value=ingredient_text.strip())
@@ -341,5 +341,6 @@ class MathsSkill(Module[MathsSettings]):
         return Outcome(key="maths.converted", facts=facts)
 
 
-def _name(unit: units.Unit, value: Fraction) -> str:
-    return unit.singular if value == 1 else unit.plural
+def _name(unit: units.Unit, said: str) -> str:
+    """The unit's name after a number as it is said: about "1 metre", though it is 0.9997."""
+    return unit.singular if said == "1" else unit.plural

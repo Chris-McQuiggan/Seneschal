@@ -296,6 +296,7 @@ def to(o: Outcome) -> tuple[str, str | None]:
         ("0.5", "km", "m", ("500", "metres"), False),
         ("1", "km", "m", ("1000", "metres"), False),
         ("1", "mile", "km", ("1.61", "kilometres"), True),
+        ("3.28", "foot", "m", ("1", "metre"), True),
     ],
 )
 async def test_conversions(

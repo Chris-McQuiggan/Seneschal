@@ -941,3 +941,56 @@ async def test_a_question_waits_only_so_long_and_needs_somewhere_to_wait(
     assert await world.say(5, "Sam", "c1") != "Who's asking?"
     assert await world.say(5, "what time is it", "c1") == "Who's asking?"
     assert (await world.say(5, "Sam", "c1")).startswith("It's")
+
+
+async def test_one_question_may_lead_to_another(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    assert await needs(world, "timers.start", "any") == 204
+    assert await world.say(5, "set a timer for five minutes", "c1") == "Who's asking?"
+    assert await world.say(5, "it's Sam", "c1") == "Which room?"
+    assert await world.say(5, "in the attic", "c1") == "Sorry, I don't know that room."
+
+
+async def test_an_enrolment_that_cannot_finish_runs_no_sentence_and_ends(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Some sentences to read are requests too, such as "Play some quiet music"."""
+    api = world.api
+    _, sam = await api.call("POST", "/api/admin/people", {"name": "Sam"})
+    start = f"/api/admin/people/{sam['id']}/enrolment/start"
+    assert (await api.call("POST", start, {"satellite": "dev-hall"}))[0] == 200
+
+    async def locked(*_args: object) -> None:
+        raise SecretsLocked("no key")
+
+    monkeypatch.setattr(world.core.people, "set_profile", locked)
+    for n in range(SATELLITE_SAMPLES - 1):
+        await world.say(1, PROMPTS[n], "c1", device="dev-hall")
+    sent = len(api.ha.received)
+    last = await world.say(1, PROMPTS[SATELLITE_SAMPLES - 1], "c1", device="dev-hall")
+    assert last == "Sorry, something went wrong."
+    assert not [m for m in api.ha.received[sent:] if m["type"] == "conversation/process"]
+    assert await world.say(1, "turn on the light", "c2", device="dev-hall") == "Done."
+
+
+async def test_displays_are_told_that_a_failed_request_is_over(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    conversation = world.core.conversation
+    phases: list[str] = []
+    conversation.activity.follow(lambda event: phases.append(event.phase))
+
+    async def fail(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(conversation, "_handle", fail)
+    with pytest.raises(RuntimeError):
+        await conversation.handle(
+            world.core.known["alpha"],
+            "hello",
+            language="en",
+            conversation_id="c1",
+            device_id="dev-hall",
+            satellite_id=None,
+        )
+    assert phases == ["thinking", "answered"]
