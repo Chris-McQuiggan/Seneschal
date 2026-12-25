@@ -5095,6 +5095,48 @@
 			"title": "TraceSummary",
 			"type": "object"
 		},
+		"TranscriptionTest": {
+			"additionalProperties": false,
+			"description": "What a speech-to-text server made of the sample.",
+			"properties": {
+				"correct": {
+					"default": false,
+					"title": "Correct",
+					"type": "boolean"
+				},
+				"heard": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Heard"
+				},
+				"ms": {
+					"default": 0,
+					"title": "Ms",
+					"type": "integer"
+				},
+				"problem": {
+					"default": "",
+					"title": "Problem",
+					"type": "string"
+				},
+				"said": {
+					"title": "Said",
+					"type": "string"
+				}
+			},
+			"required": [
+				"said"
+			],
+			"title": "TranscriptionTest",
+			"type": "object"
+		},
 		"UpdateSettings": {
 			"additionalProperties": false,
 			"properties": {

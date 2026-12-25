@@ -1045,6 +1045,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/modules", self.get_modules)
         r.add_get(f"{PREFIX}/speech", self.get_speech)
         r.add_post(f"{PREFIX}/speech/describe", self.post_speech_describe)
+        r.add_post(f"{PREFIX}/speech/test", self.post_speech_test)
         r.add_post(f"{PREFIX}/speech/discover", self.post_speech_discover)
         r.add_post(f"{PREFIX}/speech/profile", self.post_speech_profile)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
@@ -1794,6 +1795,16 @@ class AdminApi:
         except ValueError as err:
             raise ApiError(422, "invalid_uri", "Give the server as tcp://host:port.") from err
         return reply(info)
+
+    async def post_speech_test(self, request: web.Request) -> web.Response:
+        """Have a speech-to-text server transcribe a spoken sample, before or after it is added.
+        It may load its model first, so this can take a minute."""
+        data = await body(request, DescribeIn)
+        try:
+            found = await self.core.test_speech_to_text(data.uri.strip())
+        except ValueError as err:
+            raise ApiError(422, "invalid_uri", "Give the server as tcp://host:port.") from err
+        return reply(found)
 
     async def post_speech_discover(self, _request: web.Request) -> web.Response:
         """Find speech servers on the LAN for the administrator to add: announced ones, and
@@ -2671,6 +2682,7 @@ def json_schemas() -> dict[str, Any]:
         VoicesOut,
         VoiceChecksOut,
         PreviewIn,
+        speech.TranscriptionTest,
         SentencesOut,
         SentencesIn,
         SentenceTryIn,

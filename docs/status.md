@@ -402,6 +402,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   speaker ID service's health. Servers are added (`tcp://host:port`), moved and removed, and saved
   into the module's settings, which restarts it. **Check** asks a server with Wyoming's `describe`
   what it offers: its programs, their languages, and how many models or voices are installed.
+  **Test** has a speech-to-text server transcribe a sentence in a character's own voice, and shows
+  what it heard and how long it took; not yet tried with a real server.
   Tested with fake Wyoming servers. The servers are edited here only: the **Modules** page links
   to it. **Find servers** looks on the LAN for three seconds: Wyoming services announced over zeroconf (as servers started with `--zeroconf` are), the compose file's
   `whisper` and `piper` services, and Home Assistant's host on ports 10300 and 10200, where its

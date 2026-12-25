@@ -205,6 +205,18 @@ class SttProvider(Protocol):
     async def open_session(self, language: str | None) -> SttSession: ...
 
 
+@runtime_checkable
+class SttTester(Protocol):
+    """An `stt` module that can have one server transcribe a sample, used or not. Optional."""
+
+    async def test_server(
+        self, uri: str, audio: bytes, fmt: AudioFormat, language: str | None, timeout_s: float
+    ) -> str:
+        """The transcript. Raises ValueError for a server's address that cannot be one, and
+        ConnectionError, OSError or TimeoutError when the server gives none."""
+        ...
+
+
 class Voice(BaseModel):
     """A character's voice on the text-to-speech servers (design 7.2)."""
 

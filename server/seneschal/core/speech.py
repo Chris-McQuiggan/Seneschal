@@ -10,7 +10,11 @@ import asyncio
 import contextlib
 import ipaddress
 import logging
+import re
 import socket
+import sys
+import time
+from array import array
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any, Literal
 from urllib.parse import urlsplit
@@ -19,6 +23,7 @@ from pydantic import BaseModel, ConfigDict
 from wyoming.client import AsyncTcpClient
 from wyoming.info import Describe, Info
 
+from seneschal.api import AudioFormat, SttTester
 from seneschal.modules.stt_wyoming import parse_server
 
 log = logging.getLogger(__name__)
@@ -30,6 +35,77 @@ DESCRIBE_TIMEOUT_S = 5.0
 NOT_WYOMING = "it did not answer as a Wyoming server"
 #: The most voice or model names kept for each program.
 NAMES_MAX = 50
+
+
+#: Said to a speech-to-text server to test it, by a character's own voice.
+SAMPLE = "Turn on the kitchen light"
+#: What Home Assistant sends speech-to-text servers: 16 kHz, 16-bit, mono.
+SPOKEN = AudioFormat(rate=16000, width=2, channels=1)
+#: Quiet before and after the sample, as a satellite's audio has.
+_QUIET = bytes(SPOKEN.rate * SPOKEN.width * 3 // 10)
+
+
+class TranscriptionTest(BaseModel):
+    """What a speech-to-text server made of the sample."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    said: str
+    #: Null when it gave no transcript.
+    heard: str | None = None
+    #: Whether it heard what was said, but for case and punctuation.
+    correct: bool = False
+    ms: int = 0
+    problem: str = ""
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.casefold())
+
+
+def as_home_assistant_sends(audio: bytes, fmt: AudioFormat) -> bytes:
+    """Synthesised audio as SPOKEN, with quiet around it. Straight lines between samples are
+    enough for speech to be understood; it is never heard. Raises ValueError unless 16-bit."""
+    if fmt.width != SPOKEN.width:
+        raise ValueError(f"{fmt.width * 8}-bit audio")
+    samples = array("h")
+    samples.frombytes(audio[: len(audio) - len(audio) % (fmt.width * fmt.channels)])
+    if sys.byteorder == "big":
+        samples.byteswap()
+    mono = [
+        sum(samples[i : i + fmt.channels]) // fmt.channels
+        for i in range(0, len(samples), fmt.channels)
+    ]
+    out = array("h")
+    for n in range(len(mono) * SPOKEN.rate // fmt.rate):
+        at, part = divmod(n * fmt.rate, SPOKEN.rate)
+        after = mono[min(at + 1, len(mono) - 1)]
+        out.append(mono[at] + (after - mono[at]) * part // SPOKEN.rate)
+    if sys.byteorder == "big":
+        out.byteswap()
+    return _QUIET + out.tobytes() + _QUIET
+
+
+async def test_transcription(
+    tester: SttTester, uri: str, audio: bytes, language: str, timeout_s: float
+) -> TranscriptionTest:
+    """Have a server transcribe SAMPLE, spoken as `audio` in the SPOKEN format."""
+    started = time.monotonic()
+    try:
+        heard = await tester.test_server(uri, audio, SPOKEN, language, timeout_s)
+    except TimeoutError:
+        return TranscriptionTest(said=SAMPLE, problem="did not answer in time")
+    except OSError as err:
+        return TranscriptionTest(said=SAMPLE, problem=err.strerror or str(err))
+    except Exception as err:
+        log.info("%s did not transcribe as a Wyoming server: %s", uri, err)
+        return TranscriptionTest(said=SAMPLE, problem=NOT_WYOMING)
+    return TranscriptionTest(
+        said=SAMPLE,
+        heard=heard,
+        correct=_words(heard) == _words(SAMPLE),
+        ms=round((time.monotonic() - started) * 1000),
+    )
 
 
 class ProgramInfo(BaseModel):
