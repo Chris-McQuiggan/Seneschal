@@ -66,6 +66,12 @@ export async function mountAt(path: string, component: Component) {
 }
 
 export const SESSION = {
-	account: { id: 1, name: "admin", created_ms: 0 },
+	account: {
+		id: 1,
+		name: "admin",
+		created_ms: 0,
+		two_step: false,
+		recovery_codes: 0,
+	},
 	csrf: "csrf-1",
 };

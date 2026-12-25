@@ -1,7 +1,9 @@
 """The Admin API over HTTPS against a running core (ADR-014, ADR-023)."""
 
 import asyncio
+import base64
 import re
+import time
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -11,6 +13,7 @@ import aiohttp
 import pytest
 
 from seneschal.core import app as core_app
+from seneschal.core import totp
 from seneschal.core.accounts import SETUP_CODE_FILE
 from seneschal.core.app import Core
 from seneschal.core.characters import default_character
@@ -19,6 +22,7 @@ from seneschal.core.rooms import Area
 from seneschal.core.satellites import Satellites
 from seneschal.transports.admin_api import COOKIE
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
+from tests.fakes.passkey_device import PasskeyDevice
 from tests.ports import free_port
 from tests.test_ha_setup import Home, entities
 from tests.test_satellites import FakeHa
@@ -26,9 +30,10 @@ from tests.test_satellites import FakeHa
 PASSWORD = "correct horse battery"
 
 #: What the panel asks for with POST or DELETE that changes nothing, so the audit log has no entry
-#: for it: checks, previews, and enrolment recordings, which are kept only when enrolment ends.
+#: for it: checks, previews, an authenticator app or passkey not yet confirmed, and enrolment
+#: recordings, which are kept only when enrolment ends.
 CHANGES_NOTHING = re.compile(
-    r"/api/admin/(character-imports/inspect|characters/[^/]+/(packs/[^/]+/(preview|sample)|"
+    r"/api/admin/(account/authenticator|(account/passkeys|session/passkey)/begin|character-imports/inspect|characters/[^/]+/(packs/[^/]+/(preview|sample)|"
     r"voice-check)|ha-setup/start|sentences/try|phrases/check|people/[^/]+/(samples|enrolment)|"
     r"settings/import/check|speech/(describe|discover|profile|test)|updates/check|voices/preview)"
 )
@@ -124,7 +129,7 @@ async def test_first_account_through_the_setup_code(api: Api) -> None:
     assert data["account"]["name"] == "admin"
     assert data["csrf"] == api.csrf
     status, after = await api.call("GET", "/api/admin/setup")
-    assert after == {"needs_account": False, "run": before["run"]}
+    assert after == {"needs_account": False, "passkeys": False, "run": before["run"]}
     status, health = await api.call("GET", "/api/admin/health")
     assert status == 200
     assert health["components"]["home_assistant"]["state"] == "ok"
@@ -445,3 +450,70 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     assert run["detail"]["characters"] == {"isabeau": "entry existing, pipeline created"}
     assert "admin-access" not in str(audit)
     assert "admin-refresh" not in str(audit)
+
+
+async def test_two_step_sign_in_over_the_api(api: Api) -> None:
+    await api.set_up()
+    status, new = await api.call("POST", "/api/admin/account/authenticator", {"password": PASSWORD})
+    assert status == 200
+    assert new["uri"].startswith("otpauth://totp/Seneschal:admin?")
+    secret = base64.b32decode(new["secret"])
+    code = totp.code_at(secret, int(time.time()) // 30)
+    status, data = await api.call("PUT", "/api/admin/account/authenticator", {"code": code})
+    assert status == 200
+    assert len(data["codes"]) == 10
+    account = (await api.call("GET", "/api/admin/session"))[1]["account"]
+    assert account["two_step"]
+    assert account["recovery_codes"] == 10
+    status, data = await api.call(
+        "POST", "/api/admin/account/recovery-codes", {"password": PASSWORD}
+    )
+    assert status == 200
+    recovery = data["codes"][0]
+
+    await api.call("DELETE", "/api/admin/session")
+    sign_in = {"name": "admin", "password": PASSWORD}
+    status, data = await api.call("POST", "/api/admin/session", sign_in)
+    assert (status, data["error"]["code"]) == (401, "code_needed")
+    status, data = await api.call("POST", "/api/admin/session", sign_in | {"code": "nonsense"})
+    assert (status, data["error"]["code"]) == (403, "code_wrong")
+    status, data = await api.call("POST", "/api/admin/session", sign_in | {"code": recovery})
+    assert status == 200
+    api.csrf = data["csrf"]
+    off = f"/api/admin/accounts/{account['id']}/two-step-off"
+    assert (await api.call("POST", off, {"password": "not the password"}))[0] == 403
+    assert (await api.call("POST", off, {"password": PASSWORD}))[0] == 204
+    assert not (await api.call("GET", "/api/admin/session"))[1]["account"]["two_step"]
+
+
+async def test_passkeys_over_the_api(api: Api) -> None:
+    await api.set_up()
+    status, data = await api.call("GET", "/api/admin/account/passkeys")
+    assert (status, data) == (200, {"host": None, "passkeys": []})  # opened by an IP address
+    status, data = await api.call("POST", "/api/admin/session/passkey/begin")
+    assert (status, data["error"]["code"]) == (409, "passkeys_unavailable")
+
+    # As a reverse proxy passes it on: the host name the browser used, on the core's own HTTPS.
+    at = {"Host": "panel.example", "Origin": "https://panel.example"}
+    device = PasskeyDevice("https://panel.example")
+    status, data = await api.call("GET", "/api/admin/account/passkeys", **at)
+    assert data["host"] == "panel.example"
+    begin = "/api/admin/account/passkeys/begin"
+    status, data = await api.call("POST", begin, {"password": PASSWORD}, **at)
+    assert status == 200
+    new = {"name": "Phone", "credential": device.make(data["options"])}
+    assert (await api.call("POST", "/api/admin/account/passkeys", new, **at))[0] == 204
+    status, data = await api.call("GET", "/api/admin/account/passkeys", **at)
+    [passkey] = data["passkeys"]
+    assert (passkey["name"], passkey["last_used_ms"]) == ("Phone", None)
+
+    await api.call("DELETE", "/api/admin/session")
+    assert (await api.call("GET", "/api/admin/setup", **at))[1]["passkeys"]
+    assert not (await api.call("GET", "/api/admin/setup"))[1]["passkeys"]
+    status, data = await api.call("POST", "/api/admin/session/passkey/begin", **at)
+    answer = {"credential": device.sign(data["options"])}
+    status, data = await api.call("POST", "/api/admin/session/passkey", answer, **at)
+    assert (status, data["account"]["name"]) == (200, "admin")
+    api.csrf = data["csrf"]
+    remove = f"/api/admin/account/passkeys/{passkey['id']}/remove"
+    assert (await api.call("POST", remove, {"password": PASSWORD}))[0] == 204

@@ -1138,7 +1138,8 @@ What Skyhold would need for this is written up in
   and pin its certificate, so request audio and embeddings cross the network only encrypted; a
   companion service on the core's host is paired through a volume only the two containers share.
 - **Admin.** Local accounts with Argon2id hashes, sessions with CSRF protection, rate-limited
-  sign-in, and optional TOTP from v2. Every admin change goes to the audit log.
+  sign-in, and optional TOTP and passkeys from v2 ([ADR-027](adr/ADR-027-two-step-sign-in.md)).
+  Every admin change goes to the audit log.
 - **Clients.** Each display client and companion service (speaker ID; the trainer from v2) gets its
   own pairing token, scoped to its API, shown once, stored hashed, revocable in the panel.
 - **Home Assistant.** Seneschal uses a dedicated non-administrator HA user's long-lived token. HA
@@ -1283,7 +1284,7 @@ Pi 4 itself works, but much more slowly, and has no target.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
   Jellyfin, SparkyFitness); ringing timers in several rooms; the `llm` kind with an LLM responder
-  and tool calling, with the world's lore, person notes and guardrails; TOTP for administrators;
+  and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.
 - **vx.** Avatar performances: speech at reply time through Seneschal's own Piper server

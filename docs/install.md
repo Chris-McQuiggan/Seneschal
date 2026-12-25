@@ -81,6 +81,27 @@ On the **Setup** page:
 Then make it yours: characters and their words on **Characters**, voices it should know on
 **People**, and the calendar and weather it lives by on **World**.
 
+## Open it by a name
+
+If you have a reverse proxy, such as Nginx Proxy Manager, you can open Seneschal at a name of your
+own, without the certificate warning. In Nginx Proxy Manager, add a proxy host with:
+
+| Setting               | Value                                                                    |
+| --------------------- | ------------------------------------------------------------------------ |
+| Domain name           | The name you want, such as `seneschal.example.com`                       |
+| Scheme                | `https`. Seneschal does not answer `http`                                |
+| Forward host and port | This computer's address, and `8765`                                      |
+| SSL certificate       | One your browser trusts, such as from Let's Encrypt, with **Force SSL**  |
+
+With another proxy, also have it pass on the `Host` header as the browser sent it.
+
+**Passkeys.** Opened by its name, Seneschal offers passkeys on the **Accounts** page: sign in with a
+fingerprint, face or PIN instead of your password. They work only at that name, and your password
+still works everywhere.
+
+Through a proxy, Seneschal sees everyone at the proxy's address. After several wrong passwords from
+anyone, everyone signing in through it has to wait a little.
+
 ## Keeping it going
 
 **Back up.** On **General**, download a backup with a passphrase. It restores on any install, so
@@ -109,6 +130,7 @@ Start with the **Health** page: it names each part that is not working, and why.
 | Only some requests, such as playing an album, do       | An automation in Home Assistant with sentences of its own is answering them before the character is asked. Music Assistant's voice blueprint makes one. Switch that automation off under **Settings > Automations & scenes**. Anything only that automation could do then stops working |
 | The character does not control something               | Expose it to Assist in Home Assistant                                                                                                                                                                                                                                                   |
 | Speech is not understood, or there is no voice         | On **Speech**, press **Check** on each server, then **Test** to see what a speech-to-text server hears. If it hears the test but not you, turn on **Debug capture** on **Traces** for a while: it keeps each request's audio and text, so you can compare them                          |
+| Signing in says the request came from another site     | Your reverse proxy changes the `Host` header, or its scheme for Seneschal is not `https`. See [Open it by a name](#open-it-by-a-name)                                                                                                                                                   |
 | The browser cannot open the page                       | Use `https`, and check that `docker compose ps` lists `seneschal` as healthy                                                                                                                                                                                                            |
 
 ## Before the first release

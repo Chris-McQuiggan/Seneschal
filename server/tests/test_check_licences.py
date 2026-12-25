@@ -198,3 +198,18 @@ def test_panel_listing(
 def test_main_over_the_repository(sen003: ModuleType, capsys: pytest.CaptureFixture[str]) -> None:
     assert sen003.main([]) == 0
     assert "every licence allowed" in capsys.readouterr().out
+
+
+def test_a_licence_read_by_hand_is_the_last_resort(
+    sen003: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(sen003.READ_BY_HAND, "pkg", "MIT AND MPL-2.0")
+    stated = metadata(License="Copyright the authors\nand more")
+
+    def found(_name: str) -> Message:
+        return stated
+
+    monkeypatch.setattr(sen003.importlib.metadata, "metadata", found)
+    assert sen003.installed_licence("pkg") == ("MIT AND MPL-2.0", "READ_BY_HAND")
+    stated["License-Expression"] = "ISC"
+    assert sen003.installed_licence("pkg") == ("ISC", "License-Expression")

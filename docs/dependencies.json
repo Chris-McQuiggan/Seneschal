@@ -71,6 +71,14 @@
 			"status": "approved"
 		},
 		{
+			"name": "fido2",
+			"licence": "BSD-2-Clause AND Apache-2.0 AND MPL-2.0",
+			"purpose": "Checking administrators' passkeys (ADR-027)",
+			"notes": "BSD-2-Clause, with an Apache-2.0 part and Mozilla's public suffix list (MPL-2.0) in it",
+			"replacement": "webauthn (py_webauthn)",
+			"status": "approved"
+		},
+		{
 			"name": "opentelemetry-api",
 			"licence": "Apache-2.0",
 			"purpose": "Spans and metrics for traces, metrics and logs (ADR-022)",
