@@ -62,11 +62,12 @@ class PipelineCheck:
     async def _connected(self) -> None:
         if self._loop is None or self._loop.done():
             self._loop = asyncio.create_task(self._keep_checking())
+        else:
+            await self.check()  # it may have changed while it was away
 
     async def _keep_checking(self) -> None:
         while True:
-            if not await self.check():
-                return
+            await self.check()  # one that fails is tried again, connected all along or not
             await asyncio.sleep(self._interval_s)
 
     async def close(self) -> None:

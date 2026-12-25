@@ -208,6 +208,8 @@ class Core:
     monitoring_settings: MonitoringSettings = MonitoringSettings()
     #: Whether, and where, to check for a newer release, once read.
     update_settings: UpdateSettings = UpdateSettings()
+    #: Home Assistant's host as last looked up, and its addresses.
+    _ha_found: tuple[str, tuple[str, ...]] = ("", ())
 
     def __init__(self, config: CoreConfig) -> None:
         self.config = config
@@ -347,6 +349,8 @@ class Core:
         self.sun_states.attach()
         self.holidays.attach()
         self.pipelines.attach()
+        self.ha.on_connect(self._learn_home)
+        self.ha.on_connect(self._refresh_allowed)
         await self.ha.start()
         await self.ha.configure(await self._ha_config())
         code_file = await self.accounts.prepare_setup()
@@ -360,7 +364,6 @@ class Core:
         self.modules.discover()
         await self.modules.start_all()
         self._load_sentences()
-        self._spawn(self._learn_timezone())
         allowed = self._allowed()
         await self.ha_setup.load()
         for character in self.characters.load():
@@ -403,11 +406,10 @@ class Core:
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
 
-    async def _learn_timezone(self) -> None:
+    async def _learn_home(self) -> None:
         """Instants are said in Home Assistant's time zone (design 6.1); its home's latitude
-        gives the hemisphere for the seasons."""
-        while not await self.ha.wait_connected(within_s=30):
-            pass
+        gives the hemisphere for the seasons. Read on every connection, since either may be
+        changed there."""
         try:
             config = await self.ha.command("get_config")
         except Exception as err:
@@ -827,8 +829,16 @@ class Core:
     def _allowed(self) -> tuple[Network, ...]:
         return parse_networks((*self.core_settings.allowed_hosts, *self._ha_addresses()))
 
+    async def _refresh_allowed(self) -> None:
+        """Look Home Assistant's addresses up again on every connection: its name may not have
+        resolved when the core started, or may give another address since."""
+        allowed = await asyncio.to_thread(self._allowed)
+        for endpoint in self.endpoints:
+            endpoint.set_allowed(allowed)
+
     def _ha_addresses(self) -> list[str]:
-        """Home Assistant's own addresses are always allowed to reach the endpoints."""
+        """Home Assistant's own addresses are always allowed to reach the endpoints. While its
+        name cannot be looked up, those last found are."""
         host = urlparse(self.core_settings.ha_url).hostname
         if not host:
             return []
@@ -836,8 +846,11 @@ class Core:
             infos = socket.getaddrinfo(host, None)
         except OSError:
             log.warning("could not resolve Home Assistant's host for the endpoint allow-list")
-            return []
-        return sorted({str(info[4][0]) for info in infos})
+            known, addresses = self._ha_found
+            return list(addresses) if known == host else []
+        found = sorted({str(info[4][0]) for info in infos})
+        self._ha_found = (host, tuple(found))
+        return found
 
     async def _start_endpoint(self, character: Character, allowed: tuple[Network, ...]) -> None:
         endpoint = CharacterEndpoint(
@@ -1396,7 +1409,10 @@ class Core:
 
     async def housekeep(self) -> None:
         if self.ha.connected:
-            await self.holidays.refresh_if_stale()
+            try:
+                await self.holidays.refresh_if_stale()
+            except Exception:
+                log.exception("the holidays could not be read")
         if not self.db.read_only:
             try:
                 await self.accounts.prune()

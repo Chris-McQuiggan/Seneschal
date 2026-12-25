@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 
@@ -145,3 +145,45 @@ async def test_subscribe_needs_a_connection_and_handlers_are_isolated(
             await c.subscribe(seen.append, "subscribe_events", event_type="c")
     finally:
         await c.stop()
+
+
+async def test_a_change_while_the_registries_are_read_is_not_missed() -> None:
+    names = ["Kitchen"]
+    subscribed: list[object] = []
+
+    class Ha:
+        connected = True
+        rooms: Rooms
+        change_on = "config/entity_registry/list_for_display"
+
+        async def command(self, type_: str, **payload: object) -> object:
+            await asyncio.sleep(0)
+            if type_ == "config/area_registry/list":
+                return [{"area_id": "a", "name": names[-1]}]
+            if type_ == self.change_on:
+                self.change_on = ""
+                names.append("Pantry")  # renamed after the areas were read
+                self.rooms._changed({})  # pyright: ignore[reportPrivateUsage]
+            return []
+
+        async def subscribe(
+            self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
+        ) -> None:
+            assert not self.rooms.areas, "followed before the first read"
+            subscribed.append(payload["event_type"])
+
+        def on_connect(self, callback: Callable[[], Awaitable[None]]) -> None: ...
+
+    ha = Ha()
+    ha.rooms = rooms = Rooms(ha, debounce_s=0.01)
+    await rooms._connected()  # pyright: ignore[reportPrivateUsage]
+    assert len(subscribed) == 4
+    await wait_for(lambda: rooms.areas["a"].name == "Pantry")
+
+    ha.change_on = "config/entity_registry/list_for_display"
+    names.append("Larder")
+    rooms._changed({})  # pyright: ignore[reportPrivateUsage]
+    names_read: list[str] = []
+    rooms.on_areas_changed = lambda: names_read.append(rooms.areas["a"].name)
+    await wait_for(lambda: names_read == ["Larder", "Pantry"])
+    await rooms.close()

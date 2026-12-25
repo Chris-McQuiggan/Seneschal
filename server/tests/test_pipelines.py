@@ -112,6 +112,12 @@ async def test_checks_on_connect_and_keeps_checking() -> None:
     assert ha.calls > calls
     ha.down = True
     await asyncio.sleep(0.05)
+    # A failed check is not the last one, though the connection never dropped.
+    ha.down = False
+    ha.pipelines = [pipeline("Alpha")]
+    await asyncio.sleep(0.05)
+    assert check.readable
+    assert check.problems("alpha") == ()
     await check.close()
 
 

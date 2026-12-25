@@ -149,6 +149,8 @@ class Rooms:
         self._loaded = False
         self.problem = ""
         self._pending: asyncio.Task[None] | None = None
+        #: Set by a change; the registries are read again until none came while reading.
+        self._stale = False
         #: Called when the areas' names change, so sentences naming rooms can follow.
         self.on_areas_changed: Callable[[], None] = lambda: None
 
@@ -157,20 +159,24 @@ class Rooms:
         self._ha.on_connect(self._connected)
 
     async def _connected(self) -> None:
-        await self.refresh()
+        # Followed first, so that a change made while the registries are read is not missed.
         for event in REGISTRY_EVENTS:
             try:
                 await self._ha.subscribe(self._changed, "subscribe_events", event_type=event)
             except (HomeAssistantError, HomeAssistantUnavailable) as err:
                 log.warning("cannot follow %s: %s", event, err)
+        await self.refresh()
 
     def _changed(self, _event: dict[str, object]) -> None:
+        self._stale = True
         if self._pending is None or self._pending.done():
             self._pending = asyncio.create_task(self._refresh_soon())
 
     async def _refresh_soon(self) -> None:
-        await asyncio.sleep(self._debounce_s)
-        await self.refresh()
+        while self._stale:
+            await asyncio.sleep(self._debounce_s)
+            self._stale = False
+            await self.refresh()
 
     async def close(self) -> None:
         if self._pending is not None:

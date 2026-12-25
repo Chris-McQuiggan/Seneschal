@@ -76,3 +76,25 @@ async def test_reconnects_after_drop(
     else:
         pytest.fail("did not reconnect")
     await client.stop()
+
+
+async def test_no_answer_in_time_is_unavailable(
+    fake_ha: FakeHomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Callers fall back when Home Assistant is away; one that never answers is no different."""
+    monkeypatch.setattr(ha_mod, "COMMAND_TIMEOUT_S", 0.05)
+    client = HomeAssistantClient(HomeAssistantConfig(url=fake_ha.url, token=TOKEN))
+    await client.start()
+    assert await client.wait_connected(5)
+
+    async def swallow(_text: str) -> None:
+        """Sent, but Home Assistant never answers."""
+
+    assert client._ws is not None  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr(client._ws, "send_str", swallow)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(HomeAssistantUnavailable, match="no answer to slow"):
+        await client.command("slow")
+    with pytest.raises(HomeAssistantUnavailable, match="no answer to slow_events"):
+        await client.subscribe(lambda _event: None, "slow_events")
+    assert client.connected
+    await client.stop()
