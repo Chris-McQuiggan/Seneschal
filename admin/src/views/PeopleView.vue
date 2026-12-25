@@ -58,6 +58,10 @@ const note = ref("");
 const busy = ref(false);
 let polling: ReturnType<typeof setInterval> | null = null;
 let enrolledBefore: number | null = null;
+/** Counts enrolments opened, closed and left, so that what one was still waiting for (the
+ * microphone's permission, an answer about a satellite) never reaches the next. */
+let enrolment = 0;
+let askingMicrophone = false;
 
 // Scores, settings and exports.
 const scoring = ref<Person | null>(null);
@@ -192,6 +196,7 @@ async function exportPerson(person: Person): Promise<void> {
 }
 
 async function startEnrolling(entry: PersonOut): Promise<void> {
+	enrolment += 1;
 	enrolling.value = entry.person;
 	stage.value = "choose";
 	way.value = BROWSER;
@@ -247,9 +252,12 @@ function stopPolling(): void {
 /** Follows an enrolment through a satellite, which finishes by itself. */
 async function poll(): Promise<void> {
 	const person = enrolling.value;
+	const mine = enrolment;
 	if (person === null) return stopPolling();
 	try {
-		data.value = await api<PeopleOut>("GET", "/people");
+		const latest = await api<PeopleOut>("GET", "/people");
+		if (mine !== enrolment || polling === null) return;
+		data.value = latest;
 	} catch {
 		return;
 	}
@@ -270,11 +278,19 @@ async function poll(): Promise<void> {
 async function toggleRecording(): Promise<void> {
 	dialogError.value = "";
 	if (recording.value === null) {
+		if (askingMicrophone) return;
+		const mine = enrolment;
+		askingMicrophone = true;
 		try {
-			recording.value = await record();
+			const started = await record();
+			if (mine !== enrolment) return started.cancel(); // closed while the browser asked
+			recording.value = started;
 			note.value = t("people.listening");
 		} catch (err) {
-			dialogError.value = t("people.noMicrophone", { reason: message(err) });
+			if (mine === enrolment)
+				dialogError.value = t("people.noMicrophone", { reason: message(err) });
+		} finally {
+			askingMicrophone = false;
 		}
 		return;
 	}
@@ -317,10 +333,16 @@ async function finish(): Promise<void> {
 	}
 }
 
-async function stopEnrolling(): Promise<void> {
+/** Stops listening, here and for news of a satellite. */
+function letGo(): void {
+	enrolment += 1;
 	stopPolling();
 	recording.value?.cancel();
 	recording.value = null;
+}
+
+async function stopEnrolling(): Promise<void> {
+	letGo();
 	const person = enrolling.value;
 	const started = stage.value !== "choose";
 	enrolling.value = null;
@@ -359,7 +381,7 @@ async function saveSettings(): Promise<void> {
 onMounted(async () => {
 	await Promise.all([load(), loadTools()]);
 });
-onUnmounted(stopPolling);
+onUnmounted(letGo); // leaving the page must not leave the microphone on
 </script>
 
 <template>

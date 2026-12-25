@@ -39,6 +39,7 @@ import {
 	type Pack,
 	packText,
 	parsePack,
+	samePack,
 } from "../packs";
 
 const LOCALE = /^[a-z]{2,3}(-[A-Z]{2})?$/;
@@ -87,6 +88,8 @@ const deleting = ref(false);
 // what each field shows while it is typed, even when it is not yet a fact.
 const overrides = ref<Record<string, Fact | null>>({});
 const edits = ref<Record<string, string>>({});
+/** Counts previews asked for, so that a slow answer never replaces a later one. */
+let previews = 0;
 let previewSoon: ReturnType<typeof setTimeout> | undefined;
 // Where the preview's facts come from: -1 for the examples, else one of the outcome's
 // read-only sources, run for real with `sourceArgs`.
@@ -120,7 +123,7 @@ function currentText(doc: Doc): string {
 }
 
 function isDirty(doc: Doc): boolean {
-	return currentText(doc) !== doc.saved;
+	return !samePack(currentText(doc), doc.saved);
 }
 
 const doc = computed(() => docs.value.find((d) => d.locale === tab.value));
@@ -238,6 +241,8 @@ async function fetchReal(): Promise<void> {
 	const d = doc.value;
 	const tool = sources.value[source.value];
 	if (!d || !tool) return;
+	const key = selected.value;
+	const elsewhere = () => selected.value !== key || doc.value !== d;
 	fetching.value = true;
 	fetchError.value = "";
 	try {
@@ -246,6 +251,7 @@ async function fetchReal(): Promise<void> {
 			`/characters/${id.value}/packs/${d.locale}/sample`,
 			{ tool: tool.tool, arguments: sourceArgs.value },
 		);
+		if (elsewhere()) return;
 		fetched.value = out;
 		const real: Record<string, Fact | null> = {};
 		const names = new Set([
@@ -260,6 +266,7 @@ async function fetchReal(): Promise<void> {
 		edits.value = {};
 		await runPreview();
 	} catch (err) {
+		if (elsewhere()) return;
 		fetched.value = null;
 		fetchError.value = message(err);
 	} finally {
@@ -337,19 +344,23 @@ function asJson(on: boolean): void {
 async function runPreview(): Promise<void> {
 	const d = doc.value;
 	if (!d) return;
+	previews += 1;
+	const mine = previews;
 	previewing.value = true;
 	previewError.value = "";
 	try {
-		preview.value = await api<PackPreviewOut>(
+		const out = await api<PackPreviewOut>(
 			"POST",
 			`/characters/${id.value}/packs/${d.locale}/preview`,
 			{ key: selected.value, text: currentText(d), facts: overrides.value },
 		);
+		if (mine === previews) preview.value = out;
 	} catch (err) {
+		if (mine !== previews) return;
 		preview.value = null;
 		previewError.value = message(err);
 	} finally {
-		previewing.value = false;
+		if (mine === previews) previewing.value = false;
 	}
 }
 
@@ -449,16 +460,18 @@ async function save(): Promise<void> {
 	if (!d) return;
 	saving.value = true;
 	saveError.value = "";
+	const sent = currentText(d);
 	try {
 		const out = await api<PackOut>(
 			"PUT",
 			`/characters/${id.value}/packs/${d.locale}`,
-			{ text: currentText(d) },
+			{ text: sent },
 		);
 		d.saved = out.text;
+		d.problems = [];
+		if (currentText(d) !== sent) return; // edited meanwhile: keep it, still to be saved
 		d.text = out.text;
 		d.pack = d.pack ? parsePack(out.text) : null;
-		d.problems = [];
 		saved.value = true;
 	} catch (err) {
 		saveError.value = message(err);
@@ -529,6 +542,8 @@ async function removeLocale(): Promise<void> {
 }
 
 watch(tab, () => {
+	previews += 1; // whatever is on its way is for the other language
+	previewing.value = false;
 	preview.value = null;
 	previewError.value = "";
 	saveError.value = "";

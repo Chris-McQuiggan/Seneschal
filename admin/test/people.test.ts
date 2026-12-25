@@ -633,4 +633,48 @@ describe("the People page", () => {
 		expect(wrapper.find(".v-alert").text()).toContain("HTTP 500");
 		wrapper.unmount();
 	});
+
+	it("never leaves the microphone on", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /people": { status: 200, body: people([entry({})]) },
+			"POST /people/p0123456789ab/enrolment/start": {
+				status: 200,
+				body: entry({}),
+			},
+			"DELETE /people/p0123456789ab/enrolment": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/people", PeopleView);
+		const press = async (selector: string) => {
+			(document.querySelector(selector) as HTMLElement).click();
+			await flushPromises();
+		};
+		const open = async () => {
+			await button(wrapper, "Enrol their voice").trigger("click");
+			await flushPromises();
+			await press('[data-test="start"]');
+		};
+
+		// Allowed only after the dialog was closed.
+		let allow: (value: unknown) => void = () => undefined;
+		recorder.record.mockReturnValueOnce(new Promise((r) => (allow = r)));
+		await open();
+		await press('[data-test="record"]');
+		await press('[data-test="record"]'); // asked once, however often it is pressed
+		expect(recorder.record).toHaveBeenCalledOnce();
+		const cancel = [...document.querySelectorAll(".v-dialog button")].find(
+			(b) => b.textContent?.trim() === "Cancel",
+		) as HTMLElement;
+		cancel.click();
+		await flushPromises();
+		allow({ stop: recorder.stop, cancel: recorder.cancel });
+		await flushPromises();
+		expect(recorder.cancel).toHaveBeenCalledTimes(1);
+
+		// The page is left while recording.
+		await open();
+		await press('[data-test="record"]');
+		wrapper.unmount();
+		expect(recorder.cancel).toHaveBeenCalledTimes(2);
+	});
 });

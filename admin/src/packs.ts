@@ -68,6 +68,13 @@ export function packText(pack: Pack): string {
 	return `${JSON.stringify(out, null, "\t")}\n`;
 }
 
+/** Whether two texts are the same pack, however each is laid out. */
+export function samePack(a: string, b: string): boolean {
+	if (a === b) return true;
+	const [one, other] = [parsePack(a), parsePack(b)];
+	return one !== null && other !== null && packText(one) === packText(other);
+}
+
 /** The key whose lines an outcome uses from a pack: itself, its nearest parent of two words or
  * more, then `_default`; null when the pack has none of them. As the responder falls back. */
 export function fallbackOf(key: string, keys: Iterable<string>): string | null {

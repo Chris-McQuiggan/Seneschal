@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryHistory } from "vue-router";
+import { browser } from "../src/navigate";
 import { makeRouter, safeNext } from "../src/router";
 import { resetSession, session, signOut } from "../src/session";
 import { fakeCore, SESSION } from "./helpers";
@@ -49,6 +50,31 @@ describe("the router's guard", () => {
 		expect(session.account?.name).toBe("admin");
 		await signOut();
 		expect(session.account).toBeNull();
+	});
+
+	it("loads the panel afresh when an update has taken a page's file away", async () => {
+		fakeCore({
+			"GET /setup": { status: 200, body: { needs_account: false } },
+			"GET /session": { status: 200, body: SESSION },
+		});
+		const go = vi.spyOn(browser, "go").mockReturnValue(undefined);
+		vi.spyOn(console, "warn").mockReturnValue(undefined);
+		const gone = () => Promise.reject(new TypeError("Failed to fetch"));
+		const broken = () => {
+			const router = makeRouter(createMemoryHistory());
+			router.addRoute({ path: "/gone", component: gone });
+			return router;
+		};
+		const open = broken();
+		await open.push("/general");
+		await open.push("/gone?a=1").catch(() => undefined);
+		expect(go).toHaveBeenCalledExactlyOnceWith("/gone?a=1");
+		// A page that fails when first loaded is not loaded over and over.
+		await broken()
+			.push("/gone")
+			.catch(() => undefined);
+		expect(go).toHaveBeenCalledOnce();
+		vi.restoreAllMocks();
 	});
 
 	it("only follows paths inside the panel", () => {

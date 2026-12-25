@@ -244,4 +244,19 @@ describe("the World page", () => {
 		expect(second.text()).toContain("calendar: used twice");
 		second.unmount();
 	});
+
+	it("imports the same file again after it was not confirmed", async () => {
+		vi.stubGlobal("confirm", () => false);
+		fakeCore({ ...SIGNED_IN, "GET /world": { status: 200, body: out() } });
+		const { wrapper } = await mountAt("/world", WorldView);
+		const input = wrapper.find<HTMLInputElement>('[data-test="import-file"]');
+		const cleared = vi.fn();
+		Object.defineProperties(input.element, {
+			files: { value: [new File(["PK"], "w.zip")] },
+			value: { set: cleared, get: () => "w.zip" },
+		});
+		await input.trigger("change");
+		expect(cleared).toHaveBeenCalledWith("");
+		wrapper.unmount();
+	});
 });

@@ -71,7 +71,7 @@ async function saveVoice(display: DisplayOut): Promise<void> {
 		};
 		await api<null>("PUT", `/displays/${display.pairing.id}/voice`, body);
 		savedFor.value = display.pairing.id;
-		await load();
+		await load(display.pairing.id);
 	} catch (err) {
 		error.value = message(err);
 	} finally {
@@ -128,6 +128,11 @@ async function forget(display: DisplayOut): Promise<void> {
 	}
 }
 
+function memoryEdited(memory: DisplayMemory): boolean {
+	const days = forgetNever.value ? null : Number(forgetDays.value);
+	return days !== memory.forget_after_days;
+}
+
 async function saveMemory(): Promise<void> {
 	error.value = "";
 	memorySaved.value = false;
@@ -143,22 +148,49 @@ async function saveMemory(): Promise<void> {
 	}
 }
 
-async function load(): Promise<void> {
+function voiceOf(display: DisplayOut): DisplayVoice {
+	return {
+		disabled_commands: [...(display.voice.disabled_commands ?? [])],
+		speaking_offset_ms: display.voice.speaking_offset_ms ?? 0,
+	};
+}
+
+/** Whether a client's voice settings were changed here and not saved. */
+function edited(display: DisplayOut): boolean {
+	const edit = voice.value[display.pairing.id];
+	if (!edit) return false;
+	const { disabled_commands: off, speaking_offset_ms: delay } =
+		voiceOf(display);
+	return (
+		(Number(edit.speaking_offset_ms) || 0) !== delay ||
+		[...(edit.disabled_commands ?? [])].sort().join("\n") !==
+			[...(off ?? [])].sort().join("\n")
+	);
+}
+
+/** Reads the clients again, keeping what was changed here and is not yet saved. `saved` is the
+ * client whose settings just were, by pairing ID. */
+async function load(saved: number | null = null): Promise<void> {
 	error.value = "";
 	try {
-		data.value = await api<DisplaysOut>("GET", "/displays");
-		const days = data.value.memory.forget_after_days;
-		forgetNever.value = days === null;
-		forgetDays.value = days ?? 30;
+		const out = await api<DisplaysOut>("GET", "/displays");
+		const unsaved = new Set(
+			(data.value?.displays ?? [])
+				.filter((d) => d.pairing.id !== saved && edited(d))
+				.map((d) => d.pairing.id),
+		);
+		if (!data.value || !memoryEdited(data.value.memory)) {
+			const days = out.memory.forget_after_days;
+			forgetNever.value = days === null;
+			forgetDays.value = days ?? 30;
+		}
 		voice.value = Object.fromEntries(
-			data.value.displays.map((d) => [
+			out.displays.map((d) => [
 				d.pairing.id,
-				{
-					disabled_commands: [...(d.voice.disabled_commands ?? [])],
-					speaking_offset_ms: d.voice.speaking_offset_ms ?? 0,
-				},
+				(unsaved.has(d.pairing.id) && voice.value[d.pairing.id]) || voiceOf(d),
 			]),
 		);
+		data.value = out;
 	} catch (err) {
 		error.value = message(err);
 	}
@@ -192,7 +224,7 @@ async function revoke(display: DisplayOut): Promise<void> {
 	}
 }
 
-onMounted(load);
+onMounted(() => load());
 </script>
 
 <template>
@@ -202,7 +234,7 @@ onMounted(load);
 			:icon="mdiRefresh"
 			:aria-label="t('displays.refresh')"
 			variant="text"
-			@click="load"
+			@click="load()"
 		/>
 	</div>
 	<p class="text-body-2 mb-4">{{ t("displays.intro") }}</p>

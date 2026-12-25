@@ -654,4 +654,86 @@ describe("the Responses page", () => {
 		);
 		expect(wrapper.text()).toContain("HTTP 503");
 	});
+
+	it("does not call a pack laid out another way changed", async () => {
+		const text = '{"_default": [{"say": ["Done."], "weight": 1}]}';
+		core({
+			"GET /characters/alpha/packs": {
+				status: 200,
+				body: { ...PACKS, packs: [{ locale: "en", text, problems: [] }] },
+			},
+		});
+		const confirm = vi.fn(() => false);
+		vi.stubGlobal("confirm", confirm);
+		const { router } = await mountAt(
+			"/characters/alpha/responses",
+			ResponsesView,
+		);
+		await router.push("/characters");
+		expect(confirm).not.toHaveBeenCalled();
+	});
+
+	it("shows the preview last asked for, however late an earlier one is", async () => {
+		core({});
+		const { wrapper } = await mountAt(
+			"/characters/alpha/responses",
+			ResponsesView,
+		);
+		const answers: Record<string, (error: string) => void> = {};
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				(_url: string, init: RequestInit) =>
+					new Promise<Response>((resolve) => {
+						const { key } = JSON.parse(String(init.body)) as { key: string };
+						answers[key] = (message) =>
+							resolve(
+								new Response(
+									JSON.stringify({ error: { code: "x", message } }),
+									{
+										status: 422,
+									},
+								),
+							);
+					}),
+			),
+		);
+		await click(wrapper, '[data-key="ha.error"]');
+		await click(wrapper, '[data-key="own.key"]');
+		answers["own.key"]!("about own.key");
+		await flushPromises();
+		answers["ha.error"]!("about ha.error");
+		await flushPromises();
+		expect(wrapper.text()).toContain("about own.key");
+		expect(wrapper.text()).not.toContain("about ha.error");
+	});
+
+	it("keeps what is typed while a pack is being saved", async () => {
+		let save: () => void = () => undefined;
+		core({});
+		const { wrapper } = await mountAt(
+			"/characters/alpha/responses",
+			ResponsesView,
+		);
+		await click(wrapper, '[data-test="add-group"]');
+		const before = wrapper.findAll("textarea, input").length;
+		vi.stubGlobal(
+			"fetch",
+			vi.fn((_url: string, init: RequestInit) => {
+				const { text } = JSON.parse(String(init.body)) as { text: string };
+				const body = JSON.stringify({ locale: "en", text, problems: [] });
+				return new Promise<Response>((resolve) => {
+					save = () => resolve(new Response(body, { status: 200 }));
+				});
+			}),
+		);
+		await click(wrapper, '[data-test="save"]');
+		const finish = save;
+		await click(wrapper, '[data-test="add-group"]');
+		const during = wrapper.findAll("textarea, input").length;
+		expect(during).toBeGreaterThan(before);
+		finish();
+		await flushPromises();
+		expect(wrapper.findAll("textarea, input")).toHaveLength(during);
+	});
 });

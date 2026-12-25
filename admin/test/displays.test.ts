@@ -259,4 +259,40 @@ describe("the Display clients page", () => {
 		});
 		wrapper.unmount();
 	});
+
+	it("keeps one client's unsaved changes when another's are saved", async () => {
+		const both = [1, 2].map((id) =>
+			entry({
+				pairing: { ...PAIRING, id, name: `Display ${id}` },
+				connected: true,
+				instance: `d${id}`,
+				capabilities: ["display", "avatar"],
+			}),
+		);
+		fakeCore({
+			...SIGNED_IN,
+			"GET /displays": { status: 200, body: displays(both) },
+			"PUT /displays/1/voice": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const delay = (id: number) =>
+			wrapper.find<HTMLInputElement>(
+				`[data-voice="${id}"] input[type="number"]`,
+			);
+		const days = wrapper.find<HTMLInputElement>(
+			'[data-test="memory"] input[type="number"]',
+		);
+		await delay(1).setValue("100");
+		await delay(2).setValue("300");
+		await days.setValue("90");
+		const save = wrapper
+			.find('[data-voice="1"]')
+			.findAll("button")
+			.find((b) => b.text() === "Save");
+		await save?.trigger("click");
+		await flushPromises();
+		expect(delay(2).element.value).toBe("300");
+		expect(days.element.value).toBe("90");
+		wrapper.unmount();
+	});
 });
