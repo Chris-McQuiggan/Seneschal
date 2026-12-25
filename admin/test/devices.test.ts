@@ -4,6 +4,7 @@ import { VSelect } from "vuetify/components";
 import type {
 	Choice,
 	DevicesOut,
+	DisplayOut,
 	SatelliteOut,
 	Select,
 } from "../src/api/types";
@@ -14,6 +15,10 @@ import { fakeCore, mountAt, SESSION } from "./helpers";
 const SIGNED_IN = {
 	"GET /setup": { status: 200, body: { needs_account: false } },
 	"GET /session": { status: 200, body: SESSION },
+	"GET /displays": {
+		status: 200,
+		body: { displays: [], memory: { days: 30 }, protocol: "0.1" },
+	},
 };
 
 const words: Choice[] = ["no_wake_word", "Hey Jarvis", "Okay Nabu"].map(
@@ -109,7 +114,61 @@ afterEach(() => {
 	resetSession();
 });
 
+const PANEL: DisplayOut = {
+	pairing: { id: 4, name: "Kitchen panel", created_ms: 0, last_used_ms: null },
+	connected: true,
+	instance: "panel-1",
+	name: "Kitchen screen",
+	satellite_device_id: "dev-esp",
+	area_id: null,
+	capabilities: ["display", "avatar"],
+	software: "",
+	address: null,
+	connected_ms: 0,
+	refusal: null,
+	commands: [],
+	voice: {},
+};
+
 describe("the Devices page", () => {
+	it("shows the display paired with a satellite and what it can do", async () => {
+		const other = {
+			...PANEL,
+			pairing: { ...PANEL.pairing, id: 5 },
+			satellite_device_id: null,
+		};
+		fakeCore({
+			...SIGNED_IN,
+			"GET /satellites": { status: 200, body: DEVICES },
+			"GET /displays": { status: 200, body: { displays: [PANEL, other] } },
+		});
+		const { wrapper } = await mountAt("/devices", DevicesView);
+		const shown = wrapper.findAll('[data-test="display"]');
+		expect(shown).toHaveLength(1);
+		expect(shown[0]?.element.closest("[data-device]")).toBe(
+			card(wrapper, "dev-esp").element,
+		);
+		expect(shown[0]?.text()).toContain("Kitchen screen");
+		expect(shown[0]?.text()).toContain("Show the character");
+		expect(shown[0]?.find("a").attributes("href")).toBe("/displays");
+		wrapper.unmount();
+	});
+
+	it("still lists satellites when the displays cannot be read", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /satellites": { status: 200, body: DEVICES },
+			"GET /displays": {
+				status: 500,
+				body: { error: { code: "x", message: "Displays failed." } },
+			},
+		});
+		const { wrapper } = await mountAt("/devices", DevicesView);
+		expect(card(wrapper, "dev-esp").exists()).toBe(true);
+		expect(wrapper.text()).toContain("Displays failed.");
+		wrapper.unmount();
+	});
+
 	it("lists satellites, their rooms and who answers each wake word", async () => {
 		fakeCore({
 			...SIGNED_IN,
