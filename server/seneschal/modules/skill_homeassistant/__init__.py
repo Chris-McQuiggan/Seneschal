@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -13,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from seneschal import __version__
 from seneschal.api import (
     MODULE_API_VERSION,
+    Fact,
     FactSpec,
     HaAccess,
     Health,
@@ -29,9 +31,19 @@ from seneschal.api import (
     ToolSpec,
 )
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control, ControlPattern
+from seneschal.modules.skill_homeassistant.understood import (
+    Understood,
+    action,
+    done_outcomes,
+    media_facts,
+    understood,
+)
 
 #: How long Home Assistant keeps an idle conversation (its CONVERSATION_TIMEOUT, spike S2).
 CONVERSATION_IDLE_S = 300.0
+#: How much longer than the request itself its recognition may take, before the reply goes out in
+#: Home Assistant's words.
+RECOGNISE_GRACE_S = 0.3
 
 #: The keys of an action's target that name more than one entity at once.
 _GROUPED = ("device_id", "area_id", "floor_id", "label_id")
@@ -42,6 +54,23 @@ _HA_SPEECH = FactSpec(
     example=TextFact(value="Turned on the lights."),
     description="Home Assistant's own reply",
 )
+
+
+_DONE = {
+    "ha_speech": _HA_SPEECH,
+    "targets": FactSpec(
+        type="list",
+        optional=True,
+        example=ListFact(items=("the kitchen light", "the hall light")),
+        description="What Home Assistant changed",
+    ),
+    "failed": FactSpec(
+        type="list",
+        optional=True,
+        example=ListFact(items=("the porch light",)),
+        description="What it could not change",
+    ),
+}
 
 
 class HomeAssistantSkillSettings(BaseModel):
@@ -83,27 +112,43 @@ def _new_id(character_id: str) -> str:
     return f"seneschal-{character_id}-{secrets.token_hex(8)}"
 
 
-def outcome_from_response(result: object) -> Outcome:
-    """Map a `conversation/process` result to an outcome, keeping HA's speech as `ha_speech`."""
+def outcome_from_response(result: object, found: Understood | None = None) -> Outcome:
+    """Map a `conversation/process` result to an outcome, keeping HA's speech as `ha_speech`.
+    `found` is what Home Assistant understood, which names the action once it is done."""
     res = _dict(result)
     response = _dict(res.get("response"))
     speech = _str(_dict(_dict(response.get("speech")).get("plain")).get("speech")) or ""
     data = _dict(response.get("data"))
-    facts: dict[str, TextFact | ListFact] = {"ha_speech": TextFact(value=speech)}
+    facts: dict[str, Fact] = {"ha_speech": TextFact(value=speech)}
     kind = _str(response.get("response_type"))
     if kind == "action_done":
-        names = tuple(_str(_dict(t).get("name")) or "" for t in _list(data.get("success")))
+        success = [_dict(t) for t in _list(data.get("success"))]
+        names = tuple(_str(t.get("name")) or "" for t in success)
         facts["targets"] = ListFact(items=tuple(n for n in names if n))
         failed = tuple(_str(_dict(t).get("name")) or "" for t in _list(data.get("failed")))
         if failed:
+            # Home Assistant's own sentence says what went wrong.
             facts["failed"] = ListFact(items=tuple(n for n in failed if n))
-        return Outcome(key="ha.done", facts=dict(facts))
+            return Outcome(key="ha.done", facts=facts)
+        changed = frozenset(
+            str(t["id"]) for t in success if t.get("type") == "entity" and t.get("id")
+        )
+        name = action(found, changed) if found else None
+        if found is None:
+            return Outcome(key="ha.done", facts=facts)
+        if name is None:
+            if said := speech.strip().rstrip(".!"):
+                return Outcome(key="ha.done.other", facts={**facts, "result": TextFact(value=said)})
+            return Outcome(key="ha.done", facts=facts)
+        return Outcome(
+            key=f"ha.done.{name}", facts={**facts, **found.facts, **media_facts(response)}
+        )
     if kind == "query_answer":
-        return Outcome(key="ha.query_answer", facts=dict(facts))
+        return Outcome(key="ha.query_answer", facts=facts)
     code = _str(data.get("code")) or "unknown"
     if code == "no_intent_match":
-        return Outcome(key="ha.no_match", facts=dict(facts), severity="warning")
-    return Outcome(key=f"ha.error.{_key_part(code)}", facts=dict(facts), severity="error")
+        return Outcome(key="ha.no_match", facts=facts, severity="warning")
+    return Outcome(key=f"ha.error.{_key_part(code)}", facts=facts, severity="error")
 
 
 def unavailable() -> Outcome:
@@ -117,6 +162,7 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         super().__init__(host, settings)
         self.conversations = ConversationIds()
         self._control = Control(settings.control)
+        self._recognise_failed = False
 
     @classmethod
     def manifest(cls) -> Manifest:
@@ -150,22 +196,10 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             outcomes=(
                 OutcomeSpec(
                     key="ha.done",
-                    facts={
-                        "ha_speech": _HA_SPEECH,
-                        "targets": FactSpec(
-                            type="list",
-                            optional=True,
-                            example=ListFact(items=("the kitchen light", "the hall light")),
-                            description="What Home Assistant changed",
-                        ),
-                        "failed": FactSpec(
-                            type="list",
-                            optional=True,
-                            example=ListFact(items=("the porch light",)),
-                            description="What it could not change",
-                        ),
-                    },
+                    facts=_DONE,
+                    description="Done, with no key of its own, or with part of it failed",
                 ),
+                *done_outcomes({k: v for k, v in _DONE.items() if k != "failed"}),
                 OutcomeSpec(
                     key="ha.query_answer",
                     facts={
@@ -179,6 +213,11 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                     key="ha.error.*",
                     facts={"ha_speech": _HA_SPEECH.model_copy(update={"optional": True})},
                     description="Any error Home Assistant reports, by its code",
+                ),
+                OutcomeSpec(
+                    key="ha.error.timeout",
+                    description="Home Assistant is slow to answer, as when it searches for music; "
+                    "it may still do what was asked",
                 ),
                 OutcomeSpec(key="ha.error.unknown_tool"),
                 OutcomeSpec(key="ha.error.no_such_entity"),
@@ -197,6 +236,7 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             ha=HaAccess(
                 commands=(
                     "conversation/process",
+                    "conversation/agent/homeassistant/debug",
                     "call_service",
                     "extract_from_target",
                     "get_states",
@@ -223,6 +263,8 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                 return await self._state(str(arguments.get("entity_id", "")))
         except HomeAssistantUnavailable:
             return unavailable()
+        except TimeoutError:
+            return Outcome(key="ha.error.timeout", severity="error")
         except HomeAssistantError as err:
             return Outcome(key=f"ha.error.{_key_part(err.code)}", severity="error")
         return Outcome(key="ha.error.unknown_tool", severity="error")
@@ -239,8 +281,47 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             payload["device_id"] = context.device_id
         if context.satellite_id:
             payload["satellite_id"] = context.satellite_id
-        result = await self.host.home_assistant.command("conversation/process", **payload)
-        return outcome_from_response(result)
+        recognising = asyncio.create_task(self._recognise(text, context))
+        grace_s = RECOGNISE_GRACE_S
+        try:
+            if not context.satellite_id:
+                # Home Assistant keeps what it has worked out so far by sentence, device and
+                # satellite. Asked twice at once, it can take the first one's unfinished result
+                # for the answer to the second, and say that it did not follow. The recognition
+                # never names a satellite, so a satellite's request cannot meet it.
+                await asyncio.wait({recognising}, timeout=grace_s)
+                grace_s = 0
+            result = await self.host.home_assistant.command("conversation/process", **payload)
+            await asyncio.wait({recognising}, timeout=grace_s)
+            found = recognising.result() if recognising.done() else None
+        finally:
+            recognising.cancel()
+        return outcome_from_response(result, found)
+
+    async def _recognise(self, text: str, context: RequestContext) -> Understood | None:
+        """What Home Assistant understands of the text, without running it; None if it does not
+        say. The command is one of its panel's own tools, so it may change: the reply is then in
+        Home Assistant's words, as it is for anything not recognised."""
+        payload: dict[str, object] = {"sentences": [text], "language": context.language}
+        if context.device_id:
+            payload["device_id"] = context.device_id
+        try:
+            result = await self.host.home_assistant.command(
+                "conversation/agent/homeassistant/debug", **payload
+            )
+        except (HomeAssistantUnavailable, TimeoutError):
+            return None
+        except HomeAssistantError as err:
+            if not self._recognise_failed:
+                self._recognise_failed = True
+                self.host.logger.warning(
+                    "Home Assistant does not say what it understood (%s): replies about the home "
+                    "are in its words",
+                    err.code,
+                )
+            return None
+        self._recognise_failed = False
+        return understood(result)
 
     async def _call_service(self, arguments: Mapping[str, object]) -> Outcome:
         domain = str(arguments.get("domain", ""))

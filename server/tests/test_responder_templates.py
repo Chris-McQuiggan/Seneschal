@@ -299,8 +299,8 @@ def test_conditions_choose_the_line() -> None:
     here = RoomFact(area_id="kitchen", name="kitchen")
     there = RoomFact(area_id="hall", name="hall")
     d = DurationFact(ms=90_000)
-    assert say(r, "timer.started", duration=d, room=here) == "one and a half minutes on the clock."
-    assert say(r, "timer.started", duration=d, room=there) == "one and a half minutes in the hall."
+    assert say(r, "timer.started", duration=d, room=here) == "One and a half minutes on the clock."
+    assert say(r, "timer.started", duration=d, room=there) == "One and a half minutes in the hall."
 
 
 def test_lines_say_the_next_sunrise_and_sunset_when_known() -> None:
