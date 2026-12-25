@@ -67,3 +67,34 @@ async def test_only_a_broken_module_that_restarting_may_fix_is_restartable(api: 
     status, _ = await api.call("POST", "/api/admin/modules/skill.maths/restart")
     assert status == 409
     assert maths.instance is None
+
+
+async def test_changes_made_together_start_a_module_once(
+    api: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two saves at once used to start two instances, one of which nothing could stop."""
+    modules = api.core.modules
+    loaded = modules.modules["skill.maths"]
+    assert loaded.cls is not None
+    running: list[object] = []
+
+    async def start(self: object) -> None:
+        await asyncio.sleep(0.01)
+        running.append(self)
+
+    async def stop(self: object) -> None:
+        await asyncio.sleep(0.01)
+        if self in running:
+            running.remove(self)
+
+    monkeypatch.setattr(loaded.cls, "start", start)
+    monkeypatch.setattr(loaded.cls, "stop", stop)
+    await asyncio.gather(*(modules.restart("skill.maths") for _ in range(3)))
+    assert running == [modules.instance("skill.maths")]
+
+    await asyncio.gather(
+        modules.set_enabled("skill.maths", False, "test"),
+        modules.set_enabled("skill.clock", False, "test"),
+    )
+    assert {"skill.maths", "skill.clock"} <= modules.disabled
+    assert running == []
