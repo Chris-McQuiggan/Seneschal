@@ -10,6 +10,7 @@ from typing import Self
 
 from wyoming.asr import Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
+from wyoming.error import Error
 from wyoming.event import Event, async_read_event, async_write_event
 from wyoming.info import AsrModel, AsrProgram, Attribution, Describe, Info, TtsProgram, TtsVoice
 from wyoming.tts import Synthesize
@@ -74,6 +75,8 @@ class FakeStt(FakeServer):
     transcript: str = "turn on the kitchen light"
     fail: bool = False
     stall: bool = False
+    #: Answer with an `error` event and keep the connection open.
+    error: Error | None = None
     audio_bytes: int = 0
 
     async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
@@ -101,6 +104,9 @@ class FakeStt(FakeServer):
         if AudioStop.is_type(event.type):
             if self.fail:
                 return False
+            if self.error is not None:
+                await async_write_event(self.error.event(), writer)
+                return True
             if self.stall:
                 await asyncio.sleep(0.5)
             await async_write_event(Transcript(text=self.transcript).event(), writer)
@@ -127,6 +133,8 @@ class FakeTts(FakeServer):
     speak_delay_s: float = 0.0
     #: Stop answering, with the connection open, after the start of the audio and this many pieces.
     stall_after: int | None = None
+    #: Answer with an `error` event and keep the connection open.
+    error: Error | None = None
 
     async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
         if Describe.is_type(event.type):
@@ -162,6 +170,9 @@ class FakeTts(FakeServer):
             self.asked.append(voice)
             if self.fail or voice in self.broken:
                 return False
+            if self.error is not None:
+                await async_write_event(self.error.event(), writer)
+                return True
             await asyncio.sleep(self.speak_delay_s)
             pcm = struct.pack("<h", self.sample) * 1600
             await async_write_event(AudioStart(rate=16000, width=2, channels=1).event(), writer)

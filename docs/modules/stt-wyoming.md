@@ -81,10 +81,10 @@ to request traces, redacted unless debug capture is on. Nothing is written to di
 
 ## Health and fallback
 
-| Health     | Examples                                 | Behaviour and fallback                                                                    |
-| ---------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `degraded` | A server down or slow; using a later one | Requests go to the next server in order; the panel shows which                            |
-| `down`     | No server reachable                      | The endpoint returns a Wyoming error; Home Assistant reports that it could not understand |
+| Health     | Examples                                                     | Behaviour and fallback                                                                    |
+| ---------- | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `degraded` | A server down, slow or reporting an error; using a later one | Requests go to the next server in order; the panel shows which                            |
+| `down`     | No server reachable                                          | The endpoint returns a Wyoming error; Home Assistant reports that it could not understand |
 
 ## Future work
 

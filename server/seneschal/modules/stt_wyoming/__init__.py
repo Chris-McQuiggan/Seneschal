@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 from typing import Annotated
 from urllib.parse import urlparse
 
@@ -17,6 +18,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.client import AsyncTcpClient
+from wyoming.error import Error
+from wyoming.event import Event
 
 from seneschal import __version__
 from seneschal.api import (
@@ -45,6 +48,14 @@ def parse_server(uri: str) -> tuple[str, int]:
 def _server(uri: str) -> str:
     parse_server(uri)
     return uri
+
+
+def _refusal(event: Event) -> ConnectionError:
+    """What to report of a server's `error` event: its code, never its text, which may repeat
+    what was said."""
+    code = str(event.data.get("code") or "")
+    named = f" ({code})" if re.fullmatch(r"[\w.-]{1,40}", code) else ""
+    return ConnectionError(f"the server reported an error{named}; its own log says more")
 
 
 class WyomingSttSettings(BaseModel):
@@ -88,6 +99,8 @@ class _Upstream:
                 event = await self._client.read_event()
                 if event is None:
                     raise ConnectionError("server closed the connection")
+                if Error.is_type(event.type):
+                    raise _refusal(event)
                 if Transcript.is_type(event.type):
                     return Transcript.from_event(event).text.strip()
 

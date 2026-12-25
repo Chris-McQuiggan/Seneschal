@@ -12,6 +12,7 @@ import array
 import asyncio
 import contextlib
 import logging
+import re
 import sys
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Sequence
@@ -21,6 +22,8 @@ from urllib.parse import urlparse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.client import AsyncTcpClient
+from wyoming.error import Error
+from wyoming.event import Event
 from wyoming.info import Describe, Info
 from wyoming.tts import Synthesize, SynthesizeVoice
 
@@ -59,6 +62,14 @@ def parse_server(uri: str) -> tuple[str, int]:
     if parsed.scheme != "tcp" or not parsed.hostname or parsed.port is None:
         raise ValueError(f"not a tcp://host:port URI: {uri}")
     return parsed.hostname, parsed.port
+
+
+def _refusal(event: Event) -> ConnectionError:
+    """What to report of a server's `error` event: its code, never its text, which may repeat
+    what was said."""
+    code = str(event.data.get("code") or "")
+    named = f" ({code})" if re.fullmatch(r"[\w.-]{1,40}", code) else ""
+    return ConnectionError(f"the server reported an error{named}; its own log says more")
 
 
 def _server(uri: str) -> str:
@@ -497,6 +508,8 @@ class WyomingTts(Module[WyomingTtsSettings]):
                 event = await asyncio.wait_for(client.read_event(), wait_s)
                 if event is None:
                     raise ConnectionError("server closed the connection")
+                if Error.is_type(event.type):
+                    raise _refusal(event)
                 if AudioStart.is_type(event.type):
                     start = AudioStart.from_event(event)
                     fmt = AudioFormat(rate=start.rate, width=start.width, channels=start.channels)
