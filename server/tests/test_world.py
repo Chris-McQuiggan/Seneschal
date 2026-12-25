@@ -889,3 +889,37 @@ async def test_holidays_come_from_home_assistant(api: Api) -> None:
     assert api.core.health().components["world"].state == "degraded"
     status, out = await api.call("GET", "/api/admin/world")
     assert "calendar.holidays" in out["holidays_problem"]
+
+
+def test_days_off_that_reach_into_the_next_year() -> None:
+    def entry(id_: str, month: int, day: int, **more: object) -> dict[str, object]:
+        date = {"fixed": {"month": month, "day": day}}
+        return {"id": id_, "kind": "real", "name": id_, "date": date, "day_off": True, **more}
+
+    long = Calendar(CalendarFile.model_validate({"entries": [entry("break", 12, 30, length=4)]}))
+    assert long.on(Date(2027, 12, 31))[3] == ["break"]
+    assert long.on(Date(2028, 1, 2))[3] == ["break"]
+    assert long.on(Date(2028, 1, 3))[3] == []
+
+    # 31 December 2028 is a Sunday, and the Monday after it is a day off already.
+    calendar = Calendar(
+        CalendarFile.model_validate(
+            {"entries": [entry("eve", 12, 31, substitute=True), entry("new_year", 1, 1)]}
+        )
+    )
+    assert calendar.on(Date(2028, 12, 31))[3] == []
+    assert calendar.on(Date(2029, 1, 1))[3] == ["new_year"]
+    assert calendar.on(Date(2029, 1, 2))[3] == ["eve"]
+
+
+def test_an_event_of_a_whole_year_starts_again() -> None:
+    entry = {
+        "id": "age",
+        "kind": "world",
+        "name": "The age",
+        "date": {"fixed": {"month": 3, "day": 1}},
+        "length": 366,
+    }
+    calendar = Calendar(CalendarFile.model_validate({"entries": [entry]}))
+    assert calendar.on(Date(2027, 2, 28))[2] == {"age": 365}
+    assert calendar.on(Date(2027, 3, 1))[2] == {"age": 1}
