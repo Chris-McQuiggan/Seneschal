@@ -96,7 +96,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
 - `skill.homeassistant`: delegation with the device, satellite and Seneschal's own conversation
-  ID; direct service calls behind the allowlist and deny list; state reads.
+  ID; direct service calls behind the administrator's list of patterns, which leaves what is denied
+  out of a room or a group; state reads.
 - `stt.wyoming` with failover that replays the utterance, and `tts.wyoming` with voice lookup,
   failover before the first audio and volume.
 - Character endpoints over Wyoming with the address allow-list, the plain responder, the default
@@ -354,7 +355,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   switched off and on at once (acceptance criterion 9): one that is off is not started, so its
   tools and sentences go and its kind falls back as when it is down, it reports no health, and
   its settings are kept. The choice is the `modules` settings section, so it travels in settings
-  exports, and each switch is in the audit log.
+  exports, and each switch is in the audit log. Each module's settings are edited in a form built
+  from its settings model's JSON Schema: switches, numbers, text, choices and ordered lists (one
+  item per line, such as the speech servers), with JSON for anything else. A setting another
+  page edits is a link to that page, and allowing what direct tools are denied by default shows a warning. Settings that do not
+  validate, such as a speech server that is not `tcp://host:port`, change nothing and each
+  problem shows beside its field; saved ones restart the module
+  with them, and the form says if it is off or did not start.
 
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an

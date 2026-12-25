@@ -711,6 +711,11 @@ export interface EnrolmentStart {
 export interface ErrorBody {
 	code: string;
 	message: string;
+	problems?: SettingsProblem[] | null;
+}
+export interface SettingsProblem {
+	message: string;
+	path: string;
 }
 export interface ErrorOut {
 	error: ErrorBody;
@@ -822,6 +827,26 @@ export interface ModuleOut {
 export interface ModuleToolOut {
 	description: string;
 	id: string;
+}
+export interface ModuleSettingsIn {
+	value: {
+		[k: string]: unknown | undefined;
+	};
+}
+/**
+ * A module's settings, with the JSON Schema the panel builds its form from (design 4.2).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ModuleSettingsOut".
+ */
+export interface ModuleSettingsOut {
+	json_schema: {
+		[k: string]: unknown | undefined;
+	};
+	module: ModuleOut;
+	value: {
+		[k: string]: unknown | undefined;
+	};
 }
 export interface MonitoringIn {
 	otlp_headers?: string | null;
@@ -1200,10 +1225,6 @@ export interface SettingsSectionCheck {
 	problems: SettingsProblem[];
 	section: string;
 	status: "changed" | "unchanged" | "invalid" | "unknown";
-}
-export interface SettingsProblem {
-	message: string;
-	path: string;
 }
 export interface SettingsFailure {
 	message: string;

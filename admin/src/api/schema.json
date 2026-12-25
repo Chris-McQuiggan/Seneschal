@@ -1761,6 +1761,21 @@
 				"message": {
 					"title": "Message",
 					"type": "string"
+				},
+				"problems": {
+					"anyOf": [
+						{
+							"items": {
+								"$ref": "#/$defs/SettingsProblem"
+							},
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Problems"
 				}
 			},
 			"required": [
@@ -2396,6 +2411,47 @@
 				"runtime_tools"
 			],
 			"title": "ModuleOut",
+			"type": "object"
+		},
+		"ModuleSettingsIn": {
+			"additionalProperties": false,
+			"properties": {
+				"value": {
+					"additionalProperties": true,
+					"title": "Value",
+					"type": "object"
+				}
+			},
+			"required": [
+				"value"
+			],
+			"title": "ModuleSettingsIn",
+			"type": "object"
+		},
+		"ModuleSettingsOut": {
+			"additionalProperties": false,
+			"description": "A module's settings, with the JSON Schema the panel builds its form from (design 4.2).",
+			"properties": {
+				"json_schema": {
+					"additionalProperties": true,
+					"title": "Json Schema",
+					"type": "object"
+				},
+				"module": {
+					"$ref": "#/$defs/ModuleOut"
+				},
+				"value": {
+					"additionalProperties": true,
+					"title": "Value",
+					"type": "object"
+				}
+			},
+			"required": [
+				"value",
+				"json_schema",
+				"module"
+			],
+			"title": "ModuleSettingsOut",
 			"type": "object"
 		},
 		"ModuleToolOut": {

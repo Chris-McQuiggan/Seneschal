@@ -8,7 +8,7 @@ import time
 from collections.abc import Callable, Mapping
 from typing import cast
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal import __version__
 from seneschal.api import (
@@ -28,11 +28,13 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
 )
+from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control, ControlPattern
 
 #: How long Home Assistant keeps an idle conversation (its CONVERSATION_TIMEOUT, spike S2).
 CONVERSATION_IDLE_S = 300.0
 
-DEFAULT_DENY_LIST = ("lock", "alarm_control_panel", "cover", "valve")
+#: The keys of an action's target that name more than one entity at once.
+_GROUPED = ("device_id", "area_id", "floor_id", "label_id")
 
 
 _HA_SPEECH = FactSpec(
@@ -46,8 +48,10 @@ class HomeAssistantSkillSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     delegate: bool = True
-    allowlist: tuple[str, ...] = ()
-    deny_list: tuple[str, ...] = DEFAULT_DENY_LIST
+    #: What direct tools may control. The panel edits it as rules, by this format.
+    control: tuple[ControlPattern, ...] = Field(
+        default=DEFAULT_CONTROL, json_schema_extra={"format": "control-patterns"}
+    )
 
 
 class ConversationIds:
@@ -106,28 +110,13 @@ def unavailable() -> Outcome:
     return Outcome(key="ha.unavailable", severity="error", facts={"ha_speech": TextFact(value="")})
 
 
-def action_allowed(
-    domain: str, entity_ids: tuple[str, ...], settings: HomeAssistantSkillSettings
-) -> bool:
-    """Direct tools act only inside the allowlist and never inside the deny list (design 13)."""
-    if domain in settings.deny_list:
-        return False
-    for entity in entity_ids:
-        if entity.split(".", 1)[0] in settings.deny_list or entity in settings.deny_list:
-            return False
-    if not settings.allowlist:
-        return False
-    if domain in settings.allowlist:
-        return all(e.split(".", 1)[0] == domain or e in settings.allowlist for e in entity_ids)
-    return bool(entity_ids) and all(e in settings.allowlist for e in entity_ids)
-
-
 class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
     settings_model = HomeAssistantSkillSettings
 
     def __init__(self, host: ModuleHost, settings: HomeAssistantSkillSettings) -> None:
         super().__init__(host, settings)
         self.conversations = ConversationIds()
+        self._control = Control(settings.control)
 
     @classmethod
     def manifest(cls) -> Manifest:
@@ -206,7 +195,12 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             secrets=("ha_token",),
             network=("{setting: url}",),
             ha=HaAccess(
-                commands=("conversation/process", "call_service", "get_states"),
+                commands=(
+                    "conversation/process",
+                    "call_service",
+                    "extract_from_target",
+                    "get_states",
+                ),
             ),
         )
 
@@ -251,20 +245,63 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
     async def _call_service(self, arguments: Mapping[str, object]) -> Outcome:
         domain = str(arguments.get("domain", ""))
         action = str(arguments.get("action", ""))
-        target = _dict(arguments.get("target"))
-        entities = tuple(str(e) for e in _list(target.get("entity_id"))) or (
-            (str(target["entity_id"]),) if isinstance(target.get("entity_id"), str) else ()
-        )
-        if not action_allowed(domain, entities, self.settings):
+        data = _dict(arguments.get("data"))
+        # Home Assistant also takes a target from the action's data.
+        moved = {k: data[k] for k in ("entity_id", *_GROUPED) if k in data}
+        data = {k: v for k, v in data.items() if k not in moved}
+        target = {**moved, **_dict(arguments.get("target"))}
+        entities: tuple[str, ...] = ()
+        if target:
+            found = await self._controllable(domain, f"{domain}.{action}", target)
+            if found is None:
+                return Outcome(key="ha.denied", severity="warning")
+            entities = found
+            target = {"entity_id": list(entities)}
+        elif not self._control.allows(f"{domain}.{action}"):
             return Outcome(key="ha.denied", severity="warning")
         await self.host.home_assistant.command(
             "call_service",
             domain=domain,
             service=action,
             target=target,
-            service_data=_dict(arguments.get("data")),
+            service_data=data,
         )
         return Outcome(key="ha.done", facts={"targets": ListFact(items=entities)})
+
+    async def _controllable(
+        self, domain: str, action: str, target: dict[str, object]
+    ) -> tuple[str, ...] | None:
+        """The target's entities the administrator allows, sorted; None when there are none, or
+        when one named on its own is denied. Home Assistant says what a room, floor, label,
+        device or group holds, so that what is denied is left out of it."""
+        control = self._control
+        named = _names(target.get("entity_id"))
+        if any(control.denies(e) for e in named):
+            return None
+        groups = [e for e in named if e.startswith("group.")]
+        found = {e for e in named if e != "all" and e not in groups}
+        if not all(control.allows(e) for e in found):
+            return None
+        if "all" in named:
+            states = await self.host.home_assistant.command("get_states")
+            found |= {str(_dict(s).get("entity_id", "")) for s in _list(states)}
+        if groups or any(target.get(key) for key in _GROUPED):
+            resolved = await self.host.home_assistant.command(
+                "extract_from_target",
+                target={**target, "entity_id": groups},
+                expand_group=True,
+            )
+            found |= {str(e) for e in _list(_dict(resolved).get("referenced_entities"))}
+        allowed = {e for e in found if control.allows(e)}
+        if domain != "homeassistant":
+            # An action works on its own domain's entities; one that works on others', such as
+            # an integration's own action, must be allowed itself.
+            own = {e for e in found if e.split(".", 1)[0] == domain}
+            if own:
+                allowed &= own
+            elif not control.allows(action):
+                return None
+        return tuple(sorted(allowed)) or None
 
     async def _state(self, entity_id: str) -> Outcome:
         states = await self.host.home_assistant.command("get_states")
@@ -297,3 +334,9 @@ def _str(value: object) -> str | None:
 def _key_part(code: str) -> str:
     cleaned = "".join(c if c.isalnum() else "_" for c in code.lower()).strip("_")
     return cleaned if cleaned and cleaned[0].isalpha() else f"code_{cleaned or 'unknown'}"
+
+
+def _names(value: object) -> tuple[str, ...]:
+    """Entity IDs given as one, several or a comma-separated text, as Home Assistant takes them."""
+    items = value.split(",") if isinstance(value, str) else [str(v) for v in _list(value)]
+    return tuple(name for item in items if (name := item.strip().lower()))

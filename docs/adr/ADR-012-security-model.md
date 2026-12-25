@@ -5,7 +5,7 @@
 Accepted
 
 Date: 2026-12-13; accepted 2026-12-16; point 12 amended on 2026-12-20: the secret scanner runs
-in CI
+in CI; point 5 amended on 2026-12-25: one list of patterns replaces the allowlist and the deny list
 
 ## Context
 
@@ -38,10 +38,15 @@ call any action on any entity.
    one API, revocable.
 5. **Least privilege in HA.** A dedicated non-admin HA user. Because HA does not limit such a user
    to some entities, Seneschal limits itself: delegated requests go through HA's Assist exposure;
-   direct HA tools are limited to declared domains and an admin allowlist; and a **default deny
-   list** keeps sensitive domains from direct tools (for example `lock`, `alarm_control_panel`,
-   `cover` of garage door and gate classes, `valve`). The deny list is a starting point, not an
-   exhaustive list, and the administrator can add to it or remove from it. Steps that need an HA
+   direct HA tools control only what the administrator's **list of patterns** allows. (Amended
+   2026-12-25. The first version had an allowlist, empty by default, and a separate deny list.)
+   A pattern is an entity ID in which `*` stands for any text; one that starts with `!` denies,
+   and always wins. What no pattern allows is denied, so an empty list denies everything. The
+   default is `*`, `!lock.*`, `!alarm_control_panel.*`, `!cover.*`, `!valve.*` and `!script.*` (a
+   script may do any of the others): a starting point the administrator can change either way, up
+   to `*` alone. The panel warns while the list
+   allows a domain the default denies. A room, floor, label, device or `group.*` entity is
+   resolved to its entities first, and those denied are left out. Steps that need an HA
    administrator use a one-time sign-in whose token is revoked and discarded
    ([ADR-004](ADR-004-characters-as-pipelines.md)). As a Home Assistant app (v2), Seneschal does
    not use the Supervisor's Home Assistant API access (`homeassistant_api`), which acts as an

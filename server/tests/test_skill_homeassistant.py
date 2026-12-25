@@ -1,15 +1,17 @@
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, RequestContext
 from seneschal.modules.skill_homeassistant import (
     ConversationIds,
     HomeAssistantSkill,
     HomeAssistantSkillSettings,
-    action_allowed,
     outcome_from_response,
 )
+from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control
 from tests.fakes.host import FakeHa, FakeHost
 
 
@@ -110,37 +112,158 @@ def test_conversation_ids_expire_after_idle() -> None:
     assert ids.for_request("alpha", None) != ids.for_request("alpha", None)
 
 
-def test_action_allowed_rules() -> None:
-    none = HomeAssistantSkillSettings()
-    assert not action_allowed("light", ("light.kitchen",), none)
-    lights = HomeAssistantSkillSettings(allowlist=("light",))
-    assert action_allowed("light", ("light.kitchen",), lights)
-    assert not action_allowed(
-        "lock", ("lock.front",), HomeAssistantSkillSettings(allowlist=("lock",))
+def test_control_patterns() -> None:
+    default = Control(HomeAssistantSkillSettings().control)
+    assert default.allows("light.kitchen")
+    guarded_entities = (
+        "lock.front",
+        "alarm_control_panel.home",
+        "cover.garage",
+        "valve.garden",
+        "script.open_up",
     )
-    one = HomeAssistantSkillSettings(allowlist=("switch.fan",))
-    assert action_allowed("switch", ("switch.fan",), one)
-    assert not action_allowed("switch", ("switch.heater",), one)
-    assert not action_allowed("light", ("lock.front",), lights)
+    for guarded in guarded_entities:
+        assert not default.allows(guarded)
+    assert not Control(()).allows("light.kitchen")
+    assert Control(("*",)).allows("lock.front")
+    # A pattern that denies wins wherever it is.
+    for patterns in (("switch.*", "!switch.freezer"), ("!switch.freezer", "switch.*")):
+        assert Control(patterns).allows("switch.fan")
+        assert not Control(patterns).allows("switch.freezer")
+        assert not Control(patterns).allows("light.hall")
+    evening = Control(("scene.evening_*",))
+    assert evening.allows("scene.evening_calm")
+    assert not evening.allows("scene.morning")
+    assert not evening.allows("scene_evening_calm")
 
 
-async def test_call_service_denied_and_allowed() -> None:
+@pytest.mark.parametrize("bad", ["light", "!", "", "light.*,switch.*", "Light.Kitchen", "a.b/c"])
+def test_what_is_not_a_pattern_is_refused(bad: str) -> None:
+    with pytest.raises(ValidationError, match="not a pattern"):
+        HomeAssistantSkillSettings(control=(bad,))
+
+
+def test_the_panel_can_edit_the_patterns_one_per_line() -> None:
+    control = HomeAssistantSkillSettings.model_json_schema()["properties"]["control"]
+    assert control["type"] == "array"
+    assert control["items"] == {"type": "string"}
+    assert control["format"] == "control-patterns"
+    assert control["default"] == list(DEFAULT_CONTROL)
+
+
+KITCHEN = ["switch.fan", "switch.freezer", "light.kitchen", "lock.back_door"]
+
+
+async def act(
+    control: tuple[str, ...], entities: list[str] | None = None, **arguments: Any
+) -> tuple[str, list[tuple[str, dict[str, object]]]]:
+    """The outcome of an action under these patterns, and what Home Assistant was sent."""
     host = FakeHost()
-    s = HomeAssistantSkill(host, HomeAssistantSkillSettings(allowlist=("light",)))
-    out = await s.run(
-        "ha.call_service",
-        {"domain": "lock", "action": "unlock", "target": {"entity_id": "lock.f"}},
-        ctx(),
+    if entities is not None:
+        host.ha.result = {"referenced_entities": entities}
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings(control=control))
+    out = await skill.run("ha.call_service", arguments, ctx())
+    return out.key, host.ha.sent
+
+
+async def test_an_entity_named_on_its_own_is_allowed_or_refused() -> None:
+    target = {"entity_id": "switch.freezer"}
+    call: dict[str, Any] = {"domain": "switch", "action": "turn_off"}
+    assert await act(("*", "!switch.freezer"), **call, target=target) == ("ha.denied", [])
+    assert await act((), **call, target=target) == ("ha.denied", [])
+    # Home Assistant takes a target from the data too.
+    assert await act(("*", "!switch.freezer"), **call, data=target) == ("ha.denied", [])
+    both = {"entity_id": "switch.fan, switch.freezer"}
+    assert await act(("*", "!switch.freezer"), **call, target=both) == ("ha.denied", [])
+    key, sent = await act(("switch.*",), **call, target=target, data={"transition": 2})
+    assert key == "ha.done"
+    assert sent == [
+        (
+            "call_service",
+            {
+                "domain": "switch",
+                "service": "turn_off",
+                "target": {"entity_id": ["switch.freezer"]},
+                "service_data": {"transition": 2},
+            },
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    "target",
+    [
+        {"area_id": "kitchen"},
+        {"floor_id": ["ground"]},
+        {"label_id": "x"},
+        {"device_id": "d"},
+        {"entity_id": "group.kitchen"},
+    ],
+)
+async def test_what_is_denied_is_left_out_of_a_room_or_group(target: dict[str, object]) -> None:
+    key, sent = await act(
+        ("*", "!switch.freezer"), KITCHEN, domain="switch", action="turn_off", target=target
     )
-    assert out.key == "ha.denied"
-    assert host.ha.sent == []
-    out = await s.run(
-        "ha.call_service",
-        {"domain": "light", "action": "turn_on", "target": {"entity_id": ["light.k"]}},
-        ctx(),
+    assert key == "ha.done"
+    assert [s[0] for s in sent] == ["extract_from_target", "call_service"]
+    assert sent[0][1]["expand_group"] is True
+    # The switches by name, never the room.
+    assert sent[1][1]["target"] == {"entity_id": ["switch.fan"]}
+
+
+async def test_a_room_where_everything_is_denied_is_refused() -> None:
+    room = {"area_id": "kitchen"}
+    key, sent = await act(
+        ("*", "!switch.*"), KITCHEN, domain="switch", action="turn_off", target=room
     )
-    assert out.key == "ha.done"
-    assert host.ha.sent[0][0] == "call_service"
+    assert (key, [s[0] for s in sent]) == ("ha.denied", ["extract_from_target"])
+    # Home Assistant said nothing Seneschal understands.
+    key, _ = await act(("*",), domain="switch", action="turn_off", target=room)
+    assert key == "ha.denied"
+    assert (
+        await act(
+            ("*", "!group.*"),
+            KITCHEN,
+            domain="switch",
+            action="turn_off",
+            target={"entity_id": "group.kitchen"},
+        )
+    ) == ("ha.denied", [])
+
+
+async def test_homeassistant_actions_reach_every_domain_allowed() -> None:
+    _, sent = await act(
+        DEFAULT_CONTROL,
+        KITCHEN,
+        domain="homeassistant",
+        action="turn_off",
+        target={"area_id": "kitchen"},
+    )
+    assert sent[1][1]["target"] == {"entity_id": ["light.kitchen", "switch.fan", "switch.freezer"]}
+
+
+async def test_actions_without_entities_of_their_own_are_matched_by_name() -> None:
+    # A script is an action of its own name, too.
+    denied = await act(DEFAULT_CONTROL, domain="script", action="open_up")
+    assert denied == ("ha.denied", [])
+    assert (await act(("notify.*",), domain="notify", action="send"))[0] == "ha.done"
+    assert (await act(("light.*",), domain="notify", action="send")) == ("ha.denied", [])
+    vendor: dict[str, Any] = {
+        "domain": "vendor",
+        "action": "blink",
+        "target": {"entity_id": "light.kitchen"},
+    }
+    assert (await act(("light.*",), **vendor)) == ("ha.denied", [])
+    assert (await act(("light.*", "vendor.blink"), **vendor))[0] == "ha.done"
+
+
+async def test_all_means_every_entity_allowed() -> None:
+    host = FakeHost()
+    host.ha.result = [{"entity_id": e} for e in KITCHEN]
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings(control=("*", "!switch.freezer")))
+    call = {"domain": "switch", "action": "turn_off", "target": {"entity_id": "all"}}
+    assert (await skill.run("ha.call_service", call, ctx())).key == "ha.done"
+    assert host.ha.sent[-1][1]["target"] == {"entity_id": ["switch.fan"]}
 
 
 async def test_state_lookup() -> None:

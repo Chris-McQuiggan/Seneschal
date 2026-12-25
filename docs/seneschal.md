@@ -914,13 +914,12 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
    requests ("turn it off"). Seneschal's IDs are not ULIDs, which HA replaces when it does not
    know them. HA's own agent never asks for a follow-up (spike S2).
 2. **Direct tools** for things the built-in agent does not do and other skills need
-   (`ha.call_service` limited to the module's declared domains and the administrator's
-   allowlist, `ha.announce` on satellites, `ha.state`).
+   (`ha.call_service` limited to what the administrator's list of patterns allows,
+   `ha.announce` on satellites, `ha.state`).
 
 Home Assistant does not limit a non-admin user to some entities, so the limits are Seneschal's:
-delegated requests reach only entities exposed to Assist, and direct tools are limited by the
-manifest's `ha` list, an allowlist and a default deny list the administrator can change
-(section 13).
+delegated requests reach only entities exposed to Assist, and direct tools are limited by a list
+of patterns the administrator can change (section 13).
 
 ### 9.2 Built-in skills (v1)
 
@@ -1118,10 +1117,12 @@ What Skyhold would need for this is written up in
   own pairing token, scoped to its API, shown once, stored hashed, revocable in the panel.
 - **Home Assistant.** Seneschal uses a dedicated non-administrator HA user's long-lived token. HA
   does not restrict a non-admin user to some entities, so Seneschal limits itself: delegated
-  requests reach only entities exposed to Assist; direct tools are limited to declared domains and
-  an admin allowlist; and a default deny list keeps sensitive domains from direct tools (locks,
-  alarm panels, garage door and gate covers, valves, among others). The deny list is a default,
-  not a complete list, and the administrator can change it either way. Steps that need an HA
+  requests reach only entities exposed to Assist; direct tools control only what the administrator's
+  list of patterns allows. A pattern is an entity ID with `*` for any text, and one with `!` in
+  front denies and always wins. The default allows everything but locks, alarm panels, covers
+  (which include garage doors and gates), valves and scripts; an empty list denies everything; and
+  the panel warns while the list allows a domain the default denies. What is denied is left out of a
+  room or a group. Steps that need an HA
   administrator (creating pipelines) use a one-time sign-in whose token is revoked and discarded.
   As a Home Assistant app (v2), Seneschal does not use the Supervisor's Home Assistant API access,
   which acts as an administrator; it uses the same non-admin user.

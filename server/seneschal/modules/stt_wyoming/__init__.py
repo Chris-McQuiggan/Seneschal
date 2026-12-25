@@ -10,9 +10,10 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from typing import Annotated
 from urllib.parse import urlparse
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from wyoming.asr import Transcribe, Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.client import AsyncTcpClient
@@ -34,20 +35,25 @@ class TranscriptionUnavailable(Exception):
     """No upstream server produced a transcript."""
 
 
-class WyomingSttSettings(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    servers: tuple[str, ...] = ()
-    language: str | None = None
-    connect_timeout_ms: int = Field(default=1000, ge=50)
-    transcribe_timeout_ms: int = Field(default=8000, ge=100)
-
-
 def parse_server(uri: str) -> tuple[str, int]:
     parsed = urlparse(uri)
     if parsed.scheme != "tcp" or not parsed.hostname or parsed.port is None:
         raise ValueError(f"not a tcp://host:port URI: {uri}")
     return parsed.hostname, parsed.port
+
+
+def _server(uri: str) -> str:
+    parse_server(uri)
+    return uri
+
+
+class WyomingSttSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    servers: tuple[Annotated[str, AfterValidator(_server)], ...] = ()
+    language: str | None = None
+    connect_timeout_ms: int = Field(default=1000, ge=50)
+    transcribe_timeout_ms: int = Field(default=8000, ge=100)
 
 
 class _Upstream:
@@ -169,10 +175,6 @@ class WyomingStt(Module[WyomingSttSettings]):
             network=("{setting: servers}",),
             locales=("*",),
         )
-
-    async def start(self) -> None:
-        for uri in self.settings.servers:
-            parse_server(uri)  # invalid settings stop this module only
 
     async def open_session(self, language: str | None) -> WyomingSttSession:
         return WyomingSttSession(self, language)

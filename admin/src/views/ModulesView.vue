@@ -3,11 +3,20 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type { HealthSummary, ModuleOut } from "../api/types";
+import ModuleSettingsForm from "../components/ModuleSettingsForm.vue";
 
 const { t, te } = useI18n();
 const modules = ref<ModuleOut[] | null>(null);
 const error = ref("");
 const busy = ref("");
+/** The modules whose settings are open. */
+const open = ref<Set<string>>(new Set());
+
+function toggle(id: string): void {
+	const next = new Set(open.value);
+	if (!next.delete(id)) next.add(id);
+	open.value = next;
+}
 
 const colour = { ok: "success", degraded: "warning", down: "error" } as const;
 
@@ -209,6 +218,24 @@ onMounted(() => void load());
 						<dd>{{ module.locales.join(", ") }}</dd>
 					</template>
 				</dl>
+				<v-btn
+					v-if="module.version !== null"
+					variant="text"
+					class="mt-2 px-0"
+					data-test="toggle-settings"
+					@click="toggle(module.id)"
+					>{{
+						open.has(module.id)
+							? t("modules.hideSettings")
+							: t("modules.settings")
+					}}</v-btn
+				>
+				<ModuleSettingsForm
+					v-if="open.has(module.id)"
+					:module-id="module.id"
+					class="mt-2"
+					@saved="replace"
+				/>
 			</v-card-text>
 		</v-card>
 	</template>

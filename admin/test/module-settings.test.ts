@@ -1,0 +1,327 @@
+import { flushPromises } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ModuleOut } from "../src/api/types";
+import { guardedAllowed } from "../src/controlPatterns";
+import { DraftError, fieldsOf, fromDraft, toDraft } from "../src/schemaForm";
+import ModulesView from "../src/views/ModulesView.vue";
+import { resetSession } from "../src/session";
+import { fakeCore, mountAt, SESSION } from "./helpers";
+
+const SIGNED_IN = {
+	"GET /setup": { status: 200, body: { needs_account: false } },
+	"GET /session": { status: 200, body: SESSION },
+};
+
+const SCHEMA = {
+	properties: {
+		servers: { type: "array", items: { type: "string" }, title: "Servers" },
+		language: {
+			anyOf: [{ type: "string" }, { type: "null" }],
+			title: "Language",
+		},
+		connect_timeout_ms: { type: "integer", minimum: 50, title: "Connect" },
+		ratio: { type: "number", maximum: 1, title: "Ratio" },
+		delegate: { type: "boolean", title: "Delegate" },
+		system: {
+			anyOf: [{ type: "string", enum: ["uk", "us"] }, { type: "null" }],
+			title: "System",
+		},
+		offsets: {
+			type: "object",
+			additionalProperties: { type: "integer" },
+			title: "Offsets",
+		},
+		pairs: { type: "array", items: { type: "integer" }, title: "Pairs" },
+		odd: true,
+	},
+};
+
+const GUARDED = ["*", "!lock.*", "!cover.*"];
+
+describe("control patterns that allow what is denied by default", () => {
+	it.each([
+		[GUARDED, []],
+		[[], []],
+		[["*"], ["lock", "cover"]],
+		[["light.*", "switch.fan"], []],
+		[["lock.front_door"], ["lock"]],
+		[["lock.*", "!lock.*"], []],
+		[["*", "!lock.front_door", "!cover.*"], ["lock"]],
+		[["*", "!*"], []],
+		[["l*.hall"], ["lock"]],
+	])("%j allows %j", (patterns, domains) => {
+		expect(guardedAllowed(GUARDED, patterns)).toEqual(domains);
+	});
+});
+
+describe("fields from a JSON Schema", () => {
+	it("gives each property an input of its kind", () => {
+		const fields = fieldsOf(SCHEMA);
+		expect(fields.map((f) => [f.name, f.kind, f.nullable])).toEqual([
+			["servers", "lines", false],
+			["language", "text", true],
+			["connect_timeout_ms", "integer", false],
+			["ratio", "number", false],
+			["delegate", "boolean", false],
+			["system", "choice", true],
+			["offsets", "json", false],
+			["pairs", "json", false],
+		]);
+		expect(fields[2]?.minimum).toBe(50);
+		expect(fields[3]?.maximum).toBe(1);
+		expect(fields[5]?.choices).toEqual(["uk", "us"]);
+		expect(fieldsOf({})).toEqual([]);
+	});
+
+	it("turns values into drafts and back", () => {
+		const [servers, language, timeout, , delegate, system, offsets] =
+			fieldsOf(SCHEMA);
+		if (!servers || !language || !timeout || !delegate || !system || !offsets)
+			throw new Error("fields missing");
+		expect(toDraft(servers, ["tcp://a:1", "tcp://b:2"])).toBe(
+			"tcp://a:1\ntcp://b:2",
+		);
+		expect(fromDraft(servers, " tcp://a:1\n\n tcp://b:2 ")).toEqual([
+			"tcp://a:1",
+			"tcp://b:2",
+		]);
+		expect(toDraft(servers, undefined)).toBe("");
+		expect(toDraft(language, null)).toBe("");
+		expect(fromDraft(language, " ")).toBeNull();
+		expect(fromDraft(language, "en")).toBe("en");
+		expect(toDraft(timeout, 1000)).toBe("1000");
+		expect(fromDraft(timeout, "250")).toBe(250);
+		expect(fromDraft(timeout, "soon")).toBe("soon");
+		expect(toDraft(delegate, true)).toBe(true);
+		expect(fromDraft(delegate, false)).toBe(false);
+		expect(fromDraft(system, "")).toBeNull();
+		expect(toDraft(offsets, { hall: 100 })).toContain('"hall": 100');
+		expect(fromDraft(offsets, '{"hall": 50}')).toEqual({ hall: 50 });
+		expect(() => fromDraft(offsets, "{")).toThrow(DraftError);
+	});
+});
+
+function module(id: string): ModuleOut {
+	return {
+		id,
+		version: "0.0.0",
+		kinds: ["stt"],
+		enabled: true,
+		running: true,
+		health: { state: "ok", reason: "" },
+		restartable: false,
+		isolation: "in_process",
+		resources: "negligible",
+		locales: ["*"],
+		network: [],
+		ha_domains: [],
+		ha_actions: [],
+		ha_commands: [],
+		secrets: [],
+		tools: [],
+		runtime_tools: false,
+	};
+}
+
+const STT_SCHEMA = {
+	properties: {
+		servers: { type: "array", items: { type: "string" }, title: "Servers" },
+		connect_timeout_ms: { type: "integer", minimum: 50, title: "Connect" },
+		offsets: { type: "object", title: "Offsets" },
+	},
+};
+
+function settings(
+	value: Record<string, unknown>,
+	now: Partial<ModuleOut> = {},
+): unknown {
+	return {
+		value,
+		json_schema: STT_SCHEMA,
+		module: { ...module("stt.wyoming"), ...now },
+	};
+}
+
+beforeEach(() => {
+	document.body.innerHTML = "";
+});
+
+afterEach(() => {
+	resetSession();
+	vi.unstubAllGlobals();
+});
+
+async function openSettings(answers: Record<string, unknown>) {
+	const calls = fakeCore({
+		...SIGNED_IN,
+		"GET /modules": { status: 200, body: [module("stt.wyoming")] },
+		"GET /modules/stt.wyoming/settings": {
+			status: 200,
+			body: settings({
+				servers: ["tcp://stt.example:10300"],
+				connect_timeout_ms: 1000,
+				offsets: {},
+			}),
+		},
+		...(answers as Record<string, never>),
+	});
+	const { wrapper } = await mountAt("/modules", ModulesView);
+	await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+	await flushPromises();
+	return { calls, wrapper };
+}
+
+describe("a module's settings on the Modules page", () => {
+	it("labels fields from the messages and saves them", async () => {
+		const { calls, wrapper } = await openSettings({
+			"PUT /modules/stt.wyoming/settings": {
+				status: 200,
+				body: settings({
+					servers: ["tcp://a.example:1", "tcp://b.example:2"],
+					connect_timeout_ms: 500,
+					offsets: {},
+				}),
+			},
+		});
+		const form = wrapper.find('[data-test="settings-form"]');
+		expect(form.text()).toContain("Speech-to-text servers");
+		await form
+			.find('[data-field="servers"] textarea')
+			.setValue("tcp://a.example:1\ntcp://b.example:2");
+		await form.find('[data-field="connect_timeout_ms"] input').setValue("500");
+		await form.find("form").trigger("submit");
+		await flushPromises();
+		const put = calls.find((c) => c.method === "PUT");
+		expect(put?.body).toEqual({
+			value: {
+				servers: ["tcp://a.example:1", "tcp://b.example:2"],
+				connect_timeout_ms: 500,
+				offsets: {},
+			},
+		});
+		expect(form.find('[data-test="saved"]').text()).toContain("is running");
+	});
+
+	it.each([
+		[{ enabled: false, running: false, health: null }, "switched on"],
+		[{ running: false, restartable: true }, "did not start"],
+	])("says what saving did to a module that is %o", async (now, said) => {
+		const { wrapper } = await openSettings({
+			"PUT /modules/stt.wyoming/settings": {
+				status: 200,
+				body: settings({ servers: [], connect_timeout_ms: 500 }, now),
+			},
+		});
+		await wrapper.find('[data-test="settings-form"] form').trigger("submit");
+		await flushPromises();
+		expect(wrapper.find('[data-test="saved"]').text()).toContain(said);
+	});
+
+	it("shows each problem the core finds beside its field", async () => {
+		const { wrapper } = await openSettings({
+			"PUT /modules/stt.wyoming/settings": {
+				status: 422,
+				body: {
+					error: {
+						code: "invalid_settings",
+						message: "These settings have problems.",
+						problems: [
+							{
+								path: "connect_timeout_ms",
+								message: "Input should be greater than or equal to 50",
+							},
+						],
+					},
+				},
+			},
+		});
+		const form = wrapper.find('[data-test="settings-form"]');
+		await form.find('[data-field="connect_timeout_ms"] input').setValue("1");
+		await form.find("form").trigger("submit");
+		await flushPromises();
+		expect(form.find('[data-field="connect_timeout_ms"]').text()).toContain(
+			"greater than or equal to 50",
+		);
+		expect(form.text()).toContain("These settings have problems.");
+	});
+
+	it("refuses JSON it cannot read without asking the core", async () => {
+		const { calls, wrapper } = await openSettings({});
+		const form = wrapper.find('[data-test="settings-form"]');
+		await form.find('[data-field="offsets"] textarea').setValue("{");
+		await form.find("form").trigger("submit");
+		await flushPromises();
+		expect(calls.some((c) => c.method === "PUT")).toBe(false);
+		expect(form.find('[data-field="offsets"]').text()).toContain(
+			"not valid JSON",
+		);
+	});
+
+	it("links to the page that edits a setting instead of repeating it", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /modules": { status: 200, body: [module("skill.timers")] },
+			"GET /modules/skill.timers/settings": {
+				status: 200,
+				body: {
+					value: { room_timer_satellite: { kitchen: "one" } },
+					json_schema: {
+						properties: { room_timer_satellite: { type: "object" } },
+					},
+					module: module("skill.timers"),
+				},
+			},
+		});
+		const { wrapper } = await mountAt("/modules", ModulesView);
+		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		await flushPromises();
+		const link = wrapper.find('[data-test="elsewhere"] a');
+		expect(link.attributes("href")).toBe("/devices");
+		expect(link.text()).toBe("set on the Devices page");
+		expect(wrapper.find('[data-test="settings-form"] form').exists()).toBe(
+			false,
+		);
+	});
+
+	it("warns while the patterns allow what is denied by default", async () => {
+		const { wrapper } = await openSettings({
+			"GET /modules/stt.wyoming/settings": {
+				status: 200,
+				body: {
+					value: { control: GUARDED },
+					json_schema: {
+						properties: {
+							control: {
+								type: "array",
+								items: { type: "string" },
+								format: "control-patterns",
+								default: GUARDED,
+							},
+						},
+					},
+					module: module("stt.wyoming"),
+				},
+			},
+		});
+		const warning = () => wrapper.find('[data-test="field-warning"]');
+		expect(warning().exists()).toBe(false);
+		const list = wrapper.find('[data-field="control"] textarea');
+		await list.setValue("*\n!cover.*");
+		expect(warning().text()).toContain("can control: locks.");
+		await list.setValue("");
+		expect(warning().exists()).toBe(false);
+	});
+
+	it("says when a module has no settings", async () => {
+		const { wrapper } = await openSettings({
+			"GET /modules/stt.wyoming/settings": {
+				status: 200,
+				body: { value: {}, json_schema: {}, module: module("stt.wyoming") },
+			},
+		});
+		expect(wrapper.text()).toContain("This module has no settings.");
+		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		await flushPromises();
+		expect(wrapper.find('[data-test="settings-form"]').exists()).toBe(false);
+	});
+});
