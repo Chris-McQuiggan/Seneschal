@@ -178,7 +178,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - Acceptance criterion 10's refusals, in tests read from the running core's own routes: every
   Admin API route except setup and signing in answers 401 (or 403 for a change from another
   origin) without a session, and `/api/health`, the Surface API and the companion endpoint answer
-  401 without their tokens.
+  401 without their tokens. A character endpoint closes a connection from a host not allowed. Over
+  a whole run (sign-in, enrolment, a spoken request, a backup), no secret and no request audio is
+  in the logs at any level, the Admin API's answers, the traces, the backup or the data directory.
 - The Admin API's first part: setup, sessions, health, the core settings with Home Assistant's
   token (applied without a restart), accounts, passwords, the audit log and the certificate's
   fingerprint; the core serves the built panel.

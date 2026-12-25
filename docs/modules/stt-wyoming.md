@@ -93,9 +93,9 @@ to request traces, redacted unless debug capture is on. Nothing is written to di
 
 ## Definition of done
 
-- [ ] Forwarding, ordering, fallback with replay, and timeouts are tested against fake Wyoming
+- [x] Forwarding, ordering, fallback with replay, and timeouts are tested against fake Wyoming
       servers.
-- [ ] The audio copied to speaker ID is identical to the audio forwarded.
+- [x] The audio copied to speaker ID is identical to the audio forwarded.
 - [ ] The utterance buffer is bounded and released after each request; nothing is written to disk.
 - [ ] Health reflects each server and is shown in the panel.
 - [ ] An end-to-end test runs a Home Assistant pipeline from audio through a character endpoint to

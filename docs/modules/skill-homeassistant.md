@@ -119,6 +119,6 @@ Request text and the device go to Home Assistant, on the LAN. Nothing is stored 
       HA's sentence.
 - [ ] A later request that refers back ("turn it off") completes under Seneschal's own
       conversation ID, and a ULID is never used as that ID (spike S2).
-- [ ] Direct tools control only what `control` allows, and what is denied is left out of a room,
+- [x] Direct tools control only what `control` allows, and what is denied is left out of a room,
       floor, label, device or `group.*` entity.
-- [ ] The token never appears in logs or traces.
+- [x] The token never appears in logs or traces.
