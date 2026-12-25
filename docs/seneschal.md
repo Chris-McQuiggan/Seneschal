@@ -490,7 +490,7 @@ licence, its voice and whether a speech server offers it, its packs, and any pac
 load, which stops the import. When a character with the same ID exists, the administrator adds the
 archive as a new character (a new ID, port and, if needed, name) or replaces that character, which
 keeps its port so Home Assistant's setup stays valid, and takes the archive's packs in place of its
-own. Seneschal ships the cast of its world, Veilhaven: Isabeau, Peregrine, Bramblewick, Verity and
+own. No two characters share a name, since Home Assistant tells them apart by it. Seneschal ships the cast of its world, Veilhaven: Isabeau, Peregrine, Bramblewick, Verity and
 Tumbletoe, each with lore, English packs, a portrait (CC BY 4.0) and a stock Piper voice. Isabeau is the
 default character, created at the first start; the panel offers the others to add. A portrait is
 `portrait.webp` in the character's folder and archive, at most 1 MiB.

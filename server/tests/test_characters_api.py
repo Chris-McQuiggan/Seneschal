@@ -44,7 +44,7 @@ async def test_create(api: Api) -> None:
     saved = api.core.config.data_dir / "characters" / "alpha" / "character.json"
     assert '"pronouns": "she/her"' in saved.read_text()
 
-    status, made = await api.call("POST", "/api/admin/characters", {"name": "Alpha"})
+    status, made = await api.call("POST", "/api/admin/characters", {"name": "Alpha!"})
     assert made["character"]["id"] == "alpha-2"
     status, _ = await api.call("DELETE", "/api/admin/characters/alpha-2")
     assert status == 204
@@ -92,7 +92,7 @@ async def test_rename_and_revoice(api: Api) -> None:
     assert [d["id"] for d in info["deleted"]] == ["alpha"]
 
     # A new character takes neither a deleted one's ID nor its port while HA may know them.
-    status, made = await api.call("POST", "/api/admin/characters", {"name": "Alpha"})
+    status, made = await api.call("POST", "/api/admin/characters", {"name": "Alpha!"})
     assert (made["character"]["id"], made["character"]["port"]) == ("alpha-2", 10702)
 
     status, data = await api.call("DELETE", "/api/admin/characters/nobody")
@@ -206,3 +206,20 @@ async def test_characters_voices_are_kept_ready(api: Api, monkeypatch: pytest.Mo
     assert status == 204
     default = (DEFAULT_VOICE, "Isabeau")
     assert kept == [[default, (VOICE, "Alpha")], [default, (VOICE, "Alpha Two")], [default]]
+
+
+async def test_no_two_characters_share_a_name(api: Api) -> None:
+    """Home Assistant tells characters apart by name."""
+    path = "/api/admin/characters"
+    made = await asyncio.gather(*(api.call("POST", path, {"name": "Rowan"}) for _ in range(2)))
+    assert sorted(status for status, _ in made) == [201, 409]
+    refused = next(out for status, out in made if status == 409)
+    assert refused["error"]["code"] == "name_taken"
+    assert refused["error"]["message"] == "There is already a character called Rowan."
+    _, other = await api.call("POST", path, {"name": "Hazel"})
+    other_id = other["character"]["id"]
+    status, _ = await api.call("PUT", f"{path}/{other_id}", {"name": "rowan"})
+    assert status == 409
+    # Its own name in another case is no clash.
+    status, _ = await api.call("PUT", f"{path}/{other_id}", {"name": "HAZEL"})
+    assert status == 200
