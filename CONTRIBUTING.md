@@ -74,3 +74,6 @@ formats Markdown, [`scripts/check_list_continuation.py`](scripts/check_list_cont
 keys, and yamllint checks the YAML that GitHub requires. In VS Code, the recommended extensions
 format Markdown on save and show findings as you type. After changing Python, run `scripts/test.sh`:
 ruff, pyright (strict) and pytest with a 90% coverage gate.
+
+After changing how the core works with Home Assistant, run `scripts/ha_test.sh` as well. It needs
+Docker on Linux, starts a throwaway Home Assistant and tests the core against it, as CI does.
