@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import secrets
 from collections.abc import Awaitable, Callable, Iterable, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
@@ -215,6 +216,9 @@ class Model(BaseModel):
 
 class SetupState(Model):
     needs_account: bool
+    #: This run of the core: it changes at every start, so the panel can tell a restarted core
+    #: from one that has not stopped yet.
+    run: str
 
 
 class SetupRequest(Model):
@@ -896,6 +900,7 @@ class AdminApi:
         self._changing = asyncio.Lock()
         self.core = core
         self.panel_dir = panel_dir
+        self._run = secrets.token_hex(8)
 
     def add_to(self, app: web.Application) -> None:
         app.middlewares.append(self._middleware)
@@ -1098,7 +1103,7 @@ class AdminApi:
     # Setup and sessions.
 
     async def get_setup(self, _request: web.Request) -> web.Response:
-        return reply(SetupState(needs_account=not await self.core.accounts.any()))
+        return reply(SetupState(needs_account=not await self.core.accounts.any(), run=self._run))
 
     async def post_setup(self, request: web.Request) -> web.Response:
         data = await body(request, SetupRequest)

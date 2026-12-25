@@ -90,7 +90,8 @@ async def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterator[
 
 
 async def test_first_account_through_the_setup_code(api: Api) -> None:
-    assert await api.call("GET", "/api/admin/setup") == (200, {"needs_account": True})
+    status, before = await api.call("GET", "/api/admin/setup")
+    assert (status, before["needs_account"]) == (200, True)
     assert (await api.call("GET", "/api/admin/health"))[0] == 401
     status, data = await api.call(
         "POST",
@@ -104,7 +105,8 @@ async def test_first_account_through_the_setup_code(api: Api) -> None:
     assert status == 200
     assert data["account"]["name"] == "admin"
     assert data["csrf"] == api.csrf
-    assert await api.call("GET", "/api/admin/setup") == (200, {"needs_account": False})
+    status, after = await api.call("GET", "/api/admin/setup")
+    assert after == {"needs_account": False, "run": before["run"]}
     status, health = await api.call("GET", "/api/admin/health")
     assert status == 200
     assert health["components"]["home_assistant"]["state"] == "ok"

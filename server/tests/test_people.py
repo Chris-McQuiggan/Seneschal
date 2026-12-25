@@ -221,7 +221,9 @@ class Companions:
         status = wire.Status(state=self.state, model=self.model)
         return CompanionInfo("speaker_id", 1, "0", "x", 0, status)
 
-    async def open_stream(self, _rate: int, _width: int, _channels: int) -> Stream:
+    async def open_stream(
+        self, _rate: int, _width: int, _channels: int, timeout_s: float = 5.0
+    ) -> Stream:
         if self.fail_open:
             raise CompanionUnavailable("not ready")
         stream = Stream(self.vectors.pop(0) if self.vectors else (1.0, 0.0))

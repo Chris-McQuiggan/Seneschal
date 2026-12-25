@@ -4372,10 +4372,15 @@
 				"needs_account": {
 					"title": "Needs Account",
 					"type": "boolean"
+				},
+				"run": {
+					"title": "Run",
+					"type": "string"
 				}
 			},
 			"required": [
-				"needs_account"
+				"needs_account",
+				"run"
 			],
 			"title": "SetupState",
 			"type": "object"

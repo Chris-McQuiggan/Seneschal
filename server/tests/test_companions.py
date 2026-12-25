@@ -13,6 +13,7 @@ import pytest
 
 import seneschal_wire as wire
 from seneschal import __version__
+from seneschal.api import AudioFormat
 from seneschal.core import app as core_app
 from seneschal.core.app import Core
 from seneschal.core.companions import LOCAL_NAME, PairingError, Pairings, in_use
@@ -428,6 +429,25 @@ async def test_a_failed_embedding_says_the_companion_is_unavailable(
 async def test_no_stream_opens_without_a_ready_companion(core: Api) -> None:
     with pytest.raises(CompanionUnavailable, match="no speaker ID service"):
         await core.core.companions.open_stream(16000, 2, 1)
+
+
+async def test_a_request_does_not_wait_long_for_a_slow_service(
+    core: Api, companion: FakeCompanion, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await companion.ws.send_str(
+        wire.notification("status", wire.Status(state="ok", model="test-model"))
+    )
+    await wait_for(lambda: core.core.identity._model() is not None)  # pyright: ignore[reportPrivateUsage]
+    monkeypatch.setattr("seneschal.core.identity.REQUEST_OPEN_S", 0.1)
+    cancelled: list[wire.Envelope] = []
+    companion.answers["embed.open"] = silent
+    companion.answers["embed.cancel"] = cancelled.append
+    async with asyncio.timeout(2):
+        utterance = await core.core.identity.listen(
+            "isabeau", AudioFormat(rate=16000, width=2, channels=1)
+        )
+        await utterance.feed(b"\0\0")
+    await wait_for(lambda: len(cancelled) == 1)
 
 
 async def test_a_stream_needs_16_bit_audio(core: Api, companion: FakeCompanion) -> None:

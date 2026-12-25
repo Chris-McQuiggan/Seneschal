@@ -1329,6 +1329,7 @@ export interface SetupRequest {
 }
 export interface SetupState {
 	needs_account: boolean;
+	run: string;
 }
 /**
  * A character Seneschal ships that is not in use, for the panel to offer.
