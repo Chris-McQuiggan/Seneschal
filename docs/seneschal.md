@@ -939,7 +939,7 @@ of patterns the administrator can change (section 13).
 | `skill.music_assistant` | Play an artist in a room, queue, what's playing                                  | Music Assistant's HA actions, then its own API |
 | `skill.mealie`          | What's for dinner, find a recipe, show it on a display, add to the shopping list | Mealie REST API                                |
 | `skill.paperless`       | Find a document and show it on a display; how many in the inbox                  | Paperless-ngx REST API                         |
-| `skill.jellyfin`        | Play a series episode on a screen, what's next                                   | Jellyfin API                                   |
+| `skill.jellyfin`        | Play a series episode on a screen, what's next                                   | Jellyfin API to find, HA to play               |
 | `skill.sparkyfitness`   | Log water, weight, a meal, for the known person                                  | SparkyFitness API                              |
 
 Each app skill has a module document (from [the template](templates/module.md)) approved before
