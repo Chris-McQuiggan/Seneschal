@@ -222,6 +222,8 @@ class SpeechChunk(BaseModel):
 
     fmt: AudioFormat
     audio: bytes
+    #: The voice that spoke it, when it stands in for the one asked for.
+    substitute: str | None = None
 
 
 @runtime_checkable
@@ -240,6 +242,20 @@ class TtsProvider(Protocol):
         can speak it. `first_audio_timeout_s` overrides the module's own limit on waiting for the
         first audio, for a caller that can wait longer than a conversation, such as a preview of
         a voice the server must first fetch or load."""
+        ...
+
+
+@runtime_checkable
+class SubstituteSpeaker(Protocol):
+    """A `tts` module that can speak in another voice when the one asked for cannot speak, so
+    that a reply is still heard in words (design 6.4). Optional: with a provider that lacks it,
+    the character's fallback line is played instead."""
+
+    def synthesize_or_substitute(
+        self, text: str, voice: Voice, language: str | None
+    ) -> AsyncIterator[SpeechChunk]:
+        """As `TtsProvider.synthesize`, but if no server can speak in `voice`, in another voice
+        for `language`, named in each chunk's `substitute`."""
         ...
 
 

@@ -94,6 +94,36 @@ async def test_damaged_files_are_rendered_again(tmp_path: Path) -> None:
     assert not lines(tmp_path, speaker).load(ALPHA)
 
 
+async def test_a_line_in_a_substitute_voice_gives_way_to_the_characters_own(
+    tmp_path: Path,
+) -> None:
+    speaker = Speaker()
+    own = speaker.chunks
+    speaker.chunks = [SpeechChunk(fmt=FMT, audio=b"\x02\x00" * 100, substitute="other")]
+    assert await lines(tmp_path, speaker).render(ALPHA)
+    # After a restart too, it is played but still to be replaced.
+    fb = lines(tmp_path, speaker)
+    task = asyncio.create_task(fb.keep_current(lambda: [ALPHA], retry_s=60, check_s=0.01))
+    try:
+        await asyncio.sleep(0.05)
+        assert fb.audio(ALPHA) == (FMT, b"\x02\x00" * 100)
+        speaker.down = True  # not even the substitute: the line is kept, and nothing is urgent
+        await asyncio.sleep(0.05)
+        assert fb.audio(ALPHA) == (FMT, b"\x02\x00" * 100)
+        speaker.down = False
+        speaker.chunks = own
+        async with asyncio.timeout(3):
+            while fb.audio(ALPHA) != (FMT, b"\x01\x00" * 300):  # noqa: ASYNC110
+                await asyncio.sleep(0.01)
+        rendered = len(speaker.calls)
+        await asyncio.sleep(0.05)
+        assert len(speaker.calls) == rendered
+    finally:
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
+
+
 async def test_keep_current_retries_until_a_voice_speaks(tmp_path: Path) -> None:
     speaker = Speaker()
     speaker.down = True

@@ -170,12 +170,189 @@ async def test_tts_clear_cache_retries_when_ha_refuses() -> None:
 
     host.ha.error = HomeAssistantUnavailable("down")
     tts = WyomingTts(host, WyomingTtsSettings(servers=(srv.uri,)))
-    tts._needs_clear = True  # pyright: ignore[reportPrivateUsage]
+    voice = Voice(name="en_GB-test-medium")
+    tts._missed[voice.name] = (voice, "en")  # pyright: ignore[reportPrivateUsage]
     await collect(tts, Voice(name="en_GB-test-medium"))
-    assert tts._needs_clear  # pyright: ignore[reportPrivateUsage]
+    assert tts._missed  # pyright: ignore[reportPrivateUsage]
     host.ha.error = None
     await collect(tts, Voice(name="en_GB-test-medium"))
-    assert not tts._needs_clear  # pyright: ignore[reportPrivateUsage]
+    assert not tts._missed  # pyright: ignore[reportPrivateUsage]
+    await srv.close()
+
+
+async def test_tts_a_server_that_stops_before_any_audio_is_passed_over() -> None:
+    """It says audio is coming, then sends none: the next server speaks."""
+    stuck = await FakeTts(stall_after=0).start()
+    good = await FakeTts().start()
+    tts = WyomingTts(
+        FakeHost(),
+        WyomingTtsSettings(servers=(stuck.uri, good.uri), first_audio_timeout_ms=150),
+    )
+    async with asyncio.timeout(0.5):
+        assert len(await collect(tts, Voice(name="en_GB-test-medium"))) == 3200
+    assert tts.server_states() == {stuck.uri: False, good.uri: True}
+    await stuck.close()
+    await good.close()
+
+
+async def test_tts_a_server_that_stops_partway_ends_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tts_wyoming, "STALL_S", 0.1)
+    stuck = await FakeTts(stall_after=1).start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(stuck.uri,)))
+    async with asyncio.timeout(0.5):
+        with pytest.raises(ConnectionError, match="partway"):
+            await collect(tts, Voice(name="en_GB-test-medium"))
+    assert tts.server_states() == {stuck.uri: False}
+    await stuck.close()
+
+
+async def test_tts_a_voice_no_server_has_does_not_disturb_the_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tts_wyoming, "RECOVERY_PROBE_S", 0.01)
+    srv = await FakeTts().start()
+    host = FakeHost()
+    tts = WyomingTts(host, WyomingTtsSettings(servers=(srv.uri,), watch_interval_ms=0))
+    missing = Voice(name="en_GB-gone-low")
+    tts.keep_ready([ReadyVoice(voice=missing, language="en", text="Alpha")])
+    with pytest.raises(SpeechUnavailable):
+        await collect(tts, missing)
+    assert tts.health().state == "degraded"
+    assert tts.health().reason == "no server has the voice en_GB-gone-low"
+    await collect(tts, Voice(name="en_GB-test-medium"))
+    await asyncio.sleep(0.1)
+    assert host.ha.sent == [], "Home Assistant's cache was cleared for nothing"
+    # Once a server has the voice, what was cached in its place is cleared.
+    srv.voices = (*srv.voices, missing.name)
+    await until(lambda: len(host.ha.sent) == 1)
+    await collect(tts, missing)
+    assert tts.health().state == "ok"
+    await tts.stop()
+    await srv.close()
+
+
+async def reply(tts: WyomingTts, voice: Voice, language: str = "en") -> set[str | None]:
+    """A character's reply; the substitutes that spoke it, or None for its own voice."""
+    chunks = [c async for c in tts.synthesize_or_substitute("Hello.", voice, language)]
+    assert sum(len(c.audio) for c in chunks) == 3200
+    return {c.substitute for c in chunks}
+
+
+def character(name: str) -> ReadyVoice:
+    return ReadyVoice(voice=Voice(name=name), language="en", text="Alpha")
+
+
+async def test_tts_another_voice_speaks_for_one_no_server_has() -> None:
+    """Of the installed voices for the language, always the same one, and one that no other
+    character speaks with if there is one."""
+    srv = await FakeTts(
+        voices=("de-a", "en-absent", "en-b", "en-c", "en-d"),
+        languages={"de-a": ["de_DE"], "en-c": ["en_GB"], "en-d": ["en_US"]},
+        not_installed=("en-absent",),
+    ).start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(srv.uri,), watch_interval_ms=0))
+    tts.keep_ready([character("en-gone"), character("en-b")])
+    gone = Voice(name="en-gone", speaker="someone", volume=0.5)
+    # The region the character speaks comes first, then the name.
+    assert await reply(tts, gone, "en-US") == {"en-d"}
+    assert await reply(tts, gone, "en-US") == {"en-d"}
+    assert tts.health().state == "degraded"
+    assert tts.health().reason == "no server has the voice en-gone, so en-d is used"
+    # A second voice that is missing gets another substitute.
+    assert await reply(tts, Voice(name="en-gone-too"), "en") == {"en-c"}
+    # One already used is better than none.
+    srv.voices = ("de-a", "en-b")
+    tts._voices.clear()  # pyright: ignore[reportPrivateUsage]
+    assert await reply(tts, gone, "en-US") == {"en-b"}
+    await tts.stop()
+    await srv.close()
+
+
+async def test_tts_a_substitute_keeps_the_volume_and_not_the_speaker() -> None:
+    srv = await FakeTts(voices=("en-b",), sample=1000).start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(srv.uri,)))
+    gone = Voice(name="en-gone", speaker="someone", volume=0.5)
+    chunks = [c async for c in tts.synthesize_or_substitute("Hello.", gone, "en")]
+    assert struct.unpack("<h", chunks[0].audio[:2])[0] == 500
+    asked = [e for e in srv.received if e.type == "synthesize"]
+    assert asked[0].data["voice"].get("speaker") is None
+    await tts.stop()
+    await srv.close()
+
+
+async def test_tts_another_server_speaks_while_the_one_with_the_voice_is_down() -> None:
+    first = await FakeTts().start()
+    second = await FakeTts(voices=("en-b",)).start()
+    port = parse_server(first.uri)[1]
+    host = FakeHost()
+    tts = WyomingTts(host, WyomingTtsSettings(servers=(first.uri, second.uri), watch_interval_ms=0))
+    own = Voice(name="en_GB-test-medium")
+    tts.keep_ready([character(own.name)])
+    assert await reply(tts, own) == {None}
+    await first.close()
+    tts._voices.clear()  # pyright: ignore[reportPrivateUsage]
+    assert await reply(tts, own) == {"en-b"}
+    assert tts.health().state == "degraded"
+    assert "no server can speak with the voice en_GB-test-medium, so en-b is used" in (
+        tts.health().reason or ""
+    )
+    assert host.ha.sent == []
+    await first.start(port)
+    assert await reply(tts, own) == {None}
+    assert len(host.ha.sent) == 1, "Home Assistant would replay the substitute"
+    assert await reply(tts, own) == {None}
+    assert len(host.ha.sent) == 1
+    assert tts.health().state == "ok"
+    await tts.stop()
+    await first.close()
+    await second.close()
+
+
+async def test_tts_a_listed_voice_that_cannot_speak_is_replaced_until_it_can(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Piper lists voices it has yet to download; one it cannot download never speaks."""
+    monkeypatch.setattr(tts_wyoming, "RECOVERY_PROBE_S", 0.01)
+    srv = await FakeTts(voices=("en-a", "en-b"), broken=("en-a",)).start()
+    host = FakeHost()
+    tts = WyomingTts(host, WyomingTtsSettings(servers=(srv.uri,), watch_interval_ms=0))
+    tts.keep_ready([character("en-a")])
+    assert await reply(tts, Voice(name="en-a")) == {"en-b"}
+    assert tts.server_states() == {srv.uri: True}
+    await asyncio.sleep(0.1)
+    assert host.ha.sent == [], "Home Assistant's cache was cleared for nothing"
+    srv.broken = ()
+    await until(lambda: len(host.ha.sent) == 1)
+    assert tts.health().state == "ok"
+    assert await reply(tts, Voice(name="en-a")) == {None}
+    await tts.stop()
+    await srv.close()
+
+
+async def test_tts_no_substitute_in_another_language_or_for_a_preview() -> None:
+    srv = await FakeTts(voices=("de-a",), languages={"de-a": ["de_DE"]}).start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(srv.uri,)))
+    with pytest.raises(SpeechUnavailable):
+        await reply(tts, Voice(name="en-gone"))
+    srv.voices = ("de-a", "en-b")
+    tts._voices.clear()  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(SpeechUnavailable):
+        await collect(tts, Voice(name="en-gone"))
+    assert srv.asked == []
+    await tts.stop()
+    await srv.close()
+
+
+async def test_tts_down_when_the_substitutes_cannot_speak_either() -> None:
+    srv = await FakeTts(voices=("en-b",), broken=("en-b",)).start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(srv.uri,)))
+    with pytest.raises(SpeechUnavailable):
+        await reply(tts, Voice(name="en-gone"))
+    assert srv.asked == ["en-b"]
+    assert tts.health().state == "down"
+    await tts.stop()
     await srv.close()
 
 

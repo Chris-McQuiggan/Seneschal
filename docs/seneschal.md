@@ -689,14 +689,22 @@ first upstream TTS server that has the character's voice, streaming the audio ba
   again. Its cached files do not expire. So when a character's voice or volume changes, the core
   calls `tts.clear_cache`, which a non-admin user may call, so that HA does not replay old audio
   in the old voice ([the HA document](integrations/home-assistant.md)).
-- **Fallback line.** While a character's voice is available, the core pre-renders its
+- **Substitute voice.** A reply is always spoken in words if any voice can speak it. When no
+  server can speak in the character's voice, because none has it or those that do are failing, the
+  reply is spoken in another voice installed on a server that answers. It must speak the
+  character's language. Voices that no other character uses come first, then those of the
+  character's region, and the choice stays the same from one reply to the next. The health summary
+  names the missing voice and its substitute. The panel's voice preview and voice check never use
+  a substitute, since they test the voice itself.
+- **Fallback line.** While a character can be heard, the core pre-renders its
   `voice.unavailable` line ("Sorry, I've lost my voice for a moment"), written by its responder
   like any other line, and keeps the audio with the character as WAV. It renders again whenever
-  the voice, speaker or volume changes. When no upstream TTS server can speak, the endpoint returns
-  that audio instead of failing, so the satellite still says something in the character's voice;
-  before a line has been rendered, it returns a short chime the project ships. HA caches the
-  fallback audio under the reply's text, so once a server is back the core calls
-  `tts.clear_cache`.
+  the voice, speaker or volume changes. A line rendered in a substitute voice is replaced once the
+  character's own voice can speak. When no upstream TTS server can speak at all, the endpoint
+  returns that audio instead of failing, so the satellite still says something; it returns a short
+  chime the project ships only when no voice for the character's language has yet been available.
+- **After either.** HA caches the substitute's speech and the fallback audio under the reply's
+  text, so once a server speaks in the character's voice again the core calls `tts.clear_cache`.
 - **Speech at reply time (vx).** Avatar performances need each phoneme's timing, which only the
   synthesiser knows, and HA asks for speech with nothing but the text and the voice, after the
   conversation step has finished. So with performances the core synthesises the speech itself as
@@ -750,7 +758,8 @@ set on that server.
 `tts.wyoming` asks an upstream Wyoming text-to-speech server for each reply's speech. The
 administrator lists servers in order, such as Piper on a GPU or amd64 host first and Piper on the
 core's host, or Home Assistant's Piper app, as the fallback; a server without the character's
-voice is skipped.
+voice is skipped, unless no server can speak in that voice and a substitute is needed
+(section 6.4).
 
 - Each character names a voice and, for a voice with several speakers, a speaker. Voices are
   installed on the servers: Piper's Wyoming server downloads stock voices by name, and the
@@ -1179,20 +1188,20 @@ forever):
 
 ### 14.1 Fail-soft
 
-| Failure                                      | Behaviour                                                                                                                                                                                                                                          |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Upstream STT down                            | The next upstream in order; with none, HA reports that it could not understand, and the panel shows why                                                                                                                                            |
-| Upstream TTS down                            | The next upstream TTS server with the voice; with none, the character's fallback line in its own voice, pre-rendered (a chime before one exists), and the reply shows as text in HA; HA's TTS cache is cleared once a server is back (section 6.4) |
-| Speaker ID down                              | Person `unknown`; tools that need a person ask who is speaking (section 6.5), and `voice` tools reply that they can't recognise voices just now                                                                                                    |
-| Prefer handling commands locally switched on | HA answers what its own sentences match, in its own words; everything else reaches the character; the character is reported as misconfigured                                                                                                       |
-| LLM slow or down (v2)                        | Template responder within the deadline                                                                                                                                                                                                             |
-| A skill down                                 | Its tools return `unavailable`; the character says so in its own words                                                                                                                                                                             |
-| HA WebSocket lost                            | Reconnect with backoff; delegation, timers and room lookups get `ha.unavailable`                                                                                                                                                                   |
-| Display client disconnected                  | Its commands `unavailable`; other surfaces unaffected                                                                                                                                                                                              |
-| Character endpoint cannot start              | That character is down (its port is reported); other characters answer                                                                                                                                                                             |
-| The core down                                | Every character's pipeline fails and satellites give their error sound; HA does not fall back to another agent. The container restarts the core (section 14.2)                                                                                     |
-| Trainer offline (v2)                         | Jobs wait in the queue; existing models keep working                                                                                                                                                                                               |
-| Settings import invalid                      | Nothing changes; the panel shows the errors                                                                                                                                                                                                        |
+| Failure                                      | Behaviour                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upstream STT down                            | The next upstream in order; with none, HA reports that it could not understand, and the panel shows why                                                                                                                                                                                                                |
+| Upstream TTS down                            | The next upstream TTS server with the voice; with none, another voice for the same language on a server that answers; with none, the character's pre-rendered fallback line (a chime before one exists), and the reply shows as text in HA; HA's TTS cache is cleared once the character's voice is back (section 6.4) |
+| Speaker ID down                              | Person `unknown`; tools that need a person ask who is speaking (section 6.5), and `voice` tools reply that they can't recognise voices just now                                                                                                                                                                        |
+| Prefer handling commands locally switched on | HA answers what its own sentences match, in its own words; everything else reaches the character; the character is reported as misconfigured                                                                                                                                                                           |
+| LLM slow or down (v2)                        | Template responder within the deadline                                                                                                                                                                                                                                                                                 |
+| A skill down                                 | Its tools return `unavailable`; the character says so in its own words                                                                                                                                                                                                                                                 |
+| HA WebSocket lost                            | Reconnect with backoff; delegation, timers and room lookups get `ha.unavailable`                                                                                                                                                                                                                                       |
+| Display client disconnected                  | Its commands `unavailable`; other surfaces unaffected                                                                                                                                                                                                                                                                  |
+| Character endpoint cannot start              | That character is down (its port is reported); other characters answer                                                                                                                                                                                                                                                 |
+| The core down                                | Every character's pipeline fails and satellites give their error sound; HA does not fall back to another agent. The container restarts the core (section 14.2)                                                                                                                                                         |
+| Trainer offline (v2)                         | Jobs wait in the queue; existing models keep working                                                                                                                                                                                                                                                                   |
+| Settings import invalid                      | Nothing changes; the panel shows the errors                                                                                                                                                                                                                                                                            |
 
 ### 14.2 Health
 

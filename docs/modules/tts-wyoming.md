@@ -37,8 +37,10 @@ Approved
 - The administrator lists upstream servers on the **Speech** page, in order of preference.
   Servers announced on the LAN are offered; others are entered by hand. Each shows its voices and
   its health.
+- When no server can speak in a character's voice, its replies are spoken in another voice for the
+  same language, and Health names both voices.
 - When every TTS server is down, a character still says its fallback line ("Sorry, I've lost my
-  voice for a moment") in its own voice, and the reply shows as text in Home Assistant.
+  voice for a moment"), and the reply shows as text in Home Assistant.
 - On a character's page the administrator chooses a voice from those the servers offer, a speaker
   for a voice with several, and a volume, and hears a preview. A server without the voice is
   marked.
@@ -86,19 +88,30 @@ integration speaks it to the character endpoint:
 2. The module picks the first healthy server that has the character's voice and sends it
    `synthesize` with that voice and speaker.
 3. The server's `audio-start`, `audio-chunk`s and `audio-stop` stream back to HA as they arrive,
-   with the character's volume applied. If a server fails before its first audio, the next one is
-   asked.
+   with the character's volume applied. If a server fails, or stops answering, before its first
+   audio, the next one is asked. One that fails partway, or sends nothing for 15 seconds, ends the
+   reply there: the connection closes without `audio-stop`, so Home Assistant does not keep it.
 4. When a character's voice, speaker or volume changes, the core calls `tts.clear_cache`, so that
    Home Assistant does not replay audio in the old voice
    ([the HA document](../integrations/home-assistant.md)).
-5. **Fallback line.** While a server has the character's voice, the module renders each variant
+5. **Substitute voice.** When every server has been tried without a word in the character's
+   voice, the servers that answered are asked to speak the reply in another voice, with the
+   character's volume and that voice's default speaker. A voice qualifies if the server lists it as
+   installed (Piper also lists voices it would have to download) and for the character's language,
+   whatever the region. The order is: the voice already standing in, voices no other character
+   uses, voices for the character's region, then by name. Each server is asked for one voice, a
+   server that has just failed to speak last. With no such voice, the fallback line is played.
+6. **Fallback line.** While the character can be heard, the module renders each variant
    of the character's `voice.unavailable` line (written by its responder, design 6.4) and stores
    the audio as WAV in the character's directory, keyed by voice, speaker, volume and line. It
    renders again after any of these change, and in the background, never while answering a
    request. When no server can speak a reply, the endpoint streams one of those clips (a variant
    at random) instead of an error; before any exists, it streams the shipped chime. After serving
-   fallback audio, the module calls `tts.clear_cache` once a server with the voice is healthy
-   again, because Home Assistant has cached the fallback under the reply's text.
+   fallback audio or a substitute voice, the module calls `tts.clear_cache` once a server speaks in
+   the character's voice again, because Home Assistant has cached the other audio under the reply's
+   text. It tries the voice after 10 seconds, then at doubling intervals up to 5 minutes; a server
+   that lists the voice but cannot speak in it clears nothing. A line rendered in a substitute
+   voice is rendered again within 5 minutes of the character's own voice speaking.
 
 Upstream servers: [wyoming-piper](https://github.com/OHF-Voice/wyoming-piper) (MIT, running Piper,
 GPL-3.0), which downloads stock voices by name and loads the administrator's own voices from its
@@ -113,8 +126,8 @@ server. Nothing is kept after a request.
 
 | Health     | Examples                                              | Behaviour and fallback                                                                           |
 | ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `degraded` | A server down or slow, or without a character's voice | Requests go to the next server with the voice; the panel shows which                             |
-| `down`     | No reachable server has the voice                     | The character's pre-rendered fallback line, or the chime; Home Assistant shows the reply as text |
+| `degraded` | A server down or slow, or without a character's voice | Requests go to the next server with the voice, or to a substitute voice; the panel shows which   |
+| `down`     | No server could speak a reply                         | The character's pre-rendered fallback line, or the chime; Home Assistant shows the reply as text |
 
 ## Future work
 
@@ -129,6 +142,8 @@ server. Nothing is kept after a request.
 - [ ] The character's volume is applied, and the audio is otherwise passed through unchanged.
 - [ ] Changing a character's voice calls `tts.clear_cache`; tested against a real Home Assistant.
 - [ ] Health reflects each server and is shown in the panel.
+- [ ] With no server able to speak in the character's voice, an installed voice for its language
+      speaks the reply, the same one each time; the panel's preview and check use no substitute.
 - [ ] The fallback line is rendered while the voice is available and again after the voice,
       speaker, volume or line changes; with every server down the endpoint streams it, or the
       chime before one exists; HA's TTS cache is cleared when a server recovers; tested against a

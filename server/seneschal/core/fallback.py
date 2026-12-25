@@ -6,6 +6,9 @@ When no upstream TTS server can speak, the endpoint plays that audio instead of 
 satellite still says something in the character's voice. The line is rendered again when the
 voice, speaker, volume, language or the character's packs change. Rendering at start also warms
 the upstream server's model for the voice.
+
+While only a substitute voice can speak for the character, the line is kept in that voice, and
+rendered again once the character's own voice is back.
 """
 
 from __future__ import annotations
@@ -56,6 +59,8 @@ class FallbackLines:
         self._line = line
         self._packs = packs
         self._audio: dict[str, tuple[AudioFormat, bytes]] = {}
+        #: Characters whose current line was spoken by a substitute voice.
+        self._substituted: set[str] = set()
 
     def audio(self, character: Character) -> tuple[AudioFormat, bytes] | None:
         return self._audio.get(character.id)
@@ -65,6 +70,7 @@ class FallbackLines:
 
     def load(self, character: Character) -> bool:
         """Use the stored line if it is still current."""
+        self._substituted.discard(character.id)
         stamp = self._dir(character) / STAMP_FILE
         try:
             stored = json.loads(stamp.read_text(encoding="utf-8"))
@@ -80,20 +86,27 @@ class FallbackLines:
         if not audio:
             return False
         self._audio[character.id] = (fmt, audio)
+        if stored.get("substitute"):
+            self._substituted.add(character.id)
         return True
 
     async def render(self, character: Character) -> bool:
-        """Render and store the line; False when no voice can speak it now."""
+        """Render and store the line; False when no voice can speak it now. A current line in a
+        substitute voice is only replaced by one in the character's own."""
         text = self._line(character)
         if not text:
             return False
         fmt: AudioFormat | None = None
         parts: list[bytes] = []
         size = 0
+        substitute: str | None = None
         try:
             async for chunk in self._speech(text, character):
                 if fmt is None:
                     fmt = chunk.fmt
+                    substitute = chunk.substitute
+                    if substitute and character.id in self._substituted:
+                        return True
                 elif chunk.fmt != fmt:
                     log.warning("fallback line for %s changed format mid-stream", character.id)
                     return False
@@ -107,12 +120,18 @@ class FallbackLines:
         if fmt is None or size == 0:
             return False
         audio = b"".join(parts)
-        self._store(character, fmt, audio)
+        self._store(character, fmt, audio, substitute)
         self._audio[character.id] = (fmt, audio)
+        if substitute:
+            self._substituted.add(character.id)
+        else:
+            self._substituted.discard(character.id)
         log.info("rendered the fallback line for character %s", character.id)
         return True
 
-    def _store(self, character: Character, fmt: AudioFormat, audio: bytes) -> None:
+    def _store(
+        self, character: Character, fmt: AudioFormat, audio: bytes, substitute: str | None
+    ) -> None:
         directory = self._dir(character)
         directory.mkdir(parents=True, exist_ok=True)
         tmp = directory / (AUDIO_FILE + ".tmp")
@@ -122,7 +141,10 @@ class FallbackLines:
             w.setframerate(fmt.rate)
             w.writeframes(audio)
         tmp.replace(directory / AUDIO_FILE)
-        stamp = {"fingerprint": fingerprint(character, self._packs(character.id))}
+        stamp = {
+            "fingerprint": fingerprint(character, self._packs(character.id)),
+            "substitute": substitute,
+        }
         tmp_stamp = directory / (STAMP_FILE + ".tmp")
         tmp_stamp.write_text(json.dumps(stamp, indent="\t") + "\n", encoding="utf-8")
         tmp_stamp.replace(directory / STAMP_FILE)
@@ -135,16 +157,17 @@ class FallbackLines:
         check_s: float = CHECK_S,
     ) -> None:
         """Render every character's line, retrying while no voice can speak; then check now and
-        then that each is still current."""
+        then that each is still current and in the character's own voice."""
         while True:
             pending = False
             for character in characters():
-                if self.load(character):
+                loaded = self.load(character)
+                if loaded and character.id not in self._substituted:
                     continue
                 try:
                     done = await self.render(character)
                 except Exception:
                     log.exception("rendering the fallback line for %s failed", character.id)
                     done = False
-                pending = pending or not done
+                pending = pending or not (done or loaded)
             await asyncio.sleep(retry_s if pending else check_s)

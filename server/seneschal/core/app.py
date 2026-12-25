@@ -42,6 +42,7 @@ from seneschal.api import (
     SpeechChunk,
     SpeechUnavailable,
     SttProvider,
+    SubstituteSpeaker,
     TtsProvider,
     Voice,
     VoiceCatalogue,
@@ -1250,7 +1251,7 @@ class Core:
                     writer.setsampwidth(chunk.fmt.width)
                     writer.setframerate(chunk.fmt.rate)
                 writer.writeframes(chunk.audio)
-        except SpeechUnavailable as err:
+        except (SpeechUnavailable, ConnectionError) as err:
             raise CharacterError(
                 "speech_unavailable",
                 f"No server could speak it: {err}",
@@ -1276,6 +1277,8 @@ class Core:
 
     def _speech(self, text: str, character: Character) -> AsyncIterator[SpeechChunk]:
         module = self.modules.instance(TTS_MODULE)
+        if isinstance(module, SubstituteSpeaker):
+            return module.synthesize_or_substitute(text, character.voice, character.language)
         if isinstance(module, TtsProvider):
             return module.synthesize(text, character.voice, character.language)
         return _no_speech()

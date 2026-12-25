@@ -2,7 +2,8 @@
 (design 7.2, docs/modules/tts-wyoming.md).
 
 The first server that has the voice speaks; if it fails before its first audio, the next one
-is asked. Audio streams back as it arrives, with the character's volume applied.
+is asked. Audio streams back as it arrives, with the character's volume applied. If none can
+speak in that voice, a reply is spoken in another voice of the same language (design 6.4).
 """
 
 from __future__ import annotations
@@ -45,7 +46,12 @@ from seneschal.api import (
 log = logging.getLogger(__name__)
 
 VOICES_TTL_S = 60.0
+#: How long after fallback audio to look for the voice again: at first, and at most, since the
+#: wait doubles each time.
 RECOVERY_PROBE_S = 10.0
+RECOVERY_PROBE_MAX_S = 300.0
+#: The longest silence between two pieces of a reply before its server counts as stuck.
+STALL_S = 15.0
 
 
 def parse_server(uri: str) -> tuple[str, int]:
@@ -97,7 +103,13 @@ class WyomingTts(Module[WyomingTtsSettings]):
         self._voices: dict[str, tuple[tuple[VoiceOption, ...], float]] = {}
         self._failures: dict[str, str] = {}
         self._all_failed = False
-        self._needs_clear = False
+        #: Voices, by name, whose replies got a substitute or fallback audio, which Home Assistant
+        #: has cached since, each with the language it was asked to speak.
+        self._missed: dict[str, tuple[Voice, str | None]] = {}
+        #: Voices last asked for that no server offers, though each one answered.
+        self._unoffered: set[str] = set()
+        #: The voice that last stood in for each voice that could not speak.
+        self._substitutes: dict[str, str] = {}
         self._probe: asyncio.Task[None] | None = None
         self._ready: tuple[ReadyVoice, ...] = ()
         self._reachable: dict[str, bool] = {}
@@ -141,10 +153,21 @@ class WyomingTts(Module[WyomingTtsSettings]):
             return Health.down("no text-to-speech server is configured")
         if self._all_failed:
             return Health.down("no text-to-speech server could speak the last reply")
+        problems: list[str] = []
         first = self.settings.servers[0]
         if first in self._failures:
-            return Health.degraded(f"{first} failed ({self._failures[first]}); using the next")
-        return Health.ok()
+            problems.append(f"{first} failed ({self._failures[first]}); using the next")
+        for name in sorted({v.voice.name for v in self._ready}):
+            substitute = self._substitutes.get(name)
+            if name not in self._unoffered and substitute is None:
+                continue
+            problem = (
+                f"no server has the voice {name}"
+                if name in self._unoffered
+                else f"no server can speak with the voice {name}"
+            )
+            problems.append(f"{problem}, so {substitute} is used" if substitute else problem)
+        return Health.degraded("; ".join(problems)) if problems else Health.ok()
 
     async def voices(self, uri: str) -> frozenset[str]:
         """The voice names a server reports, cached for a minute."""
@@ -289,6 +312,7 @@ class WyomingTts(Module[WyomingTtsSettings]):
         if first is None:
             return VoiceCheck(server=uri, listed=True, ready=False, problem="no audio")
         self._failures.pop(uri, None)
+        await self._spoke(voice)
         return VoiceCheck(server=uri, listed=True, ready=True, first_audio_ms=round(first * 1000))
 
     async def voice_options(self) -> list[VoiceOption]:
@@ -305,7 +329,7 @@ class WyomingTts(Module[WyomingTtsSettings]):
                 found.setdefault(option.name, option)
         return sorted(found.values(), key=lambda v: v.name)
 
-    async def synthesize(
+    def synthesize(
         self,
         text: str,
         voice: Voice,
@@ -318,31 +342,136 @@ class WyomingTts(Module[WyomingTtsSettings]):
             if first_audio_timeout_s is None
             else first_audio_timeout_s
         )
+        return self._speak(text, voice, language, first_deadline, substitute=False)
+
+    def synthesize_or_substitute(
+        self, text: str, voice: Voice, language: str | None
+    ) -> AsyncIterator[SpeechChunk]:
+        first_deadline = self.settings.first_audio_timeout_ms / 1000
+        return self._speak(text, voice, language, first_deadline, substitute=True)
+
+    async def _speak(
+        self,
+        text: str,
+        voice: Voice,
+        language: str | None,
+        first_deadline: float,
+        *,
+        substitute: bool,
+    ) -> AsyncGenerator[SpeechChunk]:
+        answering: list[str] = []  # servers that may speak in another voice
+        refused: list[str] = []  # those that have the voice, but could not speak in it
+        failed = False
         for uri in self.settings.servers:
             try:
                 if voice.name not in await self.voices(uri):
+                    answering.append(uri)
                     continue
             except (OSError, TimeoutError, ConnectionError) as err:
                 self._failed(uri, err)
+                failed = True
                 continue
-            stream = self._from_server(uri, text, voice, language, first_deadline)
-            try:
-                first = await anext(stream)
-            except (OSError, TimeoutError, ConnectionError, StopAsyncIteration) as err:
-                self._failed(uri, err if not isinstance(err, StopAsyncIteration) else None)
-                await stream.aclose()
+            opened = await self._open(uri, text, voice, language, first_deadline)
+            if opened is None:
+                refused.append(uri)
+                failed = True
                 continue
-            self._failures.pop(uri, None)
-            self._all_failed = False
-            if self._needs_clear:
-                await self._clear_cache()
-            yield first
-            async for chunk in stream:
+            await self._spoke(voice)
+            async for chunk in self._stream(uri, *opened):
                 yield chunk
             return
-        self._all_failed = True
-        self._fallback_served()
+        # One voice that no server has says nothing about how the servers are.
+        if not failed:
+            self._unoffered.add(voice.name)
+        self._fallback_served(voice, language)
+        if substitute:
+            for uri, name in await self._stand_ins(voice.name, language, [*answering, *refused]):
+                other = Voice(name=name, volume=voice.volume)
+                opened = await self._open(uri, text, other, language, first_deadline)
+                if opened is None:
+                    failed = True
+                    continue
+                self._all_failed = False
+                if self._substitutes.get(voice.name) != name:
+                    log.warning("voice %s cannot speak; using %s", voice.name, name)
+                self._substitutes[voice.name] = name
+                async for chunk in self._stream(uri, *opened):
+                    yield chunk.model_copy(update={"substitute": name})
+                return
+            self._substitutes.pop(voice.name, None)
+        if failed:
+            self._all_failed = True
         raise SpeechUnavailable(f"no text-to-speech server can speak with voice {voice.name}")
+
+    async def _open(
+        self, uri: str, text: str, voice: Voice, language: str | None, first_deadline: float
+    ) -> tuple[SpeechChunk, AsyncGenerator[SpeechChunk]] | None:
+        """The first piece of the speech and the rest of it; None if the server cannot speak."""
+        stream = self._from_server(uri, text, voice, language, first_deadline)
+        try:
+            first = await anext(stream)
+        except (OSError, TimeoutError, ConnectionError, StopAsyncIteration) as err:
+            self._failed(uri, err if not isinstance(err, StopAsyncIteration) else None)
+            await stream.aclose()
+            return None
+        self._failures.pop(uri, None)
+        return first, stream
+
+    async def _stream(
+        self, uri: str, first: SpeechChunk, rest: AsyncGenerator[SpeechChunk]
+    ) -> AsyncGenerator[SpeechChunk]:
+        yield first
+        try:
+            async for chunk in rest:
+                yield chunk
+        except (OSError, TimeoutError) as err:
+            # Part of the reply has gone out, so no other server can take over.
+            self._failed(uri, err)
+            raise ConnectionError(f"{uri} stopped partway through a reply") from err
+
+    async def _stand_ins(
+        self, voice: str, language: str | None, servers: Sequence[str]
+    ) -> list[tuple[str, str]]:
+        """The best installed voice for `language` on each of `servers`, best first, as server and
+        voice. The one already standing in for `voice` comes first, so that a character does not
+        change voice between replies; then those no other character speaks with."""
+        if language is None:
+            return []
+        wanted = _locale(language)
+        taken = {v.voice.name for v in self._ready} | {
+            name for missing, name in self._substitutes.items() if missing != voice
+        }
+        ranked: list[tuple[bool, bool, bool, bool, str, int]] = []
+        for i, uri in enumerate(servers):
+            try:
+                options = await self._catalogue(uri)
+            except (OSError, TimeoutError, ConnectionError):
+                continue
+            # A server that has just failed to speak is asked last.
+            has_voice = any(option.name == voice for option in options)
+            own: list[tuple[bool, bool, bool, bool, str, int]] = []
+            for option in options:
+                locales = [_locale(spoken) for spoken in option.languages]
+                if (
+                    option.name == voice
+                    or not option.installed
+                    or wanted[0] not in {spoken[0] for spoken in locales}
+                ):
+                    continue
+                current = option.name == self._substitutes.get(voice)
+                own.append(
+                    (
+                        has_voice,
+                        not current,
+                        option.name in taken,
+                        wanted not in locales,
+                        option.name,
+                        i,
+                    )
+                )
+            if own:
+                ranked.append(min(own))
+        return [(servers[i], name) for *_, name, i in sorted(ranked)]
 
     async def _from_server(
         self, uri: str, text: str, voice: Voice, language: str | None, first_deadline: float
@@ -360,11 +489,12 @@ class WyomingTts(Module[WyomingTtsSettings]):
                 ).event()
             )
             fmt: AudioFormat | None = None
+            # Until the first audio, not only the message that announces it.
+            first_by = time.monotonic() + first_deadline
+            speaking = False
             while True:
-                if fmt is None:
-                    event = await asyncio.wait_for(client.read_event(), first_deadline)
-                else:
-                    event = await client.read_event()
+                wait_s = STALL_S if speaking else max(first_by - time.monotonic(), 0)
+                event = await asyncio.wait_for(client.read_event(), wait_s)
                 if event is None:
                     raise ConnectionError("server closed the connection")
                 if AudioStart.is_type(event.type):
@@ -375,6 +505,7 @@ class WyomingTts(Module[WyomingTtsSettings]):
                     fmt = fmt or AudioFormat(
                         rate=chunk.rate, width=chunk.width, channels=chunk.channels
                     )
+                    speaking = True
                     yield SpeechChunk(
                         fmt=fmt, audio=scale_volume(chunk.audio, fmt.width, voice.volume)
                     )
@@ -383,24 +514,40 @@ class WyomingTts(Module[WyomingTtsSettings]):
         finally:
             await _disconnect(client)
 
-    def _fallback_served(self) -> None:
+    async def _spoke(self, voice: Voice) -> None:
+        """`voice` can speak: forget that it could not, and have Home Assistant forget what it
+        cached meanwhile."""
+        self._all_failed = False
+        self._unoffered.discard(voice.name)
+        if self._substitutes.pop(voice.name, None):
+            log.info("voice %s can speak again", voice.name)
+        if voice.name in self._missed:
+            await self._clear_cache()
+
+    def _fallback_served(self, voice: Voice, language: str | None) -> None:
         """Home Assistant caches whatever the endpoint sends under the reply's text, fallback
-        audio included, so its cache is cleared once a server can speak again (design 6.4)."""
-        self._needs_clear = True
+        audio or a substitute voice included, so its cache is cleared once a server can speak
+        with that voice again (design 6.4)."""
+        self._missed[voice.name] = (voice, language)
         if self._probe is None or self._probe.done():
             self._probe = asyncio.create_task(self._recover(), name="tts-recovery")
 
     async def _recover(self) -> None:
-        while self._needs_clear:
-            await asyncio.sleep(RECOVERY_PROBE_S)
+        """Try the missed voices until one speaks, which clears the cache. Being listed is not
+        enough: a server can list a voice it then fails to fetch or load."""
+        wait_s = RECOVERY_PROBE_S
+        timeout_s = self.settings.ready_timeout_ms / 1000
+        while self._missed:
+            await asyncio.sleep(wait_s)
+            wait_s = min(wait_s * 2, RECOVERY_PROBE_MAX_S)
             for uri in self.settings.servers:
                 self._voices.pop(uri, None)
-                try:
-                    await self.voices(uri)
-                except (OSError, TimeoutError, ConnectionError):
-                    continue
-                await self._clear_cache()
-                break
+            for voice, language in list(self._missed.values()):
+                text = next((v.text for v in self._ready if v.voice.name == voice.name), voice.name)
+                for uri in self.settings.servers:
+                    check = await self._check(uri, text, voice, language, timeout_s, refresh=False)
+                    if check.ready:
+                        break
 
     async def _clear_cache(self) -> None:
         try:
@@ -410,13 +557,19 @@ class WyomingTts(Module[WyomingTtsSettings]):
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
             log.warning("could not clear Home Assistant's TTS cache: %s", type(err).__name__)
             return
-        self._needs_clear = False
+        self._missed.clear()
         log.info("cleared Home Assistant's TTS cache after fallback audio")
 
     def _failed(self, uri: str, err: BaseException | None) -> None:
         reason = (str(err) or type(err).__name__) if err else "no audio"
         self._failures[uri] = reason
         log.warning("text-to-speech server %s failed: %s", uri, reason)
+
+
+def _locale(language: str) -> tuple[str, str]:
+    """The language and region of a tag such as `en-GB` or `en_GB`; the region may be empty."""
+    base, _, region = language.lower().replace("_", "-").partition("-")
+    return base, region
 
 
 async def _disconnect(client: AsyncTcpClient) -> None:
