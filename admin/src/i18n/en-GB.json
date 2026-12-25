@@ -463,9 +463,6 @@
 	},
 	"setup": {
 		"title": "Setup",
-		"speechTitle": "Speech servers",
-		"speechIntro": "Seneschal hears and speaks through Wyoming speech servers. Find them on the network and put them in order on the Speech page before setting up in Home Assistant.",
-		"speechGo": "Go to the Speech page",
 		"haTitle": "Set up in Home Assistant",
 		"haIntro": "Seneschal makes each character's Assist pipeline in Home Assistant, and adds the character to Home Assistant if it has not been added yet. This needs a Home Assistant administrator to sign in once. Seneschal revokes that sign-in as soon as it has finished, and never changes or deletes a pipeline it did not make.",
 		"character": "Character",
@@ -826,5 +823,39 @@
 		"days": "days",
 		"never": "Never delete",
 		"forever": "Kept forever"
+	},
+	"profile": {
+		"title": "Where Seneschal hears and speaks",
+		"intro": "Seneschal needs a speech recogniser to understand what is said and a voice to answer with. Choose where they run, and Seneschal will find them.",
+		"allLocal": "On this computer",
+		"allLocalHint": "The simplest choice. The speech recogniser and the voices run beside Seneschal, as its compose file starts them.",
+		"remote": "On another computer",
+		"remoteHint": "For a small computer such as a Raspberry Pi 4, or to use a faster computer or Home Assistant's own Whisper and Piper apps.",
+		"host": "The other computer's name or address",
+		"hostHint": "For example speech.example or 192.0.2.20. Home Assistant's address is filled in to start with.",
+		"keepLocal": "If that computer is off, use the ones on this computer",
+		"speakerId": "Telling voices apart still runs on this computer. To run it on the other one instead, pair it on the",
+		"generalPage": "General page",
+		"look": "Look for them",
+		"kind": {
+			"stt": "Speech recogniser",
+			"tts": "Voices"
+		},
+		"foundAt": "{program} at {uri}",
+		"fallback": "used if the first is off",
+		"missingLocal": "None is running on this computer yet. In the folder with Seneschal's compose.yaml, run: docker compose --profile whisper --profile piper up -d. Then look again.",
+		"missingHa": {
+			"stt": "Home Assistant's Whisper app did not answer. It does not share its port at first. In Home Assistant, check that the Whisper app is installed and started, then open its Configuration tab. Under Network, turn on Show disabled ports, enter 10300, save, and restart the app. Then look again.",
+			"tts": "Home Assistant's Piper app did not answer. It does not share its port at first. In Home Assistant, check that the Piper app is installed and started, then open its Configuration tab. Under Network, turn on Show disabled ports, enter 10200, save, and restart the app. Then look again."
+		},
+		"replaced": "Using these takes out the servers you have now: {servers}",
+		"missingRemote": {
+			"stt": "Nothing on {host} answered on port {port}. Check that the computer is on and that its speech recogniser (such as Whisper) is running.",
+			"tts": "Nothing on {host} answered on port {port}. Check that the computer is on and that its voice server (such as Piper) is running."
+		},
+		"use": "Use these",
+		"saved": "Saved. Seneschal uses these from now on.",
+		"advanced": "To add, remove or reorder servers by hand, use the",
+		"speechPage": "Speech page"
 	}
 }

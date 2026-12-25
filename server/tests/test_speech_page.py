@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import socket
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 from wyoming.info import AsrProgram, Attribution, Info, TtsProgram, TtsVoice
@@ -242,3 +242,111 @@ def test_seneschal_s_own_programs_are_not_upstream_servers() -> None:
     assert summary.stt == []
     [program] = summary.tts
     assert (program.name, program.description, program.version) == ("piper", "", None)
+
+
+def offering(*answers: tuple[str, str]) -> Callable[[str, float], Awaitable[speech.ServerInfo]]:
+    """A describe that finds `(uri, "stt" or "tts")` servers and nothing anywhere else."""
+    program = speech.ProgramInfo(name="p", languages=["en"], count=1, installed=1, names=["m"])
+    found = dict(answers)
+
+    async def describe_one(uri: str, timeout_s: float) -> speech.ServerInfo:
+        assert timeout_s == speech.DESCRIBE_TIMEOUT_S
+        kind = found.get(uri)
+        if kind is None:
+            return speech.ServerInfo(uri=uri, reachable=False, problem="Connection refused")
+        if kind == "stt":
+            return speech.ServerInfo(uri=uri, reachable=True, stt=[program])
+        return speech.ServerInfo(uri=uri, reachable=True, tts=[program])
+
+    return describe_one
+
+
+async def apart(uri: str) -> frozenset[str]:
+    """Every address its own server."""
+    return frozenset({uri})
+
+
+async def test_a_profile_gives_a_server_with_two_addresses_once() -> None:
+    describe_one = offering(("tcp://speech.example:10300", "stt"), ("tcp://whisper:10300", "stt"))
+
+    async def one_host(uri: str) -> frozenset[str]:
+        return frozenset({"tcp://192.0.2.1:" + uri.rsplit(":", 1)[1]})
+
+    plan = await speech.plan_profile(
+        "remote_speech", "speech.example", describe_one=describe_one, resolve=one_host
+    )
+    assert [i.uri for i in plan.stt] == ["tcp://speech.example:10300"]
+
+
+async def test_all_local_uses_this_computer_s_speech_servers() -> None:
+    describe_one = offering(("tcp://whisper:10300", "stt"), ("tcp://piper:10200", "tts"))
+    plan = await speech.plan_profile("all_local", describe_one=describe_one, resolve=apart)
+    assert [i.uri for i in plan.stt] == ["tcp://whisper:10300"]
+    assert [i.uri for i in plan.tts] == ["tcp://piper:10200"]
+    assert [i.uri for i in plan.missed] == ["tcp://127.0.0.1:10300", "tcp://127.0.0.1:10200"]
+    assert (plan.host, plan.home_assistant) == ("", False)
+
+
+async def test_remote_speech_puts_the_other_computer_first() -> None:
+    describe_one = offering(
+        ("tcp://speech.example:10300", "stt"),
+        ("tcp://speech.example:10200", "tts"),
+        ("tcp://whisper:10300", "stt"),
+    )
+    plan = await speech.plan_profile(
+        "remote_speech", "http://Speech.example:8123/", describe_one=describe_one, resolve=apart
+    )
+    assert plan.host == "speech.example"
+    assert [i.uri for i in plan.stt] == ["tcp://speech.example:10300", "tcp://whisper:10300"]
+    assert [i.uri for i in plan.tts] == ["tcp://speech.example:10200"]
+
+    alone = await speech.plan_profile(
+        "remote_speech",
+        "speech.example",
+        keep_local=False,
+        describe_one=describe_one,
+        resolve=apart,
+    )
+    assert [i.uri for i in alone.stt] == ["tcp://speech.example:10300"]
+    assert alone.missed == []
+
+
+async def test_home_assistant_s_host_is_recognised() -> None:
+    plan = await speech.plan_profile(
+        "remote_speech",
+        "192.0.2.10",
+        keep_local=False,
+        ha_host="192.0.2.10",
+        describe_one=offering(),
+        resolve=apart,
+    )
+    assert plan.home_assistant
+    assert (plan.stt, plan.tts) == ([], [])
+    assert len(plan.missed) == 2
+
+
+def test_a_host_is_read_from_what_a_person_types() -> None:
+    assert speech.host_of(" speech.example ") == "speech.example"
+    assert speech.host_of("speech.example:10300") == "speech.example"
+    assert speech.host_of("https://homeassistant.example:8123") == "homeassistant.example"
+    assert speech.host_of("2001:db8::5") == "2001:db8::5"
+    assert speech.host_of("[2001:db8::5]:10300") == "2001:db8::5"
+    for bad in ("", "  ", "http://", "two words", "a/b"):
+        with pytest.raises(ValueError, match="no host"):
+            speech.host_of(bad)
+
+
+async def test_the_setup_wizard_s_profile_api(
+    api: Api, servers: tuple[FakeStt, FakeTts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stt, tts = servers
+    monkeypatch.setattr(speech, "local_addresses", lambda: [stt.uri, tts.uri])
+    status, plan = await api.call("POST", "/api/admin/speech/profile", {"profile": "all_local"})
+    assert status == 200, plan
+    assert [i["uri"] for i in plan["stt"]] == [stt.uri]
+    assert [i["uri"] for i in plan["tts"]] == [tts.uri]
+
+    status, err = await api.call(
+        "POST", "/api/admin/speech/profile", {"profile": "remote_speech", "host": " "}
+    )
+    assert (status, err["error"]["code"]) == (422, "invalid_host")

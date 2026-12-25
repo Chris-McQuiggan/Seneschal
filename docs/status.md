@@ -194,8 +194,18 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   entry added by address, pipelines created then updated on a second run, hand-made ones untouched,
   and no token left in HA. The run also reloads the entry of a renamed character so HA shows its
   new name, and removes a deleted character's entry and Seneschal's pipeline once the administrator
-  confirms. Finding speech servers is on the Speech page, which the Setup page points to. Not
-  yet: choosing a profile in the wizard.
+  confirms. The Setup page starts by asking where speech runs, in plain words (ADR-013 point 4):
+  **On this computer** (`all_local`: the compose file's `whisper` and `piper`, or servers on the
+  host itself) or **On another computer** (`remote_speech`: its name or address, Home Assistant's
+  to start with, with this computer's servers kept as the fallback unless unticked). **Look for
+  them** asks each address what it offers (`POST /speech/profile`) and lists what answered, in
+  order; for anything missing it says what to do: the compose command for this computer, or for
+  Home Assistant's host that its Whisper and Piper apps need their ports entered under Network.
+  **Use these** saves both server lists, leaving a list alone when nothing was found for it. It says first which
+  servers in use now that would take out. The
+  Speech page, linked from there, stays for adding and reordering by hand. Tested with fakes;
+  Home Assistant's app settings wording was read in its frontend's source, not checked
+  against a real install.
 - The panel's **Characters** page: list, add, edit and delete characters (name, pronouns,
   description, language, accent colour, lore, and a voice chosen from those the TTS servers list,
   with speaker, volume and a spoken preview). An added character's endpoint starts at once on a free

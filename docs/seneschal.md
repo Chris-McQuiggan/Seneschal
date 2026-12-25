@@ -315,7 +315,8 @@ There are two images, released together: `seneschal`, the core, with no ML libra
 pair by themselves through a volume only they share. To run speaker ID beside the upstream STT
 instead, the speaker ID service is started on that host with the core's address and a pairing token
 from the panel, and the local one is removed. The Home Assistant app (v2) runs both in its one
-container. The panel's setup wizard finds Wyoming speech servers on the LAN. Releases are signed;
+container. The panel's setup wizard asks whether speech runs on this computer or another (the profiles of
+[ADR-013](adr/ADR-013-deployment-profiles-and-hardware.md)) and finds the speech servers itself. Releases are signed;
 the panel shows when a newer release is out. A Debian package and a Python package are deferred
 until there is a need for them (section 15); developers run the core from a checkout with `uv`.
 

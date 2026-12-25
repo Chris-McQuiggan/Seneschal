@@ -778,6 +778,16 @@ class DescribeIn(Model):
     uri: str = Field(max_length=300)
 
 
+class ProfileIn(Model):
+    """Where speech runs, as the setup wizard asks it (ADR-013 point 4)."""
+
+    profile: speech.Profile
+    #: The other computer's name or address, for `remote_speech`; a URL is accepted too.
+    host: str = Field(default="", max_length=300)
+    #: For `remote_speech`: keep this computer's speech servers as the fallback.
+    keep_local: bool = True
+
+
 class PersonNeedIn(Model):
     """What a tool needs of a person; null goes back to what the tool declares."""
 
@@ -964,6 +974,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/speech", self.get_speech)
         r.add_post(f"{PREFIX}/speech/describe", self.post_speech_describe)
         r.add_post(f"{PREFIX}/speech/discover", self.post_speech_discover)
+        r.add_post(f"{PREFIX}/speech/profile", self.post_speech_profile)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
         r.add_get(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.get_module_settings)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
@@ -1662,6 +1673,21 @@ class AdminApi:
         stt = await self.core.settings.get(settings_key(STT_MODULE), WyomingSttSettings)
         tts = await self.core.settings.get(settings_key(TTS_MODULE), WyomingTtsSettings)
         return reply(await speech.discover(ha_host, (*stt.servers, *tts.servers)))
+
+    async def post_speech_profile(self, request: web.Request) -> web.Response:
+        """The servers a setup profile would use, found and asked what they offer; nothing is
+        changed until the panel saves them. Takes a few seconds."""
+        data = await body(request, ProfileIn)
+        ha_host = urlparse(self.core.core_settings.ha_url).hostname
+        try:
+            plan = await speech.plan_profile(
+                data.profile, data.host, keep_local=data.keep_local, ha_host=ha_host
+            )
+        except ValueError as err:
+            raise ApiError(
+                422, "invalid_host", "Give the other computer's name or address."
+            ) from err
+        return reply(plan)
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2524,8 +2550,10 @@ def json_schemas() -> dict[str, Any]:
         ModuleSettingsIn,
         SpeechOut,
         DescribeIn,
+        ProfileIn,
         speech.ServerInfo,
         speech.FoundServer,
+        speech.ProfilePlan,
         ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,
