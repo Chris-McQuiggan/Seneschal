@@ -348,6 +348,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   days, exports and imports the world as an archive, and restores the shipped world. A world whose
   files stop loading leaves the last one in use, with the problem on the page and the health page.
 
+- The panel's **Modules** page: every installed module with what its manifest declares (kinds,
+  version, tools, the hosts it may contact, its Home Assistant access, secrets, resources and
+  languages) and its health, with a restart for one that failed to start. Each module can be
+  switched off and on at once (acceptance criterion 9): one that is off is not started, so its
+  tools and sentences go and its kind falls back as when it is down, it reports no health, and
+  its settings are kept. The choice is the `modules` settings section, so it travels in settings
+  exports, and each switch is in the audit log.
+
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
 audio request (transcript, delegation, speech) and text requests through a real Assist pipeline;

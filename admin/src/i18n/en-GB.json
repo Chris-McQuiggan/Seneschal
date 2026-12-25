@@ -10,6 +10,7 @@
 			"people": "People",
 			"world": "World",
 			"displays": "Display clients",
+			"modules": "Modules",
 			"general": "General",
 			"accounts": "Accounts",
 			"traces": "Traces",
@@ -57,6 +58,33 @@
 		"reason": "Reason",
 		"notices": "Notices",
 		"version": "Version {version}"
+	},
+	"modules": {
+		"title": "Modules",
+		"intro": "Every installed module, what its manifest declares and how it is now. A module switched off is not started: its tools and sentences go with it, and the page says what happens instead. Its settings are kept.",
+		"enabled": "On",
+		"off": "Off",
+		"confirmOff": "Switch off {id}? {effect}",
+		"version": "Version {version}",
+		"whileOff": "While it is off: {fallback}.",
+		"tools": "Tools",
+		"runtimeTools": "and tools added at run time",
+		"network": "May contact",
+		"none": "Nothing",
+		"homeAssistant": "Home Assistant",
+		"secrets": "Secrets",
+		"resources": "Resources",
+		"locales": "Languages",
+		"fallback": {
+			"delegate": "requests that Seneschal's own skills do not handle are told that Home Assistant is unavailable",
+			"stt": "requests are not transcribed, so speech gets no answer",
+			"tts": "replies show as text, and the character's recorded fallback line plays",
+			"speaker_id": "the speaker is unknown",
+			"intent": "every request goes to Home Assistant's agent",
+			"responder": "replies use the plain, neutral wording",
+			"skill": "requests for its tools go to Home Assistant's agent",
+			"surface": "displays are not told who is answering or what the assistant is doing"
+		}
 	},
 	"general": {
 		"title": "General",

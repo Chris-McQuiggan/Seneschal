@@ -441,7 +441,11 @@ carry the same permission checks.
 Several modules of one kind may be installed. Settings pick one per kind, or per character
 where that makes sense (responder, tts voice, intent language), with an ordered fallback list.
 Removing a module removes its tools; requests that needed them get the `unavailable` outcome,
-and the intent templates it contributed go with it.
+and the intent templates it contributed go with it. The administrator can also switch a module
+off on the panel's **Modules** page without removing it: it is not started, its tools and
+sentences go as if it were removed, so requests for them go to Home Assistant's agent; its kind
+falls back as when it is down, it reports no health, and its settings are kept for when it is
+switched on again.
 
 ## 5. Characters
 

@@ -11,6 +11,7 @@ import {
 	mdiHistory,
 	mdiHomeImportOutline,
 	mdiLogout,
+	mdiPuzzle,
 	mdiSpeaker,
 } from "@mdi/js";
 import { ref } from "vue";
@@ -30,6 +31,7 @@ const pages = [
 	{ to: "/people", icon: mdiAccountCircle, label: "app.nav.people" },
 	{ to: "/world", icon: mdiCastle, label: "app.nav.world" },
 	{ to: "/displays", icon: mdiMonitorDashboard, label: "app.nav.displays" },
+	{ to: "/modules", icon: mdiPuzzle, label: "app.nav.modules" },
 	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
 	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
 	{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },

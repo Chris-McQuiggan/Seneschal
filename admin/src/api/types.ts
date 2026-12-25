@@ -791,6 +791,38 @@ export interface Meta3 {
 	url?: string;
 	version?: string;
 }
+export interface ModuleEnabledIn {
+	enabled: boolean;
+}
+/**
+ * An installed module, from its manifest, and how it is now (ADR-014: the Modules page).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "ModuleOut".
+ */
+export interface ModuleOut {
+	enabled: boolean;
+	ha_actions: string[];
+	ha_commands: string[];
+	ha_domains: string[];
+	health: Health | null;
+	id: string;
+	isolation: string | null;
+	kinds: string[];
+	locales: string[];
+	network: string[];
+	resources: string | null;
+	restartable: boolean;
+	running: boolean;
+	runtime_tools: boolean;
+	secrets: string[];
+	tools: ModuleToolOut[];
+	version: string | null;
+}
+export interface ModuleToolOut {
+	description: string;
+	id: string;
+}
 export interface MonitoringIn {
 	otlp_headers?: string | null;
 	value: MonitoringSettings;
