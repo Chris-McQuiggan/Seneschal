@@ -11,7 +11,7 @@ from typing import Self
 from wyoming.asr import Transcript
 from wyoming.audio import AudioChunk, AudioStart, AudioStop
 from wyoming.event import Event, async_read_event, async_write_event
-from wyoming.info import Attribution, Describe, Info, TtsProgram, TtsVoice
+from wyoming.info import AsrModel, AsrProgram, Attribution, Describe, Info, TtsProgram, TtsVoice
 from wyoming.tts import Synthesize
 
 ATTR = Attribution(name="test", url="https://example.com")
@@ -77,6 +77,25 @@ class FakeStt(FakeServer):
     audio_bytes: int = 0
 
     async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
+        if Describe.is_type(event.type):
+            model = AsrModel(
+                name="small-int8",
+                description="small",
+                attribution=ATTR,
+                installed=True,
+                languages=["en", "de"],
+                version="1",
+            )
+            program = AsrProgram(
+                name="fake-stt",
+                description="fake",
+                attribution=ATTR,
+                installed=True,
+                version="0",
+                models=[model],
+            )
+            await async_write_event(Info(asr=[program]).event(), writer)
+            return True
         if AudioChunk.is_type(event.type):
             self.audio_bytes += len(AudioChunk.from_event(event).audio)
         if AudioStop.is_type(event.type):

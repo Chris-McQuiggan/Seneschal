@@ -11,6 +11,7 @@ import {
 	mdiHistory,
 	mdiHomeImportOutline,
 	mdiLogout,
+	mdiMicrophone,
 	mdiPuzzle,
 	mdiSpeaker,
 } from "@mdi/js";
@@ -31,6 +32,7 @@ const pages = [
 	{ to: "/people", icon: mdiAccountCircle, label: "app.nav.people" },
 	{ to: "/world", icon: mdiCastle, label: "app.nav.world" },
 	{ to: "/displays", icon: mdiMonitorDashboard, label: "app.nav.displays" },
+	{ to: "/speech", icon: mdiMicrophone, label: "app.nav.speech" },
 	{ to: "/modules", icon: mdiPuzzle, label: "app.nav.modules" },
 	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
 	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },

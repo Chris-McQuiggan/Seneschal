@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError } from "../api/client";
 import type { ModuleOut, ModuleSettingsOut } from "../api/types";
+import { savedSettingsKey } from "../savedSettings";
 import { CONTROL_PATTERNS, guardedAllowed } from "../controlPatterns";
 import {
 	type Draft,
@@ -15,7 +16,12 @@ import {
 
 /** Settings another page edits, by module and field, with that page's route: the form links to
  * the page, so that each setting is edited in one place. */
-const ELSEWHERE: Record<string, Record<string, "devices" | "displays">> = {
+const ELSEWHERE: Record<
+	string,
+	Record<string, "devices" | "displays" | "speech">
+> = {
+	"stt.wyoming": { servers: "speech" },
+	"tts.wyoming": { servers: "speech" },
 	"skill.timers": { room_timer_satellite: "devices" },
 	"skill.display": { disabled_commands: "displays" },
 	"surface.display": { speaking_offset_ms: "displays" },
@@ -42,7 +48,7 @@ const elsewhere = computed(() =>
 		return page ? [{ field, page }] : [];
 	}),
 );
-/** The settings edited here; the others are saved as they were read. */
+/** The settings edited here. */
 const fields = computed(() =>
 	all.value.filter((f) => !ELSEWHERE[props.moduleId]?.[f.name]),
 );
@@ -89,13 +95,6 @@ async function load(): Promise<void> {
 	}
 }
 
-function savedMessage(module: ModuleOut): string {
-	if (!module.enabled) return t("modules.settingsSavedOff");
-	return t(
-		module.running ? "modules.settingsSaved" : "modules.settingsSavedFailed",
-	);
-}
-
 async function save(): Promise<void> {
 	problems.value = {};
 	saved.value = "";
@@ -113,10 +112,17 @@ async function save(): Promise<void> {
 	}
 	busy.value = true;
 	try {
+		if (elsewhere.value.length) {
+			// Read again, so that what another page saved meanwhile is kept.
+			const now = await api<ModuleSettingsOut>("GET", path.value);
+			for (const { field } of elsewhere.value) {
+				value[field.name] = now.value[field.name];
+			}
+		}
 		const out = await api<ModuleSettingsOut>("PUT", path.value, { value });
 		fill(out);
 		error.value = "";
-		saved.value = savedMessage(out.module);
+		saved.value = t(savedSettingsKey(out.module));
 		emit("saved", out.module);
 	} catch (err) {
 		if (err instanceof ApiError && err.problems.length) {

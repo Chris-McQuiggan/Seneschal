@@ -1273,6 +1273,21 @@
 			"title": "DeletedOut",
 			"type": "object"
 		},
+		"DescribeIn": {
+			"additionalProperties": false,
+			"properties": {
+				"uri": {
+					"maxLength": 300,
+					"title": "Uri",
+					"type": "string"
+				}
+			},
+			"required": [
+				"uri"
+			],
+			"title": "DescribeIn",
+			"type": "object"
+		},
 		"DevicesOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -3439,6 +3454,64 @@
 			"title": "PreviewIn",
 			"type": "object"
 		},
+		"ProgramInfo": {
+			"additionalProperties": false,
+			"description": "A speech-to-text or text-to-speech program a server runs.",
+			"properties": {
+				"count": {
+					"title": "Count",
+					"type": "integer"
+				},
+				"description": {
+					"default": "",
+					"title": "Description",
+					"type": "string"
+				},
+				"installed": {
+					"title": "Installed",
+					"type": "integer"
+				},
+				"languages": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Languages",
+					"type": "array"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"names": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Names",
+					"type": "array"
+				},
+				"version": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Version"
+				}
+			},
+			"required": [
+				"name",
+				"languages",
+				"count",
+				"installed",
+				"names"
+			],
+			"title": "ProgramInfo",
+			"type": "object"
+		},
 		"Reference": {
 			"additionalProperties": false,
 			"description": "A way a pack can use one of an outcome's facts, or the request's context, and what it\ngives with the facts at hand.",
@@ -3862,6 +3935,47 @@
 				"available"
 			],
 			"title": "Select",
+			"type": "object"
+		},
+		"ServerInfo": {
+			"additionalProperties": false,
+			"description": "What a server said of itself, or why it could not be asked.",
+			"properties": {
+				"problem": {
+					"default": "",
+					"title": "Problem",
+					"type": "string"
+				},
+				"reachable": {
+					"title": "Reachable",
+					"type": "boolean"
+				},
+				"stt": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/ProgramInfo"
+					},
+					"title": "Stt",
+					"type": "array"
+				},
+				"tts": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/ProgramInfo"
+					},
+					"title": "Tts",
+					"type": "array"
+				},
+				"uri": {
+					"title": "Uri",
+					"type": "string"
+				}
+			},
+			"required": [
+				"uri",
+				"reachable"
+			],
+			"title": "ServerInfo",
 			"type": "object"
 		},
 		"SessionOut": {
@@ -4358,6 +4472,98 @@
 				"attributes"
 			],
 			"title": "SpanOut",
+			"type": "object"
+		},
+		"SpeechKindOut": {
+			"additionalProperties": false,
+			"description": "One kind of speech module (speech-to-text or text-to-speech) and its servers in order.",
+			"properties": {
+				"enabled": {
+					"title": "Enabled",
+					"type": "boolean"
+				},
+				"health": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Health"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"installed": {
+					"title": "Installed",
+					"type": "boolean"
+				},
+				"module": {
+					"title": "Module",
+					"type": "string"
+				},
+				"servers": {
+					"items": {
+						"$ref": "#/$defs/SpeechServerOut"
+					},
+					"title": "Servers",
+					"type": "array"
+				}
+			},
+			"required": [
+				"module",
+				"installed",
+				"enabled",
+				"health",
+				"servers"
+			],
+			"title": "SpeechKindOut",
+			"type": "object"
+		},
+		"SpeechOut": {
+			"additionalProperties": false,
+			"description": "The Speech page (ADR-014): the upstream servers in order, and the speaker ID service.",
+			"properties": {
+				"speaker_id": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Health"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"stt": {
+					"$ref": "#/$defs/SpeechKindOut"
+				},
+				"tts": {
+					"$ref": "#/$defs/SpeechKindOut"
+				}
+			},
+			"required": [
+				"stt",
+				"tts",
+				"speaker_id"
+			],
+			"title": "SpeechOut",
+			"type": "object"
+		},
+		"SpeechServerOut": {
+			"additionalProperties": false,
+			"properties": {
+				"answered": {
+					"title": "Answered",
+					"type": "boolean"
+				},
+				"uri": {
+					"title": "Uri",
+					"type": "string"
+				}
+			},
+			"required": [
+				"uri",
+				"answered"
+			],
+			"title": "SpeechServerOut",
 			"type": "object"
 		},
 		"TextFact": {

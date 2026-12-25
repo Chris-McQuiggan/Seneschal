@@ -363,6 +363,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   problem shows beside its field; saved ones restart the module
   with them, and the form says if it is off or did not start.
 
+- The panel's **Speech** page: the speech-to-text and text-to-speech servers in the order they are
+  tried, each marked when it failed the module's last call, with the module's health, and the
+  speaker ID service's health. Servers are added (`tcp://host:port`), moved and removed, and saved
+  into the module's settings, which restarts it. **Check** asks a server with Wyoming's `describe`
+  what it offers: its programs, their languages, and how many models or voices are installed.
+  Tested with fake Wyoming servers.
+  The servers are edited here only: the **Modules** page links to it.
+
 Checked live on 16 December 2026 against the Home Assistant 2027.1 development image, with
 Whisper and Piper in containers, on amd64 only: the image, and the compose stack, answered an
 audio request (transcript, delegation, speech) and text requests through a real Assist pipeline;

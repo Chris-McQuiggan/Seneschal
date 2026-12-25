@@ -31,12 +31,13 @@ from seneschal.api import (
     LinePreview,
     PersonNeed,
     Reference,
+    ServerStates,
     Voice,
     VoiceCheck,
     VoiceOption,
     WorldState,
 )
-from seneschal.core import markup
+from seneschal.core import markup, speech
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.backup import (
     PASSPHRASE_MAX,
@@ -129,6 +130,8 @@ from seneschal.core.world import (
     write_archive,
 )
 from seneschal.modules.skill_timers import TimersSettings
+from seneschal.modules.stt_wyoming import WyomingSttSettings
+from seneschal.modules.tts_wyoming import WyomingTtsSettings
 from seneschal.transports.character_endpoint import program_names
 
 if TYPE_CHECKING:
@@ -147,6 +150,8 @@ _OPEN = {
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
 TIMERS_MODULE = "skill.timers"
+STT_MODULE = "stt.wyoming"
+TTS_MODULE = "tts.wyoming"
 #: How far ahead the world page lists what is on.
 COMING_DAYS = 60
 _LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
@@ -743,6 +748,36 @@ class ModuleSettingsIn(Model):
     value: dict[str, Any]
 
 
+class SpeechServerOut(Model):
+    uri: str
+    #: Whether it answered the module's last call to it; true before the first.
+    answered: bool
+
+
+class SpeechKindOut(Model):
+    """One kind of speech module (speech-to-text or text-to-speech) and its servers in order."""
+
+    module: str
+    installed: bool
+    enabled: bool
+    #: Null while the module is off or not installed.
+    health: Health | None
+    servers: list[SpeechServerOut]
+
+
+class SpeechOut(Model):
+    """The Speech page (ADR-014): the upstream servers in order, and the speaker ID service."""
+
+    stt: SpeechKindOut
+    tts: SpeechKindOut
+    #: The speaker ID service's health; null until one is paired.
+    speaker_id: Health | None
+
+
+class DescribeIn(Model):
+    uri: str = Field(max_length=300)
+
+
 class PersonNeedIn(Model):
     """What a tool needs of a person; null goes back to what the tool declares."""
 
@@ -926,6 +961,8 @@ class AdminApi:
         r.add_post(f"{PREFIX}/restart", self.post_restart)
         r.add_post(f"{PREFIX}/modules/{{id:{_DEVICE}}}/restart", self.post_module_restart)
         r.add_get(f"{PREFIX}/modules", self.get_modules)
+        r.add_get(f"{PREFIX}/speech", self.get_speech)
+        r.add_post(f"{PREFIX}/speech/describe", self.post_speech_describe)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
         r.add_get(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.get_module_settings)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
@@ -1581,6 +1618,41 @@ class AdminApi:
         if value != current:
             await self.core.modules.configure(loaded.id, value, self._actor(request))
         return reply(await self._module_settings_out(loaded, model))
+
+    def _speech_kind(self, module_id: str, servers: tuple[str, ...]) -> SpeechKindOut:
+        host = self.core.modules
+        loaded = host.modules.get(module_id)
+        instance = host.instance(module_id)
+        answered: Mapping[str, bool] = (
+            instance.server_states() if isinstance(instance, ServerStates) else {}
+        )
+        return SpeechKindOut(
+            module=module_id,
+            installed=loaded is not None,
+            enabled=host.enabled(module_id),
+            health=loaded.health() if loaded is not None and host.enabled(module_id) else None,
+            servers=[SpeechServerOut(uri=u, answered=answered.get(u, True)) for u in servers],
+        )
+
+    async def get_speech(self, _request: web.Request) -> web.Response:
+        stt = await self.core.settings.get(settings_key(STT_MODULE), WyomingSttSettings)
+        tts = await self.core.settings.get(settings_key(TTS_MODULE), WyomingTtsSettings)
+        return reply(
+            SpeechOut(
+                stt=self._speech_kind(STT_MODULE, stt.servers),
+                tts=self._speech_kind(TTS_MODULE, tts.servers),
+                speaker_id=self.core.health().components.get("speaker_id"),
+            )
+        )
+
+    async def post_speech_describe(self, request: web.Request) -> web.Response:
+        """Ask a Wyoming server what it offers, before or after it is added."""
+        data = await body(request, DescribeIn)
+        try:
+            info = await speech.describe(data.uri.strip())
+        except ValueError as err:
+            raise ApiError(422, "invalid_uri", "Give the server as tcp://host:port.") from err
+        return reply(info)
 
     async def post_backup(self, request: web.Request) -> web.Response:
         """A backup archive, its secrets under the passphrase (ADR-017 point 7)."""
@@ -2441,6 +2513,9 @@ def json_schemas() -> dict[str, Any]:
         ModuleEnabledIn,
         ModuleSettingsOut,
         ModuleSettingsIn,
+        SpeechOut,
+        DescribeIn,
+        speech.ServerInfo,
         ArchiveSummary,
         HaSetupInfo,
         HaSetupStart,

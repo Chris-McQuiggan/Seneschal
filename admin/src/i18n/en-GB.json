@@ -10,6 +10,7 @@
 			"people": "People",
 			"world": "World",
 			"displays": "Display clients",
+			"speech": "Speech",
 			"modules": "Modules",
 			"general": "General",
 			"accounts": "Accounts",
@@ -58,6 +59,39 @@
 		"reason": "Reason",
 		"notices": "Notices",
 		"version": "Version {version}"
+	},
+	"speech": {
+		"title": "Speech",
+		"intro": "The upstream Wyoming servers that hear and speak for every character, tried in order, and the speaker ID service. Check asks a server what it offers.",
+		"stt": "Speech-to-text",
+		"tts": "Text-to-speech",
+		"order": {
+			"stt": "Each request goes to the first server that answers; the next is tried with the same audio if one fails.",
+			"tts": "Each reply is spoken by the first server that has the character's voice; if none can, the reply shows as text and the character's recorded fallback line plays."
+		},
+		"noServers": "No server is set.",
+		"notInstalled": "Not installed",
+		"failed": "Failed last time",
+		"unsaved": "Not saved yet",
+		"check": "Check",
+		"up": "Move up",
+		"down": "Move down",
+		"remove": "Remove",
+		"add": "Add a server",
+		"uriInvalid": "A Wyoming server as tcp://host:port.",
+		"otherSettings": "Timeouts and other settings are on the Modules page.",
+		"unreachable": "Could not be asked: {problem}.",
+		"offers": {
+			"stt": "{name} {version}: {installed} of {count} models installed; languages {languages}",
+			"tts": "{name} {version}: {installed} of {count} voices installed; languages {languages}"
+		},
+		"offersNone": {
+			"stt": "It offers no speech-to-text.",
+			"tts": "It offers no text-to-speech."
+		},
+		"speakerId": "Speaker ID service",
+		"speakerIdNone": "No speaker ID service is paired, so every speaker is unknown.",
+		"pairOnGeneral": "Pair one on the General page"
 	},
 	"modules": {
 		"title": "Modules",
@@ -109,7 +143,6 @@
 			"stt": {
 				"wyoming": {
 					"servers": "Speech-to-text servers",
-					"serversHint": "Wyoming servers as tcp://host:port, one per line, tried in order.",
 					"language": "Language",
 					"languageHint": "Leave empty for each request's language.",
 					"connect_timeout_ms": "Connect timeout (ms)",
@@ -119,7 +152,6 @@
 			"tts": {
 				"wyoming": {
 					"servers": "Text-to-speech servers",
-					"serversHint": "Wyoming servers as tcp://host:port, one per line, tried in order.",
 					"connect_timeout_ms": "Connect timeout (ms)",
 					"first_audio_timeout_ms": "First audio timeout (ms)",
 					"describe_timeout_ms": "Voice list timeout (ms)",
