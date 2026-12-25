@@ -26,10 +26,12 @@ const checking = ref<Set<string>>(new Set());
 
 const URI = /^tcp:\/\/([^\s/:[\]]+|\[[0-9a-fA-F:.]+\]):\d{1,5}$/;
 
+/** Only a change to the saved servers replaces the list: saving the other kind reloads the page's
+ * data, and must not drop what is unsaved here. */
 watch(
-	() => props.speech.servers,
-	(given) => {
-		servers.value = given.map((s) => s.uri);
+	() => props.speech.servers.map((s) => s.uri).join("\n"),
+	() => {
+		servers.value = props.speech.servers.map((s) => s.uri);
 	},
 	{ immediate: true },
 );
@@ -61,12 +63,19 @@ function uriRule(value: string): true | string {
 	return !value.trim() || URI.test(value.trim()) || t("speech.uriInvalid");
 }
 
+function addServer(uri: string): void {
+	if (!servers.value.includes(uri)) servers.value = [...servers.value, uri];
+}
+
 function add(): void {
 	const uri = adding.value.trim();
 	if (!URI.test(uri)) return;
-	if (!servers.value.includes(uri)) servers.value = [...servers.value, uri];
+	addServer(uri);
 	adding.value = "";
 }
+
+/** For a server found on the LAN; it is saved with the others. */
+defineExpose({ addServer, servers });
 
 /** What a server offers of this kind: programs, languages and how many models or voices. */
 function offers(info: ServerInfo): string {

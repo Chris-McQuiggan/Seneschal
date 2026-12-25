@@ -1,11 +1,18 @@
 """What an upstream Wyoming server offers, for the panel's Speech page (ADR-014): it is asked
-with Wyoming's `describe`, as the speech modules ask it, and answers with its programs."""
+with Wyoming's `describe`, as the speech modules ask it, and answers with its programs. Servers
+are also found on the LAN for the administrator to add (the setup wizard's "finding Wyoming
+servers"): those announced over zeroconf, as Wyoming servers started with `--zeroconf` are, and
+the usual addresses of the compose file's and Home Assistant's speech servers."""
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import ipaddress
 import logging
+import socket
+from collections.abc import Awaitable, Callable, Iterable
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 from wyoming.client import AsyncTcpClient
@@ -70,7 +77,15 @@ def _program(
     )
 
 
+#: Programs Seneschal's own character endpoints describe; never offered as upstream servers.
+OWN_ATTRIBUTION = "Seneschal"
+
+
 def summarise(uri: str, info: Info) -> ServerInfo:
+    """A server's speech programs, leaving out any of Seneschal's own (a character endpoint, of
+    this install or another, is not an upstream server)."""
+    asr = [p for p in info.asr if p.attribution.name != OWN_ATTRIBUTION]
+    voices = [p for p in info.tts if p.attribution.name != OWN_ATTRIBUTION]
     stt = [
         _program(
             p.name,
@@ -78,7 +93,7 @@ def summarise(uri: str, info: Info) -> ServerInfo:
             p.version,
             [(m.name, list(m.languages), bool(m.installed)) for m in p.models],
         )
-        for p in info.asr
+        for p in asr
     ]
     tts = [
         _program(
@@ -87,7 +102,7 @@ def summarise(uri: str, info: Info) -> ServerInfo:
             p.version,
             [(v.name, list(v.languages), bool(v.installed)) for v in p.voices],
         )
-        for p in info.tts
+        for p in voices
     ]
     return ServerInfo(uri=uri, reachable=True, stt=stt, tts=tts)
 
@@ -118,3 +133,164 @@ async def describe(uri: str, timeout_s: float | None = None) -> ServerInfo:
     finally:
         with contextlib.suppress(Exception):
             await client.disconnect()
+
+
+#: How long the LAN is browsed for announced servers, and how long each found one has to answer.
+BROWSE_S = 3.0
+FOUND_DESCRIBE_S = 2.0
+#: How long an announced service has to give its address.
+RESOLVE_MS = 1000
+SERVICE_TYPE = "_wyoming._tcp.local."
+#: The ports the compose file's and Home Assistant's Whisper and Piper servers listen on.
+STT_PORT = 10300
+TTS_PORT = 10200
+
+Source = Literal["zeroconf", "compose", "home_assistant"]
+
+
+class FoundServer(BaseModel):
+    """A speech server found on the LAN, with what it offers."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: How it was found: announced over zeroconf, or at the compose file's or Home Assistant's
+    #: usual address.
+    source: Source
+    #: The announced name, if any.
+    name: str = ""
+    info: ServerInfo
+    #: The same server's other addresses: by IP address, and as found or in use already.
+    also: tuple[str, ...] = ()
+
+
+type Browse = Callable[[float], Awaitable[list[tuple[str, str]]]]
+
+
+async def browse_zeroconf(seconds: float) -> list[tuple[str, str]]:
+    """The Wyoming services announced on the LAN, as (name, tcp URI), leaving out Seneschal's
+    own character endpoints. Multicast does not leave a container's bridge network, so in a
+    container this finds only what host networking lets it see."""
+    from zeroconf import IPVersion, ServiceStateChange  # noqa: PLC0415 - only when browsing
+    from zeroconf.asyncio import AsyncServiceBrowser, AsyncServiceInfo, AsyncZeroconf  # noqa: PLC0415
+
+    names: set[str] = set()
+
+    def changed(**kwargs: Any) -> None:
+        if kwargs.get("state_change") is ServiceStateChange.Added:
+            names.add(str(kwargs["name"]))
+
+    async def resolve(zc: AsyncZeroconf, name: str) -> tuple[str, str] | None:
+        info = AsyncServiceInfo(SERVICE_TYPE, name)
+        if not await info.async_request(zc.zeroconf, RESOLVE_MS) or b"seneschal" in info.properties:
+            return None
+        addresses = info.parsed_addresses(IPVersion.V4Only)
+        if not addresses or not info.port:
+            return None
+        return name.removesuffix("." + SERVICE_TYPE), f"tcp://{addresses[0]}:{info.port}"
+
+    try:
+        zc = AsyncZeroconf(ip_version=IPVersion.V4Only)
+        try:
+            browser = AsyncServiceBrowser(zc.zeroconf, SERVICE_TYPE, handlers=[changed])
+            await asyncio.sleep(seconds)
+            await browser.async_cancel()
+            found = await asyncio.gather(*(resolve(zc, name) for name in sorted(names)))
+        finally:
+            await zc.async_close()
+    except Exception as err:  # a host with no multicast, or no network at all
+        log.warning("could not browse the LAN for Wyoming servers: %s", err)
+        return []
+    return [f for f in found if f]
+
+
+def usual_addresses(ha_host: str | None) -> list[tuple[Source, str]]:
+    """Where speech servers usually listen: the compose file's services by name, and Home
+    Assistant's host, where the Whisper and Piper apps listen once their ports are published."""
+    found: list[tuple[Source, str]] = [
+        ("compose", f"tcp://whisper:{STT_PORT}"),
+        ("compose", f"tcp://piper:{TTS_PORT}"),
+    ]
+    if ha_host:
+        found.append(("home_assistant", _uri(ha_host, STT_PORT)))
+        found.append(("home_assistant", _uri(ha_host, TTS_PORT)))
+    return found
+
+
+def _uri(host: str, port: int) -> str:
+    return f"tcp://[{host}]:{port}" if ":" in host else f"tcp://{host}:{port}"
+
+
+def _is_ip(uri: str) -> bool:
+    try:
+        ipaddress.ip_address(parse_server(uri)[0])
+    except ValueError:
+        return False
+    return True
+
+
+async def ip_uris(uri: str) -> frozenset[str]:
+    """The URI by each IP address its host has; empty if the name is not found in time."""
+    try:
+        host, port = parse_server(uri)
+        async with asyncio.timeout(FOUND_DESCRIBE_S):
+            found = await asyncio.get_running_loop().getaddrinfo(
+                host, port, type=socket.SOCK_STREAM
+            )
+    except (OSError, ValueError):  # a TimeoutError is an OSError
+        return frozenset()
+    return frozenset(_uri(str(address[0]), port) for *_, address in found)
+
+
+async def discover(
+    ha_host: str | None,
+    known: Iterable[str] = (),
+    browse: Browse | None = None,
+    describe_one: Callable[[str, float], Awaitable[ServerInfo]] | None = None,
+) -> list[FoundServer]:
+    """The speech servers that answer on the LAN, each asked what it offers; servers that do not
+    answer, or offer no speech of their own (Seneschal's endpoints), are left out.
+
+    Servers with an IP address and port in common are one server, given by its host name if it was
+    found by one, as an IP address may change. `known` are the servers already in use, so that one
+    found by another address is recognised."""
+    browse = browse or browse_zeroconf
+    describe_one = describe_one or describe
+    candidates: dict[str, tuple[Source, str]] = {}
+    for name, uri in await browse(BROWSE_S):
+        candidates.setdefault(uri, ("zeroconf", name))
+    for source, uri in usual_addresses(ha_host):
+        candidates.setdefault(uri, (source, ""))
+    uris = list(candidates)
+    known = list(known)
+    infos, ips, known_ips = await asyncio.gather(
+        asyncio.gather(*(describe_one(u, FOUND_DESCRIBE_S) for u in uris)),
+        asyncio.gather(*(ip_uris(u) for u in uris)),
+        asyncio.gather(*(ip_uris(u) for u in known)),
+    )
+    answered = [
+        (info, addresses)
+        for info, addresses in zip(infos, ips, strict=True)
+        if info.reachable and (info.stt or info.tts)
+    ]
+    found: list[FoundServer] = []
+    # Names first, so that each server keeps its name.
+    for info, addresses in sorted(answered, key=lambda a: _is_ip(a[0].uri)):
+        source, name = candidates[info.uri]
+        same = next((i for i, f in enumerate(found) if addresses & {f.info.uri, *f.also}), None)
+        if same is None:
+            also = addresses | {
+                k for k, theirs in zip(known, known_ips, strict=True) if addresses & theirs
+            }
+            found.append(
+                FoundServer(
+                    source=source, name=name, info=info, also=tuple(sorted(also - {info.uri}))
+                )
+            )
+            continue
+        kept = found[same]
+        also = {*kept.also, *addresses, info.uri} - {kept.info.uri}
+        update: dict[str, object] = {"also": tuple(sorted(also))}
+        if source == "zeroconf" and kept.source != "zeroconf":
+            update |= {"source": source, "name": name}
+        found[same] = kept.model_copy(update=update)
+    return found

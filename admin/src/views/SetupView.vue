@@ -95,6 +95,12 @@ onMounted(async () => {
 
 <template>
 	<h1 class="text-h5 mb-4">{{ t("setup.title") }}</h1>
+	<v-card class="mb-4" :title="t('setup.speechTitle')" data-test="setup-speech">
+		<v-card-text>
+			<p class="mb-2">{{ t("setup.speechIntro") }}</p>
+			<v-btn to="/speech" variant="tonal">{{ t("setup.speechGo") }}</v-btn>
+		</v-card-text>
+	</v-card>
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<v-alert
 		v-if="finishing"

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import socket
 from collections.abc import AsyncIterator
 
 import pytest
+from wyoming.info import AsrProgram, Attribution, Info, TtsProgram, TtsVoice
 
 from seneschal.core import speech
 from seneschal.core.modules import settings_key
@@ -107,3 +109,136 @@ async def test_a_server_that_cannot_answer(api: Api, monkeypatch: pytest.MonkeyP
             await server.close()
         assert out["reachable"] is False
         assert problem in out["problem"]
+
+
+async def test_servers_are_found_on_the_lan(
+    api: Api, servers: tuple[FakeStt, FakeTts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stt, tts = servers
+    closed = await FakeTts().start()
+    gone = closed.uri
+    await closed.close()
+
+    async def browse(seconds: float) -> list[tuple[str, str]]:
+        assert seconds == speech.BROWSE_S
+        return [("piper", tts.uri), ("gone", gone)]
+
+    hosts: list[str | None] = []
+
+    def usual(ha_host: str | None) -> list[tuple[speech.Source, str]]:
+        hosts.append(ha_host)
+        return [("compose", stt.uri), ("home_assistant", tts.uri)]
+
+    monkeypatch.setattr(speech, "browse_zeroconf", browse)
+    monkeypatch.setattr(speech, "usual_addresses", usual)
+    status, found = await api.call("POST", "/api/admin/speech/discover")
+    assert status == 200, found
+    assert hosts == ["127.0.0.1"]
+    by_uri = {f["info"]["uri"]: f for f in found}
+    assert set(by_uri) == {stt.uri, tts.uri}
+    assert (by_uri[tts.uri]["source"], by_uri[tts.uri]["name"]) == ("zeroconf", "piper")
+    assert by_uri[stt.uri]["source"] == "compose"
+    assert by_uri[stt.uri]["info"]["stt"][0]["name"] == "fake-stt"
+
+
+async def test_discovery_leaves_out_what_offers_no_speech() -> None:
+    async def browse(_s: float) -> list[tuple[str, str]]:
+        return [("own", "tcp://192.0.2.1:10700")]
+
+    async def nothing(uri: str, _t: float) -> speech.ServerInfo:
+        return speech.ServerInfo(uri=uri, reachable=True)
+
+    assert await speech.discover(None, (), browse, nothing) == []
+
+
+async def test_a_server_found_twice_is_listed_once_by_its_name(
+    api: Api, servers: tuple[FakeStt, FakeTts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    stt, tts = servers
+    second = await FakeTts().start()
+    other = second.uri
+    named = tts.uri.replace("127.0.0.1", "localhost")
+
+    async def browse(_s: float) -> list[tuple[str, str]]:
+        return [("piper", tts.uri), ("second", other), ("whisper", stt.uri)]
+
+    def usual(_host: str | None) -> list[tuple[speech.Source, str]]:
+        return [("home_assistant", named)]
+
+    monkeypatch.setattr(speech, "browse_zeroconf", browse)
+    monkeypatch.setattr(speech, "usual_addresses", usual)
+    in_use = stt.uri.replace("127.0.0.1", "localhost")
+    await api.core.modules.configure("stt.wyoming", WyomingSttSettings(servers=(in_use,)), "test")
+    try:
+        _, found = await api.call("POST", "/api/admin/speech/discover")
+    finally:
+        await second.close()
+    by_uri = {f["info"]["uri"]: f for f in found}
+    # The same host on another port is another server.
+    assert set(by_uri) == {named, other, stt.uri}
+    assert (by_uri[named]["source"], by_uri[named]["name"]) == ("zeroconf", "piper")
+    assert tts.uri in by_uri[named]["also"]
+    # Found by its IP address, and in use by its name.
+    assert in_use in by_uri[stt.uri]["also"]
+
+
+async def test_a_name_that_is_not_found_has_no_addresses(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fail(*_a: object, **_k: object) -> None:
+        raise socket.gaierror("not known")
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "getaddrinfo", fail)
+    assert await speech.ip_uris("tcp://piper.example:10200") == frozenset()
+    assert await speech.ip_uris("piper") == frozenset()
+
+
+async def test_a_host_that_cannot_browse_finds_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    def no_network(**_: object) -> None:
+        raise OSError("no network")
+
+    monkeypatch.setattr("zeroconf.asyncio.AsyncZeroconf", no_network)
+    assert await speech.browse_zeroconf(0) == []
+
+
+def test_usual_addresses_include_home_assistant_s_host() -> None:
+    assert speech.usual_addresses(None) == [
+        ("compose", "tcp://whisper:10300"),
+        ("compose", "tcp://piper:10200"),
+    ]
+    assert speech.usual_addresses("2001:db8::1")[-1] == (
+        "home_assistant",
+        "tcp://[2001:db8::1]:10200",
+    )
+
+
+def test_seneschal_s_own_programs_are_not_upstream_servers() -> None:
+    own = Attribution(name="Seneschal", url="https://example.com")
+    other = Attribution(name="Piper", url="https://example.com")
+    voice = TtsVoice(
+        name="v", description="v", attribution=other, installed=True, languages=["en"], version="1"
+    )
+    info = Info(
+        asr=[
+            AsrProgram(
+                name="isabeau-stt",
+                description="",
+                attribution=own,
+                installed=True,
+                version="1",
+                models=[],
+            )
+        ],
+        tts=[
+            TtsProgram(
+                name="piper",
+                description=None,
+                attribution=other,
+                installed=True,
+                version=None,
+                voices=[voice],
+            )
+        ],
+    )
+    summary = speech.summarise("tcp://192.0.2.1:1", info)
+    assert summary.stt == []
+    [program] = summary.tts
+    assert (program.name, program.description, program.version) == ("piper", "", None)
