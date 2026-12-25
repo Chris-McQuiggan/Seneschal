@@ -11,7 +11,8 @@ import signal
 import socket
 import tempfile
 import wave
-from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping
+from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping, Sequence
+from functools import cached_property
 from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlparse
@@ -23,10 +24,12 @@ from whenever import Date, Instant
 
 from seneschal import __version__
 from seneschal.api import (
+    ClaimRecognizer,
     Fact,
     Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
+    IntentMatch,
     IntentRecognizer,
     LinePreview,
     NoSettings,
@@ -36,6 +39,8 @@ from seneschal.api import (
     Reference,
     RequestContext,
     Responder,
+    SentenceEditor,
+    SentenceState,
     ServerStates,
     Skill,
     SlotLists,
@@ -135,6 +140,7 @@ from seneschal.core.rooms import (
 )
 from seneschal.core.satellites import Satellites
 from seneschal.core.schema import MIGRATIONS
+from seneschal.core.sentences import SentencesError, SentenceStore, SourceSentences, by_tool
 from seneschal.core.settings import (
     RETENTION_SETTINGS,
     AuditLog,
@@ -442,8 +448,7 @@ class Core:
         recognizer = self.modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
             return
-        sources = self.modules.sentences()
-        sources.update(self._custom_sentences())
+        sources = {**self.modules.sentences(), **self.sentences.sources()}
         sources["core"] = self._core_lists({loc for s in sources.values() for loc in s})
         tools = {tool: spec for tool, (_mid, spec) in self.modules.tools().items()}
         # Compiling is the costly part: skip it when nothing it reads has changed, such as when
@@ -621,18 +626,58 @@ class Core:
         }
         return dict.fromkeys(sorted(locales), json.dumps({"lists": lists}))
 
-    def _custom_sentences(self) -> dict[str, dict[str, str]]:
-        """The administrator's sentences, `sentences/<locale>/*.json` in the data directory."""
-        found: dict[str, dict[str, str]] = {}
-        root = self.config.data_dir / "sentences"
-        for path in sorted(root.glob("*/*.json")):
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError) as err:
-                log.error("custom sentences %s unreadable: %s", path.name, err)
-                continue
-            found.setdefault(f"custom {path.stem}", {})[path.parent.name] = text
-        return found
+    # The administrator's sentences.
+
+    @cached_property
+    def sentences(self) -> SentenceStore:
+        return SentenceStore(self.config.data_dir / "sentences")
+
+    def _sentence_editor(self) -> SentenceEditor:
+        module = self.modules.instance(INTENT_MODULE)
+        if not isinstance(module, SentenceEditor):
+            raise SentencesError("intent_off", f"{INTENT_MODULE} is off, so nothing is matched.")
+        return module
+
+    def tool_sentences(self) -> tuple[list[SourceSentences], SentenceState]:
+        """Every tool's sentences by source, and how the intent module finds them."""
+        state = self._sentence_editor().sentence_state()
+        sources = {**self.modules.sentences(), **self.sentences.sources()}
+        return list(by_tool(sources)), state
+
+    async def save_sentences(
+        self, tool: str, locale: str, sentences: Sequence[str], actor: str
+    ) -> None:
+        """Replace the administrator's own sentences for a tool, and match them at once. Those
+        for a tool that is not running can only be removed."""
+        if sentences:
+            editor = self._sentence_editor()
+            owner = self.modules.tools().get(tool)
+            if owner is None:
+                raise SentencesError("not_found", "No running module has this tool.")
+            for sentence in sentences:
+                problem = editor.sentence_problem(owner[1], locale, sentence)
+                if problem is not None:
+                    raise SentencesError("invalid_sentence", f"“{sentence}”: {problem}")
+        self.sentences.save(tool, locale, sentences)
+        self._load_sentences()
+        await self.audit.record(actor, "tool.sentences", {"tool": tool, "locale": locale})
+
+    async def try_sentence(self, text: str, locale: str) -> tuple[str | None, list[IntentMatch]]:
+        """Who the request says is speaking, and each tool it matches, best first. Nothing
+        is run."""
+        editor = self._sentence_editor()
+        context = RequestContext(
+            character_id="panel", language=locale, text=text, timezone=self.conversation.timezone
+        )
+        people = await self.identity.names()
+        claim = (
+            editor.claim(text, context, people)
+            if people and isinstance(editor, ClaimRecognizer)
+            else None
+        )
+        if claim is None or claim.person_id is None:
+            return None, list(editor.matches(text, context))
+        return people[claim.person_id], list(editor.matches(claim.text, context))
 
     def _load_packs(self, character: Character) -> None:
         responder = self.modules.instance(RESPONDER_MODULE)

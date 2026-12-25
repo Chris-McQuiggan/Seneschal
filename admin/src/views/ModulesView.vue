@@ -2,20 +2,29 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
-import type { HealthSummary, ModuleOut } from "../api/types";
+import type { HealthSummary, ModuleOut, SentencesOut } from "../api/types";
 import ModuleSettingsForm from "../components/ModuleSettingsForm.vue";
+import ToolSentences from "../components/ToolSentences.vue";
+import TrySentence from "../components/TrySentence.vue";
 
 const { t, te } = useI18n();
 const modules = ref<ModuleOut[] | null>(null);
 const error = ref("");
 const busy = ref("");
-/** The modules whose settings are open. */
+/** The modules whose settings are open, and those whose sentences are. */
 const open = ref<Set<string>>(new Set());
+const reading = ref<Set<string>>(new Set());
+/** Null while the module that matches sentences is off. */
+const sentences = ref<SentencesOut | null>(null);
 
-function toggle(id: string): void {
-	const next = new Set(open.value);
+function toggled(ids: Set<string>, id: string): Set<string> {
+	const next = new Set(ids);
 	if (!next.delete(id)) next.add(id);
-	open.value = next;
+	return next;
+}
+
+function toolsOf(module: string | null): SentencesOut["tools"] {
+	return (sentences.value?.tools ?? []).filter((t) => t.module === module);
 }
 
 const colour = { ok: "success", degraded: "warning", down: "error" } as const;
@@ -36,6 +45,14 @@ async function load(): Promise<void> {
 		error.value = "";
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err);
+	}
+}
+
+async function loadSentences(): Promise<void> {
+	try {
+		sentences.value = await api<SentencesOut>("GET", "/sentences");
+	} catch {
+		sentences.value = null;
 	}
 }
 
@@ -69,11 +86,18 @@ async function setEnabled(module: ModuleOut, enabled: boolean): Promise<void> {
 			),
 		);
 		error.value = "";
+		await loadSentences();
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err);
 	} finally {
 		busy.value = "";
 	}
+}
+
+/** A module saved with other settings may match other sentences. */
+function settingsSaved(module: ModuleOut): void {
+	replace(module);
+	void loadSentences();
 }
 
 /** Try a module that failed to start again, without restarting Seneschal. */
@@ -84,7 +108,7 @@ async function restart(module: ModuleOut): Promise<void> {
 			"POST",
 			`/modules/${encodeURIComponent(module.id)}/restart`,
 		);
-		await load();
+		await Promise.all([load(), loadSentences()]);
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err);
 	} finally {
@@ -92,7 +116,10 @@ async function restart(module: ModuleOut): Promise<void> {
 	}
 }
 
-onMounted(() => void load());
+onMounted(() => {
+	void load();
+	void loadSentences();
+});
 </script>
 
 <template>
@@ -100,6 +127,12 @@ onMounted(() => void load());
 	<p class="text-body-2 mb-4">{{ t("modules.intro") }}</p>
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<template v-if="modules">
+		<TrySentence
+			v-if="sentences"
+			:sentences="sentences"
+			class="mb-4"
+			@saved="sentences = $event"
+		/>
 		<v-card
 			v-for="module in sorted"
 			:key="module.id"
@@ -223,7 +256,7 @@ onMounted(() => void load());
 					variant="text"
 					class="mt-2 px-0"
 					data-test="toggle-settings"
-					@click="toggle(module.id)"
+					@click="open = toggled(open, module.id)"
 					>{{
 						open.has(module.id)
 							? t("modules.hideSettings")
@@ -234,8 +267,33 @@ onMounted(() => void load());
 					v-if="open.has(module.id)"
 					:module-id="module.id"
 					class="mt-2"
-					@saved="replace"
+					@saved="settingsSaved"
 				/>
+				<template v-if="sentences && toolsOf(module.id).length">
+					<div>
+						<v-btn
+							variant="text"
+							class="px-0"
+							data-test="toggle-sentences"
+							@click="reading = toggled(reading, module.id)"
+							>{{
+								reading.has(module.id)
+									? t("modules.sentences.hide")
+									: t("modules.sentences.show")
+							}}</v-btn
+						>
+					</div>
+					<template v-if="reading.has(module.id)">
+						<ToolSentences
+							v-for="tool in toolsOf(module.id)"
+							:key="tool.tool"
+							:tool="tool"
+							:locales="sentences.locales"
+							class="mt-2"
+							@saved="sentences = $event"
+						/>
+					</template>
+				</template>
 			</v-card-text>
 		</v-card>
 	</template>

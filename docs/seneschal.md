@@ -285,11 +285,12 @@ pinned version ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)).
 | Audit log, request traces, match scores, training jobs                         | SQLite, with the retention in section 13                                                                           |
 | World (`meta.json`, `world.json`, lore, calendar, bridges)                     | `world/` in the data directory                                                                                     |
 | Characters (`meta.json`, `character.json`, packs, portrait, avatar)            | `characters/<id>/` in the data directory, one directory per character                                              |
+| The administrator's sentences                                                  | `sentences/<locale>/*.json` in the data directory                                                                  |
 | Wake-word models and reports                                                   | `wakewords/<id>/<version>/` in the data directory                                                                  |
 | Utterance ledger                                                               | Memory only                                                                                                        |
 
 - **Backups.** The panel exports one archive: a database snapshot (settings and state), characters,
-  the world and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
+  the administrator's sentences, the world and wake-word models, with secrets re-encrypted under a backup passphrase. Voice data
   (enrolment recordings, wake-word recordings, voice profiles) is left out unless the
   administrator includes it for that backup; then it is encrypted under the same passphrase.
   Restore validates the archive, then finishes at the next start, which the panel offers to do

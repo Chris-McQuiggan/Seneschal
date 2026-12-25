@@ -145,7 +145,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - `intent.templates` on hassil, with sentences from each module and the administrator's
   `sentences/<locale>/`, and the router: a matched sentence runs that tool, anything else goes to
   Home Assistant. The `area` and `floor` lists hold each name and alias from Home Assistant's
-  registries, in any case, and an area's aliases answer "which room?" too. Claims, answers and
+  registries, in any case, and an area's aliases answer "which room?" too. A sentence that two
+  tools share is reported as a problem. Claims, answers and
   display clients' sentences are described below.
 - `skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
 - `skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
@@ -391,6 +392,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   validate, such as a speech server that is not `tcp://host:port`, change nothing and each
   problem shows beside its field; saved ones restart the module
   with them, and the form says if it is off or did not start.
+- Sentences on the **Modules** page: every tool's sentences and where they come from, the
+  administrator's own (checked before they are saved, matched at once, in the audit log and in
+  backups), and trying a sentence to see the tool and arguments it gives, without running it.
+  Tried in headless Chromium.
 
 - The panel's **Speech** page: the speech-to-text and text-to-speech servers in the order they are
   tried, each marked when it failed the module's last call, with the module's health, and the

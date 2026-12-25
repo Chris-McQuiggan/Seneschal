@@ -1,11 +1,11 @@
 """Backups the administrator downloads, and restoring one (ADR-017 point 7, design 3.5).
 
 A backup is a zip archive: `manifest.json`, a snapshot of the database, and the characters, the
-world and any wake-word models, as files. In the snapshot the data key is wrapped by a key derived
-from the backup passphrase (Argon2id) instead of this install's key file, so every secret, sealed
-with the data key, opens only with the passphrase. Voice data (voice profiles, match scores) is
-deleted from the snapshot and the file vacuumed so that nothing of it remains; so are sessions and
-the setup code, which belong to this install's running state.
+administrator's sentences, the world and any wake-word models, as files. In the snapshot the data
+key is wrapped by a key derived from the backup passphrase (Argon2id) instead of this install's key
+file, so every secret, sealed with the data key, opens only with the passphrase. Voice data (voice
+profiles, match scores) is deleted from the snapshot and the file vacuumed so that nothing of it
+remains; so are sessions and the setup code, which belong to this install's running state.
 
 A restore is validated, the data key rewrapped by this install's key file, and staged in
 `restore-pending/`. The next start swaps it in before the database opens, keeping the data it
@@ -38,7 +38,7 @@ BACKUP_VERSION = 1
 MANIFEST = "manifest.json"
 DATABASE = "seneschal.db"
 #: Directories of the data directory a backup holds, as files.
-FOLDERS = ("characters", "world", "wakewords")
+FOLDERS = ("characters", "sentences", "world", "wakewords")
 PENDING = "restore-pending"
 UNDO = "restore-undo"
 #: Written last when staging, so a half-staged restore is never swapped in.
