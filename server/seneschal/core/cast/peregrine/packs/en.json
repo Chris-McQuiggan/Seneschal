@@ -397,6 +397,87 @@
 			"say": "I've looked, and the page is blank, I'm afraid."
 		}
 	],
+	"ha.query_answer.temperature": [
+		{
+			"say": [
+				"It's {temperature} degrees.",
+				"{temperature} degrees in the {room}. Agreeable for reading.",
+				"{temperature} degrees, or so the footnote says."
+			]
+		}
+	],
+	"ha.query_answer.weather": [
+		{
+			"say": [
+				"It's {answer} out there.",
+				"{answer}. The sky does set a scene."
+			]
+		}
+	],
+	"ha.query_answer.timer": [
+		{
+			"say": [
+				"{answer}, by the library clock.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.state": [
+		{
+			"say": [
+				"{answer}. I've made a note.",
+				"{answer}, at the time of writing."
+			]
+		}
+	],
+	"ha.query_answer.whereabouts": [
+		{
+			"say": [
+				"{answer}, according to the margin notes.",
+				"{answer}. Every story needs its people somewhere."
+			]
+		}
+	],
+	"ha.query_answer.yes": [
+		{
+			"say": [
+				"Yes, {state}.",
+				"[nod] {state}, indeed."
+			]
+		}
+	],
+	"ha.query_answer.no": [
+		{
+			"say": [
+				"{answer}.",
+				"{answer}. A twist, I know."
+			]
+		}
+	],
+	"ha.query_answer.count": [
+		{
+			"say": [
+				"{count}, if I've read it right.",
+				"{count}. I counted twice, between pages."
+			]
+		}
+	],
+	"ha.query_answer.check": [
+		{
+			"say": [
+				"{answer}. I consulted the whole index.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.other": [
+		{
+			"say": [
+				"{answer}, if the house is to be believed.",
+				"{answer}."
+			]
+		}
+	],
 	"ha.no_match": [
 		{
 			"say": [
@@ -430,6 +511,18 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] Something went astray there, I'm afraid. Like a footnote with no page."
+		}
+	],
+	"ha.error.no_valid_targets": [
+		{
+			"say": [
+				"I can't find {unknown} in the index. Might it be called something else?",
+				"[puzzled] {unknown} doesn't appear in this story, I'm afraid."
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "[puzzled] {ha_speech}"
 		}
 	],
 	"ha.error.timeout": [

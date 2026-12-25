@@ -8,7 +8,7 @@ import zipfile
 
 import pytest
 
-from seneschal.api import Fact, NumberFact, Outcome, RequestContext, TextFact
+from seneschal.api import CountFact, Fact, NumberFact, Outcome, RequestContext, TextFact
 from seneschal.core.characters import (
     PORTRAIT_FILE,
     PORTRAIT_MAX,
@@ -21,7 +21,7 @@ from seneschal.modules.responder_templates import (
     ResponderTemplatesSettings,
     TemplateResponder,
 )
-from seneschal.modules.skill_homeassistant.understood import ACTIONS
+from seneschal.modules.skill_homeassistant.understood import ACTIONS, QUESTIONS
 from tests.fakes.host import FakeHost
 from tests.test_admin_api import Api
 
@@ -72,7 +72,7 @@ _NUMERIC = {"brightness", "position", "temperature", "speed", "volume"}
 
 
 @pytest.mark.parametrize("character_id", sorted(shipped_cast()))
-def test_each_character_words_what_was_done_at_home(character_id: str) -> None:
+def test_each_character_words_what_home_assistant_did_and_found(character_id: str) -> None:
     responder = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
     assert responder.load_packs(character_id, shipped_cast()[character_id].packs) == ()
     context = RequestContext(character_id=character_id, language="en", text="x")
@@ -89,6 +89,25 @@ def test_each_character_words_what_was_done_at_home(character_id: str) -> None:
                 assert said not in line, (action, least)
                 spoken = line.split("] ")[-1]
                 assert not spoken[0].islower(), line
+    answers: dict[str, dict[str, Fact]] = {
+        "temperature": {"temperature": NumberFact(value="21")},
+        "yes": {"state": TextFact(value="open")},
+        "count": {"count": CountFact(value=3)},
+    }
+    for question in QUESTIONS:
+        said_facts: dict[str, Fact] = {"answer": TextFact(value="No, closed")}
+        said_facts |= {"ha_speech": TextFact(value=said), **answers.get(question, {})}
+        outcome = Outcome(key=f"ha.query_answer.{question}", facts=said_facts)
+        for _ in range(4):
+            line = responder.respond(outcome, context)
+            assert line, question
+            assert said not in line, question
+    lost: dict[str, Fact] = {
+        "ha_speech": TextFact(value=said),
+        "unknown": TextFact(value="attic lamp"),
+    }
+    line = responder.respond(Outcome(key="ha.error.no_valid_targets", facts=lost), context)
+    assert "ttic lamp" in (line or "")
     # What Home Assistant did without saying which action it was is told as it told it.
     outcome = Outcome(key="ha.done", facts={"ha_speech": TextFact(value=said)})
     assert responder.respond(outcome, context) == said

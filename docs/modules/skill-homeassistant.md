@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                          |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.homeassistant`                                                                                                                                          |
-| Kinds             | `skill`                                                                                                                                                        |
-| Module API        | 0 (internal)                                                                                                                                                   |
-| Isolation         | `in_process`                                                                                                                                                   |
-| Resources         | Negligible                                                                                                                                                     |
-| Tools             | `ha.delegate` (text, used by the router), `ha.call_service` (domain, action, target, data), `ha.state` (entity), `ha.announce` (room or satellite, text)       |
-| Outcomes          | `ha.done`, `ha.done.<action>`, `ha.query_answer`, `ha.no_match`, `ha.error.<code>`, `ha.denied`, `ha.unavailable`; each carries HA's own speech as `ha_speech` |
-| Network           | `{ "setting": "url" }`, the Home Assistant instance                                                                                                            |
-| Home Assistant    | `conversation/process`; `conversation/agent/homeassistant/debug`; actions in its declared domains; `assist_satellite.announce`; state reads                    |
-| Secrets           | `ha_token`                                                                                                                                                     |
-| Locales           | Any Home Assistant supports                                                                                                                                    |
-| Runtime libraries | None beyond the core's (`aiohttp`)                                                                                                                             |
+| Field             | Value                                                                                                                                                                                        |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `skill.homeassistant`                                                                                                                                                                        |
+| Kinds             | `skill`                                                                                                                                                                                      |
+| Module API        | 0 (internal)                                                                                                                                                                                 |
+| Isolation         | `in_process`                                                                                                                                                                                 |
+| Resources         | Negligible                                                                                                                                                                                   |
+| Tools             | `ha.delegate` (text, used by the router), `ha.call_service` (domain, action, target, data), `ha.state` (entity), `ha.announce` (room or satellite, text)                                     |
+| Outcomes          | `ha.done`, `ha.done.<action>`, `ha.query_answer`, `ha.query_answer.<question>`, `ha.no_match`, `ha.error.<code>`, `ha.denied`, `ha.unavailable`; each carries HA's own speech as `ha_speech` |
+| Network           | `{ "setting": "url" }`, the Home Assistant instance                                                                                                                                          |
+| Home Assistant    | `conversation/process`; `conversation/agent/homeassistant/debug`; actions in its declared domains; `assist_satellite.announce`; state reads                                                  |
+| Secrets           | `ha_token`                                                                                                                                                                                   |
+| Locales           | Any Home Assistant supports                                                                                                                                                                  |
+| Runtime libraries | None beyond the core's (`aiohttp`)                                                                                                                                                           |
 
 ## User experience
 
@@ -76,7 +76,11 @@ Optional:
   what was said as facts: `name`, `room`, `floor`, `domain`, and values such as `brightness`,
   `item` or `media`. The Responses page lists every action and its facts. The reply waits up to
   0.3 s longer than the request for it, and otherwise is `ha.done`. What Home Assistant did
-  without naming it is `ha.done.other`, with its sentence as `result`.
+  without naming it is `ha.done.other`, with its sentence as `result`. A question's outcome is
+  `ha.query_answer.<question>` in the same way, with HA's sentence as `answer` for a line to go
+  round ("{answer}. I checked on my last round."), and `ha.query_answer.other` when it is not
+  named. When HA does not know a device, room or floor, `ha.error.no_valid_targets` has it as
+  `unknown`.
 - **Music** needs nothing of its own. "Play ... in the kitchen" is Home Assistant's
   `HassMediaSearchAndPlay`, which works with any player that can search, Music Assistant's included;
   `media` is the title it found. Pausing, skipping and the volume work the same way.
