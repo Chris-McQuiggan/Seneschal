@@ -1,6 +1,7 @@
 """The Admin API over HTTPS against a running core (ADR-014, ADR-023)."""
 
 import asyncio
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,14 @@ from tests.test_satellites import FakeHa
 
 PASSWORD = "correct horse battery"
 
+#: What the panel asks for with POST or DELETE that changes nothing, so the audit log has no entry
+#: for it: checks, previews, and enrolment recordings, which are kept only when enrolment ends.
+CHANGES_NOTHING = re.compile(
+    r"/api/admin/(character-imports/inspect|characters/[^/]+/(packs/[^/]+/(preview|sample)|"
+    r"voice-check)|ha-setup/start|people/[^/]+/(samples|enrolment)|settings/import/check|"
+    r"speech/(describe|discover|profile)|updates/check|voices/preview)"
+)
+
 
 class Api:
     def __init__(self, core: Core, ha: FakeHomeAssistant, http: aiohttp.ClientSession) -> None:
@@ -38,6 +47,7 @@ class Api:
     ) -> tuple[int, Any]:
         if self.csrf and method not in {"GET", "HEAD"}:
             headers.setdefault("X-CSRF-Token", self.csrf)
+        before = await self._audited()
         async with self.http.request(
             method, self.base + path, json=json, headers=headers, ssl=False
         ) as r:
@@ -47,7 +57,15 @@ class Api:
                 data = await r.json()
             elif text:
                 data = text
-            return r.status, data
+        # A PUT may store what was already there; test_audit.py checks those that matter.
+        if r.ok and method in {"POST", "DELETE"} and not CHANGES_NOTHING.fullmatch(path):
+            assert await self._audited() > before, f"{method} {path} is not in the audit log"
+        return r.status, data
+
+    async def _audited(self) -> int:
+        """The newest audit entry's ID."""
+        rows = await self.core.db.query("SELECT COALESCE(MAX(id), 0) FROM audit")
+        return int(str(rows[0][0]))
 
     def code(self) -> str:
         return (self.core.config.data_dir / SETUP_CODE_FILE).read_text().strip()

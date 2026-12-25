@@ -175,6 +175,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   install only. The forms work with password managers: standard `autocomplete` tokens and field
   names, the account's name in the password change, and `/.well-known/change-password`. Checked in
   headless Chromium for the markup and the redirect; not yet with a real password manager.
+- Acceptance criterion 9's audit log, in tests: each change it names writes its entry, and so does
+  every other request the tests make that adds, runs or deletes something.
 - Acceptance criterion 10's refusals, in tests read from the running core's own routes: every
   Admin API route except setup and signing in answers 401 (or 403 for a change from another
   origin) without a session, and `/api/health`, the Surface API and the companion endpoint answer
