@@ -70,14 +70,25 @@ class UpdateState(BaseModel):
     problem: str = ""
 
 
-def version_key(version: str) -> tuple[int, int, int, int, str] | None:
-    """A sortable key for `v1.2.3`, `1.2.3-rc1` or `1.2.3~rc1`: a pre-release sorts before its
-    release. None for anything else."""
+type PreRelease = tuple[tuple[int, int, str], ...]
+
+
+def _pre_release(text: str) -> PreRelease:
+    """`rc10` as its word and its number, so that it sorts after `rc2`."""
+    return tuple(
+        (0, int(part), "") if part.isdigit() else (1, 0, part)
+        for part in re.findall(r"[0-9]+|[a-z]+", text.lower())
+    )
+
+
+def version_key(version: str) -> tuple[int, int, int, int, PreRelease] | None:
+    """A sortable key for `v1.2.3`, `1.2.3rc1`, `1.2.3-rc1` or `1.2.3~rc1`: a pre-release sorts
+    before its release. None for anything else."""
     m = _VERSION.match(version.strip())
     if m is None:
         return None
     pre = m.group(4) or ""
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if pre else 1, pre)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), 0 if pre else 1, _pre_release(pre))
 
 
 def is_newer(latest: str, current: str) -> bool:

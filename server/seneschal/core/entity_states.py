@@ -47,6 +47,8 @@ class DomainStates:
         self.followers = Followers[SatelliteState]()
         self.problem = ""
         self.following = False
+        #: True until a new subscription's first event, which holds every entity there is.
+        self._first = False
 
     def attach(self) -> None:
         self._ha.on_connect(self.follow)
@@ -57,6 +59,8 @@ class DomainStates:
         self.following = False
         if not self._wanted():
             return
+        # The first event may come before `subscribe` returns.
+        self._first = True
         try:
             await self._ha.subscribe(
                 self._event, "subscribe_entities", include={"domains": [self.domain]}
@@ -75,6 +79,12 @@ class DomainStates:
             value = _dict(state).get("s")
             if isinstance(value, str):
                 changed[entity_id] = value
+        if self._first:
+            # What was removed while Home Assistant was away is not in it, and no event says so.
+            self._first = False
+            for entity_id in self.states.keys() - changed.keys():
+                del self.states[entity_id]
+                changed[entity_id] = "unavailable"
         for entity_id, diff in _dict(event.get("c")).items():
             value = _dict(_dict(diff).get("+")).get("s")
             if isinstance(value, str):

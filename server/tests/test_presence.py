@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 import aiohttp
 import pytest
@@ -132,6 +132,37 @@ async def test_satellite_events() -> None:
     followed._event({"c": {KITCHEN: {"+": {"s": "idle"}}}})  # pyright: ignore[reportPrivateUsage]
     followed._event({"r": [KITCHEN]})  # pyright: ignore[reportPrivateUsage]
     assert seen == [(KITCHEN, "idle"), (KITCHEN, "unavailable")]
+    assert followed.states == {}
+
+
+async def test_an_entity_removed_while_home_assistant_was_away_is_forgotten() -> None:
+    events: list[dict[str, object]] = [
+        {"a": {KITCHEN: {"s": "idle"}, "assist_satellite.hall": {"s": "idle"}}},
+        {"a": {KITCHEN: {"s": "idle"}}},
+        {"a": {}},
+    ]
+
+    class Ha:
+        async def subscribe(
+            self,
+            handler: Callable[[dict[str, object]], None],
+            type_: str,
+            **payload: object,
+        ) -> None:
+            handler(events.pop(0))
+
+        def on_connect(self, callback: Callable[[], Awaitable[None]]) -> None:
+            raise AssertionError
+
+    followed = DomainStates(Ha(), SATELLITES)
+    seen: list[tuple[str, str]] = []
+    followed.followers.follow(lambda s: seen.append((s.entity_id, s.state)))
+    await followed.follow()
+    seen.clear()
+    await followed.follow()
+    assert seen == [("assist_satellite.hall", "unavailable")]
+    assert followed.states == {KITCHEN: "idle"}
+    await followed.follow()
     assert followed.states == {}
 
 

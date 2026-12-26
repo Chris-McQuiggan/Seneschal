@@ -125,6 +125,28 @@ def _rows(value: object) -> list[dict[str, object]]:
     return [_dict(v) for v in cast("list[object]", value)] if isinstance(value, list) else []
 
 
+def _merged(before: HaSetupState, after: HaSetupState, now: HaSetupState) -> HaSetupState:
+    """What a run did (`before` to `after`), on the state as it is now: a character may have been
+    renamed or deleted while the run waited for Home Assistant."""
+    pipelines = dict(now.pipelines)
+    deleted = {
+        cid: after.deleted.get(cid, gone)
+        for cid, gone in now.deleted.items()
+        if cid in after.deleted or cid not in before.deleted
+    }
+    for cid, pipeline in after.pipelines.items():
+        if cid in deleted:
+            deleted[cid] = deleted[cid].model_copy(update={"pipeline_id": pipeline})
+        else:
+            pipelines[cid] = pipeline
+    former: dict[str, list[str]] = {}
+    for cid, names in now.former_names.items():
+        settled = set(before.former_names.get(cid, ())) - set(after.former_names.get(cid, ()))
+        if left := [n for n in names if n not in settled]:
+            former[cid] = left
+    return HaSetupState(pipelines=pipelines, former_names=former, deleted=deleted)
+
+
 def pipeline_name(character: Character) -> str:
     return program_names(character).stt
 
@@ -147,15 +169,19 @@ class HaSetup:
         self._entities_s = entities_s
         self._pending: dict[str, _Pending] = {}
         self._lock = asyncio.Lock()
+        self._changing = asyncio.Lock()
         self.state = HaSetupState()
 
     async def load(self) -> None:
         self.state = await self._settings.get(HA_SETUP_SETTINGS, HaSetupState)
 
-    async def _save(self, state: HaSetupState, actor: str) -> None:
-        if state != self.state:
-            await self._settings.set(HA_SETUP_SETTINGS, state, actor)
-            self.state = state
+    async def _change(self, change: Callable[[HaSetupState], HaSetupState], actor: str) -> None:
+        """Keep a change to the state as it is now, one at a time."""
+        async with self._changing:
+            state = change(self.state)
+            if state != self.state:
+                await self._settings.set(HA_SETUP_SETTINGS, state, actor)
+                self.state = state
 
     def former(self, character_id: str) -> list[str]:
         """Earlier names of a character that Home Assistant may still use."""
@@ -169,25 +195,31 @@ class HaSetup:
     async def renamed(self, old: Character, new: Character, actor: str) -> None:
         if old.name == new.name:
             return
-        former = [n for n in self.former(old.id) if n != new.name]
-        if old.name not in former:
-            former.append(old.name)
-        names = {**self.state.former_names, old.id: former}
-        await self._save(self.state.model_copy(update={"former_names": names}), actor)
+
+        def change(state: HaSetupState) -> HaSetupState:
+            former = [n for n in state.former_names.get(old.id, ()) if n != new.name]
+            if old.name not in former:
+                former.append(old.name)
+            names = {**state.former_names, old.id: former}
+            return state.model_copy(update={"former_names": names})
+
+        await self._change(change, actor)
 
     async def deleted(self, c: Character, actor: str) -> None:
-        pipelines = dict(self.state.pipelines)
-        former = dict(self.state.former_names)
-        gone = DeletedCharacter(
-            name=c.name,
-            names=[c.name, *former.pop(c.id, [])],
-            port=c.port,
-            pipeline_id=pipelines.pop(c.id, None),
-        )
-        state = HaSetupState(
-            pipelines=pipelines, former_names=former, deleted={**self.state.deleted, c.id: gone}
-        )
-        await self._save(state, actor)
+        def change(state: HaSetupState) -> HaSetupState:
+            pipelines = dict(state.pipelines)
+            former = dict(state.former_names)
+            gone = DeletedCharacter(
+                name=c.name,
+                names=[c.name, *former.pop(c.id, [])],
+                port=c.port,
+                pipeline_id=pipelines.pop(c.id, None),
+            )
+            return HaSetupState(
+                pipelines=pipelines, former_names=former, deleted={**state.deleted, c.id: gone}
+            )
+
+        await self._change(change, actor)
 
     def start(
         self,
@@ -278,9 +310,10 @@ class HaSetup:
     ) -> tuple[list[CharacterResult], list[RemovalResult]]:
         ha = HomeAssistantClient(HomeAssistantConfig(url=base, token=access))
         await ha.start()
-        created = dict(self.state.pipelines)
-        former = {k: list(v) for k, v in self.state.former_names.items()}
-        deleted = dict(self.state.deleted)
+        before = self.state
+        created = dict(before.pipelines)
+        former = {k: list(v) for k, v in before.former_names.items()}
+        deleted = dict(before.deleted)
         try:
             if not await ha.wait_connected(CONNECT_S):
                 raise HaSetupError("ha_unreachable", f"Home Assistant: {ha.last_error}")
@@ -304,12 +337,8 @@ class HaSetup:
             ]
         finally:
             await ha.stop()
-        state = HaSetupState(
-            pipelines=created,
-            former_names={k: v for k, v in former.items() if v},
-            deleted=deleted,
-        )
-        await self._save(state, actor)
+        after = HaSetupState(pipelines=created, former_names=former, deleted=deleted)
+        await self._change(lambda now: _merged(before, after, now), actor)
         return results, removed
 
 
