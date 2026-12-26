@@ -1,5 +1,6 @@
 """Admin accounts, the setup code, sign-in limits and sessions (ADR-023)."""
 
+import asyncio
 import stat
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -229,3 +230,43 @@ def test_limiter_doubles_up_to_a_ceiling() -> None:
 def test_code_formatting() -> None:
     assert format_code("ABCDEFGHJKLMNPQR") == "ABCD-EFGH-JKLM-NPQR"
     assert normalise_code(" abcd-efgh jklm ") == "ABCDEFGHJKLM"
+
+
+async def test_attempts_sent_together_are_slowed_too(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, _db = setup
+    await first(accounts, tmp_path)
+
+    async def guess() -> str:
+        try:
+            await accounts.sign_in("admin", "not the password", "192.0.2.9")
+        except AccountError as err:
+            return err.code
+        return "in"
+
+    codes = await asyncio.gather(*(guess() for _ in range(12)))
+    assert sorted(codes) == ["rate_limited"] * 7 + ["sign_in_failed"] * 5
+    clock.advance(60)
+    await accounts.sign_in("admin", PASSWORD, "192.0.2.9")
+    assert accounts.limiter.wait_s("addr:192.0.2.9", "name:admin") == 0
+
+
+async def test_guessing_ones_own_password_is_slowed(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    """Someone at a signed-in panel does not know the password."""
+    accounts, clock, _db = setup
+    await first(accounts, tmp_path)
+    [admin] = await accounts.list()
+    for _ in range(4):
+        with pytest.raises(AccountError, match="not right"):
+            await accounts.confirm(admin.id, "a guess at it")
+    with pytest.raises(AccountError, match="not right"):
+        await accounts.change_password(admin.id, "a guess at it", "a new long password", "admin")
+    with pytest.raises(AccountError) as limited:
+        await accounts.confirm(admin.id, PASSWORD)
+    assert limited.value.code == "rate_limited"
+    clock.advance(2)
+    await accounts.confirm(admin.id, PASSWORD)
+    await accounts.confirm(admin.id, PASSWORD)

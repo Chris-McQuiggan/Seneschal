@@ -168,9 +168,13 @@ class Database:
     def _migrate(self, current: int) -> None:
         conn = self._connection()
         for number in range(current, self.schema_version):
+            # The version goes in with the change, so that a core stopped between the two does
+            # not try to make the change again.
             with conn:
-                conn.executescript(f"BEGIN;\n{self._migrations[number]}\nCOMMIT;")
-            conn.execute(f"PRAGMA user_version={number + 1}")
+                conn.executescript(
+                    f"BEGIN;\n{self._migrations[number]}\n"
+                    f"PRAGMA user_version={number + 1};\nCOMMIT;"
+                )
             log.info("database migrated to schema %d", number + 1)
 
     def _recover(self) -> sqlite3.Connection:

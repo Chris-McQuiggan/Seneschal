@@ -161,12 +161,12 @@ class Accounts:
             raise AccountError("rate_limited", f"Too many attempts; try again in {wait} s.")
         name = check_name(name)
         check_password(password)
+        self.limiter.failed(*keys)  # until it succeeds: see `sign_in`
         rows = await self._db.query("SELECT code_hash FROM setup_code WHERE id = 1")
         stored = rows[0][0] if rows else None
         if not isinstance(stored, bytes) or not hmac.compare_digest(
             stored, _digest(normalise_code(code))
         ):
-            self.limiter.failed(*keys)
             raise AccountError("setup_code_wrong", "That setup code is not right.")
         password_hash = await asyncio.to_thread(self._hasher.hash, password)
         now = self._now()
@@ -240,11 +240,7 @@ class Accounts:
     async def change_password(self, account_id: int, current: str, new: str, actor: str) -> None:
         """Change a password; every session of that account ends."""
         check_password(new)
-        rows = await self._db.query(
-            "SELECT password_hash FROM accounts WHERE id = ?", (account_id,)
-        )
-        if not rows or not await self._verify(str(rows[0][0]), current):
-            raise AccountError("password_wrong", "The current password is not right.")
+        await self._check_own(account_id, current, "The current password is not right.")
         new_hash = await asyncio.to_thread(self._hasher.hash, new)
         now = self._now()
 
@@ -260,11 +256,20 @@ class Accounts:
 
     async def confirm(self, account_id: int, password: str) -> None:
         """Check an administrator's own password again, before a step that needs it."""
+        await self._check_own(account_id, password, "The password is not right.")
+
+    async def _check_own(self, account_id: int, password: str, wrong: str) -> None:
+        """Check a signed-in administrator's password; guesses are slowed as at sign-in."""
+        key = f"own:{account_id}"
+        if wait := self.limiter.wait_s(key):
+            raise AccountError("rate_limited", f"Too many attempts; try again in {wait} s.")
+        self.limiter.failed(key)
         rows = await self._db.query(
             "SELECT password_hash FROM accounts WHERE id = ?", (account_id,)
         )
         if not rows or not await self._verify(str(rows[0][0]), password):
-            raise AccountError("password_wrong", "The password is not right.")
+            raise AccountError("password_wrong", wrong)
+        self.limiter.succeeded(key)
 
     # Signing in.
 
@@ -273,6 +278,9 @@ class Accounts:
         keys = (f"addr:{client}", f"name:{name.strip().casefold()}")
         if wait := self.limiter.wait_s(*keys):
             raise AccountError("rate_limited", f"Too many attempts; try again in {wait} s.")
+        # Counted as failed until it succeeds: attempts sent together, before the first is
+        # checked, are slowed like those sent one after another.
+        self.limiter.failed(*keys)
         rows = await self._db.query(
             "SELECT id, name, created_ms, password_hash FROM accounts WHERE name = ?",
             (name.strip(),),
@@ -284,7 +292,6 @@ class Accounts:
             ok = False
         now = self._now()
         if not ok:
-            self.limiter.failed(*keys)
             await self._db.transaction(
                 lambda conn: _audit(conn, now, "anonymous", "session.failed", {})
             )

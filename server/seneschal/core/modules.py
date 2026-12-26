@@ -4,6 +4,7 @@ each one's failure to itself (design 4, ADR-003).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -170,6 +171,8 @@ class ModuleHost:
         self.disabled: frozenset[str] = frozenset()
         #: Called with a module's ID once `configure` has restarted it.
         self.restarted: list[Callable[[str], None]] = []
+        #: Held while modules stop and start: two changes at once would start one twice.
+        self._changing = asyncio.Lock()
 
     def discover(self, points: list[EntryPoint] | None = None) -> None:
         for point in points if points is not None else list(entry_points(group=ENTRY_POINT_GROUP)):
@@ -257,12 +260,13 @@ class ModuleHost:
         """Restart a module with its stored settings, and try again to start one that failed
         to start. Raises KeyError for a module the host does not know."""
         loaded = self.modules[module_id]
-        if loaded.start_failed:
-            loaded.problem, loaded.start_failed = "", False
-        await self._stop(loaded)
-        await self.start(loaded)
-        for callback in self.restarted:
-            callback(module_id)
+        async with self._changing:
+            if loaded.start_failed:
+                loaded.problem, loaded.start_failed = "", False
+            await self._stop(loaded)
+            await self.start(loaded)
+            for callback in self.restarted:
+                callback(module_id)
 
     def enabled(self, module_id: str) -> bool:
         return module_id not in self.disabled
@@ -273,14 +277,19 @@ class ModuleHost:
         know."""
         if module_id not in self.modules:
             raise KeyError(module_id)
-        disabled = (self.disabled - {module_id}) if enabled else (self.disabled | {module_id})
-        settings = ModulesSettings(disabled=tuple(sorted(disabled)))
-        await self._settings.set(MODULES_SETTINGS, settings, actor)
-        await self.apply_disabled(settings)
+        async with self._changing:
+            disabled = (self.disabled - {module_id}) if enabled else (self.disabled | {module_id})
+            settings = ModulesSettings(disabled=tuple(sorted(disabled)))
+            await self._settings.set(MODULES_SETTINGS, settings, actor)
+            await self._apply_disabled(settings)
 
     async def apply_disabled(self, settings: ModulesSettings) -> None:
         """Put stored on and off choices to use: stop the modules now off and start those now
         on. A name the host does not know is kept, for a module installed later."""
+        async with self._changing:
+            await self._apply_disabled(settings)
+
+    async def _apply_disabled(self, settings: ModulesSettings) -> None:
         before = self.disabled
         self.disabled = frozenset(settings.disabled)
         changed = sorted((before ^ self.disabled) & self.modules.keys())
