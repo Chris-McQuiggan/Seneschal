@@ -32,8 +32,11 @@ from seneschal.api import (
 )
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control, ControlPattern
 from seneschal.modules.skill_homeassistant.understood import (
+    ANSWERED_AS_DONE,
     Understood,
     action,
+    answer,
+    answer_outcomes,
     done_outcomes,
     media_facts,
     understood,
@@ -114,14 +117,14 @@ def _new_id(character_id: str) -> str:
 
 def outcome_from_response(result: object, found: Understood | None = None) -> Outcome:
     """Map a `conversation/process` result to an outcome, keeping HA's speech as `ha_speech`.
-    `found` is what Home Assistant understood, which names the action once it is done."""
+    `found` is what Home Assistant understood, which names the action or the question."""
     res = _dict(result)
     response = _dict(res.get("response"))
     speech = _str(_dict(_dict(response.get("speech")).get("plain")).get("speech")) or ""
     data = _dict(response.get("data"))
     facts: dict[str, Fact] = {"ha_speech": TextFact(value=speech)}
     kind = _str(response.get("response_type"))
-    if kind == "action_done":
+    if kind == "action_done" and not (found and found.intent in ANSWERED_AS_DONE):
         success = [_dict(t) for t in _list(data.get("success"))]
         names = tuple(_str(t.get("name")) or "" for t in success)
         facts["targets"] = ListFact(items=tuple(n for n in names if n))
@@ -143,11 +146,17 @@ def outcome_from_response(result: object, found: Understood | None = None) -> Ou
         return Outcome(
             key=f"ha.done.{name}", facts={**facts, **found.facts, **media_facts(response)}
         )
-    if kind == "query_answer":
-        return Outcome(key="ha.query_answer", facts=facts)
+    if kind in {"action_done", "query_answer"}:
+        answered = answer(found, speech) if found else None
+        if answered is None:
+            return Outcome(key="ha.query_answer", facts=facts)
+        question, more = answered
+        return Outcome(key=f"ha.query_answer.{question}", facts={**facts, **more})
     code = _str(data.get("code")) or "unknown"
     if code == "no_intent_match":
         return Outcome(key="ha.no_match", facts=facts, severity="warning")
+    if code == "no_valid_targets" and found is not None and found.unknown:
+        facts["unknown"] = TextFact(value=found.unknown)
     return Outcome(key=f"ha.error.{_key_part(code)}", facts=facts, severity="error")
 
 
@@ -208,7 +217,28 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                         )
                     },
                 ),
+                *answer_outcomes({"ha_speech": _HA_SPEECH}),
                 OutcomeSpec(key="ha.no_match", facts={"ha_speech": _HA_SPEECH}),
+                OutcomeSpec(
+                    key="ha.error.no_valid_targets",
+                    description="Home Assistant knows no such device, room or floor, or none it "
+                    "may use",
+                    facts={
+                        "ha_speech": _HA_SPEECH.model_copy(
+                            update={
+                                "example": TextFact(
+                                    value="Sorry, I am not aware of any device called reeding lamp"
+                                )
+                            }
+                        ),
+                        "unknown": FactSpec(
+                            type="text",
+                            optional=True,
+                            example=TextFact(value="reeding lamp"),
+                            description="What it does not know, as it was heard",
+                        ),
+                    },
+                ),
                 OutcomeSpec(
                     key="ha.error.*",
                     facts={"ha_speech": _HA_SPEECH.model_copy(update={"optional": True})},

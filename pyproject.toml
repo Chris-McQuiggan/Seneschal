@@ -81,7 +81,7 @@ include = [
     "speaker-id/tests_speaker_id",
     "scripts",
 ]
-exclude = ["spikes", ".venv"]
+exclude = ["spikes", ".venv", "server/tests/e2e/home-assistant"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 reportMissingTypeStubs = false

@@ -1,0 +1,248 @@
+"""The core against a real Home Assistant (ADR-021 point 3): set up as an administrator would,
+then asked through its pipelines, by text, by audio and through a satellite.
+
+Skipped unless `SENESCHAL_E2E_HA_URL` names a throwaway Home Assistant running
+`home-assistant/configuration.yaml`; `scripts/ha_test.sh` starts one in a container. Never give it
+a Home Assistant in use: the tests remove its Wyoming entries and its pipelines.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import aiohttp
+import pytest
+import pytest_asyncio
+
+from seneschal.core.app import Core
+from seneschal.core.config import CoreConfig, Seed
+from tests.e2e.owner import Owner
+from tests.e2e.satellite import FakeSatellite
+from tests.fakes.wyoming_servers import FakeStt, FakeTts, tone
+from tests.ports import free_port
+from tests.test_admin_api import Api
+
+HA_URL = os.environ.get("SENESCHAL_E2E_HA_URL", "").rstrip("/")
+pytestmark = [
+    pytest.mark.skipif(not HA_URL, reason="no throwaway Home Assistant in SENESCHAL_E2E_HA_URL"),
+    pytest.mark.asyncio(loop_scope="module"),
+]
+LIGHT = "light.kitchen_lights"
+PLAYER = "media_player.parlour_speaker"
+
+
+@dataclass
+class Home:
+    core: Core
+    api: Api
+    owner: Owner
+    satellite: FakeSatellite
+    stt: FakeStt
+    tts: FakeTts
+    pipeline: str
+    device: str
+
+    async def outcome(self) -> str | None:
+        """The last request's outcome key, from its trace."""
+        await self.core.tracing.flush()
+        return next(t for t in await self.core.tracing.recent() if t.name == "conversation").outcome
+
+    async def ask(self, text: str, device: bool = False) -> tuple[str, str | None]:
+        run = await self.owner.run(self.pipeline, text, self.device if device else None)
+        return run.said, await self.outcome()
+
+    async def home_assistant_says(self, text: str) -> str:
+        """Home Assistant's own agent's words for the same request."""
+        result = await self.owner.command(
+            "conversation/process",
+            text=text,
+            agent_id="conversation.home_assistant",
+            language="en-GB",
+        )
+        return str(result["response"]["speech"]["plain"]["speech"])
+
+
+async def until[T](what: Callable[[], Awaitable[T]], seconds: float = 15) -> T:
+    """The first true answer of `what`, asked again until then."""
+    for _ in range(int(seconds / 0.1)):
+        if found := await what():
+            return found
+        await asyncio.sleep(0.1)
+    raise AssertionError(f"not in {seconds} s: {what}")
+
+
+@pytest_asyncio.fixture(scope="module", loop_scope="module")
+async def home(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator[Home]:
+    root: Path = tmp_path_factory.mktemp("e2e")
+    async with aiohttp.ClientSession(cookie_jar=aiohttp.CookieJar(unsafe=True)) as http:
+        owner = Owner(http, HA_URL)
+        await owner.open()
+        await owner.clear()
+        kitchen = await owner.area("Kitchen")
+        light = await owner.command("config/entity_registry/get", entity_id=LIGHT)
+        await owner.command(
+            "config/device_registry/update", device_id=light["device_id"], area_id=kitchen
+        )
+        satellite = await FakeSatellite().start()
+        port = int(satellite.uri.rsplit(":", 1)[1])
+        entry = await owner.add_wyoming(port)
+        devices = await owner.command("config/device_registry/list")
+        device = next(str(d["id"]) for d in devices if entry in d["config_entries"])
+        await owner.command("config/device_registry/update", device_id=device, area_id=kitchen)
+
+        stt = await FakeStt().start()
+        tts = await FakeTts(voices=("en_GB-cori-medium",)).start()
+        core = Core(
+            CoreConfig(
+                data_dir=root / "data",
+                http_host="127.0.0.1",
+                http_port=free_port(),
+                key_file=root / "keys" / "seneschal.key",
+                seed=Seed(
+                    ha_url=HA_URL,
+                    ha_token=await owner.seneschal_token(),
+                    announce=False,
+                    stt_servers=(stt.uri,),
+                    tts_servers=(tts.uri,),
+                ),
+            )
+        )
+        await core.start()
+        assert await core.ha.wait_connected(30), core.ha.last_error
+        api = Api(core, None, http)  # pyright: ignore[reportArgumentType]
+        await api.set_up()
+        status, started = await api.call(
+            "POST", "/api/admin/ha-setup/start", {"ha_url": HA_URL, "wyoming_host": "127.0.0.1"}
+        )
+        assert status == 200, started
+        state, code = await owner.approve(started["authorize_url"])
+        status, report = await api.call(
+            "POST", "/api/admin/ha-setup/finish", {"state": state, "code": code}
+        )
+        assert status == 200, report
+        [character] = report["characters"]
+        assert (character["entry"], character["pipeline"]) == ("added", "created"), report
+        assert report["revoked"]
+        pipeline = core.ha_setup.state.pipelines[character["character_id"]]
+        await owner.command("assist_pipeline/pipeline/set_preferred", pipeline_id=pipeline)
+        yield Home(core, api, owner, satellite, stt, tts, pipeline, device)
+        await core.stop()
+        await owner.clear()
+        await owner.close()
+        await satellite.close()
+        await stt.close()
+        await tts.close()
+
+
+async def test_the_character_words_a_command_home_assistant_carries_out(home: Home) -> None:
+    await home.owner.act("light", "turn_on", LIGHT)
+    plain = await home.home_assistant_says("turn on the kitchen lights")
+    said, outcome = await home.ask("turn off the kitchen lights")
+    assert (await home.owner.state(LIGHT))["state"] == "off"
+    assert outcome == "ha.done.turned_off"
+    assert said != await home.home_assistant_says("turn off the kitchen lights")
+    said, outcome = await home.ask("turn on the kitchen lights")
+    assert (await home.owner.state(LIGHT))["state"] == "on"
+    assert (outcome, said != plain) == ("ha.done.turned_on", True)
+
+
+async def test_what_home_assistant_did_without_naming_it_is_said_in_a_line(home: Home) -> None:
+    said, outcome = await home.ask("dim the bed light to 20 percent")
+    assert outcome == "ha.done.other", said
+    assert said.startswith("Brightness set")
+    assert said != "Brightness set"
+    # "It" is known only from the conversation.
+    first = await home.owner.run(home.pipeline, "turn on the bed light")
+    then = await home.owner.run(home.pipeline, "turn it off", conversation=first.conversation)
+    assert (await home.owner.state("light.bed_light"))["state"] == "off"
+    assert await home.outcome() == "ha.done.other", then.said
+
+
+async def test_the_character_answers_questions_about_the_home(home: Home) -> None:
+    await home.owner.act("light", "turn_on", LIGHT)
+    said, outcome = await home.ask("is the kitchen light on")
+    assert outcome == "ha.query_answer.other", said  # its looser matching answers this one
+    assert "Yes, Kitchen Lights" in said
+    said, outcome = await home.ask("is the bed light on")
+    assert outcome in {"ha.query_answer.yes", "ha.query_answer.no"}, said
+    said, outcome = await home.ask("how many lights are on")
+    assert outcome == "ha.query_answer.count", said
+
+
+async def test_what_home_assistant_cannot_find_or_follow_is_said_in_character(home: Home) -> None:
+    said, outcome = await home.ask("turn on the attic chandelier")
+    assert outcome is not None
+    assert outcome.startswith("ha.error.no_valid_targets"), (outcome, said)
+    said, outcome = await home.ask("colourless green ideas sleep furiously")
+    assert outcome == "ha.no_match", said
+
+
+async def test_music_is_found_played_and_paused_in_character(home: Home) -> None:
+    """Through the intents that any player able to search answers, Music Assistant's included."""
+    said, outcome = await home.ask("play clair de lune on the parlour speaker")
+    assert outcome == "ha.done.playing", said
+    state = await home.owner.state(PLAYER)
+    assert (state["state"], state["attributes"]["media_title"]) == ("playing", "Clair de Lune")
+    for text, key in (
+        ("set the parlour speaker volume to 20 percent", "volume_set"),
+        ("skip to the next track on the parlour speaker", "next"),
+        ("pause the parlour speaker", "paused"),
+        ("resume the parlour speaker", "resumed"),
+    ):
+        said, outcome = await home.ask(text)
+        assert outcome == f"ha.done.{key}", (text, said)
+
+
+async def test_seneschals_own_skills_answer(home: Home) -> None:
+    said, outcome = await home.ask("what is two plus two")
+    assert outcome == "maths.result", said
+    assert "four" in said.lower() or "4" in said
+
+
+async def test_a_spoken_request_goes_from_audio_to_speech(home: Home) -> None:
+    home.stt.transcript = "turn off the kitchen lights"
+    run = await home.owner.run(home.pipeline, tone(600))
+    assert run.heard == home.stt.transcript
+    assert (await home.owner.state(LIGHT))["state"] == "off"
+    assert await home.owner.speech(run)
+    assert run.said in home.tts.texts
+
+
+async def test_a_satellite_hears_the_character(home: Home) -> None:
+    await asyncio.wait_for(home.satellite.ready.wait(), 30)
+    home.stt.transcript = "turn on the lights"  # the satellite's room, unnamed
+    await home.owner.act("light", "turn_off", LIGHT)
+    assert await home.satellite.say(tone(600))
+    assert (await home.owner.state(LIGHT))["state"] == "on"
+    assert await home.outcome() == "ha.done.turned_on"
+
+
+async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
+    said, outcome = await home.ask("set a timer in the kitchen for ten minutes")
+    assert outcome == "timer.started", said
+
+    async def told() -> bool:
+        return bool(home.satellite.timers)
+
+    await until(told)
+    assert home.satellite.timers[0].total_seconds == 600
+    said, outcome = await home.ask("how long is left on my timer", device=True)
+    assert outcome == "ha.query_answer.timer", said
+    # Without a room or a device, the character asks which room, and the answer starts it.
+    run = await home.owner.run(home.pipeline, "set a timer for five minutes")
+    assert (await home.outcome(), run.listening) == ("ask.room", True)
+
+
+async def test_the_core_sees_its_pipeline_and_satellite(home: Home) -> None:
+    status, devices = await home.api.call("GET", "/api/admin/satellites")
+    assert status == 200, devices
+    assert "Kitchen" in str(devices)
+    health = str(home.core.health())
+    assert "Prefer handling" not in health
+    users = await home.owner.command("config/auth/list")
+    mine = next(u for u in users if u["name"] == "Seneschal")
+    assert mine["group_ids"] == ["system-users"]

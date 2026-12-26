@@ -1,0 +1,23 @@
+# The Home Assistant the end-to-end tests run against (ADR-021 point 3): its own demo devices,
+# and only what voice needs. Home Assistant's format, so YAML.
+homeassistant:
+  name: Test home
+  time_zone: Europe/London
+  latitude: 51.5
+  longitude: 0
+  country: GB
+  language: en-GB
+api:
+websocket_api:
+config:
+onboarding:
+conversation:
+assist_pipeline:
+demo:
+media_player:
+  - platform: test_music
+http:
+  server_host: 127.0.0.1
+  server_port: 8130
+logger:
+  default: warning

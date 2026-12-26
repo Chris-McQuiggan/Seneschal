@@ -397,6 +397,87 @@
 			"say": "I've checked, and there's nothing to report. Suspiciously quiet, really."
 		}
 	],
+	"ha.query_answer.temperature": [
+		{
+			"say": [
+				"It's {temperature} degrees.",
+				"{temperature} degrees in the {room}, plus or minus the sensor.",
+				"{temperature} degrees. Stable."
+			]
+		}
+	],
+	"ha.query_answer.weather": [
+		{
+			"say": [
+				"It's {answer} out there.",
+				"{answer}. I trust the instruments more than the window."
+			]
+		}
+	],
+	"ha.query_answer.timer": [
+		{
+			"say": [
+				"{answer}, by the master clock.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.state": [
+		{
+			"say": [
+				"{answer}. Reading's fresh.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.whereabouts": [
+		{
+			"say": [
+				"{answer}, at last reading.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.yes": [
+		{
+			"say": [
+				"Yes, {state}.",
+				"[nod] Confirmed: {state}."
+			]
+		}
+	],
+	"ha.query_answer.no": [
+		{
+			"say": [
+				"{answer}.",
+				"{answer}. Reading confirmed."
+			]
+		}
+	],
+	"ha.query_answer.count": [
+		{
+			"say": [
+				"{count}, by the sensors.",
+				"Total: {count}."
+			]
+		}
+	],
+	"ha.query_answer.check": [
+		{
+			"say": [
+				"{answer}. Full sweep done.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.other": [
+		{
+			"say": [
+				"{answer}, on current data.",
+				"{answer}."
+			]
+		}
+	],
 	"ha.no_match": [
 		{
 			"say": [
@@ -430,6 +511,18 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] That threw an error somewhere I can't see. Annoying."
+		}
+	],
+	"ha.error.no_valid_targets": [
+		{
+			"say": [
+				"No match for {unknown}. Is it registered under another name?",
+				"[puzzled] {unknown} isn't in my inventory."
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "[puzzled] {ha_speech}"
 		}
 	],
 	"ha.error.timeout": [

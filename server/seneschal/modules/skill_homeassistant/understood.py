@@ -3,7 +3,9 @@
 `conversation/process` answers with Home Assistant's sentence and what changed, but not which
 action it took. `conversation/agent/homeassistant/debug` recognises the same text and runs nothing:
 it names the intent, with its slots and targets. The two together give an outcome per action,
-such as `ha.done.turned_on`, with facts a response pack can use.
+such as `ha.done.turned_on`, with facts a response pack can use. A question's answer is only in
+Home Assistant's sentence, so its outcome (`ha.query_answer.temperature`) carries that and what
+was asked.
 
 Only what Home Assistant's built-in sentences matched is used. An administrator's own sentences
 and sentence triggers keep the reply written for them.
@@ -11,12 +13,13 @@ and sentence triggers keep the reply written for them.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import cast
 
-from seneschal.api import Fact, FactSpec, NumberFact, OutcomeSpec, TextFact
+from seneschal.api import CountFact, Fact, FactSpec, NumberFact, OutcomeSpec, TextFact
 
 #: Home Assistant's intents by the action they come to, where every use is the same action.
 _ACTIONS = {
@@ -86,14 +89,21 @@ _NUMBERS = {
 }
 
 
+_NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
+
+
 @dataclass(frozen=True)
 class Understood:
     """What Home Assistant matched with sentences of its own."""
 
     #: Empty when it matched loosely, by a second matcher it does not report on.
     intent: str = ""
+    #: The part of the sentence that names nothing Home Assistant knows; the rest matched.
+    unknown: str = ""
     #: The entities it would act on.
     targets: frozenset[str] = frozenset()
+    #: Those of them in the state asked about, for a question.
+    matched: frozenset[str] = frozenset()
     facts: dict[str, Fact] = field(default_factory=dict[str, Fact])
     volume_step: str = ""
 
@@ -118,7 +128,8 @@ def _number(value: object) -> str | None:
 
 def understood(result: object) -> Understood | None:
     """What the answer to one sentence says was matched; None when it was an administrator's own
-    sentence or a trigger, whose reply was written for it.
+    sentence or a trigger, whose reply was written for it. When only part of it matched, `unknown`
+    is the device, room or floor Home Assistant does not know.
 
     Where none of its sentences match as a whole, Home Assistant tries a looser matcher that this
     answer does not cover, though never in place of an administrator's sentence. What that did is
@@ -133,7 +144,9 @@ def understood(result: object) -> Understood | None:
         return None
     intent = _text(_mapping(first.get("intent")).get("name"))
     if not intent or first.get("match") is not True:
-        return Understood()
+        unmatched = _mapping(first.get("unmatched_slots"))
+        texts = (_text(unmatched.get(slot)) for slot in ("area", "floor", "name"))
+        return Understood(unknown=next((t for t in texts if t), ""))
     slots, details = _mapping(first.get("slots")), _mapping(first.get("details"))
     facts: dict[str, Fact] = {}
     for slot, name in _TEXTS.items():
@@ -148,7 +161,10 @@ def understood(result: object) -> Understood | None:
     if intent == "HassLightSet":
         # A light's temperature is how warm its white is, not degrees.
         facts.pop("temperature", None)
-    targets = frozenset(_mapping(first.get("targets")))
+    if state := _text(slots.get("state")):
+        facts["state"] = TextFact(value=state)
+    found = _mapping(first.get("targets"))
+    targets = frozenset(found)
     domains = {t.split(".", 1)[0] for t in targets}
     domain = _text(slots.get("domain")) or (domains.pop() if len(domains) == 1 else "")
     if domain:
@@ -157,6 +173,7 @@ def understood(result: object) -> Understood | None:
     return Understood(
         intent=intent,
         targets=targets,
+        matched=frozenset(t for t in targets if _mapping(found[t]).get("matched") is True),
         facts=facts,
         volume_step=str(step).strip() if isinstance(step, (str, int, float)) else "",
     )
@@ -177,6 +194,37 @@ def action(found: Understood, changed: frozenset[str]) -> str | None:
     if found.intent == "HassSetVolumeRelative":
         return "volume_down" if found.volume_step.startswith(("down", "-")) else "volume_up"
     return _ACTIONS.get(found.intent)
+
+
+def answer(found: Understood, speech: str) -> tuple[str, dict[str, Fact]] | None:
+    """The question's name in outcome keys and the facts of its answer, from Home Assistant's
+    sentence, `other` when what was asked is not known; None when it gave no answer."""
+    said = speech.strip().rstrip(".!")
+    if not said:
+        return None
+    facts: dict[str, Fact] = {**found.facts, "answer": TextFact(value=said)}
+    number = _NUMBER.search(said)
+    match found.intent:
+        case "HassClimateGetTemperature" if number is not None:
+            value = _number(number.group().replace(",", "."))
+            facts["temperature"] = NumberFact(value=value or number.group())
+            return "temperature", facts
+        case "HassGetWeather":
+            return "weather", facts
+        case "HassTimerStatus":
+            return "timer", facts
+        case "HassGetState" if "state" not in facts:
+            person = all(t.startswith("person.") for t in found.targets) and found.targets
+            return ("whereabouts" if person else "state"), facts
+        case "HassGetState" if "name" in facts and found.targets:
+            return ("yes" if found.matched else "no"), facts
+        case "HassGetState" if said.isdecimal():
+            facts["count"] = CountFact(value=int(said))
+            return "count", facts
+        case "HassGetState":
+            return "check", facts
+        case _:
+            return "other", facts
 
 
 def media_facts(response: Mapping[str, object]) -> dict[str, Fact]:
@@ -291,6 +339,76 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
 }
 
 ACTIONS = tuple(_SPECS)
+
+
+_ANSWER = FactSpec(
+    type="text",
+    example=TextFact(value="The back door is open"),
+    description="Home Assistant's answer, without its full stop",
+)
+_STATE = _optional(TextFact(value="open"), "The state asked about, as it was said")
+
+
+def _answer(example: str) -> FactSpec:
+    return _ANSWER.model_copy(update={"example": TextFact(value=example)})
+
+
+#: Each question's facts and what it is, for the Responses page.
+_QUESTIONS: dict[str, tuple[str, dict[str, FactSpec]]] = {
+    "temperature": (
+        "How warm it is in a room, or by a thermostat",
+        {
+            **_WHERE,
+            "answer": _answer("21 degrees"),
+            "temperature": FactSpec(
+                type="number", example=NumberFact(value="21"), description="In degrees"
+            ),
+        },
+    ),
+    "weather": ("What the weather is", {"answer": _answer("12 °C and raining"), "name": _NAME}),
+    "timer": ("How long is left on a timer", {**_TIMER, "answer": _answer("5 minutes left")}),
+    "state": ("What state one device is in", {**_WHERE, "answer": _ANSWER}),
+    "whereabouts": ("Where a person is", {"answer": _answer("Alex is away"), "name": _NAME}),
+    "yes": (
+        "Whether one device is in a state, when it is",
+        {**_WHERE, "answer": _answer("Yes"), "state": _STATE},
+    ),
+    "no": (
+        "Whether one device is in a state, when it is not",
+        {**_WHERE, "answer": _answer("No, closed"), "state": _STATE},
+    ),
+    "count": (
+        "How many devices are in a state",
+        {
+            **_WHERE,
+            "answer": _answer("3"),
+            "count": FactSpec(type="count", example=CountFact(value=3), description="How many"),
+            "state": _STATE,
+        },
+    ),
+    "check": (
+        "Whether any or all of several devices are in a state, or which are",
+        {**_WHERE, "answer": _answer("Yes, the hall light"), "state": _STATE},
+    ),
+    "other": (
+        "Another question, or one it does not name",
+        {"answer": _answer("Yes, the kitchen lights")},
+    ),
+}
+
+QUESTIONS = tuple(_QUESTIONS)
+#: Questions Home Assistant answers as if it had done something.
+ANSWERED_AS_DONE = frozenset({"HassTimerStatus"})
+
+
+def answer_outcomes(shared: Mapping[str, FactSpec]) -> tuple[OutcomeSpec, ...]:
+    """The outcome of each kind of question, with the facts every `ha.query_answer` has."""
+    return tuple(
+        OutcomeSpec(
+            key=f"ha.query_answer.{name}", description=description, facts={**facts, **shared}
+        )
+        for name, (description, facts) in _QUESTIONS.items()
+    )
 
 
 def done_outcomes(shared: Mapping[str, FactSpec]) -> tuple[OutcomeSpec, ...]:

@@ -14,7 +14,7 @@ from seneschal.modules.skill_homeassistant import (
     outcome_from_response,
 )
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control
-from seneschal.modules.skill_homeassistant.understood import ACTIONS, understood
+from seneschal.modules.skill_homeassistant.understood import ACTIONS, QUESTIONS, understood
 from tests.fakes.host import FakeHa, FakeHost
 
 
@@ -510,3 +510,119 @@ def test_numbers_come_from_the_value_where_words_were_said() -> None:
 def test_every_action_is_declared() -> None:
     declared = {o.key for o in HomeAssistantSkill.manifest().outcomes}
     assert {f"ha.done.{a}" for a in ACTIONS} <= declared
+    assert {f"ha.query_answer.{q}" for q in QUESTIONS} <= declared
+
+
+def states(intent: str, slots: dict[str, Any], **targets: bool) -> dict[str, Any]:
+    """A question about these entities (`light__a` is light.a), each in the state asked or not."""
+    result = recognised(intent, slots)
+    result["results"][0]["targets"] = {
+        name.replace("__", "."): {"matched": yes} for name, yes in targets.items()
+    }
+    return result
+
+
+@pytest.mark.parametrize(
+    ("found", "speech", "key", "facts"),
+    [
+        (
+            recognised("HassClimateGetTemperature", {"area": "den"}),
+            "21,5 degrees",
+            "temperature",
+            {"temperature": "21.5", "room": "den"},
+        ),
+        (recognised("HassGetWeather"), "12 °C and raining", "weather", {}),
+        (recognised("HassTimerStatus"), "No timers.", "timer", {"answer": "No timers"}),
+        (
+            states("HassGetState", {"name": "door"}, cover__d=True),
+            "Door is open",
+            "state",
+            {"answer": "Door is open"},
+        ),
+        (
+            states("HassGetState", {"name": "Alex"}, person__a=True),
+            "Alex is away",
+            "whereabouts",
+            {},
+        ),
+        (
+            states("HassGetState", {"name": "door", "state": "open"}, cover__d=True),
+            "Yes",
+            "yes",
+            {"state": "open"},
+        ),
+        (
+            states("HassGetState", {"name": "door", "state": "open"}, cover__d=False),
+            "No, closed",
+            "no",
+            {"answer": "No, closed"},
+        ),
+        (
+            states("HassGetState", {"domain": "light", "state": "on"}, light__a=True),
+            "1",
+            "count",
+            {"count": 1},
+        ),
+        (
+            states("HassGetState", {"domain": "light", "state": "on"}, light__a=True),
+            "Yes, Lamp",
+            "check",
+            {"answer": "Yes, Lamp"},
+        ),
+    ],
+)
+async def test_questions(found: object, speech: str, key: str, facts: dict[str, object]) -> None:
+    out = await delegate(SplitHa(response("query_answer", speech), found))
+    assert out.key == f"ha.query_answer.{key}"
+    assert key in QUESTIONS
+    assert out.facts["ha_speech"].value == speech
+    assert {name: out.facts[name].value for name in facts} == facts
+
+
+@pytest.mark.parametrize(
+    ("found", "speech"),
+    [
+        (None, "It is so"),
+        (recognised("HassGetWeather", source="custom"), "It is so"),
+        (recognised("HassGetWeather"), ""),
+    ],
+)
+async def test_other_answers_keep_home_assistant_s_words(found: object, speech: str) -> None:
+    out = await delegate(SplitHa(response("query_answer", speech), found))
+    assert (out.key, out.facts["ha_speech"].value) == ("ha.query_answer", speech)
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        {"results": [None]},
+        # Answered by the looser matcher: the closest sentence is not what was asked.
+        recognised("HassTurnOn", match=False, unmatched_slots={"name": "kitchen ", "area": "is "}),
+        recognised("HassGetSomethingNew"),
+        recognised("HassClimateGetTemperature"),
+    ],
+)
+async def test_an_answer_to_a_question_not_named_is_given_as_it_is(found: object) -> None:
+    out = await delegate(SplitHa(response("query_answer", "Yes, Kitchen Lights."), found))
+    assert (out.key, out.facts["answer"].value) == (
+        "ha.query_answer.other",
+        "Yes, Kitchen Lights",
+    )
+
+
+async def test_a_timer_s_time_left_is_an_answer_though_reported_as_done() -> None:
+    done = response("action_done", "10 minutes left.", success=[], failed=[])
+    out = await delegate(SplitHa(done, recognised("HassTimerStatus")))
+    assert (out.key, out.facts["answer"].value) == ("ha.query_answer.timer", "10 minutes left")
+
+
+async def test_what_home_assistant_does_not_know_is_named() -> None:
+    sorry = response("error", "Sorry, I am not aware of any device", code="no_valid_targets")
+    part = recognised("HassTurnOn", match=False, unmatched_slots={"name": " reeding  lamp "})
+    out = await delegate(SplitHa(sorry, part))
+    assert out.key == "ha.error.no_valid_targets"
+    assert out.facts["unknown"].value == "reeding lamp"
+    # It knows the words, but nothing it may use fits them.
+    out = await delegate(SplitHa(sorry, KITCHEN_ON))
+    assert out.key == "ha.error.no_valid_targets"
+    assert "unknown" not in out.facts
