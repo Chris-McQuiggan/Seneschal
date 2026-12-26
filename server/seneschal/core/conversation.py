@@ -140,12 +140,15 @@ class Conversation:
         tracer: Tracer | None = None,
         portrait: Callable[[str], str | None] = lambda _c: None,
         capture: Callable[[str, str, str], None] = lambda _character, _trace, _text: None,
+        meaning: Callable[[str], str | None] = lambda _t: None,
     ) -> None:
         self._modules = modules
         #: A character's portrait path for display clients, by its ID.
         self._portrait = portrait
         #: Told each request's character, trace and text, for debug capture (design 13).
         self._capture = capture
+        #: What one of the administrator's phrases is treated as; None for anything else.
+        self._meaning = meaning
         #: Each request is a trace, each step a span (ADR-022 point 1).
         self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._room = room
@@ -269,6 +272,8 @@ class Conversation:
                 )
                 return self._reply(outcome, context)
             context = context.model_copy(update={"text": claim.text})
+        if (meant := self._meaning(context.text)) is not None:
+            context = context.model_copy(update={"text": meant})
         outcome = await self._route(character, context, turn, key)
         return self._reply(outcome, context, before=refused)
 

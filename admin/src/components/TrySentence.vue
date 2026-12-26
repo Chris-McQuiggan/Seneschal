@@ -1,27 +1,22 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
-import type { SentencesOut, SentenceTryIn, SentenceTryOut } from "../api/types";
+import type { SentenceTryIn, SentenceTryOut } from "../api/types";
+import HomeAssistantSays from "./HomeAssistantSays.vue";
 
-/** Try a sentence without running anything; and what is wrong with the sentences, if anything. */
-const props = defineProps<{ sentences: SentencesOut }>();
-const emit = defineEmits<{ saved: [SentencesOut] }>();
+/** Try a request without running anything. */
+const props = defineProps<{ locales: string[] }>();
+/** What to try: setting it from outside, such as from an example, tries it. */
+const asked = defineModel<string>({ default: "" });
 
 const { t } = useI18n();
 const text = ref("");
-const locale = ref(
-	props.sentences.locales.includes("en")
-		? "en"
-		: (props.sentences.locales[0] ?? "en"),
-);
+const locale = ref(props.locales[0] ?? "en");
 const result = ref<SentenceTryOut | null>(null);
 const busy = ref(false);
 const error = ref("");
 
-const orphans = computed(() =>
-	props.sentences.tools.filter((tool) => tool.module === null),
-);
 const best = computed(() => result.value?.matches[0]);
 const others = computed(() => result.value?.matches.slice(1) ?? []);
 
@@ -40,15 +35,12 @@ async function tryIt(): Promise<void> {
 	}
 }
 
-async function remove(tool: string, from: string): Promise<void> {
-	try {
-		const path = `/sentences/${encodeURIComponent(tool)}/${from}`;
-		emit("saved", await api<SentencesOut>("PUT", path, { sentences: [] }));
-		error.value = "";
-	} catch (err) {
-		error.value = err instanceof Error ? err.message : String(err);
-	}
-}
+watch(asked, (say) => {
+	if (!say) return;
+	text.value = say;
+	asked.value = "";
+	void tryIt();
+});
 </script>
 
 <template>
@@ -70,9 +62,9 @@ async function remove(tool: string, from: string): Promise<void> {
 					@update:model-value="result = null"
 				/>
 				<v-select
-					v-if="sentences.locales.length > 1"
+					v-if="locales.length > 1"
 					v-model="locale"
-					:items="sentences.locales"
+					:items="locales"
 					:label="t('modules.locales')"
 					hide-details
 					max-width="8rem"
@@ -84,6 +76,9 @@ async function remove(tool: string, from: string): Promise<void> {
 			<div v-if="result" role="status" class="mt-3" data-test="try-result">
 				<p v-if="result.person">
 					{{ t("modules.sentences.speaker", { person: result.person }) }}
+				</p>
+				<p v-if="result.meaning">
+					{{ t("modules.sentences.meaning", { meaning: result.meaning }) }}
 				</p>
 				<template v-if="best">
 					<i18n-t keypath="modules.sentences.runs" tag="p">
@@ -97,7 +92,10 @@ async function remove(tool: string, from: string): Promise<void> {
 						</li>
 					</ul>
 				</template>
-				<p v-else>{{ t("modules.sentences.none") }}</p>
+				<p v-else-if="result.home_assistant">
+					{{ t("modules.sentences.none") }}
+					<HomeAssistantSays :says="result.home_assistant" />
+				</p>
 				<p v-if="others.length">
 					{{
 						t("modules.sentences.also", {
@@ -107,44 +105,6 @@ async function remove(tool: string, from: string): Promise<void> {
 				</p>
 			</div>
 			<v-alert v-if="error" type="error" class="mt-3" :text="error" />
-			<v-alert
-				v-if="sentences.problems.length"
-				type="warning"
-				class="mt-3"
-				data-test="sentence-problems"
-			>
-				{{ t("modules.sentences.problems") }}
-				<ul class="ml-6">
-					<li v-for="problem in sentences.problems" :key="problem">
-						{{ problem }}
-					</li>
-				</ul>
-			</v-alert>
-			<div v-if="orphans.length" class="mt-4" data-test="orphans">
-				<h2 class="text-subtitle-1">{{ t("modules.sentences.orphans") }}</h2>
-				<p class="text-body-2">{{ t("modules.sentences.orphansHint") }}</p>
-				<template v-for="tool in orphans" :key="tool.tool">
-					<p
-						v-for="group in tool.groups"
-						:key="group.source + group.locale"
-						class="mt-2"
-					>
-						<code>{{ tool.tool }}</code>
-						({{ group.locale }}): {{ group.sentences.join("; ") }}
-						<v-btn
-							v-if="group.origin === 'own'"
-							size="small"
-							variant="text"
-							data-test="remove-orphan"
-							@click="remove(tool.tool, group.locale)"
-							>{{ t("modules.sentences.remove") }}</v-btn
-						>
-						<span v-else>{{
-							t("modules.sentences.file", { file: group.source })
-						}}</span>
-					</p>
-				</template>
-			</div>
 		</v-card-text>
 	</v-card>
 </template>

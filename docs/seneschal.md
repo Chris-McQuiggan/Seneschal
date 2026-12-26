@@ -930,6 +930,19 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
    (`ha.call_service` limited to what the administrator's list of patterns allows,
    `ha.announce` on satellites, `ha.state`).
 
+**Phrases.** The administrator can give a phrase of their own a meaning, on the panel's **Phrases**
+page: "make it cosy" is treated as "activate the cosy scene". The core swaps the request for its
+meaning before it is matched, after any claim ("it's Sam, …") is taken from it, so the meaning runs
+one of Seneschal's own tools or is delegated, with the same permissions and wording as if someone had
+said it. `{name}` in a phrase stands for any words, which go where the meaning has `{name}`. The
+phrase with the fewest placeholders, then the most letters, wins; a meaning is not looked up among
+the phrases again. Phrases are for every character, and are a settings section, `phrases`. They
+work only for requests that reach a character, and an automation's sentence comes first. The page
+also shows what HA's own agent understands: examples, and every sentence of the
+`home-assistant-intents` package HA uses. HA lets only an administrator list an automation's
+sentences, and has no command that lists those in `custom_sentences` files, so neither is listed;
+trying a request asks HA what it makes of it, whichever of them it matches, and runs nothing.
+
 Home Assistant does not limit a non-admin user to some entities, so the limits are Seneschal's:
 delegated requests reach only entities exposed to Assist, and direct tools are limited by a list
 of patterns the administrator can change (section 13).

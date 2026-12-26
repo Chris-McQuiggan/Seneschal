@@ -2013,6 +2013,90 @@
 			"title": "FoundServer",
 			"type": "object"
 		},
+		"HaExampleOut": {
+			"additionalProperties": false,
+			"properties": {
+				"intent": {
+					"title": "Intent",
+					"type": "string"
+				},
+				"say": {
+					"title": "Say",
+					"type": "string"
+				}
+			},
+			"required": [
+				"say",
+				"intent"
+			],
+			"title": "HaExampleOut",
+			"type": "object"
+		},
+		"HaIntentOut": {
+			"additionalProperties": false,
+			"properties": {
+				"intent": {
+					"title": "Intent",
+					"type": "string"
+				},
+				"sentences": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Sentences",
+					"type": "array"
+				}
+			},
+			"required": [
+				"intent",
+				"sentences"
+			],
+			"title": "HaIntentOut",
+			"type": "object"
+		},
+		"HaSentencesOut": {
+			"additionalProperties": false,
+			"description": "The sentences built into Home Assistant.",
+			"properties": {
+				"ha_version": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Ha Version"
+				},
+				"intents": {
+					"items": {
+						"$ref": "#/$defs/HaIntentOut"
+					},
+					"title": "Intents",
+					"type": "array"
+				},
+				"release": {
+					"title": "Release",
+					"type": "string"
+				},
+				"topics": {
+					"items": {
+						"$ref": "#/$defs/HaTopicOut"
+					},
+					"title": "Topics",
+					"type": "array"
+				}
+			},
+			"required": [
+				"release",
+				"ha_version",
+				"topics",
+				"intents"
+			],
+			"title": "HaSentencesOut",
+			"type": "object"
+		},
 		"HaSetupFinish": {
 			"additionalProperties": false,
 			"properties": {
@@ -2122,6 +2206,28 @@
 			"title": "HaSetupStart",
 			"type": "object"
 		},
+		"HaTopicOut": {
+			"additionalProperties": false,
+			"properties": {
+				"examples": {
+					"items": {
+						"$ref": "#/$defs/HaExampleOut"
+					},
+					"title": "Examples",
+					"type": "array"
+				},
+				"topic": {
+					"title": "Topic",
+					"type": "string"
+				}
+			},
+			"required": [
+				"topic",
+				"examples"
+			],
+			"title": "HaTopicOut",
+			"type": "object"
+		},
 		"Health": {
 			"additionalProperties": false,
 			"description": "A module's or a connection's health, with a reason the admin panel can show.",
@@ -2194,6 +2300,65 @@
 				"notices"
 			],
 			"title": "HealthSummary",
+			"type": "object"
+		},
+		"HomeAssistantSaysOut": {
+			"additionalProperties": false,
+			"description": "What Home Assistant makes of a request no tool matches, without running it.",
+			"properties": {
+				"intent": {
+					"default": "",
+					"title": "Intent",
+					"type": "string"
+				},
+				"source": {
+					"anyOf": [
+						{
+							"enum": [
+								"builtin",
+								"custom",
+								"trigger"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Source"
+				},
+				"status": {
+					"enum": [
+						"understood",
+						"unknown",
+						"no_match",
+						"silent"
+					],
+					"title": "Status",
+					"type": "string"
+				},
+				"unknown": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"default": {},
+					"title": "Unknown",
+					"type": "object"
+				},
+				"values": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"default": {},
+					"title": "Values",
+					"type": "object"
+				}
+			},
+			"required": [
+				"status"
+			],
+			"title": "HomeAssistantSaysOut",
 			"type": "object"
 		},
 		"IdentitySettings": {
@@ -2330,6 +2495,55 @@
 				"items"
 			],
 			"title": "ListFact",
+			"type": "object"
+		},
+		"MeaningIn": {
+			"additionalProperties": false,
+			"properties": {
+				"means": {
+					"maxLength": 500,
+					"minLength": 1,
+					"title": "Means",
+					"type": "string"
+				}
+			},
+			"required": [
+				"means"
+			],
+			"title": "MeaningIn",
+			"type": "object"
+		},
+		"MeaningOut": {
+			"additionalProperties": false,
+			"description": "What a phrase's meaning would do; nothing is run.",
+			"properties": {
+				"home_assistant": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/HomeAssistantSaysOut"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
+				"tool": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Tool"
+				}
+			},
+			"required": [
+				"tool",
+				"home_assistant"
+			],
+			"title": "MeaningOut",
 			"type": "object"
 		},
 		"Meta": {
@@ -3519,6 +3733,71 @@
 			"title": "PersonOut",
 			"type": "object"
 		},
+		"PhraseIn": {
+			"additionalProperties": false,
+			"properties": {
+				"means": {
+					"title": "Means",
+					"type": "string"
+				},
+				"says": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Says",
+					"type": "array"
+				}
+			},
+			"required": [
+				"says",
+				"means"
+			],
+			"title": "PhraseIn",
+			"type": "object"
+		},
+		"PhrasesIn": {
+			"additionalProperties": false,
+			"properties": {
+				"phrases": {
+					"items": {
+						"$ref": "#/$defs/PhraseIn"
+					},
+					"title": "Phrases",
+					"type": "array"
+				}
+			},
+			"required": [
+				"phrases"
+			],
+			"title": "PhrasesIn",
+			"type": "object"
+		},
+		"PhrasesOut": {
+			"additionalProperties": false,
+			"description": "The administrator's phrases (the Phrases page).",
+			"properties": {
+				"languages": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Languages",
+					"type": "array"
+				},
+				"phrases": {
+					"items": {
+						"$ref": "#/$defs/PhraseIn"
+					},
+					"title": "Phrases",
+					"type": "array"
+				}
+			},
+			"required": [
+				"phrases",
+				"languages"
+			],
+			"title": "PhrasesOut",
+			"type": "object"
+		},
 		"PreviewIn": {
 			"additionalProperties": false,
 			"properties": {
@@ -4210,12 +4489,33 @@
 			"additionalProperties": false,
 			"description": "What a sentence would do; nothing is run.",
 			"properties": {
+				"home_assistant": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/HomeAssistantSaysOut"
+						},
+						{
+							"type": "null"
+						}
+					]
+				},
 				"matches": {
 					"items": {
 						"$ref": "#/$defs/SentenceMatchOut"
 					},
 					"title": "Matches",
 					"type": "array"
+				},
+				"meaning": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Meaning"
 				},
 				"person": {
 					"anyOf": [
@@ -4231,7 +4531,9 @@
 			},
 			"required": [
 				"person",
-				"matches"
+				"meaning",
+				"matches",
+				"home_assistant"
 			],
 			"title": "SentenceTryOut",
 			"type": "object"
