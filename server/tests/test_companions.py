@@ -258,6 +258,37 @@ async def test_a_companion_that_sends_no_text_first_is_dropped(core: Api) -> Non
     assert (await ws.receive()).type is aiohttp.WSMsgType.CLOSE
 
 
+async def test_a_companion_that_goes_as_it_is_welcomed_can_connect_again(
+    core: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    companions = core.core.companions
+    record = companions._audit  # pyright: ignore[reportPrivateUsage]
+
+    async def lost(*_args: object) -> None:
+        raise ConnectionResetError("Cannot write to closing transport")
+
+    monkeypatch.setattr(companions, "_audit", lost)
+    ws = await connect(core, local_pairing(core)["token"])
+    await ws.send_str(hello())
+    await ws.receive()
+    assert (await ws.receive()).type is aiohttp.WSMsgType.CLOSE
+    assert companions.link("speaker_id") is None
+    monkeypatch.setattr(companions, "_audit", record)
+    again = await connect(core, local_pairing(core)["token"])
+    await again.send_str(hello())
+    assert wire.parse((await again.receive()).data).error is None
+    await again.close()
+
+
+async def test_a_companion_pairing_revoked_as_it_connects_admits_no_one(core: Api) -> None:
+    ws = await connect(core, local_pairing(core)["token"])
+    [pairing] = await core.core.pairings.all()
+    assert (await core.call("DELETE", f"/api/admin/companions/pairings/{pairing.id}"))[0] == 204
+    await ws.send_str(hello())
+    assert (await ws.receive()).type is aiohttp.WSMsgType.CLOSE
+    assert core.core.companions.link("speaker_id") is None
+
+
 async def test_only_one_companion_of_a_kind_is_connected(core: Api) -> None:
     _, created = await core.call(
         "POST", "/api/admin/companions/pairings", {"kind": "speaker_id", "name": "Spare"}

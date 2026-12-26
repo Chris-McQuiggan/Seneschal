@@ -293,27 +293,32 @@ class Displays:
         if display is None:
             await ws.close()
             return ws
-        for callback in self.on_connect:
-            await self._safely(callback, display)
         try:
+            for callback in self.on_connect:
+                await self._safely(callback, display)
             async for message in ws:
                 if message.type is WSMsgType.TEXT:
                     await self._on_text(display, message.data)
                 elif message.type is WSMsgType.ERROR:
                     break
         finally:
-            display.closed()
-            if self.connected.get(pairing.id) is display:
-                del self.connected[pairing.id]
-                display.gone_at = time.monotonic()
-                if display.commands:
-                    self.gone[pairing.id] = display
-                    asyncio.get_running_loop().call_later(GRACE_S, self.forget, pairing.id, display)
-                self._changed("connection")
-            log.info("display client %s disconnected", display.hello.instance)
+            self._left(display)
             for callback in self.on_disconnect:
                 await self._safely(callback, display)
         return ws
+
+    def _left(self, display: Display) -> None:
+        """Note that a client has gone, so that its pairing can connect again."""
+        pairing_id = display.pairing.id
+        display.closed()
+        if self.connected.get(pairing_id) is display:
+            del self.connected[pairing_id]
+            display.gone_at = time.monotonic()
+            if display.commands:
+                self.gone[pairing_id] = display
+                asyncio.get_running_loop().call_later(GRACE_S, self.forget, pairing_id, display)
+            self._changed("connection")
+        log.info("display client %s disconnected", display.hello.instance)
 
     @staticmethod
     async def _safely(callback: Callable[[Display], Awaitable[None]], display: Display) -> None:
@@ -353,14 +358,24 @@ class Displays:
         self.connected[pairing.id] = display
         self.refusals.pop(pairing.id, None)
         self._changed("connection")
-        welcome = surface.Welcome(protocol=surface.PROTOCOL, core=__version__)
-        await ws.send_str(surface.result(message.id, welcome))
-        log.info("display client %s connected", hello.instance)
-        await self._audit(
-            "display",
-            "display.connect",
-            {"pairing": pairing.id, "instance": hello.instance, "protocol": hello.protocol},
-        )
+        try:
+            if all(p.id != pairing.id for p in await self._pairings.all()):
+                raise ConnectionError("the pairing was revoked while it connected")
+            welcome = surface.Welcome(protocol=surface.PROTOCOL, core=__version__)
+            await ws.send_str(surface.result(message.id, welcome))
+            log.info("display client %s connected", hello.instance)
+            await self._audit(
+                "display",
+                "display.connect",
+                {"pairing": pairing.id, "instance": hello.instance, "protocol": hello.protocol},
+            )
+        except ConnectionError as err:
+            log.info("display client %s went before it was welcomed: %s", hello.instance, err)
+            self._left(display)
+            return None
+        except BaseException:
+            self._left(display)
+            raise
         return display
 
     def _refusal(self, pairing: DisplayPairing, hello: surface.Hello) -> tuple[int, str] | None:

@@ -212,3 +212,30 @@ async def test_displays_follow_changes_to_the_character_they_show(home: Api) -> 
     for display in (media, elsewhere):
         assert sent(display, "assistant.character") == []
         assert sent(display, "assistant.no_character") == []
+
+
+async def test_a_client_that_comes_straight_back_is_told_again(home: Api) -> None:
+    """A page that reloads connects again within a moment, knowing nothing."""
+    _, token = await pair(home, "kitchen")
+
+    async def load() -> SurfaceClient:
+        display = client(
+            home,
+            token,
+            instance="kitchen",
+            satellite_device_id="dev-ka",
+            capabilities=["avatar"],
+        )
+        _OPEN.append(display)
+        await display.connect()
+        return display
+
+    page = await load()
+    await wait_for(lambda: states(page) == ["idle"])
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: bool(sent(page, "assistant.character")))
+    await page.close()
+    await wait_for(lambda: home.core.displays.connected == {})
+    page = await load()
+    await wait_for(lambda: bool(sent(page, "assistant.character")))
+    await wait_for(lambda: states(page) == ["idle"])

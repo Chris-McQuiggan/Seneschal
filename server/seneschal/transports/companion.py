@@ -249,11 +249,16 @@ class Companions:
                 elif message.type is WSMsgType.ERROR:
                     break
         finally:
-            link.closed()
-            if self._links.get(pairing.kind) is link:
-                del self._links[pairing.kind]
-            log.info("the %s service disconnected", pairing.kind)
+            self._left(link)
         return ws
+
+    def _left(self, link: Link) -> None:
+        """Note that a service has gone, so that one of its kind can connect again."""
+        kind = link.pairing.kind
+        link.closed()
+        if self._links.get(kind) is link:
+            del self._links[kind]
+        log.info("the %s service disconnected", kind)
 
     async def _welcome(
         self, ws: web.WebSocketResponse, pairing: Pairing, address: str
@@ -282,13 +287,23 @@ class Companions:
         link = Link(ws, pairing, hello, address)
         self._links[pairing.kind] = link
         self.refusals.pop(pairing.kind, None)
-        await ws.send_str(wire.result(message.id or 0, wire.Welcome(version=__version__)))
-        log.info("the %s service %s connected", pairing.kind, hello.version)
-        await self._audit(
-            "companion",
-            "companion.connect",
-            {"kind": pairing.kind, "pairing": pairing.id, "version": hello.version},
-        )
+        try:
+            if all(p.id != pairing.id for p in await self._pairings.all()):
+                raise ConnectionError("the pairing was revoked while it connected")
+            await ws.send_str(wire.result(message.id or 0, wire.Welcome(version=__version__)))
+            log.info("the %s service %s connected", pairing.kind, hello.version)
+            await self._audit(
+                "companion",
+                "companion.connect",
+                {"kind": pairing.kind, "pairing": pairing.id, "version": hello.version},
+            )
+        except ConnectionError as err:
+            log.info("the %s service went before it was welcomed: %s", pairing.kind, err)
+            self._left(link)
+            return None
+        except BaseException:
+            self._left(link)
+            raise
         if self._on_connect is not None:
             self._on_connect(pairing.kind)
         return link
