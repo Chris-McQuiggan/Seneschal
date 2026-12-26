@@ -201,8 +201,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   keys. Checked on 17 December 2026 against the Home Assistant 2027.1 development image with Linux
   Voice Assistant 2.2.1 in a container (no real audio), in the panel in headless Chromium: two wake
   words and two assistants set as the non-admin user settled at the first try, and the room override
-  applied. Not on a Voice PE or other ESPHome hardware. Not yet: display clients and their surface
-  capabilities, and the satellite that holds a room's timers (`skill.timers`).
+  applied. Not on a Voice PE or other ESPHome hardware. Each also shows the display
+  clients that said it is theirs, connected or not, with what they can do.
 - **Set up in Home Assistant** on the panel's **Setup** page: an HA administrator signs in through
   Home Assistant's own sign-in, with the panel as the client; with that sign-in the core adds each
   character's Wyoming entry HA lacks (confirming HA's discovery, or at the address the

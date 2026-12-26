@@ -9,6 +9,8 @@ import type {
 	AssignmentResult,
 	Choice,
 	DevicesOut,
+	DisplayOut,
+	DisplaysOut,
 	RoomOverride,
 	SatelliteOut,
 	Select,
@@ -22,6 +24,7 @@ const FOLLOW_HA = "";
 const { t } = useI18n();
 const satellites = ref<SatelliteOut[]>([]);
 const areas = ref<AreaOut[]>([]);
+const displays = ref<DisplayOut[]>([]);
 /** Per room, the satellite chosen to hold timers started there by name. */
 const timerSatellites = ref<Record<string, string | undefined>>({});
 const timerError = ref("");
@@ -52,6 +55,16 @@ async function load(): Promise<void> {
 	} finally {
 		loaded.value = true;
 	}
+	try {
+		displays.value = (await api<DisplaysOut>("GET", "/displays")).displays;
+	} catch (err) {
+		error.value ||= message(err);
+	}
+}
+
+/** The display clients that said this satellite is theirs. */
+function displaysOf(sat: SatelliteOut): DisplayOut[] {
+	return displays.value.filter((d) => d.satellite_device_id === sat.device_id);
 }
 
 type Field = keyof Assignment;
@@ -264,6 +277,31 @@ onMounted(load);
 				data-test="room"
 				@update:model-value="(v: string) => setRoom(sat, v)"
 			/>
+			<div
+				v-for="display in displaysOf(sat)"
+				:key="display.pairing.id"
+				class="d-flex align-center flex-wrap ga-2 mb-4"
+				data-test="display"
+			>
+				<router-link to="/displays">{{
+					t("devices.display", { name: display.name ?? display.pairing.name })
+				}}</router-link>
+				<v-chip
+					size="x-small"
+					:color="display.connected ? 'success' : undefined"
+					variant="tonal"
+				>
+					{{ display.connected ? t("devices.online") : t("devices.offline") }}
+				</v-chip>
+				<v-chip
+					v-for="capability in display.capabilities"
+					:key="capability"
+					size="x-small"
+					variant="outlined"
+				>
+					{{ t(`displays.capability.${capability}`) }}
+				</v-chip>
+			</div>
 			<v-row v-for="slot in sat.slots" :key="slot.index" dense>
 				<v-col cols="12" sm="6">
 					<v-select

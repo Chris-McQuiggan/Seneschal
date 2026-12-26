@@ -474,6 +474,7 @@
 		"roomHint": "For Seneschal's own tools only. Commands Home Assistant handles use its own area, so fixing the area there is better where you can.",
 		"followHa": "Home Assistant's area ({area})",
 		"followHaNone": "Home Assistant's area (none)",
+		"display": "Display: {name}",
 		"wakeWord": "Wake word {n}",
 		"answeredBy": "Answered by",
 		"noWakeWord": "None",
