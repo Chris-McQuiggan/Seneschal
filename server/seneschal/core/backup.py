@@ -5,7 +5,8 @@ administrator's sentences, the world and any wake-word models, as files. In the 
 key is wrapped by a key derived from the backup passphrase (Argon2id) instead of this install's key
 file, so every secret, sealed with the data key, opens only with the passphrase. Voice data (voice
 profiles, match scores) is deleted from the snapshot and the file vacuumed so that nothing of it
-remains; so are sessions and the setup code, which belong to this install's running state.
+remains; so are sessions and the setup code, which belong to this install's running state, and debug
+capture, whose time is short.
 
 A restore is validated, the data key rewrapped by this install's key file, and staged in
 `restore-pending/`. The next start swaps it in before the database opens, keeping the data it
@@ -30,6 +31,8 @@ from argon2.low_level import Type, hash_secret_raw
 from cryptography.exceptions import InvalidTag
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from seneschal.core.capture import CAPTURE_TABLE
+from seneschal.core.storage import empty_tables
 from seneschal.core.vault import KEY_BYTES, open_sealed, seal
 
 log = logging.getLogger(__name__)
@@ -57,8 +60,8 @@ MAX_FILES = 10_000
 _DATA_KEY = "data"
 _DATA_KEY_AAD = b"seneschal data key"
 _BACKUP_KEY_AAD = b"seneschal backup data key"
-#: Deleted from every snapshot: this install's running state, and match scores.
-_LEFT_OUT = ("match_scores", "sessions", "setup_code")
+#: Deleted from every snapshot: this install's running state, match scores and debug capture.
+_LEFT_OUT = ("match_scores", "sessions", "setup_code", CAPTURE_TABLE)
 #: Voice data, deleted unless the administrator includes it for that backup (design 3.5).
 VOICE_TABLES = ("voice_profiles",)
 
@@ -346,6 +349,13 @@ def apply_pending(data_dir: Path) -> BackupManifest | None:
         except OSError:
             _put_back(data_dir, undo)
             raise
+    if (undo / DATABASE).exists():
+        # The undo copy is kept until the next restore, far longer than debug capture may be.
+        # Before the swap is finished, so that a crash here is made good at the next start.
+        try:
+            empty_tables(undo / DATABASE, (CAPTURE_TABLE,))
+        except sqlite3.Error:
+            log.warning("debug capture could not be removed from the data a restore replaced")
     try:
         # What an undo brings back may have a write-ahead log, if the core did not stop cleanly:
         # its last changes are only there.

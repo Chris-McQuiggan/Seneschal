@@ -92,6 +92,8 @@ class TraceSummary(BaseModel):
     spans: int
     character: str | None
     outcome: str | None
+    #: Whether debug capture kept this request's transcript or audio (design 13).
+    captured: bool = False
 
 
 _Row = tuple[str, str, str | None, str, int, int, str, str]
@@ -332,6 +334,12 @@ def _attributes(raw: object) -> dict[str, str | int | float | bool]:
         if isinstance(value, str | int | float | bool):
             out[str(key)] = value  # pyright: ignore[reportUnknownArgumentType]
     return out
+
+
+def trace_id_of(span: trace.Span) -> str | None:
+    """The ID the trace store gives a span's trace, or None if the span is not recorded."""
+    context = span.get_span_context()
+    return f"{context.trace_id:032x}" if context.is_valid else None
 
 
 def log_context() -> tuple[str, str] | None:

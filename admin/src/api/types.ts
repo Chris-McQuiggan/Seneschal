@@ -254,6 +254,33 @@ export interface NthWeekday {
 	weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 }
 /**
+ * Debug capture (design 13): bounded, so that it never becomes a store of recordings.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CaptureSettings".
+ */
+export interface CaptureSettings {
+	/**
+	 * Keep each request's audio and full transcript for a set time.
+	 */
+	enabled?: boolean;
+	/**
+	 * Hours each request's audio and transcript are kept.
+	 */
+	hours?: number;
+}
+/**
+ * What was captured of one request.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "Captured".
+ */
+export interface Captured {
+	audio_ms: number | null;
+	text: string;
+	truncated: boolean;
+}
+/**
  * An outcome key the pack editor offers, who declares it and the facts it carries.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1485,6 +1512,7 @@ export interface TlsOut {
  * via the `definition` "TraceSummary".
  */
 export interface TraceSummary {
+	captured?: boolean;
 	character: string | null;
 	duration_us: number;
 	name: string;

@@ -1172,20 +1172,20 @@ What Skyhold would need for this is written up in
 **Retention** (defaults; each is configurable, and what the database keeps may also be kept
 forever):
 
-| Data                                            | Where               | Kept                                    |
-| ----------------------------------------------- | ------------------- | --------------------------------------- |
-| Utterance ledger (transcript, person match)     | Memory              | 30 seconds                              |
-| Pending question (a waiting tool call)          | Memory              | 30 seconds, one turn                    |
-| Speech cache (vx: reply audio and timings)      | Memory              | 10 minutes, within a size limit         |
-| Request traces (transcripts redacted)           | Database            | 7 days, at most 1,000 requests          |
-| Debug capture (request audio, full transcripts) | Database, encrypted | Off; 24 hours when on                   |
-| Match scores per person                         | Database            | 30 days                                 |
-| What an offline display client last declared    | Database            | 30 days without connecting, or never    |
-| Person notes and relationships                  | Database, encrypted | While the person is in Seneschal        |
-| Audit log                                       | Database            | 1 year                                  |
-| Enrolment recordings and voice profiles         | Database, encrypted | While the person is enrolled            |
-| Wake-word recordings (v2)                       | Database, encrypted | Until deleted, or the person is removed |
-| Database snapshots                              | Data directory      | The last 7 daily                        |
+| Data                                            | Where               | Kept                                                                              |
+| ----------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| Utterance ledger (transcript, person match)     | Memory              | 30 seconds                                                                        |
+| Pending question (a waiting tool call)          | Memory              | 30 seconds, one turn                                                              |
+| Speech cache (vx: reply audio and timings)      | Memory              | 10 minutes, within a size limit                                                   |
+| Request traces (transcripts redacted)           | Database            | 7 days, at most 1,000 requests                                                    |
+| Debug capture (request audio, full transcripts) | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |
+| Match scores per person                         | Database            | 30 days                                                                           |
+| What an offline display client last declared    | Database            | 30 days without connecting, or never                                              |
+| Person notes and relationships                  | Database, encrypted | While the person is in Seneschal                                                  |
+| Audit log                                       | Database            | 1 year                                                                            |
+| Enrolment recordings and voice profiles         | Database, encrypted | While the person is enrolled                                                      |
+| Wake-word recordings (v2)                       | Database, encrypted | Until deleted, or the person is removed                                           |
+| Database snapshots                              | Data directory      | The last 7 daily                                                                  |
 
 ## 14. Fail-soft, health and performance
 

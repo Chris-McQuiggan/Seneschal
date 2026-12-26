@@ -139,4 +139,17 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX trace_spans_trace ON trace_spans (trace_id);
     CREATE INDEX trace_spans_roots ON trace_spans (start_ms) WHERE parent_id IS NULL;
     """,
+    # 10: debug capture (design 13): requests' transcripts and audio, both encrypted.
+    """
+    CREATE TABLE captures (
+        trace_id TEXT PRIMARY KEY,
+        character_id TEXT NOT NULL,
+        at_ms INTEGER NOT NULL,
+        text BLOB NOT NULL,
+        audio BLOB,
+        audio_ms INTEGER,
+        truncated INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX captures_at ON captures (at_ms);
+    """,
 )

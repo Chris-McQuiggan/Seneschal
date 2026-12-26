@@ -52,6 +52,7 @@ from seneschal.core.ledger import normalise
 from seneschal.core.modules import ModuleHost
 from seneschal.core.responder import plain_reply
 from seneschal.core.rooms import Area
+from seneschal.core.tracing import trace_id_of
 
 log = logging.getLogger(__name__)
 
@@ -138,10 +139,13 @@ class Conversation:
         clock: Callable[[], float] = time.monotonic,
         tracer: Tracer | None = None,
         portrait: Callable[[str], str | None] = lambda _c: None,
+        capture: Callable[[str, str, str], None] = lambda _character, _trace, _text: None,
     ) -> None:
         self._modules = modules
         #: A character's portrait path for display clients, by its ID.
         self._portrait = portrait
+        #: Told each request's character, trace and text, for debug capture (design 13).
+        self._capture = capture
         #: Each request is a trace, each step a span (ADR-022 point 1).
         self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._room = room
@@ -187,6 +191,8 @@ class Conversation:
             with self._tracer.start_as_current_span(
                 "conversation", attributes={"seneschal.character": character.id}
             ) as span:
+                if (trace_id := trace_id_of(span)) is not None:
+                    self._capture(character.id, trace_id, text)
                 reply = await self._handle(
                     character,
                     text,

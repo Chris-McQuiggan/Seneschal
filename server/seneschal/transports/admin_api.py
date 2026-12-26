@@ -49,6 +49,7 @@ from seneschal.core.backup import (
     stage_undo,
     undo_available,
 )
+from seneschal.core.capture import CAPTURE_SETTINGS, Captured, CaptureSettings
 from seneschal.core.characters import (
     PORTRAIT_FILE,
     ArchivedCharacter,
@@ -1059,6 +1060,11 @@ class AdminApi:
         r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
         r.add_put(f"{PREFIX}/settings/monitoring", self.put_monitoring_settings)
         r.add_get(f"{PREFIX}/traces/{{id:[0-9a-f]{{32}}}}", self.get_trace)
+        r.add_get(f"{PREFIX}/traces/{{id:[0-9a-f]{{32}}}}/capture", self.get_capture)
+        r.add_get(f"{PREFIX}/traces/{{id:[0-9a-f]{{32}}}}/audio", self.get_capture_audio)
+        r.add_delete(f"{PREFIX}/captures", self.delete_captures)
+        r.add_get(f"{PREFIX}/settings/capture", self.get_capture_settings)
+        r.add_put(f"{PREFIX}/settings/capture", self.put_capture_settings)
         r.add_post(f"{PREFIX}/monitoring-tokens", self.post_monitoring_token)
         r.add_delete(f"{PREFIX}/monitoring-tokens/{{id:\\d+}}", self.delete_monitoring_token)
         r.add_get(f"{PREFIX}/backup/restore", self.get_restore)
@@ -2013,7 +2019,13 @@ class AdminApi:
     async def get_traces(self, _request: web.Request) -> web.Response:
         """The latest requests' traces (ADR-022 point 1), newest first."""
         await self.core.tracing.flush()
-        return reply(await self.core.tracing.recent())
+        captured = await self.core.captures.traces()
+        return reply(
+            [
+                t.model_copy(update={"captured": t.trace_id in captured})
+                for t in await self.core.tracing.recent()
+            ]
+        )
 
     async def get_trace(self, request: web.Request) -> web.Response:
         await self.core.tracing.flush()
@@ -2021,6 +2033,41 @@ class AdminApi:
         if not spans:
             raise ApiError(404, "not_found", "No such trace; it may have passed its retention.")
         return reply(spans)
+
+    async def get_capture(self, request: web.Request) -> web.Response:
+        """What debug capture kept of a request (design 13); the audit log records who read it."""
+        trace_id = request.match_info["id"]
+        captured = await self.core.captures.get(trace_id)
+        if captured is None:
+            raise ApiError(404, "not_found", "Nothing is kept of this request.")
+        await self.core.audit.record(self._actor(request), "capture.read", {"trace": trace_id})
+        return reply(captured)
+
+    async def get_capture_audio(self, request: web.Request) -> web.Response:
+        """A captured request's audio; the audit log records who fetched it."""
+        trace_id = request.match_info["id"]
+        audio = await self.core.captures.audio(trace_id)
+        if audio is None:
+            raise ApiError(404, "not_found", "No audio is kept of this request.")
+        await self.core.audit.record(self._actor(request), "capture.play", {"trace": trace_id})
+        return web.Response(body=audio, content_type="audio/wav")
+
+    async def delete_captures(self, request: web.Request) -> web.Response:
+        await self.core.captures.clear()
+        await self.core.audit.record(self._actor(request), "capture.clear", {})
+        return web.Response(status=204)
+
+    async def get_capture_settings(self, _request: web.Request) -> web.Response:
+        return reply(self.core.captures.settings)
+
+    async def put_capture_settings(self, request: web.Request) -> web.Response:
+        """Turn debug capture on or off, from the next request on."""
+        data = await body(request, CaptureSettings)
+        if data.enabled and not self.core.secrets.unlocked:
+            raise ApiError(409, "secrets_locked", "Secrets are locked, so nothing can be captured.")
+        await self.core.settings.set(CAPTURE_SETTINGS, data, self._actor(request))
+        self.core.captures.settings = data
+        return reply(data)
 
     async def get_monitoring_tokens(self, _request: web.Request) -> web.Response:
         return reply(await self.core.monitoring_tokens.all())
@@ -2735,6 +2782,8 @@ def json_schemas() -> dict[str, Any]:
         MonitoringTokenCreated,
         TraceSummary,
         SpanOut,
+        Captured,
+        CaptureSettings,
         MonitoringSettings,
         MonitoringOut,
         MonitoringIn,

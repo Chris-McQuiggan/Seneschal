@@ -1,18 +1,23 @@
 <script setup lang="ts">
 // Request traces (ADR-022): each request's steps and how long each took. They hold no
-// transcripts and no names, only the attributes the core keeps.
+// transcripts and no names, only the attributes the core keeps. What debug capture kept of a
+// request, its transcript and audio, is shown with it (design 13).
 import { mdiRefresh } from "@mdi/js";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { api } from "../api/client";
-import type { SpanOut, TraceSummary } from "../api/types";
+import { api, apiBlob } from "../api/client";
+import type { Captured, SpanOut, TraceSummary } from "../api/types";
+import CaptureCard from "../components/CaptureCard.vue";
 import { formatInstant } from "../format";
 
 const { t } = useI18n();
 const traces = ref<TraceSummary[] | null>(null);
 const open = ref<TraceSummary | null>(null);
 const spans = ref<SpanOut[]>([]);
+const captured = ref<Captured | null>(null);
+const audioUrl = ref("");
 const error = ref("");
+const captureError = ref("");
 
 function ms(us: number): string {
 	return us >= 10_000
@@ -34,13 +39,47 @@ async function load(): Promise<void> {
 }
 
 async function show(trace: TraceSummary): Promise<void> {
+	close();
 	error.value = "";
 	try {
 		spans.value = await api<SpanOut[]>("GET", `/traces/${trace.trace_id}`);
 		open.value = trace;
 	} catch (err) {
 		error.value = message(err);
+		return;
 	}
+	if (!trace.captured) return;
+	try {
+		const kept = await api<Captured>(
+			"GET",
+			`/traces/${trace.trace_id}/capture`,
+		);
+		if (open.value === trace) captured.value = kept;
+	} catch (err) {
+		if (open.value === trace) captureError.value = message(err);
+	}
+}
+
+/** Fetched only when asked for, because the audit log records it. */
+async function fetchAudio(): Promise<void> {
+	const trace = open.value;
+	if (!trace) return;
+	captureError.value = "";
+	try {
+		const wav = await apiBlob("GET", `/traces/${trace.trace_id}/audio`);
+		if (open.value === trace) audioUrl.value = URL.createObjectURL(wav);
+	} catch (err) {
+		if (open.value === trace) captureError.value = message(err);
+	}
+}
+
+/** Close the request, and let go of its transcript and audio. */
+function close(): void {
+	open.value = null;
+	captured.value = null;
+	captureError.value = "";
+	if (audioUrl.value) URL.revokeObjectURL(audioUrl.value);
+	audioUrl.value = "";
 }
 
 /** Each span's depth, and where its bar starts and ends as a share of the trace. */
@@ -65,6 +104,7 @@ const rows = computed(() => {
 });
 
 onMounted(load);
+onUnmounted(close);
 </script>
 
 <template>
@@ -80,6 +120,7 @@ onMounted(load);
 		/>
 	</div>
 	<p class="text-body-2 mb-4">{{ t("traces.about") }}</p>
+	<CaptureCard @cleared="load" />
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<template v-if="traces">
 		<p v-if="!traces.length" class="text-body-2" data-test="no-traces">
@@ -113,6 +154,14 @@ onMounted(load);
 							class="ml-2"
 							>{{ t("traces.error") }}</v-chip
 						>
+						<v-chip
+							v-if="trace.captured"
+							color="warning"
+							size="x-small"
+							class="ml-2"
+							data-test="captured"
+							>{{ t("capture.captured") }}</v-chip
+						>
 					</td>
 					<td>{{ trace.character ?? "" }}</td>
 					<td>
@@ -127,10 +176,45 @@ onMounted(load);
 	<v-dialog
 		:model-value="open !== null"
 		max-width="900"
-		@update:model-value="open = null"
+		@update:model-value="close"
 	>
 		<v-card v-if="open" :title="formatInstant(open.start_ms)" data-test="trace">
 			<v-card-text>
+				<v-alert
+					v-if="captureError"
+					type="error"
+					class="mb-4"
+					:text="captureError"
+				/>
+				<div v-if="captured" class="mb-4" data-test="capture-kept">
+					<div class="text-subtitle-2">{{ t("capture.heard") }}</div>
+					<p class="text-body-1">
+						{{ captured.text || t("capture.nothingHeard") }}
+					</p>
+					<template v-if="captured.audio_ms !== null">
+						<audio
+							v-if="audioUrl"
+							:src="audioUrl"
+							controls
+							data-test="capture-audio"
+						/>
+						<v-btn
+							v-else
+							variant="tonal"
+							data-test="fetch-audio"
+							@click="fetchAudio"
+						>
+							{{
+								t("capture.listen", {
+									s: (captured.audio_ms / 1000).toFixed(1),
+								})
+							}}
+						</v-btn>
+						<p v-if="captured.truncated" class="text-caption">
+							{{ t("capture.truncated") }}
+						</p>
+					</template>
+				</div>
 				<v-table density="compact">
 					<tbody>
 						<tr
@@ -173,7 +257,7 @@ onMounted(load);
 			</v-card-text>
 			<v-card-actions>
 				<v-spacer />
-				<v-btn @click="open = null">{{ t("common.close") }}</v-btn>
+				<v-btn @click="close">{{ t("common.close") }}</v-btn>
 			</v-card-actions>
 		</v-card>
 	</v-dialog>

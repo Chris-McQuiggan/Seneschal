@@ -4,6 +4,7 @@ import io
 import json
 import shutil
 import sqlite3
+import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ from seneschal.core import app as core_app
 from seneschal.core import backup
 from seneschal.core.app import Core
 from seneschal.core.backup import BackupError
+from seneschal.core.capture import CAPTURE_TABLE
 from seneschal.core.config import HA_TOKEN_SECRET
 from seneschal.core.people import IDENTITY_SETTINGS, IdentitySettings
 from seneschal.core.schema import MIGRATIONS
@@ -310,6 +312,36 @@ class Crash(BaseException):
     """The core dying at a step of a restore."""
 
 
+def live_database(folder: Path, text: str) -> None:
+    """A database as a core that did not stop cleanly leaves it, its last changes only in the
+    write-ahead log: `text`, and a request debug capture recorded."""
+    with tempfile.TemporaryDirectory() as made:
+        live = Path(made) / backup.DATABASE
+        conn = sqlite3.connect(live)
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.executescript(f"CREATE TABLE kept (text); CREATE TABLE {CAPTURE_TABLE} (text)")
+        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        conn.execute("INSERT INTO kept VALUES (?)", (text,))
+        conn.execute(f"INSERT INTO {CAPTURE_TABLE} VALUES ('overheard')")
+        conn.commit()
+        for suffix in ("", "-wal"):
+            shutil.copyfile(f"{live}{suffix}", folder / f"{backup.DATABASE}{suffix}")
+        conn.close()
+
+
+def kept(folder: Path) -> tuple[list[str], int]:
+    """A database's text and how many captures it has, read from a copy."""
+    with tempfile.TemporaryDirectory() as made:
+        for suffix in ("", "-wal"):
+            if (given := folder / f"{backup.DATABASE}{suffix}").exists():
+                shutil.copyfile(given, Path(made) / given.name)
+        conn = sqlite3.connect(Path(made) / backup.DATABASE)
+        texts = [str(row[0]) for row in conn.execute("SELECT text FROM kept")]
+        captures = conn.execute(f"SELECT COUNT(*) FROM {CAPTURE_TABLE}").fetchone()[0]
+        conn.close()
+    return texts, captures
+
+
 def an_install_with_a_staged_restore(root: Path) -> Path:
     data = root / "data"
     pending = data / backup.PENDING
@@ -364,6 +396,7 @@ def test_a_restore_cut_short_anywhere_is_finished_at_the_next_start(tmp_path: Pa
     step = 0
     while True:
         data = an_install_with_a_staged_restore(tmp_path / str(step))
+        live_database(data, "old")
         with pytest.MonkeyPatch.context() as patch:
             fail_at(patch, step, Crash())
             try:
@@ -376,8 +409,12 @@ def test_a_restore_cut_short_anywhere_is_finished_at_the_next_start(tmp_path: Pa
             assert manifest is not None, step
             assert manifest.created_ms == 7, step
         undo = data / backup.UNDO
-        assert files(undo) == {**OLD, backup.READY: "ready\n"}, step
         assert backup.undo_available(data) is not None, step
+        # A debug recording's time is far shorter than this copy is kept.
+        assert kept(undo) == (["old"], 0), step
+        for suffix in ("", "-wal", "-shm"):
+            (undo / f"{backup.DATABASE}{suffix}").unlink(missing_ok=True)
+        assert files(undo) == {"characters/a.json": "old", backup.READY: "ready\n"}, step
         shutil.rmtree(undo)
         assert files(data) == {backup.DATABASE: "new", "characters/a.json": "new"}, step
         assert backup.apply_pending(data) is None, step

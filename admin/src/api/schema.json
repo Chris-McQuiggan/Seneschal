@@ -468,6 +468,60 @@
 			"title": "CalendarFile",
 			"type": "object"
 		},
+		"CaptureSettings": {
+			"additionalProperties": false,
+			"description": "Debug capture (design 13): bounded, so that it never becomes a store of recordings.",
+			"properties": {
+				"enabled": {
+					"default": false,
+					"description": "Keep each request's audio and full transcript for a set time.",
+					"title": "Debug capture",
+					"type": "boolean"
+				},
+				"hours": {
+					"default": 24,
+					"description": "Hours each request's audio and transcript are kept.",
+					"maximum": 168,
+					"minimum": 1,
+					"title": "Hours kept",
+					"type": "integer"
+				}
+			},
+			"title": "CaptureSettings",
+			"type": "object"
+		},
+		"Captured": {
+			"additionalProperties": false,
+			"description": "What was captured of one request.",
+			"properties": {
+				"audio_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Audio Ms"
+				},
+				"text": {
+					"title": "Text",
+					"type": "string"
+				},
+				"truncated": {
+					"title": "Truncated",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"text",
+				"audio_ms",
+				"truncated"
+			],
+			"title": "Captured",
+			"type": "object"
+		},
 		"CatalogueEntry": {
 			"additionalProperties": false,
 			"description": "An outcome key the pack editor offers, who declares it and the facts it carries.",
@@ -5030,6 +5084,11 @@
 			"additionalProperties": false,
 			"description": "A request's trace, by its root span.",
 			"properties": {
+				"captured": {
+					"default": false,
+					"title": "Captured",
+					"type": "boolean"
+				},
 				"character": {
 					"anyOf": [
 						{

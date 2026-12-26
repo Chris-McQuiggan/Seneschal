@@ -34,8 +34,12 @@ class DatabaseError(Exception):
 class Database:
     """The core's SQLite database, used only through this class's async methods."""
 
-    def __init__(self, path: Path, migrations: Sequence[str]) -> None:
+    def __init__(
+        self, path: Path, migrations: Sequence[str], *, not_in_snapshots: Sequence[str] = ()
+    ) -> None:
         self.path = path
+        #: Tables whose rows a snapshot, which outlives them, must not hold.
+        self._not_in_snapshots = tuple(not_in_snapshots)
         self.snapshot_dir = path.parent / "snapshots"
         self._migrations = tuple(migrations)
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="seneschal-db")
@@ -207,11 +211,16 @@ class Database:
         self.snapshot_dir.mkdir(parents=True, exist_ok=True)
         stamp = Instant.now().timestamp(unit="millisecond")
         target = self.snapshot_dir / f"seneschal-{stamp:013d}.db"
-        dest = sqlite3.connect(target)
+        # Named as a snapshot only once complete and without what it must not hold.
+        partial = self.snapshot_dir / "partial.tmp"
+        partial.unlink(missing_ok=True)
+        dest = sqlite3.connect(partial)
         try:
             self._connection().backup(dest)
         finally:
             dest.close()
+        empty_tables(partial, self._not_in_snapshots)
+        partial.rename(target)
         kept = self.snapshots_kept
         for old in [] if kept is None else self._snapshots()[:-kept]:
             old.unlink()
@@ -221,6 +230,26 @@ class Database:
         if self._conn is not None:
             self._conn.close()
             self._conn = None
+
+
+def empty_tables(path: Path, tables: Sequence[str]) -> None:
+    """Delete these tables' rows from a copy of the database, those of them it has, leaving
+    nothing of them in the file. Blocking."""
+    conn = sqlite3.connect(path, isolation_level=None)
+    try:
+        there = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        filled = [
+            t
+            for t in tables
+            if t in there and conn.execute(f"SELECT EXISTS (SELECT 1 FROM {t})").fetchone()[0]
+        ]
+        if filled:
+            conn.execute("PRAGMA journal_mode=DELETE")
+            for table in filled:
+                conn.execute(f"DELETE FROM {table}")
+            conn.execute("VACUUM")
+    finally:
+        conn.close()
 
 
 def _taken_ms(path: Path) -> int:

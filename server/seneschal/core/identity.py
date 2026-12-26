@@ -203,7 +203,7 @@ class Identity:
         ) as span:
             try:
                 embedding = await stream.close()
-                if embedding.vector is not None and self._satellite_enrolling():
+                if embedding.vector is not None and self.satellite_enrolling():
                     entry.embedding = embedding.vector
                 if embedding.vector is not None:
                     person, entry.between = await self._identify(embedding.vector)
@@ -395,7 +395,8 @@ class Identity:
     def cancel_enrolment(self, person_id: str) -> None:
         self._enrolments.pop(person_id, None)
 
-    def _satellite_enrolling(self) -> bool:
+    def satellite_enrolling(self) -> bool:
+        """Whether anyone is enrolling through a satellite."""
         self._expire_enrolments()
         return any(v.satellite is not None for v in self._enrolments.values())
 
