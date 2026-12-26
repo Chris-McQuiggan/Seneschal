@@ -279,7 +279,9 @@ class Conversation:
         with self._tracer.start_as_current_span(
             "respond", attributes={"seneschal.outcome": outcome.key}
         ):
-            text = markup.plain(self._words(outcome, context)) if outcome.speakable else ""
+            # One outcome a display shows is still acknowledged, or the satellite would fall
+            # silent; its pack lines say so shortly (docs/modules/surface-ha-satellite.md).
+            text = markup.plain(self._words(outcome, context))
             if before is not None:
                 text = f"{markup.plain(self._words(before, context))} {text}".strip()
         return Reply(

@@ -174,7 +174,7 @@ async def test_availability_context_and_refusals(house: Api, kitchen: Screen) ->
     reply = await say(house, "close it", "dev-ka")
     assert kitchen.invoked == [surface.Invoke(command="close", arguments={"widget": "w-7"})]
     assert reply.outcome_key == "display.shown"
-    assert reply.text == ""
+    assert reply.text  # shown, but the satellite does not fall silent
 
     kitchen.answer = surface.CommandResult(status="refused", reason={"en": "Not on this screen."})
     reply = await say(house, "go home", "dev-ka")

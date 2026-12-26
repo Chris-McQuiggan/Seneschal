@@ -67,5 +67,5 @@ None beyond the reply text.
 ## Definition of done
 
 - [x] No cue ever reaches Home Assistant, tested over every cue form.
-- [ ] `continue_conversation` is set exactly when the reply asks.
-- [ ] A reply whose outcomes are all not speakable still gives a short spoken acknowledgement.
+- [x] `continue_conversation` is set exactly when the reply asks.
+- [x] A reply whose outcomes are all not speakable still gives a short spoken acknowledgement.

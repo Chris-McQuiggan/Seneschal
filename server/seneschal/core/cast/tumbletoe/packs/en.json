@@ -770,6 +770,15 @@
 			]
 		}
 	],
+	"display.shown": [
+		{
+			"say": [
+				"Ta-da! On the screen!",
+				"There it is!",
+				"Look, look, the screen!"
+			]
+		}
+	],
 	"display.refused": [
 		{
 			"when": "facts.reason != none",
