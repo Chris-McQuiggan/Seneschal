@@ -196,10 +196,10 @@ class Identity:
         ) as span:
             try:
                 embedding = await stream.close()
-                if embedding.vector is not None:
-                    person, entry.between = await self._identify(embedding.vector)
                 if embedding.vector is not None and self._satellite_enrolling():
                     entry.embedding = embedding.vector
+                if embedding.vector is not None:
+                    person, entry.between = await self._identify(embedding.vector)
                 if embedding.too_short:
                     span.set_attribute("seneschal.outcome", "speaker.too_short")
                 else:
@@ -423,8 +423,15 @@ class Identity:
                 },
                 continue_conversation=True,
             )
-        person = await self.people.get(person_id)
-        await self.finish_enrolment(person_id)
+        try:
+            person = await self.people.get(person_id)
+            await self.finish_enrolment(person_id)
+        except Exception:
+            # The sentence was a sample, not a request, so it must not be run as one; and the
+            # satellite must answer requests again.
+            log.exception("an enrolment through a satellite could not be finished")
+            self.cancel_enrolment(person_id)
+            return Outcome(key="error.internal", severity="error")
         log.info("an enrolment through a satellite finished")
         return Outcome(key="enrolment.done", facts={"person": TextFact(value=person.name)})
 

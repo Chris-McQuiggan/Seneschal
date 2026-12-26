@@ -397,7 +397,11 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         if not usable:
             return None
         recent = self._recent.setdefault(recent_key, deque(maxlen=self.settings.avoid_repeats))
-        fresh = [v for v in usable if v.line not in recent] or usable
+        # With too few lines to avoid every recent one, the oldest may be said again first, so
+        # that the last line is not said twice in a row while there is another.
+        avoid = list(recent)
+        while not (fresh := [v for v in usable if v.line not in avoid]):
+            avoid.pop(0)
         chosen = self._rng.choices(fresh, weights=[v.weight for v in fresh])[0]
         if recent.maxlen:
             recent.append(chosen.line)

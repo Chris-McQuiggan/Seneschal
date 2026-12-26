@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import random
 from collections import Counter
@@ -351,6 +352,13 @@ def test_avoids_recent_repeats() -> None:
     lines = [say(r, "a.b") for _ in range(40)]
     for i in range(3, len(lines)):
         assert lines[i] not in lines[i - 3 : i]
+
+
+def test_a_few_lines_take_turns() -> None:
+    """Fewer lines than `avoid_repeats`: still never the same one twice in a row."""
+    r = responder({"a.b": [{"say": ["one", "two", "three"]}]}, avoid_repeats=3)
+    lines = [say(r, "a.b") for _ in range(40)]
+    assert all(a != b for a, b in itertools.pairwise(lines))
 
 
 def test_repeats_allowed_when_nothing_else_fits() -> None:

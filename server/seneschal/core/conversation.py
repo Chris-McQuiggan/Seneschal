@@ -183,21 +183,23 @@ class Conversation:
             )
 
         self.activity.emit(event("thinking"))
-        with self._tracer.start_as_current_span(
-            "conversation", attributes={"seneschal.character": character.id}
-        ) as span:
-            reply = await self._handle(
-                character,
-                text,
-                language=language,
-                conversation_id=conversation_id,
-                device_id=device_id,
-                satellite_id=satellite_id,
-            )
-            span.set_attribute("seneschal.outcome", reply.outcome_key)
-            if reply.outcome_key.startswith("error."):
-                span.set_status(StatusCode.ERROR)
-        self.activity.emit(event("answered"))
+        try:
+            with self._tracer.start_as_current_span(
+                "conversation", attributes={"seneschal.character": character.id}
+            ) as span:
+                reply = await self._handle(
+                    character,
+                    text,
+                    language=language,
+                    conversation_id=conversation_id,
+                    device_id=device_id,
+                    satellite_id=satellite_id,
+                )
+                span.set_attribute("seneschal.outcome", reply.outcome_key)
+                if reply.outcome_key.startswith("error."):
+                    span.set_status(StatusCode.ERROR)
+        finally:  # a request that fails is over too: no display is left thinking
+            self.activity.emit(event("answered"))
         return reply
 
     async def _handle(
@@ -240,7 +242,7 @@ class Conversation:
             pending = None
             log.info("a pending question was not answered; routing the request afresh")
         if pending is not None and pending.need == "room":
-            answered = await self._answer_room(pending, text)
+            answered = await self._answer_room(pending, text, key)
             if answered is not None:
                 return answered
             pending = None
@@ -248,7 +250,7 @@ class Conversation:
         claim = await self._claim(text, context, answer=pending is not None)
         if pending is not None:
             if claim is not None and not claim.text:
-                return await self._answer(pending, claim, turn)
+                return await self._answer(pending, claim, turn, key)
             log.info("a pending question was not answered; routing the request afresh")
         refused: Outcome | None = None
         if claim is not None and claim.person_id is not None:
@@ -341,7 +343,7 @@ class Conversation:
             return None
         return pending
 
-    async def _answer(self, pending: _Pending, claim: Claim, turn: Turn) -> Reply:
+    async def _answer(self, pending: _Pending, claim: Claim, turn: Turn, key: str | None) -> Reply:
         """Run the waiting tool call for the person named; a name nobody has gets the tool's
         usual reply for a missing person."""
         context = pending.context
@@ -351,9 +353,10 @@ class Conversation:
         outcome = await self._call(pending.skill, pending.match, context)
         if outcome.key == DECLINED:
             outcome = Outcome(key="error.internal", severity="error")
+        outcome = self._asking(outcome, pending.skill, pending.match, context, key)
         return self._reply(outcome, context, before=refused)
 
-    async def _answer_room(self, pending: _Pending, text: str) -> Reply | None:
+    async def _answer_room(self, pending: _Pending, text: str, key: str | None) -> Reply | None:
         """Run the waiting tool call in the room named; None when the text is not an answer."""
         said = _ROOM_LEAD.sub("", normalise(text))
         areas = {normalise(name): area_id for name, area_id in self._areas().items()}
@@ -370,6 +373,7 @@ class Conversation:
         outcome = await self._call(pending.skill, match, pending.context)
         if outcome.key in {DECLINED, "ask.room"}:
             outcome = Outcome(key="error.internal", severity="error")
+        outcome = self._asking(outcome, pending.skill, match, pending.context, key)
         return self._reply(outcome, pending.context)
 
     async def _answer_choice(self, pending: _Pending, text: str) -> Reply | None:
@@ -467,25 +471,37 @@ class Conversation:
         outcome = await self._call(skill, match, context)
         if outcome.key == DECLINED:
             return await self._delegate(character, context)
+        return self._asking(outcome, skill, match, context, key)
+
+    def _asking(
+        self,
+        outcome: Outcome,
+        skill: Skill,
+        match: IntentMatch,
+        context: RequestContext,
+        key: str | None,
+    ) -> Outcome:
+        """The outcome, with its question kept when it asks for the room or a choice. An answer
+        may bring another question: who is asking, then which room."""
+        need: Literal["room", "choice"]
         if outcome.key == "ask.room":
             if key is None:
                 return Outcome(key="room.unknown", severity="warning")
-            self._pending[key] = _Pending(
-                skill, match, context, character.id, self._clock(), need="room"
-            )
-            return outcome.model_copy(update={"continue_conversation": True})
-        if outcome.ask is not None and key is not None:
-            self._pending[key] = _Pending(
-                skill,
-                match,
-                context,
-                character.id,
-                self._clock(),
-                need="choice",
-                ask=outcome.ask,
-            )
-            return outcome.model_copy(update={"continue_conversation": True})
-        return outcome
+            need = "room"
+        elif outcome.ask is not None and key is not None:
+            need = "choice"
+        else:
+            return outcome
+        self._pending[key] = _Pending(
+            skill,
+            match,
+            context,
+            context.character_id,
+            self._clock(),
+            need=need,
+            ask=outcome.ask,
+        )
+        return outcome.model_copy(update={"continue_conversation": True})
 
     async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:
         with self._tracer.start_as_current_span(
