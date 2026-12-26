@@ -790,6 +790,30 @@ export interface ProgramInfo {
 	names: string[];
 	version?: string | null;
 }
+export interface HaExampleOut {
+	intent: string;
+	say: string;
+}
+export interface HaIntentOut {
+	intent: string;
+	sentences: string[];
+}
+/**
+ * The sentences built into Home Assistant.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "HaSentencesOut".
+ */
+export interface HaSentencesOut {
+	ha_version: string | null;
+	intents: HaIntentOut[];
+	release: string;
+	topics: HaTopicOut[];
+}
+export interface HaTopicOut {
+	examples: HaExampleOut[];
+	topic: string;
+}
 export interface HaSetupFinish {
 	code: string;
 	state: string;
@@ -837,6 +861,23 @@ export interface HealthSummary {
 	version: string;
 }
 /**
+ * What Home Assistant makes of a request no tool matches, without running it.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "HomeAssistantSaysOut".
+ */
+export interface HomeAssistantSaysOut {
+	intent?: string;
+	source?: ("builtin" | "custom" | "trigger") | null;
+	status: "understood" | "unknown" | "no_match" | "silent";
+	unknown?: {
+		[k: string]: string | undefined;
+	};
+	values?: {
+		[k: string]: string | undefined;
+	};
+}
+/**
  * How sure a voice match must be (design 7.3). The S6 baseline suggests these defaults.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -854,6 +895,19 @@ export interface LinePreviewOut {
 	spoken?: string | null;
 	text?: string | null;
 	warnings?: string[];
+}
+export interface MeaningIn {
+	means: string;
+}
+/**
+ * What a phrase's meaning would do; nothing is run.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "MeaningOut".
+ */
+export interface MeaningOut {
+	home_assistant: HomeAssistantSaysOut | null;
+	tool: string | null;
 }
 /**
  * Credits for a character, all optional: kept in `meta.json` beside the schema version.
@@ -1163,6 +1217,23 @@ export interface PersonDraft {
 export interface PersonNeedIn {
 	person: ("none" | "any" | "voice") | null;
 }
+export interface PhraseIn {
+	means: string;
+	says: string[];
+}
+export interface PhrasesIn {
+	phrases: PhraseIn[];
+}
+/**
+ * The administrator's phrases (the Phrases page).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PhrasesOut".
+ */
+export interface PhrasesOut {
+	languages: string[];
+	phrases: PhraseIn[];
+}
 export interface PreviewIn {
 	language?: string;
 	text: string;
@@ -1308,7 +1379,9 @@ export interface SentenceTryIn {
  * via the `definition` "SentenceTryOut".
  */
 export interface SentenceTryOut {
+	home_assistant: HomeAssistantSaysOut | null;
 	matches: SentenceMatchOut[];
+	meaning: string | null;
 	person: string | null;
 }
 export interface SentencesIn {

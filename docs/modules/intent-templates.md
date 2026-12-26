@@ -34,8 +34,9 @@ Approved
 ## User experience
 
 - "Set a timer in the kitchen for ten minutes" or a display's own command is understood exactly.
-- The administrator sees every sentence per tool on the **Modules** page, can add their own, and
-  can try a sentence to see which tool and arguments it gives. Trying runs nothing. A sentence that
+- The administrator sees every sentence per tool on the **Modules** page, and can add their own.
+  The **Phrases** page tries a request to see which tool and arguments it gives. Trying runs
+  nothing. A sentence that
   could never call its tool (a list or rule that does not exist, or an argument the tool lacks or
   still needs) is refused with the reason.
 

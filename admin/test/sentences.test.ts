@@ -119,33 +119,6 @@ describe("sentences on the Modules page", () => {
 		expect((own.element as HTMLTextAreaElement).value).toBe("time <x>");
 	});
 
-	it("tries a sentence", async () => {
-		let matches = [
-			{ tool: "timers.start", arguments: { minutes: 10 } },
-			{ tool: "clock.time", arguments: {} },
-		];
-		core({
-			"POST /sentences/try": () => ({
-				status: 200,
-				body: { person: "Sam", matches },
-			}),
-		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
-		const card = wrapper.get('[data-test="try"]');
-		await card.get("input").setValue("it's Sam, ten minutes");
-		await card.get("form").trigger("submit");
-		await flushPromises();
-		const result = card.get('[data-test="try-result"]').text();
-		expect(result).toContain("Sam is taken to be speaking.");
-		expect(result).toContain("This runs timers.start.");
-		expect(result).toContain("minutes: 10");
-		expect(result).toContain("less well: clock.time");
-		matches = [];
-		await card.get("form").trigger("submit");
-		await flushPromises();
-		expect(card.text()).toContain("goes to Home Assistant");
-	});
-
 	it("reports problems, and removes sentences for a tool that is not running", async () => {
 		const orphan = sentences({ problems: ["en: a clash"] });
 		orphan.tools[0]!.module = null;
@@ -170,7 +143,6 @@ describe("sentences on the Modules page", () => {
 	it("leaves sentences out while nothing matches them", async () => {
 		core({ "GET /sentences": { status: 409, body: { error: {} } } });
 		const { wrapper } = await mountAt("/modules", ModulesView);
-		expect(wrapper.find('[data-test="try"]').exists()).toBe(false);
 		expect(wrapper.find('[data-test="toggle-sentences"]').exists()).toBe(false);
 		expect(wrapper.findAll('[data-test="module"]')).toHaveLength(1);
 	});
