@@ -12,7 +12,7 @@ Assistant's timer lists and Seneschal stores none (design 10.1,
 
 ## Status
 
-Approved
+Approved. [Ringing in several rooms](#ringing-in-several-rooms) is a draft, awaiting approval.
 
 ## Manifest summary
 
@@ -78,10 +78,75 @@ None beyond timer names, which stay in Home Assistant.
 | `degraded` | A room has no timer-capable satellite | Starting there returns `timer.no_timer_list`                 |
 | `down`     | Home Assistant unreachable            | `ha.unavailable`; the character says timers aren't available |
 
+## Ringing in several rooms
+
+Draft for v2, awaiting approval (design 10.1). Nothing here is built.
+
+### What people can say
+
+- "Set a ten minute timer and ring it in the study too": the timer is on the list of the satellite
+  that heard it, and also rings in the study.
+- "Set a pasta timer in the kitchen for ten minutes and ring it in the study": on the kitchen's
+  list, and also rings in the study.
+- "Set a ten minute timer and ring it everywhere": also rings in every other room with a satellite
+  that can announce.
+
+The reply names the rooms, so that a mishearing is obvious. "Everywhere" is confirmed as such.
+
+### How it works
+
+- With rooms to ring, `timers.start` creates the timer itself, also on the requesting satellite's
+  own list, because it needs the timer's ID, which `timer_list.create_timer` returns. A request
+  without them behaves as it does now.
+- It subscribes to that list with `timer_list/item/subscribe` while it has a timer to watch, and
+  subscribes again after a reconnection or when the list becomes available again. A timer that
+  finished less than a minute before is still announced; an older one is not.
+- When the timer finishes, the satellite that holds it rings as usual. In each other room, one
+  satellite announces it once with `assist_satellite.announce`: "The pasta timer in the kitchen has
+  finished." The room's satellite is chosen as for starting a timer there.
+- The words come from the room's own character (`timer.finished`, with the timer's name, length and
+  room), and are spoken in that satellite's own voice.
+- An announcement ends whatever the satellite is doing in Home Assistant. If the satellite is
+  listening or answering, Seneschal waits until it is idle, for up to 15 seconds, then announces
+  anyway.
+- Cancelling the timer, by voice or anywhere else in Home Assistant, cancels the ringing. Pausing or
+  adding time needs nothing: only finishing counts.
+
+### What it keeps
+
+The rooms to ring, by timer ID, in memory until the timer ends. If Seneschal restarts first, the
+timer rings only on its own satellite. Home Assistant forgets its timers when it restarts, and the
+rooms go with them.
+
+### What it adds
+
+| Part                | Addition                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Home Assistant      | Action `assist_satellite.announce`, and commands `timer_list/item/subscribe` and `timer_list/item/list`. No admin user |
+| `timers.start`      | An optional `ring` argument: a room, or everywhere                                                                     |
+| Outcomes            | `timer.started_ringing` (duration, name, room, ringing rooms); `timer.finished` (duration, name, room)                 |
+| Module API          | A subscription that a module can hold through its host, and a way to have an outcome worded for a room's character     |
+| Response packs      | Lines for both outcomes, with the core's default lines as the fallback                                                 |
+| Health and fallback | A room that cannot announce is named in the reply when the timer starts; a failed announcement is logged               |
+
+### Limits
+
+- The other rooms announce once. Home Assistant does not say when a ringing timer is dismissed, so
+  repeating it could go on after someone has dealt with it.
+- Rooms can be asked for only when the timer starts, not added later.
+- Whether each kind of satellite can announce, and how loudly, needs checking on real devices.
+
+### Done when
+
+- [ ] A timer started with a room to ring is announced there once when it finishes, against a Home
+      Assistant container with two simulated satellites.
+- [ ] Cancelling it, or a restart of Seneschal, announces nothing.
+- [ ] A reconnection to Home Assistant while the timer runs does not lose the announcement.
+- [ ] A satellite that is listening is not interrupted within the wait.
+- [ ] Heard on a real satellite.
+
 ## Future work
 
-- Ringing finished timers in other rooms too (v2): watch timer lists for finished timers and
-  announce in the rooms asked for, keeping only those rooms by timer ID until the timer ends.
 - Timers from the HA app once Home Assistant's mobile app timer lists are released.
 
 ## Definition of done
