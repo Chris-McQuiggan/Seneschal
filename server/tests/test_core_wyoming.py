@@ -17,6 +17,7 @@ from wyoming.info import Describe, Info
 from wyoming.tts import Synthesize
 
 from seneschal.api import SpeechChunk, Voice
+from seneschal.core import characters
 from seneschal.core.app import Core
 from seneschal.core.characters import Character, CharacterStore
 from seneschal.core.config import CoreConfig, CoreSettings, Seed
@@ -263,6 +264,22 @@ async def test_tts_down_plays_the_fallback_line(env: Env) -> None:
     audio = b"".join(AudioChunk.from_event(e).audio for e in speech if AudioChunk.is_type(e.type))
     assert audio == rendered[1]
     assert audio != chime()
+
+
+async def test_a_character_whose_voice_no_server_has_is_still_heard(env: Env) -> None:
+    character = env.core.endpoints[0].character
+    draft = characters.CharacterDraft.model_validate(
+        {**character.model_dump(exclude={"id", "port"}), "voice": Voice(name="en_GB-gone-low")}
+    )
+    await env.core.update_character("alpha", draft, "test")
+    speech = await exchange(env.port, Synthesize(text="The door is open.").event())
+    audio = b"".join(AudioChunk.from_event(e).audio for e in speech if AudioChunk.is_type(e.type))
+    assert audio != chime()
+    said = list(zip(env.tts.texts, env.tts.asked, strict=True))
+    assert ("The door is open.", "en_GB-test-medium") in said
+    # The panel's preview tests the voice it was given, so nothing stands in for it.
+    with pytest.raises(characters.CharacterError):
+        await env.core.preview("Hello.", Voice(name="en_GB-gone-low"), "en")
 
 
 async def test_tts_down_before_a_line_plays_the_chime(env: Env) -> None:

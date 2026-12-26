@@ -104,8 +104,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   character, a generated fallback chime, `/healthz` and the health summary.
 - The pre-rendered fallback line: each character's `voice.unavailable` line is rendered once its
   voice can speak, kept as `fallback.wav` and rendered again when the voice or packs change; the
-  chime plays only before a line exists. After fallback audio, Home Assistant's TTS cache is
-  cleared once a server can speak again.
+  chime plays only before a line exists.
+- The substitute voice: when no server can speak in a character's voice, another installed voice
+  for its language speaks the reply. After a substitute or fallback audio, Home Assistant's TTS
+  cache is cleared once the character's voice speaks again. Tested with fake servers only.
 - The core's image (`packaging/Dockerfile`, 223 MB on amd64, no ML library) and the compose file
   with `whisper` and `piper` profiles (`packaging/compose.yaml`). CI's `image` job
   (`scripts/image_test.sh`) installs the core with the compose file from the image of the branch

@@ -115,9 +115,18 @@ class FakeTts(FakeServer):
     voices: tuple[str, ...] = ("en_GB-test-medium",)
     fail: bool = False
     texts: list[str] = field(default_factory=list[str])
+    #: The voice each of `texts` was asked for in.
+    asked: list[str] = field(default_factory=list[str])
+    #: The languages of voices that do not speak plain `en`.
+    languages: dict[str, list[str]] = field(default_factory=dict[str, list[str]])
+    #: Voices it lists but has not downloaded, and voices it lists but cannot speak in.
+    not_installed: tuple[str, ...] = ()
+    broken: tuple[str, ...] = ()
     sample: int = 1000
     describe_delay_s: float = 0.0
     speak_delay_s: float = 0.0
+    #: Stop answering, with the connection open, after the start of the audio and this many pieces.
+    stall_after: int | None = None
 
     async def handle(self, event: Event, writer: asyncio.StreamWriter) -> bool:
         if Describe.is_type(event.type):
@@ -135,8 +144,8 @@ class FakeTts(FakeServer):
                                 name=v,
                                 description=v,
                                 attribution=ATTR,
-                                installed=True,
-                                languages=["en"],
+                                installed=v not in self.not_installed,
+                                languages=self.languages.get(v, ["en"]),
                                 version="0",
                             )
                             for v in self.voices
@@ -147,13 +156,19 @@ class FakeTts(FakeServer):
             await async_write_event(info.event(), writer)
             return True
         if Synthesize.is_type(event.type):
-            self.texts.append(Synthesize.from_event(event).text)
-            if self.fail:
+            request = Synthesize.from_event(event)
+            voice = (request.voice.name if request.voice else None) or ""
+            self.texts.append(request.text)
+            self.asked.append(voice)
+            if self.fail or voice in self.broken:
                 return False
             await asyncio.sleep(self.speak_delay_s)
             pcm = struct.pack("<h", self.sample) * 1600
             await async_write_event(AudioStart(rate=16000, width=2, channels=1).event(), writer)
             for i in range(0, len(pcm), 1024):
+                if self.stall_after is not None and i // 1024 >= self.stall_after:
+                    await asyncio.sleep(0.6)
+                    return False
                 chunk = AudioChunk(rate=16000, width=2, channels=1, audio=pcm[i : i + 1024])
                 await async_write_event(chunk.event(), writer)
             await async_write_event(AudioStop().event(), writer)
