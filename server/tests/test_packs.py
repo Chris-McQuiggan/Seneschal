@@ -141,8 +141,8 @@ def test_preview_lines() -> None:
     )
     lines = module.preview_lines(PACK, "timer.started", outcome, CTX)
     got = [(p.group, p.line, p.text, p.reason) for p in lines]
-    assert got[0] == (0, 0, "[nod] five and a half minutes, here.", None)
-    assert got[1] == (1, 0, "five and a half minutes in the Kitchen.", None)
+    assert got[0] == (0, 0, "[nod] Five and a half minutes, here.", None)
+    assert got[1] == (1, 0, "Five and a half minutes in the Kitchen.", None)
     assert got[2] == (1, 1, None, "needs missing")
     assert got[3] == (2, 0, None, "its condition does not hold")
     assert got[4][:3] == (3, 0, None)

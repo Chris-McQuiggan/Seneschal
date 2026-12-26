@@ -913,9 +913,11 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
 1. **Delegation.** Text the intent modules did not match goes to HA's built-in agent through the
    WebSocket command `conversation/process`, with `agent_id: conversation.home_assistant`, the
    language, and the request's device ID and satellite ID, so HA's own sentence matching, entity
-   exposure and area and floor awareness apply. HA's response type, intent, targets and speech
-   come back and become an outcome (`ha.done`, `ha.query_answer`, `ha.no_match`, `ha.error.*`)
-   so the character can reword it. If an outcome cannot be built, the character says HA's speech
+   exposure and area and floor awareness apply. HA's response type, targets and speech
+   come back and become an outcome (`ha.done.*`, `ha.query_answer`, `ha.no_match`, `ha.error.*`)
+   so the character can reword it. Seneschal also asks HA which action it understood
+   ([ADR-026](adr/ADR-026-wording-home-assistant-results.md)), so a pack has lines for each
+   (`ha.done.turned_on`). If an outcome cannot be built, the character says HA's speech
    through its plain line. Each delegated conversation gets a conversation ID of Seneschal's own,
    because Home Assistant lets only the user who started a conversation continue it. The core
    keeps it for each pair of character endpoint and pipeline conversation ID: a satellite keeps

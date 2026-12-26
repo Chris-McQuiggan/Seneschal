@@ -8,6 +8,7 @@ import zipfile
 
 import pytest
 
+from seneschal.api import Fact, NumberFact, Outcome, RequestContext, TextFact
 from seneschal.core.characters import (
     PORTRAIT_FILE,
     PORTRAIT_MAX,
@@ -16,6 +17,12 @@ from seneschal.core.characters import (
     read_archive,
     shipped_cast,
 )
+from seneschal.modules.responder_templates import (
+    ResponderTemplatesSettings,
+    TemplateResponder,
+)
+from seneschal.modules.skill_homeassistant.understood import ACTIONS
+from tests.fakes.host import FakeHost
 from tests.test_admin_api import Api
 
 WEBP = b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"\x00" * 8
@@ -35,6 +42,56 @@ def test_the_cast() -> None:
     # Each has a voice of its own.
     voices = {(s.character.voice.name, s.character.voice.speaker) for s in cast.values()}
     assert len(voices) == len(cast)
+
+
+#: The least each action comes with when it is recognised: one of these sets of facts.
+_NAMED = {"name": "reading lamp"}
+_ROOM_LIGHTS = {"room": "kitchen", "domain": "light"}
+_LEAST: dict[str, list[dict[str, str]]] = {
+    "other": [{"result": "Brightness set"}],
+    "turned_on": [_NAMED, _ROOM_LIGHTS, {"domain": "light"}, {"floor": "x", "domain": "light"}],
+    "turned_off": [_NAMED, _ROOM_LIGHTS, {"domain": "light"}, {"floor": "x", "domain": "light"}],
+    "opened": [_NAMED, {"device_class": "blinds"}],
+    "closed": [_NAMED, {"device_class": "blinds"}],
+    "locked": [_NAMED, {}],
+    "unlocked": [_NAMED, {}],
+    "activated": [_NAMED],
+    "pressed": [_NAMED],
+    "light_set": [{"brightness": "50"}, {"color": "red"}, {"name": "lamp"}],
+    "position_set": [{"position": "50"}],
+    "temperature_set": [{"temperature": "20"}],
+    "fan_set": [{"speed": "50"}, {"fan_mode": "low"}],
+    "list_added": [{"item": "milk"}],
+    "list_completed": [{"item": "milk"}],
+    "list_removed": [{"item": "milk"}],
+    "playing": [{"media": "Clair de Lune"}, {"search": "clair de lune"}],
+    "docked": [_NAMED, {}],
+    "mowing": [_NAMED],
+}
+_NUMERIC = {"brightness", "position", "temperature", "speed", "volume"}
+
+
+@pytest.mark.parametrize("character_id", sorted(shipped_cast()))
+def test_each_character_words_what_was_done_at_home(character_id: str) -> None:
+    responder = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
+    assert responder.load_packs(character_id, shipped_cast()[character_id].packs) == ()
+    context = RequestContext(character_id=character_id, language="en", text="x")
+    said = "Turned on the lights"
+    for action in ACTIONS:
+        for least in _LEAST.get(action, [{"volume": "30"} if action == "volume_set" else {}]):
+            facts: dict[str, Fact] = {"ha_speech": TextFact(value=said)}
+            for name, value in least.items():
+                facts[name] = NumberFact(value=value) if name in _NUMERIC else TextFact(value=value)
+            outcome = Outcome(key=f"ha.done.{action}", facts=facts)
+            for _ in range(8):
+                line = responder.respond(outcome, context)
+                assert line, (action, least)
+                assert said not in line, (action, least)
+                spoken = line.split("] ")[-1]
+                assert not spoken[0].islower(), line
+    # What Home Assistant did without saying which action it was is told as it told it.
+    outcome = Outcome(key="ha.done", facts={"ha_speech": TextFact(value=said)})
+    assert responder.respond(outcome, context) == said
 
 
 def test_portraits_are_checked() -> None:
@@ -105,6 +162,41 @@ async def test_adding_the_rest_of_the_cast(api: Api) -> None:
         satellite_id=None,
     )
     assert "4" in reply.text or "four" in reply.text
+
+
+async def test_a_home_command_is_answered_in_the_character_s_words(api: Api) -> None:
+    """The first acceptance criterion (design 18), through the core."""
+    api.ha.handlers["conversation/process"] = lambda _m: {
+        "response": {
+            "response_type": "action_done",
+            "speech": {"plain": {"speech": "Turned on the lights"}},
+            "data": {"success": [{"type": "entity", "name": "Ceiling", "id": "light.k"}]},
+        }
+    }
+    api.ha.handlers["conversation/agent/homeassistant/debug"] = lambda _m: {
+        "results": [
+            {
+                "intent": {"name": "HassTurnOn"},
+                "slots": {"area": "kitchen", "domain": "light"},
+                "details": {},
+                "targets": {"light.k": {"matched": True}},
+                "match": True,
+                "source": "builtin",
+            }
+        ]
+    }
+    reply = await api.core.conversation.handle(
+        api.core.known["isabeau"],
+        "turn on the kitchen lights",
+        language="en",
+        conversation_id=None,
+        device_id=None,
+        satellite_id=None,
+    )
+    assert reply.outcome_key == "ha.done.turned_on"
+    assert "itchen" in reply.text
+    assert "Turned on" not in reply.text
+    assert "[" not in reply.text
 
 
 async def test_setting_and_removing_a_portrait(api: Api) -> None:

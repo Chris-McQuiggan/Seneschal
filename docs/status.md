@@ -97,7 +97,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - The Home Assistant WebSocket client, reconnecting with backoff.
 - `skill.homeassistant`: delegation with the device, satellite and Seneschal's own conversation
   ID; direct service calls behind the administrator's list of patterns, which leaves what is denied
-  out of a room or a group; state reads.
+  out of a room or a group; state reads. What was done has an outcome for each action
+  (`ha.done.turned_on`), from asking Home Assistant what it understood (ADR-026), so the
+  shipped characters answer commands, music included, in their own words. What Home Assistant does not name
+  (`ha.done.other`) is said with its sentence inside the character's line. The recognition was tried on a production HA; the whole path, and music, with
+  fakes only.
 - `stt.wyoming` with failover that replays the utterance, and `tts.wyoming` with voice lookup,
   failover before the first audio and volume.
 - Character endpoints over Wyoming with the address allow-list, the plain responder, the default

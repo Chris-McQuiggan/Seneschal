@@ -1,3 +1,5 @@
+import asyncio
+import logging
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -12,6 +14,7 @@ from seneschal.modules.skill_homeassistant import (
     outcome_from_response,
 )
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control
+from seneschal.modules.skill_homeassistant.understood import ACTIONS, understood
 from tests.fakes.host import FakeHa, FakeHost
 
 
@@ -84,7 +87,8 @@ async def test_delegate_sends_device_satellite_and_own_conversation_id(
     assert cid.startswith("seneschal-alpha-")
     assert cid != "01ULIDXYZ"
     await s.run("ha.delegate", {"text": "turn it off"}, c)
-    assert ha.sent[1][1]["conversation_id"] == cid
+    [_first, second] = [p for kind, p in ha.sent if kind == "conversation/process"]
+    assert second["conversation_id"] == cid
 
 
 async def test_unavailable_and_errors_become_outcomes(
@@ -281,3 +285,228 @@ async def test_state_lookup() -> None:
     assert (
         await s.run("ha.state", {"entity_id": "sensor.x"}, ctx())
     ).key == "ha.error.no_such_entity"
+
+
+def recognised(
+    intent: str,
+    slots: dict[str, Any] | None = None,
+    targets: tuple[str, ...] = (),
+    **more: Any,
+) -> dict[str, Any]:
+    """Home Assistant's answer to `conversation/agent/homeassistant/debug` for one sentence."""
+    slots = slots or {}
+    first = {
+        "intent": {"name": intent},
+        "slots": slots,
+        "details": {k: {"name": k, "value": v, "text": v} for k, v in slots.items()},
+        "targets": {t: {"matched": True} for t in targets},
+        "match": True,
+        "source": "builtin",
+        "unmatched_slots": {},
+        **more,
+    }
+    return {"results": [first]}
+
+
+class SplitHa(FakeHa):
+    """Answers a request and its recognition separately, each after a wait."""
+
+    def __init__(self, done: object, found: object, slow: float = 0) -> None:
+        super().__init__()
+        self.done, self.found, self.slow = done, found, slow
+        #: Whether the recognition was over when the request came.
+        self.recognised_first = False
+        self._recognised = False
+
+    async def command(self, type_: str, **payload: object) -> object:
+        self.sent.append((type_, payload))
+        if type_ != "conversation/agent/homeassistant/debug":
+            self.recognised_first = self._recognised
+            if isinstance(self.done, Exception):
+                raise self.done
+            return self.done
+        await asyncio.sleep(self.slow)
+        self._recognised = True
+        if isinstance(self.found, Exception):
+            raise self.found
+        return self.found
+
+
+async def delegate(ha: SplitHa, **context: object) -> Any:
+    host = FakeHost()
+    host.ha = ha
+    return await HomeAssistantSkill(host, HomeAssistantSkillSettings()).run(
+        "ha.delegate", {"text": "turn on the kitchen lights"}, ctx(**context)
+    )
+
+
+async def test_a_typed_request_waits_for_the_recognition() -> None:
+    """Home Assistant can mix up the two when they come at once with no satellite to tell them
+    apart. A satellite's request is not held up."""
+    typed, spoken = SplitHa(SAID, KITCHEN_ON, 0.02), SplitHa(SAID, KITCHEN_ON, 0.02)
+    assert (await delegate(typed, device_id="dev1")).key == "ha.done.turned_on"
+    assert typed.recognised_first
+    out = await delegate(spoken, device_id="dev1", satellite_id="assist_satellite.kitchen")
+    assert out.key == "ha.done.turned_on"
+    assert not spoken.recognised_first
+
+
+KITCHEN_ON = recognised("HassTurnOn", {"area": "kitchen", "domain": "light"}, ("light.k",))
+SAID = response(
+    "action_done",
+    "Turned on the lights",
+    success=[
+        {"type": "area", "name": "Kitchen", "id": "kitchen"},
+        {"type": "entity", "name": "Ceiling", "id": "light.k"},
+    ],
+    failed=[],
+)
+
+
+async def test_the_outcome_names_the_action_home_assistant_understood() -> None:
+    ha = SplitHa(SAID, KITCHEN_ON)
+    out = await delegate(ha, device_id="dev1")
+    assert out.key == "ha.done.turned_on"
+    assert out.facts["room"].value == "kitchen"
+    assert out.facts["domain"].value == "light"
+    assert out.facts["ha_speech"].value == "Turned on the lights"
+    assert dict(ha.sent)["conversation/agent/homeassistant/debug"] == {
+        "sentences": ["turn on the kitchen lights"],
+        "language": "en",
+        "device_id": "dev1",
+    }
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        HomeAssistantError("unknown_command", "Unknown command."),
+        HomeAssistantUnavailable("down"),
+        TimeoutError(),
+        None,
+        {"results": []},
+        # An administrator's own sentence, whole or in part, and a trigger.
+        recognised("HassTurnOn", {"domain": "light"}, source="custom", match=False),
+        recognised("HassTurnOn", {"domain": "light"}, source="custom"),
+        {"results": [{"match": True, "source": "trigger", "sentence_template": "movie time"}]},
+    ],
+)
+async def test_what_is_not_recognised_keeps_home_assistant_s_words(found: object) -> None:
+    out = await delegate(SplitHa(SAID, found))
+    assert (out.key, out.facts["ha_speech"].value) == ("ha.done", "Turned on the lights")
+
+
+@pytest.mark.parametrize(
+    "found",
+    [
+        # No sentence matched as a whole: Home Assistant's looser matcher did it.
+        {"results": [None]},
+        recognised("HassLightSet", {"brightness": "20"}, match=False),
+        # Something else was done, and an intent with no words here.
+        recognised("HassTurnOn", {"name": "fan"}, ("fan.attic",)),
+        recognised("HassSomethingNew"),
+    ],
+)
+async def test_an_action_home_assistant_does_not_name_is_given_as_it_says_it(
+    found: object,
+) -> None:
+    lit = [{"type": "entity", "name": "Ceiling", "id": "light.k"}]
+    said = response("action_done", "Brightness set.", success=lit)
+    out = await delegate(SplitHa(said, found))
+    assert (out.key, out.facts["result"].value) == ("ha.done.other", "Brightness set")
+    silent = response("action_done", "", success=lit)
+    assert (await delegate(SplitHa(silent, found))).key == "ha.done"
+
+
+async def test_a_slow_recognition_does_not_hold_up_the_reply(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("seneschal.modules.skill_homeassistant.RECOGNISE_GRACE_S", 0.01)
+    out = await asyncio.wait_for(delegate(SplitHa(SAID, KITCHEN_ON, slow=30)), 5)
+    assert out.key == "ha.done"
+
+
+async def test_a_partial_failure_keeps_home_assistant_s_words() -> None:
+    partly = response("action_done", "Some failed", success=[], failed=[{"name": "Porch"}])
+    out = await delegate(SplitHa(partly, KITCHEN_ON))
+    assert out.key == "ha.done"
+    assert out.facts["failed"].items == ("Porch",)
+
+
+async def test_a_refused_recognition_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
+    host = FakeHost()
+    host.ha = SplitHa(SAID, HomeAssistantError("unauthorized", "no"))
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    with caplog.at_level(logging.WARNING):
+        await skill.run("ha.delegate", {}, ctx())
+        await skill.run("ha.delegate", {}, ctx())
+    [record] = [r for r in caplog.records if "understood" in r.getMessage()]
+    assert "unauthorized" in record.getMessage()
+
+
+async def test_a_request_home_assistant_is_slow_to_answer() -> None:
+    """A search for music can take longer than a command may."""
+    out = await delegate(SplitHa(TimeoutError(), KITCHEN_ON))
+    assert (out.key, out.severity) == ("ha.error.timeout", "error")
+
+
+async def test_music_is_named_by_the_title_that_was_found() -> None:
+    playing = response("action_done", "Playing media", success=[], failed=[])
+    playing["response"]["speech_slots"] = {  # type: ignore[index]
+        "media": {"title": "Clair de Lune", "media_class": "track", "can_play": True}
+    }
+    found = recognised(
+        "HassMediaSearchAndPlay",
+        {"search_query": "claire de loon", "area": "kitchen", "media_class": "track"},
+    )
+    out = await delegate(SplitHa(playing, found))
+    assert out.key == "ha.done.playing"
+    assert out.facts["media"].value == "Clair de Lune"
+    assert out.facts["search"].value == "claire de loon"
+    assert out.facts["room"].value == "kitchen"
+
+
+@pytest.mark.parametrize(
+    ("intent", "slots", "targets", "key"),
+    [
+        ("HassTurnOff", {"domain": "light"}, (), "turned_off"),
+        ("HassTurnOn", {"name": "blinds"}, ("cover.b",), "opened"),
+        ("HassTurnOff", {"name": "blinds"}, ("cover.b",), "closed"),
+        ("HassTurnOn", {"name": "front door"}, ("lock.f",), "locked"),
+        ("HassTurnOff", {"name": "front door"}, ("lock.f",), "unlocked"),
+        ("HassTurnOn", {"name": "evening"}, ("scene.e",), "activated"),
+        ("HassTurnOn", {"name": "bell"}, ("button.b",), "pressed"),
+        ("HassTurnOn", {"area": "den"}, ("light.d", "fan.d"), "turned_on"),
+        ("HassSetVolumeRelative", {"volume_step": "up"}, (), "volume_up"),
+        ("HassSetVolumeRelative", {"volume_step": "down"}, (), "volume_down"),
+        ("HassSetVolumeRelative", {"volume_step": -10}, (), "volume_down"),
+        ("HassNevermind", {}, (), "never_mind"),
+    ],
+)
+async def test_actions(
+    intent: str, slots: dict[str, Any], targets: tuple[str, ...], key: str
+) -> None:
+    done = response("action_done", "x", success=[], failed=[])
+    out = await delegate(SplitHa(done, recognised(intent, slots, targets)))
+    assert out.key == f"ha.done.{key}"
+    assert key in ACTIONS
+
+
+def test_numbers_come_from_the_value_where_words_were_said() -> None:
+    result = recognised("HassLightSet", {"name": "lamp", "temperature": "warm"})
+    first = result["results"][0]
+    first["slots"]["brightness"] = "full"
+    first["details"]["brightness"] = {"name": "brightness", "value": 100, "text": "full"}
+    found = understood(result)
+    assert found is not None
+    assert found.facts["brightness"].model_dump()["value"] == "100"
+    # How warm a light's white is, not degrees.
+    assert "temperature" not in found.facts
+    found = understood(recognised("HassClimateSetTemperature", {"temperature": "20.50"}))
+    assert found is not None
+    assert found.facts["temperature"].model_dump()["value"] == "20.5"
+
+
+def test_every_action_is_declared() -> None:
+    declared = {o.key for o in HomeAssistantSkill.manifest().outcomes}
+    assert {f"ha.done.{a}" for a in ACTIONS} <= declared

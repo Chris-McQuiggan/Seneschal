@@ -20,6 +20,373 @@
 			]
 		}
 	],
+	"ha.done.turned_on": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"{room} lights, on.",
+				"The {room} lights are on. Drawing nominal power.",
+				"[nod] {room} lights: on.",
+				"The {room} lights are on, {person}.",
+				"The {floor} lights are on."
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"Lights on.",
+				"The lights are on, and on the first attempt."
+			]
+		},
+		{
+			"say": [
+				"The {name} is running.",
+				"I've switched on the {name}.",
+				"[nod] {name}: on."
+			]
+		}
+	],
+	"ha.done.turned_off": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"{room} lights, off.",
+				"The {room} lights are off. Power saved, noted.",
+				"[nod] {room} lights: off.",
+				"The {room} lights are off, {person}.",
+				"The {floor} lights are off."
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"Lights off.",
+				"The lights are off. Goggles up."
+			]
+		},
+		{
+			"say": [
+				"The {name} is shut down.",
+				"I've switched off the {name}.",
+				"[nod] {name}: off."
+			]
+		}
+	],
+	"ha.done.opened": [
+		{
+			"say": [
+				"Opening the {name}.",
+				"The {name}, opening. Motor sounds healthy."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Opening the {device_class}.",
+				"Opening the {room} {device_class}."
+			]
+		}
+	],
+	"ha.done.closed": [
+		{
+			"say": [
+				"Closing the {name}.",
+				"The {name}, closing. Good seal, I expect."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Closing the {device_class}.",
+				"Closing the {room} {device_class}."
+			]
+		}
+	],
+	"ha.done.locked": [
+		{
+			"say": [
+				"Locking the {name}.",
+				"The {name}, locking. Bolt engaged shortly."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Locking."
+		}
+	],
+	"ha.done.unlocked": [
+		{
+			"say": [
+				"Unlocking the {name}.",
+				"The {name}, unlocking. Logged."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Unlocking. Logged."
+		}
+	],
+	"ha.done.activated": [
+		{
+			"say": [
+				"{name}, loaded.",
+				"{name}. All parameters applied."
+			]
+		}
+	],
+	"ha.done.pressed": [
+		{
+			"say": [
+				"I've pressed the {name}.",
+				"The {name}, pressed. Signal sent."
+			]
+		}
+	],
+	"ha.done.light_set": [
+		{
+			"say": [
+				"The {name}, at {brightness} percent.",
+				"{room} lights at {brightness} percent.",
+				"{brightness} percent. Calibrated.",
+				"The {name}, in {color}.",
+				"The {room} in {color}. Interesting wavelength.",
+				"{color}. Rendering nicely."
+			]
+		},
+		{
+			"when": "facts.brightness == none and facts.color == none",
+			"say": "Lighting recalibrated."
+		}
+	],
+	"ha.done.position_set": [
+		{
+			"say": [
+				"The {name}, to {position} percent.",
+				"{position} percent, give or take a tooth on the gear."
+			]
+		}
+	],
+	"ha.done.temperature_set": [
+		{
+			"say": [
+				"{temperature} degrees. The loop will settle shortly.",
+				"The {room}, at {temperature} degrees.",
+				"[nod] Target: {temperature} degrees."
+			]
+		}
+	],
+	"ha.done.fan_set": [
+		{
+			"say": [
+				"The {name}, at {speed} percent.",
+				"The fan's at {speed} percent. Good airflow.",
+				"Set to {fan_mode}."
+			]
+		}
+	],
+	"ha.done.list_added": [
+		{
+			"say": [
+				"{item}, on the list.",
+				"{item}, appended to the {name}.",
+				"[nod] {item}. Logged."
+			]
+		}
+	],
+	"ha.done.list_completed": [
+		{
+			"say": [
+				"{item}, done. Closing the ticket.",
+				"{item} is ticked off the {name}."
+			]
+		}
+	],
+	"ha.done.list_removed": [
+		{
+			"say": [
+				"{item} is off the list.",
+				"{item}, deleted from the {name}."
+			]
+		}
+	],
+	"ha.done.playing": [
+		{
+			"say": [
+				"[smile] {media}. Good signal.",
+				"Playing {media}.",
+				"{media}, in the {room}. The acoustics there are decent.",
+				"{media}, for you, {person}."
+			]
+		},
+		{
+			"when": "facts.media == none",
+			"say": "Playing {search}."
+		}
+	],
+	"ha.done.paused": [
+		{
+			"say": [
+				"Paused.",
+				"[nod] Paused. Buffer held."
+			]
+		}
+	],
+	"ha.done.resumed": [
+		{
+			"say": [
+				"Resuming.",
+				"[nod] Resuming from the buffer."
+			]
+		}
+	],
+	"ha.done.next": [
+		{
+			"say": [
+				"Next.",
+				"Next in the queue."
+			]
+		}
+	],
+	"ha.done.previous": [
+		{
+			"say": [
+				"Back one.",
+				"Rewinding one entry."
+			]
+		}
+	],
+	"ha.done.volume_set": [
+		{
+			"say": [
+				"Volume at {volume} percent.",
+				"{volume} percent. No clipping."
+			]
+		}
+	],
+	"ha.done.volume_up": [
+		{
+			"say": [
+				"Gain up.",
+				"Louder. Within tolerance."
+			]
+		}
+	],
+	"ha.done.volume_down": [
+		{
+			"say": [
+				"Gain down.",
+				"Quieter. I can hear myself think."
+			]
+		}
+	],
+	"ha.done.muted": [
+		{
+			"say": [
+				"Muted.",
+				"[nod] Muted. Noise floor's lovely."
+			]
+		}
+	],
+	"ha.done.unmuted": [
+		{
+			"say": [
+				"Unmuted.",
+				"Signal's back."
+			]
+		}
+	],
+	"ha.done.cleaning": [
+		{
+			"say": [
+				"The {name} is running its route.",
+				"Cleaning the {room}. Please lift any loose cables."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "Cleaning cycle started. Mind the loose cables."
+		}
+	],
+	"ha.done.docked": [
+		{
+			"say": "The {name} is heading back to charge."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "Heading back to charge."
+		}
+	],
+	"ha.done.mowing": [
+		{
+			"say": [
+				"The {name} is off. Coverage should be near total.",
+				"Mowing cycle started."
+			]
+		}
+	],
+	"ha.done.timer_cancelled": [
+		{
+			"say": "The {name} timer is cancelled."
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] Timer cancelled.",
+				"Cancelled. Process ended."
+			]
+		}
+	],
+	"ha.done.timer_paused": [
+		{
+			"say": "The {name} timer is paused."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer paused."
+		}
+	],
+	"ha.done.timer_resumed": [
+		{
+			"say": "The {name} timer is running again."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer running again."
+		}
+	],
+	"ha.done.timer_changed": [
+		{
+			"say": "The {name} timer is adjusted."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer adjusted."
+		}
+	],
+	"ha.done.announced": [
+		{
+			"say": [
+				"[nod] Broadcast sent.",
+				"Broadcast on all channels."
+			]
+		}
+	],
+	"ha.done.never_mind": [
+		{
+			"say": [
+				"Understood. Discarded.",
+				"[nod] Disregarded."
+			]
+		}
+	],
+	"ha.done.other": [
+		{
+			"say": [
+				"{result}. Working as intended.",
+				"[nod] {result}. Logged."
+			]
+		}
+	],
 	"ha.query_answer": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
@@ -63,6 +430,14 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] That threw an error somewhere I can't see. Annoying."
+		}
+	],
+	"ha.error.timeout": [
+		{
+			"say": [
+				"No response within ten seconds. It may still complete.",
+				"[puzzled] High latency on that one. Give it a moment before retrying."
+			]
 		}
 	],
 	"ha.state": [

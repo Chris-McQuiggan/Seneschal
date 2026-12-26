@@ -20,6 +20,373 @@
 			]
 		}
 	],
+	"ha.done.turned_on": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"{room} lights, on!",
+				"The {room} lights are on! I raced them!",
+				"[nod] {room} lights! Done!",
+				"Lights on in the {room}, {person}!",
+				"The {floor} lights are on! I ran up and everything!"
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"Lights on!",
+				"Lights are on! Ooh, shiny."
+			]
+		},
+		{
+			"say": [
+				"The {name}, on!",
+				"I got the {name}! It's on!",
+				"[nod] {name}, on! Hardly tripped at all."
+			]
+		}
+	],
+	"ha.done.turned_off": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"{room} lights, off!",
+				"The {room} lights are off! Ooh, spooky.",
+				"[nod] {room} lights! Off!",
+				"Lights off in the {room}, {person}!",
+				"The {floor} lights are off! I ran back down in the dark!"
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"Lights off!",
+				"All dark! Ow. Found the table."
+			]
+		},
+		{
+			"say": [
+				"The {name}, off!",
+				"I got the {name}! It's off!",
+				"[nod] {name}, off! Easy."
+			]
+		}
+	],
+	"ha.done.opened": [
+		{
+			"say": [
+				"Opening the {name}!",
+				"The {name}'s opening! Stand back!"
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Opening the {device_class}!",
+				"Opening the {room} {device_class}!"
+			]
+		}
+	],
+	"ha.done.closed": [
+		{
+			"say": [
+				"Closing the {name}!",
+				"The {name}'s closing! Mind your fingers!"
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Closing the {device_class}!",
+				"Closing the {room} {device_class}!"
+			]
+		}
+	],
+	"ha.done.locked": [
+		{
+			"say": [
+				"Locking the {name}!",
+				"The {name}'s locking! Click!"
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Locking up! Click!"
+		}
+	],
+	"ha.done.unlocked": [
+		{
+			"say": [
+				"Unlocking the {name}!",
+				"The {name}'s unlocking! Is it a parcel?"
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Unlocking! Is it a parcel?"
+		}
+	],
+	"ha.done.activated": [
+		{
+			"say": [
+				"{name}! Ta-da!",
+				"{name}, delivered!"
+			]
+		}
+	],
+	"ha.done.pressed": [
+		{
+			"say": [
+				"Pressed the {name}! I love buttons!",
+				"I pressed the {name}! Can I do it again?"
+			]
+		}
+	],
+	"ha.done.light_set": [
+		{
+			"say": [
+				"The {name}, at {brightness} percent!",
+				"{room} lights at {brightness} percent!",
+				"{brightness} percent! Just right!",
+				"The {name}'s gone {color}!",
+				"The {room}'s all {color}! Brilliant!",
+				"{color}! Good choice!"
+			]
+		},
+		{
+			"when": "facts.brightness == none and facts.color == none",
+			"say": "Lights changed! Looks brilliant!"
+		}
+	],
+	"ha.done.position_set": [
+		{
+			"say": [
+				"The {name}, to {position} percent!",
+				"{position} percent! I measured!"
+			]
+		}
+	],
+	"ha.done.temperature_set": [
+		{
+			"say": [
+				"{temperature} degrees! Toasty!",
+				"The {room}, at {temperature} degrees!",
+				"[nod] Set to {temperature} degrees!"
+			]
+		}
+	],
+	"ha.done.fan_set": [
+		{
+			"say": [
+				"The {name}, at {speed} percent!",
+				"Fan's at {speed} percent! Hold on to your hat!",
+				"Set to {fan_mode}!"
+			]
+		}
+	],
+	"ha.done.list_added": [
+		{
+			"say": [
+				"{item}, on the list!",
+				"I put {item} on the {name}!",
+				"[nod] {item}! Can I go and get it?"
+			]
+		}
+	],
+	"ha.done.list_completed": [
+		{
+			"say": [
+				"{item}, done! Tick!",
+				"{item}'s ticked off the {name}!"
+			]
+		}
+	],
+	"ha.done.list_removed": [
+		{
+			"say": [
+				"{item}'s off the list!",
+				"I rubbed {item} off the {name}!"
+			]
+		}
+	],
+	"ha.done.playing": [
+		{
+			"say": [
+				"[smile] {media}! I love this one!",
+				"Playing {media}!",
+				"{media}, in the {room}! Dance with me!",
+				"{media}, just for you, {person}!"
+			]
+		},
+		{
+			"when": "facts.media == none",
+			"say": "Playing {search}!"
+		}
+	],
+	"ha.done.paused": [
+		{
+			"say": [
+				"Paused!",
+				"[nod] Freeze! Like musical statues!"
+			]
+		}
+	],
+	"ha.done.resumed": [
+		{
+			"say": [
+				"And we're off again!",
+				"[nod] Back to dancing!"
+			]
+		}
+	],
+	"ha.done.next": [
+		{
+			"say": [
+				"Next one!",
+				"Skip! I like skipping."
+			]
+		}
+	],
+	"ha.done.previous": [
+		{
+			"say": [
+				"Back one!",
+				"That one again! Again!"
+			]
+		}
+	],
+	"ha.done.volume_set": [
+		{
+			"say": [
+				"Volume at {volume} percent!",
+				"{volume} percent! Got it!"
+			]
+		}
+	],
+	"ha.done.volume_up": [
+		{
+			"say": [
+				"Louder!",
+				"Louder! Yes!"
+			]
+		}
+	],
+	"ha.done.volume_down": [
+		{
+			"say": [
+				"Quieter!",
+				"Shh. Quieter. I can do quiet. Sometimes."
+			]
+		}
+	],
+	"ha.done.muted": [
+		{
+			"say": [
+				"Shh!",
+				"[nod] Not a peep!"
+			]
+		}
+	],
+	"ha.done.unmuted": [
+		{
+			"say": [
+				"Sound's back!",
+				"Noise! Hooray!"
+			]
+		}
+	],
+	"ha.done.cleaning": [
+		{
+			"say": [
+				"The {name}'s off! I'll race it!",
+				"Cleaning the {room}! I'll lift my feet!"
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "It's off! Can I ride it?"
+		}
+	],
+	"ha.done.docked": [
+		{
+			"say": "The {name}'s going home!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "Home it goes! Good work!"
+		}
+	],
+	"ha.done.mowing": [
+		{
+			"say": [
+				"The {name}'s off round the lawn!",
+				"Mowing! Brrrm!"
+			]
+		}
+	],
+	"ha.done.timer_cancelled": [
+		{
+			"say": "The {name} timer's cancelled!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] Timer's cancelled!",
+				"Cancelled! I won't ring the bell, then."
+			]
+		}
+	],
+	"ha.done.timer_paused": [
+		{
+			"say": "The {name} timer's paused!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer's paused!"
+		}
+	],
+	"ha.done.timer_resumed": [
+		{
+			"say": "The {name} timer's going again!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer's going again!"
+		}
+	],
+	"ha.done.timer_changed": [
+		{
+			"say": "The {name} timer's changed!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer's changed!"
+		}
+	],
+	"ha.done.announced": [
+		{
+			"say": [
+				"[nod] I told everybody!",
+				"Message delivered! With the bell!"
+			]
+		}
+	],
+	"ha.done.never_mind": [
+		{
+			"say": [
+				"All right!",
+				"[nod] Never minded!"
+			]
+		}
+	],
+	"ha.done.other": [
+		{
+			"say": [
+				"{result}! All done!",
+				"[nod] {result}! Easy!"
+			]
+		}
+	],
 	"ha.query_answer": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
@@ -63,6 +430,14 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] Oops. Something went wrong. Wasn't me! Probably."
+		}
+	],
+	"ha.error.timeout": [
+		{
+			"say": [
+				"It's being ever so slow! It might still happen!",
+				"[puzzled] No answer yet! Give it a minute!"
+			]
 		}
 	],
 	"ha.state": [

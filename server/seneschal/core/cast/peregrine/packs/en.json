@@ -20,6 +20,373 @@
 			]
 		}
 	],
+	"ha.done.turned_on": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"The {room} lights are on.",
+				"And there was light, in the {room}.",
+				"[nod] {room} lights, on.",
+				"The {room} is lit, {person}. Good for reading.",
+				"The {floor} lights are on."
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"The lights are on.",
+				"Let there be light. It's been said better, but not by me."
+			]
+		},
+		{
+			"say": [
+				"I've switched on the {name}.",
+				"The {name} is on, or so the plot suggests.",
+				"[nod] {name}, on."
+			]
+		}
+	],
+	"ha.done.turned_off": [
+		{
+			"when": "facts.domain == 'light' and facts.name == none",
+			"say": [
+				"The {room} lights are off.",
+				"The {room} goes dark. End of chapter.",
+				"[nod] {room} lights, off.",
+				"The {room} lights are off, {person}. Sleep well, if that's the plan.",
+				"The {floor} lights are off."
+			]
+		},
+		{
+			"when": "facts.domain == 'light' and facts.name == none and facts.room == none and facts.floor == none",
+			"say": [
+				"The lights are off.",
+				"Dark. I'll find my page later."
+			]
+		},
+		{
+			"say": [
+				"I've switched off the {name}.",
+				"The {name}, off. It exits quietly.",
+				"[nod] {name}, off."
+			]
+		}
+	],
+	"ha.done.opened": [
+		{
+			"say": [
+				"Opening the {name}.",
+				"The {name}, opening, like a good first line."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Opening the {device_class}.",
+				"Opening the {room} {device_class}."
+			]
+		}
+	],
+	"ha.done.closed": [
+		{
+			"say": [
+				"Closing the {name}.",
+				"The {name}, closing. A satisfying ending."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"Closing the {device_class}.",
+				"Closing the {room} {device_class}."
+			]
+		}
+	],
+	"ha.done.locked": [
+		{
+			"say": [
+				"Locking the {name}.",
+				"The {name}, locking. Every good mystery needs one."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Locking up."
+		}
+	],
+	"ha.done.unlocked": [
+		{
+			"say": [
+				"Unlocking the {name}.",
+				"The {name}, unlocking. Someone's about to make an entrance."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Unlocking."
+		}
+	],
+	"ha.done.activated": [
+		{
+			"say": [
+				"{name}. The scene is set.",
+				"{name}, as written."
+			]
+		}
+	],
+	"ha.done.pressed": [
+		{
+			"say": [
+				"I've pressed the {name}.",
+				"The {name}, pressed. I do hope that was the right one."
+			]
+		}
+	],
+	"ha.done.light_set": [
+		{
+			"say": [
+				"The {name}, at {brightness} percent.",
+				"{room} lights at {brightness} percent.",
+				"{brightness} percent. A proper reading light.",
+				"The {name}, in {color}.",
+				"The {room} in {color}. Rather gothic.",
+				"{color}. How atmospheric."
+			]
+		},
+		{
+			"when": "facts.brightness == none and facts.color == none",
+			"say": "Adjusted. The mood is much improved."
+		}
+	],
+	"ha.done.position_set": [
+		{
+			"say": [
+				"The {name}, to {position} percent.",
+				"{position} percent. I'll make a note of it."
+			]
+		}
+	],
+	"ha.done.temperature_set": [
+		{
+			"say": [
+				"{temperature} degrees. Correct for tea it is not, but pleasant.",
+				"The {room}, at {temperature} degrees.",
+				"[nod] Set to {temperature} degrees."
+			]
+		}
+	],
+	"ha.done.fan_set": [
+		{
+			"say": [
+				"The {name}, at {speed} percent.",
+				"The fan's at {speed} percent. I'll hold on to my pages.",
+				"Set to {fan_mode}."
+			]
+		}
+	],
+	"ha.done.list_added": [
+		{
+			"say": [
+				"{item}, on the list.",
+				"I've written {item} on the {name}.",
+				"[nod] {item}. In my best hand."
+			]
+		}
+	],
+	"ha.done.list_completed": [
+		{
+			"say": [
+				"{item}, crossed out with a flourish.",
+				"That's {item} ticked off the {name}."
+			]
+		}
+	],
+	"ha.done.list_removed": [
+		{
+			"say": [
+				"{item} is off the list.",
+				"I've edited {item} out of the {name}."
+			]
+		}
+	],
+	"ha.done.playing": [
+		{
+			"say": [
+				"[smile] {media}. A fine accompaniment.",
+				"Playing {media}.",
+				"{media}, in the {room}. I may put my book down for this.",
+				"{media}, for you, {person}."
+			]
+		},
+		{
+			"when": "facts.media == none",
+			"say": "Playing {search}."
+		}
+	],
+	"ha.done.paused": [
+		{
+			"say": [
+				"Paused. I've marked the place.",
+				"[nod] An intermission."
+			]
+		}
+	],
+	"ha.done.resumed": [
+		{
+			"say": [
+				"And we resume.",
+				"[nod] From where we left the page."
+			]
+		}
+	],
+	"ha.done.next": [
+		{
+			"say": [
+				"On to the next.",
+				"We turn the page."
+			]
+		}
+	],
+	"ha.done.previous": [
+		{
+			"say": [
+				"Back a page.",
+				"That one again. It rewards rereading."
+			]
+		}
+	],
+	"ha.done.volume_set": [
+		{
+			"say": [
+				"Volume at {volume} percent.",
+				"{volume} percent, as requested."
+			]
+		}
+	],
+	"ha.done.volume_up": [
+		{
+			"say": [
+				"A little louder.",
+				"Up a touch. The library will forgive us."
+			]
+		}
+	],
+	"ha.done.volume_down": [
+		{
+			"say": [
+				"A little quieter.",
+				"Down a touch. Library voices."
+			]
+		}
+	],
+	"ha.done.muted": [
+		{
+			"say": [
+				"Silence.",
+				"[nod] Hushed, as a library should be."
+			]
+		}
+	],
+	"ha.done.unmuted": [
+		{
+			"say": [
+				"Sound's restored.",
+				"And the narrator returns."
+			]
+		}
+	],
+	"ha.done.cleaning": [
+		{
+			"say": [
+				"The {name} sets out on its quest.",
+				"Cleaning the {room}. I've lifted my feet."
+			]
+		},
+		{
+			"when": "facts.name == none",
+			"say": "The cleaning begins. I'll move my books."
+		}
+	],
+	"ha.done.docked": [
+		{
+			"say": "The {name} is returning home. They always do."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "It's on its way home, quest complete."
+		}
+	],
+	"ha.done.mowing": [
+		{
+			"say": [
+				"The {name} is off to face the lawn.",
+				"Mowing. An epic in very straight lines."
+			]
+		}
+	],
+	"ha.done.timer_cancelled": [
+		{
+			"say": "The {name} timer is cancelled."
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] Timer cancelled.",
+				"Cancelled. We shall never know how it ended."
+			]
+		}
+	],
+	"ha.done.timer_paused": [
+		{
+			"say": "The {name} timer is paused."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer paused. Suspense."
+		}
+	],
+	"ha.done.timer_resumed": [
+		{
+			"say": "The {name} timer is running again."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] The timer's running again."
+		}
+	],
+	"ha.done.timer_changed": [
+		{
+			"say": "The {name} timer is revised."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "[nod] Timer revised."
+		}
+	],
+	"ha.done.announced": [
+		{
+			"say": [
+				"[nod] The word is out.",
+				"Announced. I resisted adding a preface."
+			]
+		}
+	],
+	"ha.done.never_mind": [
+		{
+			"say": [
+				"As you wish.",
+				"[nod] Struck from the record."
+			]
+		}
+	],
+	"ha.done.other": [
+		{
+			"say": [
+				"{result}. So it is written.",
+				"[nod] {result}, and on we go."
+			]
+		}
+	],
 	"ha.query_answer": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
@@ -63,6 +430,14 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] Something went astray there, I'm afraid. Like a footnote with no page."
+		}
+	],
+	"ha.error.timeout": [
+		{
+			"say": [
+				"The house is being slow to turn that page. It may yet.",
+				"[puzzled] A long pause. It may still happen, so do wait a moment."
+			]
 		}
 	],
 	"ha.state": [

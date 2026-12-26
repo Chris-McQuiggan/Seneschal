@@ -39,6 +39,8 @@ from seneschal.modules.responder_templates import conditions
 KEY = re.compile(r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
 PLACEHOLDER = formatting.PLACEHOLDER
 MAX_LINE = 1000
+#: Any cues, then a placeholder: a line that starts with a fact.
+_LEADING_FACT = re.compile(r"((?:\[[^\]]*\]\s*)*)\{[a-z]")
 
 
 class ResponderTemplatesSettings(BaseModel):
@@ -409,4 +411,11 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
 
     @staticmethod
     def _render(line: str, outcome: Outcome, context: RequestContext) -> str:
-        return formatting.render(line, outcome.facts, context.timezone)
+        text = formatting.render(line, outcome.facts, context.timezone)
+        start = _LEADING_FACT.match(line)
+        if start is None:
+            return text
+        # "{room} lights, on" starts a sentence with a name kept in lower case.
+        cues = start.end(1)
+        first, rest = text[cues : cues + 1], text[cues + 1 :]
+        return text if rest[:1].isupper() else f"{text[:cues]}{first.upper()}{rest}"
