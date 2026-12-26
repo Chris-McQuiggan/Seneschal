@@ -218,7 +218,7 @@ class Core:
         self.settings = SettingsStore(self.db)
         self.secrets = Secrets(self.db)
         self.audit = AuditLog(self.db)
-        self.accounts = Accounts(self.db, config.data_dir)
+        self.accounts = Accounts(self.db, config.data_dir, self.secrets)
         self.pairings = Pairings(self.db)
         self.tracing = Tracing(self.db)
         self.companions = Companions(

@@ -300,7 +300,8 @@ class Year:
                 start = entry.date.in_year(y)
                 if start is not None:
                     self.spans.setdefault(entry.id, []).append((start, entry.length))
-                    if y == year and entry.day_off:
+                    # Last year's too: one may run into this year, or be observed in it.
+                    if entry.day_off:
                         dated.append((start, entry))
         dated.sort(key=lambda d: (d[0], d[1].id))
         taken = {day for day, entry in dated if not (entry.substitute and _weekend(day))}
@@ -342,7 +343,7 @@ class Calendar:
             real.append(holiday.id)
             numbers[holiday.id] = holiday.number
         for entry_id, spans in self._year(day.year).spans.items():
-            for start, length in spans:
+            for start, length in reversed(spans):  # this year's before last year's
                 offset = day.to_stdlib().toordinal() - start.to_stdlib().toordinal()
                 if 0 <= offset < length:
                     (real if self._kinds[entry_id] == "real" else events).append(entry_id)

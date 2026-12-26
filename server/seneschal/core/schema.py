@@ -139,4 +139,18 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX trace_spans_trace ON trace_spans (trace_id);
     CREATE INDEX trace_spans_roots ON trace_spans (start_ms) WHERE parent_id IS NULL;
     """,
+    # 10: two-step sign-in (ADR-027): each account's sealed secret and hashed recovery codes.
+    """
+    CREATE TABLE account_two_step (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+        secret BLOB NOT NULL,
+        last_step INTEGER NOT NULL,
+        created_ms INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE account_recovery_codes (
+        account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        code_hash BLOB NOT NULL,
+        PRIMARY KEY (account_id, code_hash)
+    ) STRICT;
+    """,
 )

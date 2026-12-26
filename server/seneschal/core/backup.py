@@ -319,7 +319,9 @@ def apply_pending(data_dir: Path) -> BackupManifest | None:
     for name in names:
         if (data_dir / name).exists():
             (data_dir / name).rename(undo / name)
-    for name in [DATABASE, *FOLDERS]:
+    # What an undo brings back may have a write-ahead log, if the core did not stop cleanly: its
+    # last changes are only there.
+    for name in [DATABASE, f"{DATABASE}-wal", *FOLDERS]:
         if (pending / name).exists():
             (pending / name).rename(data_dir / name)
     # The undo copy describes the restore that it undoes.

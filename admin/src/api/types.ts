@@ -6,6 +6,8 @@ export interface AccountOut {
 	created_ms: number;
 	id: number;
 	name: string;
+	recovery_codes: number;
+	two_step: boolean;
 }
 /**
  * What an archive would import, for the panel to show before anything changes.
@@ -136,6 +138,9 @@ export interface AuditEntry {
 	detail: {
 		[k: string]: unknown | undefined;
 	};
+}
+export interface AuthenticatorCode {
+	code: string;
 }
 export interface BackupIn {
 	include_voice?: boolean;
@@ -936,6 +941,10 @@ export interface NewAccount {
 	name: string;
 	password: string;
 }
+export interface NewAuthenticatorOut {
+	secret: string;
+	uri: string;
+}
 export interface NewDisplay {
 	name: string;
 }
@@ -1074,6 +1083,15 @@ export interface PasswordChange {
 	current: string;
 	new: string;
 }
+/**
+ * The signed-in administrator's own password, for a step that asks for it again.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PasswordCheck".
+ */
+export interface PasswordCheck {
+	password: string;
+}
 export interface PeopleOut {
 	max_samples: number;
 	min_samples: number;
@@ -1176,6 +1194,9 @@ export interface ProfilePlan {
 	profile: "all_local" | "remote_speech";
 	stt: ServerInfo[];
 	tts: ServerInfo[];
+}
+export interface RecoveryCodesOut {
+	codes: string[];
 }
 export interface Release {
 	published?: string | null;
@@ -1342,6 +1363,7 @@ export interface ShippedCharacterOut {
 	portrait: boolean;
 }
 export interface SignIn {
+	code?: string | null;
 	name: string;
 	password: string;
 }

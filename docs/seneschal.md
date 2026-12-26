@@ -1122,7 +1122,7 @@ What Skyhold would need for this is written up in
   and pin its certificate, so request audio and embeddings cross the network only encrypted; a
   companion service on the core's host is paired through a volume only the two containers share.
 - **Admin.** Local accounts with Argon2id hashes, sessions with CSRF protection, rate-limited
-  sign-in, and optional TOTP from v2. Every admin change goes to the audit log.
+  sign-in, and optional TOTP from v2 ([ADR-027](adr/ADR-027-two-step-sign-in.md), proposed). Every admin change goes to the audit log.
 - **Clients.** Each display client and companion service (speaker ID; the trainer from v2) gets its
   own pairing token, scoped to its API, shown once, stored hashed, revocable in the panel.
 - **Home Assistant.** Seneschal uses a dedicated non-administrator HA user's long-lived token. HA

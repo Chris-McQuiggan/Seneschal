@@ -14,12 +14,22 @@
 				"name": {
 					"title": "Name",
 					"type": "string"
+				},
+				"recovery_codes": {
+					"title": "Recovery Codes",
+					"type": "integer"
+				},
+				"two_step": {
+					"title": "Two Step",
+					"type": "boolean"
 				}
 			},
 			"required": [
 				"id",
 				"name",
-				"created_ms"
+				"created_ms",
+				"two_step",
+				"recovery_codes"
 			],
 			"title": "AccountOut",
 			"type": "object"
@@ -298,6 +308,21 @@
 				"detail"
 			],
 			"title": "AuditEntry",
+			"type": "object"
+		},
+		"AuthenticatorCode": {
+			"additionalProperties": false,
+			"properties": {
+				"code": {
+					"maxLength": 64,
+					"title": "Code",
+					"type": "string"
+				}
+			},
+			"required": [
+				"code"
+			],
+			"title": "AuthenticatorCode",
 			"type": "object"
 		},
 		"BackupIn": {
@@ -2671,6 +2696,25 @@
 			"title": "NewAccount",
 			"type": "object"
 		},
+		"NewAuthenticatorOut": {
+			"additionalProperties": false,
+			"properties": {
+				"secret": {
+					"title": "Secret",
+					"type": "string"
+				},
+				"uri": {
+					"title": "Uri",
+					"type": "string"
+				}
+			},
+			"required": [
+				"secret",
+				"uri"
+			],
+			"title": "NewAuthenticatorOut",
+			"type": "object"
+		},
 		"NewDisplay": {
 			"additionalProperties": false,
 			"properties": {
@@ -3221,6 +3265,22 @@
 			"title": "PasswordChange",
 			"type": "object"
 		},
+		"PasswordCheck": {
+			"additionalProperties": false,
+			"description": "The signed-in administrator's own password, for a step that asks for it again.",
+			"properties": {
+				"password": {
+					"maxLength": 4096,
+					"title": "Password",
+					"type": "string"
+				}
+			},
+			"required": [
+				"password"
+			],
+			"title": "PasswordCheck",
+			"type": "object"
+		},
 		"PeopleOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -3630,6 +3690,23 @@
 				"names"
 			],
 			"title": "ProgramInfo",
+			"type": "object"
+		},
+		"RecoveryCodesOut": {
+			"additionalProperties": false,
+			"properties": {
+				"codes": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Codes",
+					"type": "array"
+				}
+			},
+			"required": [
+				"codes"
+			],
+			"title": "RecoveryCodesOut",
 			"type": "object"
 		},
 		"Reference": {
@@ -4410,6 +4487,19 @@
 		"SignIn": {
 			"additionalProperties": false,
 			"properties": {
+				"code": {
+					"anyOf": [
+						{
+							"maxLength": 64,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Code"
+				},
 				"name": {
 					"maxLength": 256,
 					"title": "Name",

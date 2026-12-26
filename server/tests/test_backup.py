@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import sqlite3
 import zipfile
 from pathlib import Path
@@ -275,3 +276,28 @@ async def test_voice_data_is_included_only_when_asked(tmp_path: Path) -> None:
     rows = await db.query("SELECT sealed FROM voice_profiles")
     assert rows[0][0] == VOICE
     await db.close()
+
+
+def test_an_undo_keeps_changes_the_database_had_not_merged(tmp_path: Path) -> None:
+    """After a core that was killed, its last changes are only in the write-ahead log."""
+    live = sqlite3.connect(tmp_path / "live.db", isolation_level=None)
+    live.execute("PRAGMA journal_mode=WAL")
+    live.execute("CREATE TABLE t (v TEXT)")
+    live.execute("INSERT INTO t VALUES ('last change')")
+    data = tmp_path / "data"
+    undo = data / backup.UNDO
+    undo.mkdir(parents=True)
+    for suffix in ("", "-wal"):
+        shutil.copyfile(tmp_path / f"live.db{suffix}", undo / f"{backup.DATABASE}{suffix}")
+    live.close()
+    manifest = backup.BackupManifest(
+        version=1, created_ms=0, core_version="0", schema_version=1, kdf=backup.Kdf(salt="")
+    )
+    (undo / backup.MANIFEST).write_text(manifest.model_dump_json(), encoding="utf-8")
+    (undo / backup.READY).write_text("ready", encoding="utf-8")
+
+    assert backup.stage_undo(data)
+    assert backup.apply_pending(data) is not None
+    conn = sqlite3.connect(data / backup.DATABASE)
+    assert conn.execute("SELECT v FROM t").fetchall() == [("last change",)]
+    conn.close()

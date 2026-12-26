@@ -470,7 +470,8 @@ confirmed before relying on them.
 ## Deferred
 
 - **To v2:** the Home Assistant app; importing and training wake words, with sample recording;
-  TOTP for administrators; app skills; ringing timers in several rooms; the LLM.
+  TOTP for administrators (built, waiting on
+  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills; ringing timers in several rooms; the LLM.
 - **To vx:** avatar performances, with speech synthesised at reply time, the speech cache and
   Seneschal's own Piper server (`tts.piper`,
   [ADR-016](adr/ADR-016-speech-at-reply-time.md)).

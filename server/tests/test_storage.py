@@ -131,3 +131,22 @@ async def test_audit_entries_past_a_year_are_pruned(tmp_path: Path) -> None:
     await audit.prune(365)
     assert [r[2] for r in await audit.recent()] == ["kept"]
     await db.close()
+
+
+async def test_a_migration_and_its_version_are_one_change(tmp_path: Path) -> None:
+    """A core stopped between them would fail to start, trying to make the change again."""
+    ran: list[str] = []
+
+    class Traced(Database):
+        def _connect(self) -> sqlite3.Connection:
+            conn = super()._connect()
+            conn.set_trace_callback(ran.append)
+            return conn
+
+    db = Traced(tmp_path / "seneschal.db", ("CREATE TABLE a (id INTEGER) STRICT;",))
+    await db.open()
+    await db.close()
+    steps = [s.strip().rstrip(";") for s in ran if not s.startswith("PRAGMA user_version;")]
+    start = steps.index("BEGIN")
+    assert steps[start + 1].startswith("CREATE TABLE a")
+    assert steps[start + 2 : start + 4] == ["PRAGMA user_version=1", "COMMIT"]
