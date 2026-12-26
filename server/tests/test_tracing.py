@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from pathlib import Path
 
 import pytest
@@ -196,4 +197,21 @@ async def test_spans_name_their_service_and_namespace(tmp_path: Path) -> None:
         },
     }
     tracing.shutdown()
+    await db.close()
+
+
+async def test_steps_of_a_request_that_never_ended_go_after_a_day(tmp_path: Path) -> None:
+    db = Database(tmp_path / "seneschal.db", MIGRATIONS)
+    await db.open()
+    tracing = Tracing(db)
+    now = int(time.time() * 1000)
+    hour = 3_600_000
+    for name, start in (("under way", now), ("cut off", now - 25 * hour)):
+        await db.execute(
+            "INSERT INTO trace_spans (trace_id, span_id, parent_id, name, start_ms, duration_us, "
+            "status, attributes) VALUES (?, ?, 'root', ?, ?, 1, 'ok', '{}')",
+            (name, name, name, start),
+        )
+    await tracing.prune(None, 1000)
+    assert await db.query("SELECT name FROM trace_spans") == [("under way",)]
     await db.close()

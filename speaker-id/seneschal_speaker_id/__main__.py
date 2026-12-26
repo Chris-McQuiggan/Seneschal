@@ -19,12 +19,13 @@ from seneschal_speaker_id.service import SpeakerIdService
 
 log = logging.getLogger("seneschal_speaker_id")
 
+#: How long to wait before trying a model that could not be used again, doubling each time.
+RETRY_MIN_S = 30.0
+RETRY_MAX_S = 3600.0
+
 
 async def load_model(service: SpeakerIdService, config: ServiceConfig) -> Embedder | None:
-    """The embedder, once its model is in place; reports progress as the service's health."""
-    await service.set_status(
-        wire.Status(state="down", reason="getting the speaker model ready", model=config.model)
-    )
+    """The embedder, or None if its model cannot be used, which becomes the service's health."""
     try:
         path = await ensure_model(config.model, config.model_dir)
         embedder = await asyncio.to_thread(
@@ -34,26 +35,43 @@ async def load_model(service: SpeakerIdService, config: ServiceConfig) -> Embedd
         log.error("the speaker model cannot be used: %s", err)
         await service.set_status(wire.Status(state="down", reason=str(err), model=config.model))
         return None
-    await service.set_status(wire.Status(state="ok", model=config.model))
     return embedder
+
+
+async def keep_trying(
+    service: SpeakerIdService, config: ServiceConfig, holder: list[Embedder]
+) -> None:
+    """Put the embedder in `holder` once its model can be used: the internet may be down when the
+    service starts, and the administrator may yet put the model in its directory."""
+    await service.set_status(
+        wire.Status(state="down", reason="getting the speaker model ready", model=config.model)
+    )
+    delay = RETRY_MIN_S
+    while (embedder := await load_model(service, config)) is None:
+        log.info("trying the speaker model again in %.0f s", delay)
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, RETRY_MAX_S)
+    holder.append(embedder)
+    await service.set_status(wire.Status(state="ok", model=config.model))
 
 
 async def serve(config: ServiceConfig) -> None:
     holder: list[Embedder] = []
     service = SpeakerIdService(config, lambda: holder[0] if holder else None)
-    connection = asyncio.create_task(service.run())
-    embedder = await load_model(service, config)
-    if embedder is not None:
-        holder.append(embedder)
+    # Before the model is fetched, so that the service can be stopped while it is.
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()
     for sig in (signal.SIGINT, signal.SIGTERM):
         with contextlib.suppress(NotImplementedError):
             loop.add_signal_handler(sig, stop.set)
+    tasks = [
+        asyncio.create_task(service.run()),
+        asyncio.create_task(keep_trying(service, config, holder)),
+    ]
     await stop.wait()
-    connection.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await connection
+    for task in tasks:
+        task.cancel()
+    await asyncio.gather(*tasks, return_exceptions=True)
 
 
 def main() -> None:

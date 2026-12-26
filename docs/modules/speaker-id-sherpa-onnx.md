@@ -53,7 +53,8 @@ model from sherpa-onnx's release into its model directory, checks it against the
 service records for each model it knows, and keeps it; a release model with no recorded checksum,
 or one that fails the check, is refused. A file already in the model directory is used as it is,
 which also serves a host with no internet access. Until a model is in place the service reports
-its health as down with the reason, and every request's speaker is `unknown` (design 14).
+its health as down with the reason, tries again after 30 seconds and then at growing intervals of up
+to an hour, and every request's speaker is `unknown` (design 14).
 
 - `threads`: default 2, so that a Pi keeps cores free for speech-to-text.
 - `min_speech_ms`: audio shorter than this after trimming silence is not embedded; default 1000,

@@ -4,9 +4,10 @@ import asyncio
 import hashlib
 import json
 import os
+import signal
 import tomllib
 import wave
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
@@ -168,6 +169,54 @@ async def test_a_model_that_cannot_load_leaves_the_service_down(tmp_path: Path) 
     assert await entry.load_model(svc, config) is None
     assert svc.status.state == "down"
     assert "missing.onnx" in svc.status.reason
+
+
+async def test_a_model_that_cannot_be_used_yet_is_tried_again(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(entry, "RETRY_MIN_S", 0.01)
+
+    def load(*_: object) -> str:
+        return "embedder"
+
+    monkeypatch.setattr(entry, "SherpaEmbedder", load)
+    config = ServiceConfig(core_url=URL, model="late.onnx", model_dir=tmp_path)
+    svc = SpeakerIdService(config)
+    holder: list[Any] = []
+    async with asyncio.timeout(5):
+        trying = asyncio.create_task(entry.keep_trying(svc, config, holder))
+        while "late.onnx is not in" not in svc.status.reason:  # noqa: ASYNC110 - no event for it
+            await asyncio.sleep(0.01)
+        assert not holder
+        (tmp_path / "late.onnx").write_bytes(b"put there later")
+        await trying
+    assert holder == ["embedder"]
+    assert svc.status.state == "ok"
+
+
+async def test_it_stops_when_asked_while_the_model_is_fetched(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fetching = asyncio.Event()
+
+    async def never(*_: object) -> Path:
+        fetching.set()
+        await asyncio.Event().wait()
+        return tmp_path
+
+    monkeypatch.setattr(entry, "ensure_model", never)
+    handlers: dict[int, Callable[[], None]] = {}
+
+    def add(sig: int, call: Callable[[], None]) -> None:
+        handlers[sig] = call
+
+    monkeypatch.setattr(asyncio.get_running_loop(), "add_signal_handler", add)
+    config = ServiceConfig(core_url=URL, model_dir=tmp_path)  # not paired, so it never connects
+    async with asyncio.timeout(5):
+        serving = asyncio.create_task(entry.serve(config))
+        await fetching.wait()
+        handlers[signal.SIGTERM]()
+        await serving
 
 
 # Audio.
