@@ -6,6 +6,7 @@ import shutil
 import sqlite3
 import zipfile
 from pathlib import Path
+from typing import Any
 
 import aiohttp
 import pytest
@@ -301,3 +302,119 @@ def test_an_undo_keeps_changes_the_database_had_not_merged(tmp_path: Path) -> No
     conn = sqlite3.connect(data / backup.DATABASE)
     assert conn.execute("SELECT v FROM t").fetchall() == [("last change",)]
     conn.close()
+
+
+class Crash(BaseException):
+    """The core dying at a step of a restore."""
+
+
+def an_install_with_a_staged_restore(root: Path) -> Path:
+    data = root / "data"
+    pending = data / backup.PENDING
+    for folder, text in ((data, "old"), (pending, "new")):
+        (folder / "characters").mkdir(parents=True)
+        (folder / "characters" / "a.json").write_text(text)
+        (folder / backup.DATABASE).write_text(text)
+    (data / f"{backup.DATABASE}-wal").write_text("old")
+    (data / "world").mkdir()
+    manifest = backup.BackupManifest(
+        version=1, created_ms=7, core_version="0", schema_version=1, kdf=backup.Kdf(salt="")
+    )
+    (pending / backup.MANIFEST).write_text(manifest.model_dump_json(), encoding="utf-8")
+    (pending / backup.READY).write_text("ready", encoding="utf-8")
+    return data
+
+
+def files(folder: Path) -> dict[str, str]:
+    return {
+        str(p.relative_to(folder)): p.read_text()
+        for p in sorted(folder.rglob("*"))
+        if p.is_file() and p.name != backup.MANIFEST
+    }
+
+
+OLD = {backup.DATABASE: "old", f"{backup.DATABASE}-wal": "old", "characters/a.json": "old"}
+
+
+def fail_at(monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException) -> list[str]:
+    """Make the numbered change to the disk raise instead of happening."""
+    done: list[str] = []
+
+    def failing(owner: object, name: str) -> None:
+        original = getattr(owner, name)
+
+        def call(*args: Any, **kwargs: Any) -> Any:
+            if len(done) == step:
+                raise error
+            done.append(name)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(owner, name, call)
+
+    for name in ("rename", "touch", "unlink", "write_text"):
+        failing(Path, name)
+    for name in ("copyfile", "rmtree"):
+        failing(shutil, name)
+    return done
+
+
+def test_a_restore_cut_short_anywhere_is_finished_at_the_next_start(tmp_path: Path) -> None:
+    step = 0
+    while True:
+        data = an_install_with_a_staged_restore(tmp_path / str(step))
+        with pytest.MonkeyPatch.context() as patch:
+            fail_at(patch, step, Crash())
+            try:
+                backup.apply_pending(data)
+                finished = True
+            except Crash:
+                finished = False
+        if not finished:
+            manifest = backup.apply_pending(data)
+            assert manifest is not None, step
+            assert manifest.created_ms == 7, step
+        undo = data / backup.UNDO
+        assert files(undo) == {**OLD, backup.READY: "ready\n"}, step
+        assert backup.undo_available(data) is not None, step
+        shutil.rmtree(undo)
+        assert files(data) == {backup.DATABASE: "new", "characters/a.json": "new"}, step
+        assert backup.apply_pending(data) is None, step
+        if finished:
+            break
+        step += 1
+    assert step > 10
+
+
+def test_a_disk_error_leaves_the_old_data_or_stops_the_core(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rename = Path.rename
+
+    def refuse(name: str, times: int) -> None:
+        left = [times]
+
+        def call(self: Path, target: Path) -> Path:
+            if self.name == name and left[0]:
+                left[0] -= 1
+                raise OSError(5, "Input/output error")
+            return rename(self, target)
+
+        monkeypatch.setattr(Path, "rename", call)
+
+    data = an_install_with_a_staged_restore(tmp_path / "out")
+    refuse("characters", 1)
+    with pytest.raises(OSError, match="Input/output"):
+        backup.apply_pending(data)
+    assert backup.pending_restore(data) is not None
+    assert not (data / backup.UNDO).exists()
+    assert {k: v for k, v in files(data).items() if not k.startswith(backup.PENDING)} == OLD
+    assert backup.apply_pending(data) is not None
+
+    data = an_install_with_a_staged_restore(tmp_path / "in")
+    (data / "characters" / "a.json").unlink()
+    (data / "characters").rmdir()
+    refuse("characters", 1)
+    with pytest.raises(backup.RestoreUnfinished, match="when it next starts"):
+        backup.apply_pending(data)
+    assert backup.apply_pending(data) is not None
+    assert (data / backup.DATABASE).read_text() == "new"

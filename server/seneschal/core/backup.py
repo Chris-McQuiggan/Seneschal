@@ -22,6 +22,7 @@ import secrets as random
 import shutil
 import sqlite3
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -42,6 +43,11 @@ PENDING = "restore-pending"
 UNDO = "restore-undo"
 #: Written last when staging, so a half-staged restore is never swapped in.
 READY = "ready"
+#: In the undo copy while a restore is being swapped in, and once all it replaces is there.
+SWAPPING = "swapping"
+MOVED_OUT = "moved-out"
+#: What a restore replaces.
+_REPLACED = (DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", *FOLDERS)
 PASSPHRASE_MIN = 10
 PASSPHRASE_MAX = 1024
 #: The most an archive may hold, uncompressed, and how many files.
@@ -55,6 +61,10 @@ _BACKUP_KEY_AAD = b"seneschal backup data key"
 _LEFT_OUT = ("match_scores", "sessions", "setup_code")
 #: Voice data, deleted unless the administrator includes it for that backup (design 3.5).
 VOICE_TABLES = ("voice_profiles",)
+
+
+class RestoreUnfinished(Exception):
+    """A restore stopped with the data in neither state; the next start goes on with it."""
 
 
 class BackupError(Exception):
@@ -304,29 +314,71 @@ def stage_undo(data_dir: Path) -> bool:
 
 def apply_pending(data_dir: Path) -> BackupManifest | None:
     """At start, before the database opens: swap a staged restore in, keeping what it replaces
-    in `restore-undo/`. Returns the manifest of what was restored."""
-    pending = data_dir / PENDING
+    in `restore-undo/`. Returns the manifest of what was restored.
+
+    A swap that was cut short, by a crash or a power cut, is finished at the next start. Its
+    markers in `restore-undo/` say how far it got, and each step can be run again. Raises
+    OSError when nothing was changed, and RestoreUnfinished when the core must not run on what
+    is there."""
+    pending, undo = data_dir / PENDING, data_dir / UNDO
     manifest = _staged(pending)
+    if manifest is None and (undo / SWAPPING).exists():
+        # Cut short while tidying up: everything was in place.
+        manifest = _staged(undo)
+        shutil.rmtree(pending, ignore_errors=True)
+        (undo / MOVED_OUT).unlink(missing_ok=True)
+        (undo / SWAPPING).unlink()
+        return manifest
     if manifest is None:
         if pending.exists():
             log.warning("an incomplete restore was found and removed")
             shutil.rmtree(pending, ignore_errors=True)
         return None
-    undo = data_dir / UNDO
-    shutil.rmtree(undo, ignore_errors=True)
-    undo.mkdir()
-    names = [DATABASE, f"{DATABASE}-wal", f"{DATABASE}-shm", *FOLDERS]
-    for name in names:
-        if (data_dir / name).exists():
-            (data_dir / name).rename(undo / name)
-    # What an undo brings back may have a write-ahead log, if the core did not stop cleanly: its
-    # last changes are only there.
-    for name in [DATABASE, f"{DATABASE}-wal", *FOLDERS]:
-        if (pending / name).exists():
-            (pending / name).rename(data_dir / name)
-    # The undo copy describes the restore that it undoes.
-    (pending / MANIFEST).rename(undo / MANIFEST)
-    (undo / READY).write_text("ready\n", encoding="ascii")
-    shutil.rmtree(pending, ignore_errors=True)
+    if not (undo / SWAPPING).exists():
+        if undo.exists():
+            shutil.rmtree(undo)
+        undo.mkdir()
+        (undo / SWAPPING).touch()
+    if not (undo / MOVED_OUT).exists():
+        try:
+            _move(_REPLACED, data_dir, undo)
+            (undo / MOVED_OUT).touch()
+        except OSError:
+            _put_back(data_dir, undo)
+            raise
+    try:
+        # What an undo brings back may have a write-ahead log, if the core did not stop cleanly:
+        # its last changes are only there.
+        _move([DATABASE, f"{DATABASE}-wal", *FOLDERS], pending, data_dir)
+        # The undo copy describes the restore that it undoes.
+        shutil.copyfile(pending / MANIFEST, undo / MANIFEST)
+        (undo / READY).write_text("ready\n", encoding="ascii")
+        # Everything is in place. From here the staged copy must never be applied again.
+        (pending / READY).unlink()
+        shutil.rmtree(pending, ignore_errors=True)
+        (undo / MOVED_OUT).unlink()
+        (undo / SWAPPING).unlink()
+    except OSError as err:
+        raise RestoreUnfinished(
+            f"A restore could not be finished: {err}. The core stops rather than run on half "
+            "of it, and tries again when it next starts."
+        ) from err
     log.info("a backup was restored; the data it replaced is kept in %s", UNDO)
     return manifest
+
+
+def _move(names: Sequence[str], source: Path, target: Path) -> None:
+    for name in names:
+        if (source / name).exists():
+            (source / name).rename(target / name)
+
+
+def _put_back(data_dir: Path, undo: Path) -> None:
+    try:
+        _move(_REPLACED, undo, data_dir)
+        shutil.rmtree(undo)
+    except OSError as err:
+        raise RestoreUnfinished(
+            f"A restore could not be started, nor what it had moved put back: {err}. The core "
+            "stops rather than run without its data, and tries again when it next starts."
+        ) from err
