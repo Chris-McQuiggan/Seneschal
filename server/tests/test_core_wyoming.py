@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -18,7 +19,7 @@ from wyoming.tts import Synthesize
 from seneschal.api import SpeechChunk, Voice
 from seneschal.core.app import Core
 from seneschal.core.characters import Character, CharacterStore
-from seneschal.core.config import CoreConfig, Seed
+from seneschal.core.config import CoreConfig, CoreSettings, Seed
 from seneschal.core.conversation import Reply
 from seneschal.core.identity import Utterance
 from seneschal.core.ledger import KEEP_S, MISSES
@@ -373,6 +374,39 @@ async def test_learns_home_assistants_time_zone(env: Env) -> None:
     assert env.core.conversation.timezone == "Europe/London"
     # The home's latitude gives the hemisphere for the seasons.
     assert env.core.latitude == -33.9
+    # Both are read again on the next connection.
+    env.ha.handlers["get_config"] = lambda _msg: {"time_zone": "Asia/Tokyo", "latitude": 35.7}
+    await env.ha.drop_connections()
+    for _ in range(250):
+        if env.core.latitude == 35.7:
+            break
+        await asyncio.sleep(0.02)
+    assert env.core.conversation.timezone == "Asia/Tokyo"
+
+
+async def test_home_assistants_address_is_looked_up_again(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Its name may not resolve when the core starts, such as after a power cut."""
+    core, [endpoint] = env.core, env.core.endpoints
+    core.core_settings = CoreSettings(ha_url="http://ha.example:8123")
+    found: list[str] = []
+
+    def look_up(host: str, _port: object) -> list[tuple[object, ...]]:
+        assert host == "ha.example"
+        if not found:
+            raise OSError
+        return [(None, None, None, "", (address, 0)) for address in found]
+
+    monkeypatch.setattr(socket, "getaddrinfo", look_up)
+    await core._refresh_allowed()  # pyright: ignore[reportPrivateUsage]
+    assert not endpoint.allowed(("192.0.2.7", 1))
+    found.append("192.0.2.7")
+    await core._refresh_allowed()  # pyright: ignore[reportPrivateUsage]
+    assert endpoint.allowed(("192.0.2.7", 1))
+    found.clear()  # a failed look-up later does not shut it out
+    await core._refresh_allowed()  # pyright: ignore[reportPrivateUsage]
+    assert endpoint.allowed(("192.0.2.7", 1))
 
 
 async def test_template_sentence_runs_the_tool_not_home_assistant(env: Env) -> None:

@@ -134,8 +134,7 @@ class HomeAssistantClient:
         self._pending[mid] = fut
         self._events[mid] = handler
         try:
-            await ws.send_str(json.dumps({"id": mid, "type": type_, **payload}))
-            await asyncio.wait_for(fut, COMMAND_TIMEOUT_S)
+            await self._answer(ws, fut, {"id": mid, "type": type_, **payload})
         except BaseException:
             self._events.pop(mid, None)
             raise
@@ -151,12 +150,27 @@ class HomeAssistantClient:
         fut: asyncio.Future[object] = asyncio.get_running_loop().create_future()
         self._pending[mid] = fut
         try:
-            await ws.send_str(json.dumps({"id": mid, "type": type_, **payload}))
-            return await asyncio.wait_for(fut, COMMAND_TIMEOUT_S)
-        except (ConnectionError, aiohttp.ClientError) as err:
-            raise HomeAssistantUnavailable(str(err)) from err
+            return await self._answer(ws, fut, {"id": mid, "type": type_, **payload})
         finally:
             self._pending.pop(mid, None)
+
+    @staticmethod
+    async def _answer(
+        ws: aiohttp.ClientWebSocketResponse,
+        fut: asyncio.Future[object],
+        message: dict[str, object],
+    ) -> object:
+        """Send a message and wait for its result. Home Assistant not answering in time is the
+        same to a caller as its being away."""
+        try:
+            await ws.send_str(json.dumps(message))
+            return await asyncio.wait_for(fut, COMMAND_TIMEOUT_S)
+        except TimeoutError as err:
+            raise HomeAssistantUnavailable(
+                f"no answer to {message['type']} within {COMMAND_TIMEOUT_S:g} s"
+            ) from err
+        except (ConnectionError, aiohttp.ClientError) as err:
+            raise HomeAssistantUnavailable(str(err)) from err
 
     async def _run(self) -> None:
         delay = BACKOFF_START_S
