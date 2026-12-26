@@ -124,10 +124,10 @@ server. Nothing is kept after a request.
 
 ## Health and fallback
 
-| Health     | Examples                                              | Behaviour and fallback                                                                           |
-| ---------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `degraded` | A server down or slow, or without a character's voice | Requests go to the next server with the voice, or to a substitute voice; the panel shows which   |
-| `down`     | No server could speak a reply                         | The character's pre-rendered fallback line, or the chime; Home Assistant shows the reply as text |
+| Health     | Examples                                                                  | Behaviour and fallback                                                                           |
+| ---------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `degraded` | A server down, slow or reporting an error, or without a character's voice | Requests go to the next server with the voice, or to a substitute voice; the panel shows which   |
+| `down`     | No server could speak a reply                                             | The character's pre-rendered fallback line, or the chime; Home Assistant shows the reply as text |
 
 ## Future work
 

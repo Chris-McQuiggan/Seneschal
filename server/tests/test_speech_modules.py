@@ -3,6 +3,7 @@ import struct
 from collections.abc import Callable
 
 import pytest
+from wyoming.error import Error
 
 from seneschal.api import AudioFormat, ReadyVoice, SpeechUnavailable, Voice
 from seneschal.modules import tts_wyoming
@@ -65,6 +66,36 @@ async def test_stt_skips_unreachable_and_times_out() -> None:
         await transcribe(stt, tone(100))
     assert stt.health().state == "down"
     await stall.close()
+
+
+@pytest.mark.parametrize(
+    ("error", "named"),
+    [
+        (Error(text="could not hear 'my secret'", code="asr-failed"), " (asr-failed)"),
+        (Error(text="could not hear 'my secret'", code="heard my secret"), ""),
+        (Error(text="could not hear 'my secret'"), ""),
+    ],
+)
+async def test_a_server_that_reports_an_error_is_passed_over_at_once(
+    error: Error, named: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Without waiting for its deadline, and without repeating its words, which may be the
+    speaker's."""
+    bad_stt, good_stt = await FakeStt(error=error).start(), await FakeStt().start()
+    stt = WyomingStt(FakeHost(), WyomingSttSettings(servers=(bad_stt.uri, good_stt.uri)))
+    bad_tts, good_tts = await FakeTts(error=error).start(), await FakeTts().start()
+    tts = WyomingTts(FakeHost(), WyomingTtsSettings(servers=(bad_tts.uri, good_tts.uri)))
+    async with asyncio.timeout(1.5):
+        assert await transcribe(stt, tone(100)) == good_stt.transcript
+        assert len(await collect(tts, Voice(name="en_GB-test-medium"))) == 3200
+    for module in (stt, tts):
+        health = module.health()
+        assert health.state == "degraded"
+        assert f"the server reported an error{named};" in str(health)
+        assert "secret" not in str(health)
+    assert "secret" not in caplog.text
+    for server in (bad_stt, good_stt, bad_tts, good_tts):
+        await server.close()
 
 
 async def test_stt_without_servers_is_down() -> None:
