@@ -231,8 +231,8 @@ async def test_requests_go_both_ways(api: Api) -> None:
     with pytest.raises(Refusal):
         await connected.call("unknown", surface.Welcome(protocol="0.1", core="core"))
     await connected.notify("hint", surface.Welcome(protocol="0.1", core="core"))
-    await wait_for(lambda: bool(display.notifications))
-    assert display.notifications[-1].method == "hint"
+    # The core sends others of its own, before or after this one.
+    await wait_for(lambda: "hint" in [n.method for n in display.notifications])
 
     # The core's handlers answer the client; bad params are said to be so.
     seen: list[str] = []
