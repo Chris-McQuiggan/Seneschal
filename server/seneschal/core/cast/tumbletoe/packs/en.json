@@ -397,6 +397,87 @@
 			"say": "I looked everywhere, even under the stairs, and there's nothing to tell!"
 		}
 	],
+	"ha.query_answer.temperature": [
+		{
+			"say": [
+				"It's {temperature} degrees!",
+				"{temperature} degrees in the {room}! I stuck my nose in!",
+				"{temperature} degrees! Phew!"
+			]
+		}
+	],
+	"ha.query_answer.weather": [
+		{
+			"say": [
+				"It's {answer} out there!",
+				"{answer}! I stuck my head out to check!"
+			]
+		}
+	],
+	"ha.query_answer.timer": [
+		{
+			"say": [
+				"{answer}! I've got my bell ready!",
+				"{answer}!"
+			]
+		}
+	],
+	"ha.query_answer.state": [
+		{
+			"say": [
+				"{answer}! I ran and looked!",
+				"{answer}!"
+			]
+		}
+	],
+	"ha.query_answer.whereabouts": [
+		{
+			"say": [
+				"{answer}! I asked the house!",
+				"{answer}!"
+			]
+		}
+	],
+	"ha.query_answer.yes": [
+		{
+			"say": [
+				"Yes, {state}!",
+				"[nod] {state}! I saw it!"
+			]
+		}
+	],
+	"ha.query_answer.no": [
+		{
+			"say": [
+				"{answer}!",
+				"{answer}! I ran all the way to check!"
+			]
+		}
+	],
+	"ha.query_answer.count": [
+		{
+			"say": [
+				"{count}! I counted on the way past!",
+				"{count}!"
+			]
+		}
+	],
+	"ha.query_answer.check": [
+		{
+			"say": [
+				"{answer}! I looked everywhere!",
+				"{answer}!"
+			]
+		}
+	],
+	"ha.query_answer.other": [
+		{
+			"say": [
+				"{answer}! I asked specially!",
+				"{answer}!"
+			]
+		}
+	],
 	"ha.no_match": [
 		{
 			"say": [
@@ -430,6 +511,18 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] Oops. Something went wrong. Wasn't me! Probably."
+		}
+	],
+	"ha.error.no_valid_targets": [
+		{
+			"say": [
+				"I looked, but I can't find {unknown}! Is it called something else?",
+				"[puzzled] {unknown}? I've never delivered there!"
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "[puzzled] {ha_speech}"
 		}
 	],
 	"ha.error.timeout": [

@@ -99,9 +99,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   ID; direct service calls behind the administrator's list of patterns, which leaves what is denied
   out of a room or a group; state reads. What was done has an outcome for each action
   (`ha.done.turned_on`), from asking Home Assistant what it understood (ADR-026), so the
-  shipped characters answer commands, music included, in their own words. What Home Assistant does not name
-  (`ha.done.other`) is said with its sentence inside the character's line. The recognition was tried on a production HA; the whole path, and music, with
-  fakes only.
+  shipped characters answer commands, music included, in their own words, and put them round
+  Home Assistant's answers to questions and what it did without naming it (`ha.done.other`,
+  `ha.query_answer.other`). The recognition was tried on a production HA; the whole path runs against a real
+  one in CI (below).
 - `stt.wyoming` with failover that replays the utterance, and `tts.wyoming` with voice lookup,
   failover before the first audio and volume.
 - Character endpoints over Wyoming with the address allow-list, the plain responder, the default
@@ -117,6 +118,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   (`scripts/image_test.sh`) installs the core with the compose file from the image of the branch
   a pull request targets, then upgrades it in place to the pull request's image: it must become
   healthy, keep its install (the same certificate) and log no traceback.
+- The core against a real Home Assistant in CI (`scripts/ha_test.sh`, the `home-assistant` job,
+  ADR-021 point 3), with a pinned 2027.1 development image until 2027.1 is released. It is set up
+  through **Set up in Home Assistant**, with a non-admin user for the core, then asked through its
+  pipelines by text, by audio and through a simulated Wyoming satellite: commands, questions,
+  music on a player that can search, timers on the satellite's list, and what Home Assistant cannot
+  find, each checked to be said in the character's words. The speech servers are fakes, and the
+  player is a test one, not Music Assistant's.
 - The release workflow (ADR-020 point 6, [releasing](releasing.md)): on a `v<version>` tag that
   matches every released package's version, it builds the wheels with the panel inside and both
   images natively for amd64 and arm64, names the images by digest in `IMAGES`, writes a compose
@@ -401,8 +409,6 @@ the cache clear after fallback audio worked, and HA discovered an announced char
 it for confirmation; the satellite deployment started against a virtual audio server and Home
 Assistant added it with its encryption key, after refusing a wrong one
 ([spike notes summary](#spike-results), S15 below). Nothing has run on a Pi or a real satellite.
-
-Not yet: the panel's other pages.
 
 Revised on 2026-12-13 after a design review: v1 is for one household first, installed from one
 container image; speech comes from upstream Wyoming servers on any host; speaker ID uses

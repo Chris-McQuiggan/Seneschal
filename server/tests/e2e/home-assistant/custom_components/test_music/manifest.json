@@ -1,0 +1,8 @@
+{
+	"domain": "test_music",
+	"name": "Test music",
+	"codeowners": [],
+	"documentation": "https://www.example.com",
+	"iot_class": "calculated",
+	"version": "1.0.0"
+}

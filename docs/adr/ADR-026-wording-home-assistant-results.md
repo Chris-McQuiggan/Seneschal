@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-25; accepted 2026-12-26
+Date: 2026-12-25; accepted 2026-12-26; point 4, on questions, added
+2026-12-26
 
 ## Context
 
@@ -39,11 +40,17 @@ standard user, it named the action for the common commands tried and mostly took
    ("Brightness set. All in order."), so what was done is still said. This is so when Home Assistant's
    looser matching, which the recognition command does not cover, understood the request; when the
    entities changed are not the ones recognised; and for an intent with no key of its own.
-4. The outcome stays `ha.done`, and the packs say Home Assistant's sentence as it is, when part of
-   the action failed, or the command is missing, refused or slow.
-5. An administrator's own sentences and sentence triggers keep the reply written for them.
-6. The shipped characters have lines of their own for every action.
-7. No custom Home Assistant integration is needed for this. One is still reconsidered with audio
+4. The answer to a question is only in Home Assistant's sentence. Its outcome is
+   `ha.query_answer.<question>` (`ha.query_answer.temperature`, `.weather`, `.state`, `.yes`, `.no`), with
+   that sentence without its full stop as the fact `answer`, and a number from it where that is the
+   whole answer. A pack's line is put round the answer. A question not named, as in point 3, is
+   `ha.query_answer.other`. When Home Assistant does not know a device, room or floor,
+   `ha.error.no_valid_targets` names it in the fact `unknown`.
+5. The outcome stays `ha.done` or `ha.query_answer`, and the packs say Home Assistant's sentence as it
+   is, when part of the action failed, or the command is missing, refused or slow.
+6. An administrator's own sentences and sentence triggers keep the reply written for them.
+7. The shipped characters have lines of their own for every action and question.
+8. No custom Home Assistant integration is needed for this. One is still reconsidered with audio
    agents (ADR-001); the outcome keys and packs would not change.
 
 ## Consequences

@@ -398,6 +398,87 @@
 			"say": "I've looked, and there's nothing to report. Which is a first for this house."
 		}
 	],
+	"ha.query_answer.temperature": [
+		{
+			"say": [
+				"It's {temperature} degrees.",
+				"{temperature} degrees in the {room}. Quite respectable.",
+				"{temperature} degrees. I'd keep the shawl to hand."
+			]
+		}
+	],
+	"ha.query_answer.weather": [
+		{
+			"say": [
+				"It's {answer} out there.",
+				"{answer}. Do wipe your feet."
+			]
+		}
+	],
+	"ha.query_answer.timer": [
+		{
+			"say": [
+				"{answer}. I've been keeping an ear out.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.state": [
+		{
+			"say": [
+				"{answer}. I checked on my last round.",
+				"{answer}, since you ask."
+			]
+		}
+	],
+	"ha.query_answer.whereabouts": [
+		{
+			"say": [
+				"{answer}, as far as the house will tell me.",
+				"{answer}. I don't gossip. Much."
+			]
+		}
+	],
+	"ha.query_answer.yes": [
+		{
+			"say": [
+				"Yes, {state}.",
+				"[nod] {state}, yes. I looked."
+			]
+		}
+	],
+	"ha.query_answer.no": [
+		{
+			"say": [
+				"{answer}.",
+				"{answer}. I'd have mentioned it."
+			]
+		}
+	],
+	"ha.query_answer.count": [
+		{
+			"say": [
+				"{count}, by my count.",
+				"{count}. I do like to be exact."
+			]
+		}
+	],
+	"ha.query_answer.check": [
+		{
+			"say": [
+				"{answer}. I did a full round.",
+				"{answer}."
+			]
+		}
+	],
+	"ha.query_answer.other": [
+		{
+			"say": [
+				"{answer}, as best I can tell.",
+				"{answer}."
+			]
+		}
+	],
 	"ha.no_match": [
 		{
 			"say": [
@@ -431,6 +512,18 @@
 		{
 			"when": "facts.ha_speech == none or facts.ha_speech == ''",
 			"say": "[puzzled] That went somewhere it shouldn't have. I'll have a word with it."
+		}
+	],
+	"ha.error.no_valid_targets": [
+		{
+			"say": [
+				"I can't place {unknown}, I'm afraid. Does it go by another name?",
+				"[puzzled] There's no {unknown} on my rounds."
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"say": "[puzzled] {ha_speech}"
 		}
 	],
 	"ha.error.timeout": [
