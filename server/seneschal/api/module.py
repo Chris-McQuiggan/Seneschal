@@ -442,6 +442,32 @@ class IntentRecognizer(Protocol):
     def recognize(self, text: str, context: RequestContext) -> IntentMatch | None: ...
 
 
+class SentenceState(BaseModel):
+    """How the loaded sentences stand, for the panel."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    problems: tuple[str, ...] = ()
+    #: Tools whose sentences the module's settings leave unmatched.
+    disabled_tools: tuple[str, ...] = ()
+
+
+@runtime_checkable
+class SentenceEditor(Protocol):
+    """An `intent` module whose sentences the panel can check before saving and try out.
+    Optional."""
+
+    def sentence_state(self) -> SentenceState: ...
+
+    def sentence_problem(self, tool: ToolSpec, locale: str, sentence: str) -> str | None:
+        """Why the sentence cannot call the tool, or None when it can."""
+        ...
+
+    def matches(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
+        """Each tool whose sentences match, best first: `recognize` gives the first."""
+        ...
+
+
 class Claim(BaseModel):
     """A person a request says is speaking: "it's Sam", "this is Sam", "I'm Sam" (design 7.3).
     Context, never authorisation (ADR-006)."""

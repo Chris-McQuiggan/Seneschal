@@ -101,6 +101,12 @@ from seneschal.core.satellites import (
     SatelliteError,
     SatelliteOut,
 )
+from seneschal.core.sentences import (
+    MAX_LENGTH,
+    MAX_SENTENCES,
+    PANEL_SOURCE,
+    SentencesError,
+)
 from seneschal.core.settings import RETENTION_SETTINGS, RetentionSettings
 from seneschal.core.settings_export import (
     SectionCheck,
@@ -184,6 +190,9 @@ _STATUS = {
     "invalid_pack": 422,
     "invalid_archive": 422,
     "invalid_locale": 422,
+    "invalid_sentence": 422,
+    "intent_off": 409,
+    "unreadable": 409,
     "packs_unavailable": 503,
     "not_read_only": 409,
     "sample_failed": 504,
@@ -740,6 +749,61 @@ class ModuleEnabledIn(Model):
     enabled: bool
 
 
+class SentenceGroup(Model):
+    """Where some of a tool's sentences come from, in one language."""
+
+    locale: str
+    #: `own` ones are edited in the panel; a `file` one is the administrator's, edited by hand.
+    origin: Literal["module", "file", "own"]
+    #: The source's name: a module, with the display client that declared them, or the file.
+    source: str
+    sentences: list[str]
+
+
+class ToolSentences(Model):
+    tool: str
+    #: Null for a tool no running module has, which only the administrator's sentences name.
+    module: str | None
+    description: str
+    #: False while `intent.templates` leaves its sentences unmatched, as its settings say.
+    matched: bool
+    groups: list[SentenceGroup]
+
+
+class SentencesOut(Model):
+    """Every sentence Seneschal matches, by tool (the Modules page)."""
+
+    tools: list[ToolSentences]
+    #: The languages there are sentences in.
+    locales: list[str]
+    problems: list[str]
+
+
+class SentencesIn(Model):
+    sentences: list[Annotated[str, Field(min_length=1, max_length=MAX_LENGTH)]] = Field(
+        max_length=MAX_SENTENCES
+    )
+
+
+class SentenceTryIn(Model):
+    text: str = Field(min_length=1, max_length=MAX_LENGTH)
+    locale: str = Field(pattern=f"^{_LOCALE}$")
+
+
+class SentenceMatchOut(Model):
+    tool: str
+    arguments: dict[str, str | int | float | bool]
+
+
+class SentenceTryOut(Model):
+    """What a sentence would do; nothing is run."""
+
+    #: The person it says is speaking ("it's Sam, …"), if any.
+    person: str | None
+    #: The tools it matches: the first is the one called, and none means Home Assistant is asked.
+    matches: list[SentenceMatchOut]
+
+
 class ModuleSettingsOut(Model):
     """A module's settings, with the JSON Schema the panel builds its form from (design 4.2)."""
 
@@ -986,6 +1050,9 @@ class AdminApi:
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/enabled", self.put_module_enabled)
         r.add_get(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.get_module_settings)
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
+        r.add_get(f"{PREFIX}/sentences", self.get_sentences)
+        r.add_post(f"{PREFIX}/sentences/try", self.post_sentence_try)
+        r.add_put(f"{PREFIX}/sentences/{{tool}}/{{locale:{_LOCALE}}}", self.put_sentences)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
         r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
@@ -1061,7 +1128,7 @@ class AdminApi:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except PairingError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
-        except PeopleError as err:
+        except (PeopleError, SentencesError) as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except SecretsLocked as err:
             return error(503, "secrets_locked", str(err))
@@ -1593,6 +1660,60 @@ class AdminApi:
             action = "module.enable" if data.enabled else "module.disable"
             await self.core.audit.record(actor, action, {"module": module_id})
         return reply(self._module_out(self.core.modules.modules[module_id]))
+
+    async def get_sentences(self, _request: web.Request) -> web.Response:
+        return reply(self._sentences())
+
+    def _sentences(self) -> SentencesOut:
+        found, state = self.core.tool_sentences()
+        running = self.core.modules.tools()
+        groups: dict[str, list[SentenceGroup]] = {}
+        for item in found:
+            origin, name = "module", item.source.removeprefix("module ")
+            if item.source == PANEL_SOURCE:
+                origin = "own"
+            elif item.source.startswith("custom "):
+                origin, name = "file", f"{item.source.removeprefix('custom ')}.json"
+            groups.setdefault(item.tool, []).append(
+                SentenceGroup(
+                    locale=item.locale, origin=origin, source=name, sentences=list(item.sentences)
+                )
+            )
+        tools = [
+            ToolSentences(
+                tool=tool,
+                module=running[tool][0] if tool in running else None,
+                description=running[tool][1].description if tool in running else "",
+                matched=tool in running and tool not in state.disabled_tools,
+                groups=given,
+            )
+            for tool, given in sorted(groups.items())
+        ]
+        locales = sorted({item.locale for item in found})
+        return SentencesOut(tools=tools, locales=locales, problems=list(state.problems))
+
+    async def put_sentences(self, request: web.Request) -> web.Response:
+        data = await body(request, SentencesIn)
+        sentences = [s for s in (" ".join(given.split()) for given in data.sentences) if s]
+        await self.core.save_sentences(
+            request.match_info["tool"],
+            request.match_info["locale"],
+            sentences,
+            self._actor(request),
+        )
+        return reply(self._sentences())
+
+    async def post_sentence_try(self, request: web.Request) -> web.Response:
+        data = await body(request, SentenceTryIn)
+        person, matches = await self.core.try_sentence(data.text, data.locale)
+        return reply(
+            SentenceTryOut(
+                person=person,
+                matches=[
+                    SentenceMatchOut(tool=m.tool_id, arguments=dict(m.arguments)) for m in matches
+                ],
+            )
+        )
 
     def _settings_module(self, request: web.Request) -> tuple[LoadedModule, type[BaseModel]]:
         loaded = self.core.modules.modules.get(request.match_info["id"])
@@ -2550,6 +2671,10 @@ def json_schemas() -> dict[str, Any]:
         VoicesOut,
         VoiceChecksOut,
         PreviewIn,
+        SentencesOut,
+        SentencesIn,
+        SentenceTryIn,
+        SentenceTryOut,
         PacksOut,
         PackIn,
         PackPreviewIn,

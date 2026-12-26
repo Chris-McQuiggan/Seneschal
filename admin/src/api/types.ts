@@ -1252,6 +1252,62 @@ export interface Score {
 	margin: number;
 	score: number;
 }
+/**
+ * Where some of a tool's sentences come from, in one language.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SentenceGroup".
+ */
+export interface SentenceGroup {
+	locale: string;
+	origin: "module" | "file" | "own";
+	sentences: string[];
+	source: string;
+}
+export interface SentenceMatchOut {
+	arguments: {
+		[k: string]: string | number | boolean | undefined;
+	};
+	tool: string;
+}
+export interface SentenceTryIn {
+	locale: string;
+	text: string;
+}
+/**
+ * What a sentence would do; nothing is run.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SentenceTryOut".
+ */
+export interface SentenceTryOut {
+	matches: SentenceMatchOut[];
+	person: string | null;
+}
+export interface SentencesIn {
+	/**
+	 * @maxItems 100
+	 */
+	sentences: string[];
+}
+/**
+ * Every sentence Seneschal matches, by tool (the Modules page).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SentencesOut".
+ */
+export interface SentencesOut {
+	locales: string[];
+	problems: string[];
+	tools: ToolSentences[];
+}
+export interface ToolSentences {
+	description: string;
+	groups: SentenceGroup[];
+	matched: boolean;
+	module: string | null;
+	tool: string;
+}
 export interface SessionOut {
 	account: AccountOut;
 	csrf: string;

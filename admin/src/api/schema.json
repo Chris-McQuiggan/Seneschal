@@ -4057,6 +4057,185 @@
 			"title": "Select",
 			"type": "object"
 		},
+		"SentenceGroup": {
+			"additionalProperties": false,
+			"description": "Where some of a tool's sentences come from, in one language.",
+			"properties": {
+				"locale": {
+					"title": "Locale",
+					"type": "string"
+				},
+				"origin": {
+					"enum": [
+						"module",
+						"file",
+						"own"
+					],
+					"title": "Origin",
+					"type": "string"
+				},
+				"sentences": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Sentences",
+					"type": "array"
+				},
+				"source": {
+					"title": "Source",
+					"type": "string"
+				}
+			},
+			"required": [
+				"locale",
+				"origin",
+				"source",
+				"sentences"
+			],
+			"title": "SentenceGroup",
+			"type": "object"
+		},
+		"SentenceMatchOut": {
+			"additionalProperties": false,
+			"properties": {
+				"arguments": {
+					"additionalProperties": {
+						"anyOf": [
+							{
+								"type": "string"
+							},
+							{
+								"type": "integer"
+							},
+							{
+								"type": "number"
+							},
+							{
+								"type": "boolean"
+							}
+						]
+					},
+					"title": "Arguments",
+					"type": "object"
+				},
+				"tool": {
+					"title": "Tool",
+					"type": "string"
+				}
+			},
+			"required": [
+				"tool",
+				"arguments"
+			],
+			"title": "SentenceMatchOut",
+			"type": "object"
+		},
+		"SentenceTryIn": {
+			"additionalProperties": false,
+			"properties": {
+				"locale": {
+					"pattern": "^[a-z]{2,3}(?:-[A-Z]{2})?$",
+					"title": "Locale",
+					"type": "string"
+				},
+				"text": {
+					"maxLength": 500,
+					"minLength": 1,
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"text",
+				"locale"
+			],
+			"title": "SentenceTryIn",
+			"type": "object"
+		},
+		"SentenceTryOut": {
+			"additionalProperties": false,
+			"description": "What a sentence would do; nothing is run.",
+			"properties": {
+				"matches": {
+					"items": {
+						"$ref": "#/$defs/SentenceMatchOut"
+					},
+					"title": "Matches",
+					"type": "array"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Person"
+				}
+			},
+			"required": [
+				"person",
+				"matches"
+			],
+			"title": "SentenceTryOut",
+			"type": "object"
+		},
+		"SentencesIn": {
+			"additionalProperties": false,
+			"properties": {
+				"sentences": {
+					"items": {
+						"maxLength": 500,
+						"minLength": 1,
+						"type": "string"
+					},
+					"maxItems": 100,
+					"title": "Sentences",
+					"type": "array"
+				}
+			},
+			"required": [
+				"sentences"
+			],
+			"title": "SentencesIn",
+			"type": "object"
+		},
+		"SentencesOut": {
+			"additionalProperties": false,
+			"description": "Every sentence Seneschal matches, by tool (the Modules page).",
+			"properties": {
+				"locales": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Locales",
+					"type": "array"
+				},
+				"problems": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Problems",
+					"type": "array"
+				},
+				"tools": {
+					"items": {
+						"$ref": "#/$defs/ToolSentences"
+					},
+					"title": "Tools",
+					"type": "array"
+				}
+			},
+			"required": [
+				"tools",
+				"locales",
+				"problems"
+			],
+			"title": "SentencesOut",
+			"type": "object"
+		},
 		"ServerInfo": {
 			"additionalProperties": false,
 			"description": "What a server said of itself, or why it could not be asked.",
@@ -4801,6 +4980,50 @@
 				"person_default"
 			],
 			"title": "ToolOut",
+			"type": "object"
+		},
+		"ToolSentences": {
+			"additionalProperties": false,
+			"properties": {
+				"description": {
+					"title": "Description",
+					"type": "string"
+				},
+				"groups": {
+					"items": {
+						"$ref": "#/$defs/SentenceGroup"
+					},
+					"title": "Groups",
+					"type": "array"
+				},
+				"matched": {
+					"title": "Matched",
+					"type": "boolean"
+				},
+				"module": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Module"
+				},
+				"tool": {
+					"title": "Tool",
+					"type": "string"
+				}
+			},
+			"required": [
+				"tool",
+				"module",
+				"description",
+				"matched",
+				"groups"
+			],
+			"title": "ToolSentences",
 			"type": "object"
 		},
 		"TraceSummary": {

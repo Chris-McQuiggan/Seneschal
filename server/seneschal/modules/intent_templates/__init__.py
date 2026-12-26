@@ -20,8 +20,11 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from hassil import Intents, recognize_best
+from hassil.expression import Expression, Group, ListReference, RuleReference
 from hassil.intents import SlotList as HassilSlotList
 from hassil.intents import TextSlotList, WildcardSlotList
+from hassil.parse_expression import parse_sentence
+from hassil.recognize import RecognizeResult, recognize_ranked
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
@@ -34,6 +37,7 @@ from seneschal.api import (
     Module,
     ModuleHost,
     RequestContext,
+    SentenceState,
     SlotList,
     ToolSpec,
 )
@@ -187,6 +191,37 @@ def _used_lists(data: Mapping[str, Any]) -> set[str]:
     return used - defined
 
 
+def _repeated(intents: Mapping[str, Any], where: str) -> list[str]:
+    """The sentences that two tools share, word for word: only one of them can be called."""
+    owners: dict[str, str] = {}
+    problems: list[str] = []
+    for tool, intent in sorted(intents.items()):
+        for entry in intent.get("data", []):
+            for sentence in entry.get("sentences", []):
+                owner = owners.setdefault(" ".join(str(sentence).casefold().split()), tool)
+                if owner != tool:
+                    problems.append(f"{where}: {sentence!r} is a sentence of {owner} and {tool}")
+    return problems
+
+
+def _references(
+    expression: Expression, rules: Mapping[str, Any], within: frozenset[str] = frozenset()
+) -> list[ListReference | str]:
+    """The lists an expression uses, through its rules, and the names of rules there are not.
+    `within` is the rules being followed, so that one naming itself ends."""
+    if isinstance(expression, ListReference):
+        return [expression]
+    if isinstance(expression, RuleReference):
+        name = expression.rule_name
+        if name in within:
+            return []
+        rule = rules.get(name)
+        return [name] if rule is None else _references(rule.expression, rules, within | {name})
+    if isinstance(expression, Group):
+        return [found for item in expression.items for found in _references(item, rules, within)]
+    return []
+
+
 class TemplateIntents(Module[IntentTemplatesSettings]):
     settings_model = IntentTemplatesSettings
 
@@ -238,6 +273,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         for locale, data in merged.items():
             intents = cast("dict[str, Any]", data.get("intents", {}))
             data["intents"] = {k: v for k, v in intents.items() if k in usable}
+            problems.extend(_repeated(data["intents"], locale))
             try:
                 compiled[locale] = Intents.from_dict(data)
             except Exception as err:
@@ -273,6 +309,10 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         result = recognize_best(text, intents, slot_lists={**self._missing, **self._lists})
         if result is None:
             return None
+        return self._call(result)
+
+    def _call(self, result: RecognizeResult) -> IntentMatch | None:
+        """The tool call a matched sentence gives, when its arguments fit."""
         spec = self._tools.get(result.intent.name)
         if spec is None:
             return None
@@ -282,6 +322,49 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             self.host.logger.info("sentence for %s matched with unfit arguments", spec.id)
             return None
         return IntentMatch(tool_id=spec.id, arguments=arguments)
+
+    # For the panel.
+
+    def sentence_state(self) -> SentenceState:
+        return SentenceState(
+            problems=self._problems, disabled_tools=tuple(self.settings.disabled_tools)
+        )
+
+    def matches(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
+        intents = self._locale(context.language)
+        if intents is None or not text.strip():
+            return ()
+        ranked = recognize_ranked(text, intents, slot_lists={**self._missing, **self._lists})
+        found: dict[str, IntentMatch | None] = {}
+        for result in ranked:
+            if result.intent.name not in found:
+                found[result.intent.name] = self._call(result)
+        calls = list(found.values())
+        # The best sentence's arguments may not fit: then nothing is called.
+        return tuple(c for c in calls if c is not None) if calls and calls[0] else ()
+
+    def sentence_problem(self, tool: ToolSpec, locale: str, sentence: str) -> str | None:
+        try:
+            parsed = parse_sentence(sentence)
+        except Exception as err:
+            return f"It cannot be read: {err}"
+        intents = self._locale(locale)
+        rules = intents.expansion_rules if intents else {}
+        lists = {*self._missing, *self._lists, *(intents.slot_lists if intents else ())}
+        slots: set[str] = set()
+        for found in _references(parsed.expression, rules):
+            if isinstance(found, str):
+                return f"There is no <{found}>."
+            if not found.is_inline_range and found.list_name not in lists:
+                return f"There is no list {{{found.list_name}}}."
+            slots.add(found.slot_name)
+        schema = {name: str(kind) for name, kind in tool.arguments.items()}
+        if extra := sorted(slots - set(schema)):
+            return f"{tool.id} takes no {', '.join(extra)}."
+        needed = {name for name, kind in schema.items() if not kind.endswith("?")}
+        if missing := sorted(needed - slots):
+            return f"{tool.id} also needs {', '.join(missing)}: say where it comes in the sentence."
+        return None
 
     def set_slot_lists(self, lists: Mapping[str, SlotList]) -> None:
         """Lists matched at run time, such as a display's names on screen (design 12)."""

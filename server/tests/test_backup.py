@@ -47,6 +47,8 @@ async def install(
             "INSERT INTO voice_profiles VALUES ('p000000000001', 'm', 3, ?, 1)", (VOICE,)
         )
     (data / "characters" / "alpha").mkdir(parents=True)
+    (data / "sentences" / "en").mkdir(parents=True)
+    (data / "sentences" / "en" / "panel.json").write_text("{}")
     (data / "characters" / "alpha" / "character.json").write_text(f'{{"t": {threshold}}}')
     return db, secrets, key
 
@@ -86,7 +88,7 @@ async def test_backup_leaves_out_voice_data_and_wraps_the_key(tmp_path: Path) ->
         manifest = json.loads(archive.read(backup.MANIFEST))
         database = archive.read(backup.DATABASE)
     assert names[:2] == [backup.MANIFEST, backup.DATABASE]
-    assert "characters/alpha/character.json" in names
+    assert {"characters/alpha/character.json", "sentences/en/panel.json"} <= set(names)
     assert manifest["voice"] is False
     assert manifest["kdf"]["name"] == "argon2id"
     assert b"VOICE-PROFILE-BYTES" not in database

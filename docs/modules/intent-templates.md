@@ -35,14 +35,17 @@ Approved
 
 - "Set a timer in the kitchen for ten minutes" or a display's own command is understood exactly.
 - The administrator sees every sentence per tool on the **Modules** page, can add their own, and
-  can try a sentence to see which tool and arguments it gives.
+  can try a sentence to see which tool and arguments it gives. Trying runs nothing. A sentence that
+  could never call its tool (a list or rule that does not exist, or an argument the tool lacks or
+  still needs) is refused with the reason.
 
 ## Configuration
 
 Optional:
 
-- `custom_sentences`: the administrator's sentence files, in `sentences/<locale>/` in the data
-  directory.
+- The administrator's sentences are files, `sentences/<locale>/*.json` in the data directory. The
+  panel writes `panel.json` there and shows the others, which are edited by hand and read at the
+  next start. Backups include them all.
 - `disabled_tools`: tools whose sentences are not matched (their requests then go to Home
   Assistant).
 
@@ -70,7 +73,8 @@ sentences as `sentences/<locale>.json` in its package.
   {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
   (design 7.1).
 - **Result:** a tool ID and arguments, validated against the tool's argument schema. When two
-  templates match, the more specific one wins; ties are reported in the panel. In v1 an argument
+  templates match, the more specific one wins. The panel reports a sentence that two tools share,
+  and trying a sentence names every tool it matches. In v1 an argument
   schema maps each argument to `string`, `integer`, `number` or `boolean`, with a trailing `?`
   for one that may be left out; slots that do not fit are not a match, so the request goes to
   Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
@@ -94,10 +98,11 @@ Sees transcripts, in memory only.
 
 ## Definition of done
 
-- [ ] Templates from modules, clients and the administrator load, and conflicts are reported.
+- [x] Templates from modules, clients and the administrator load, and conflicts are reported.
 - [x] Matches produce validated tool arguments; invalid ones are rejected, not guessed.
-- [ ] A client's sentences appear when it pairs and go when it disconnects.
+- [x] A client's sentences appear when it connects. When it disconnects they answer that the screen
+      is unavailable for a grace period, then go.
 - [x] A wildcard template passes free text to the tool, validated like any argument.
 - [x] A claim before or after a sentence sets the claimed person without changing the match; an
       unenrolled name is not a claim.
-- [ ] With a question pending, an answer fills it, and anything else is routed as a new request.
+- [x] With a question pending, an answer fills it, and anything else is routed as a new request.
