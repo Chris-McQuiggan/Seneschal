@@ -27,11 +27,14 @@ RELEASE = {
 
 
 def test_versions_compare_with_pre_releases_first() -> None:
-    assert version_key("v1.2.3") == (1, 2, 3, 1, "")
+    assert version_key("v1.2.3") == (1, 2, 3, 1, ())
     assert version_key("nightly") is None
     assert is_newer("1.0.0", "0.0.0")
     assert is_newer("v1.0.0", "1.0.0-rc1")
     assert is_newer("1.0.0-rc2", "1.0.0~rc1")
+    assert is_newer("1.0.0rc10", "1.0.0rc2")
+    assert not is_newer("1.0.0rc2", "1.0.0rc10")
+    assert is_newer("1.0.0rc1", "1.0.0b3")
     assert not is_newer("1.0.0", "1.0.0")
     assert not is_newer("0.9.9", "1.0.0")
     assert not is_newer("latest", "1.0.0")

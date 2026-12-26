@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from typing import Any
 from urllib.parse import parse_qs, urlparse
@@ -379,6 +380,30 @@ async def test_a_reload_that_keeps_the_old_name_is_reported(home: Home) -> None:
     assert "still shows the old name" in (report.characters[0].problem or "")
     assert report.characters[0].pipeline == "created"
     assert setup.former("alpha") == ["Alpha"]
+
+
+async def test_changes_made_while_setup_runs_are_kept(home: Home) -> None:
+    setup = make(home, Settings())
+    await setup.renamed(CHARLIE.model_copy(update={"name": "Chuck"}), CHARLIE, actor="admin")
+    code = begin(setup)
+    create = home.fake.handlers["assist_pipeline/pipeline/create"]
+    changes: list[asyncio.Task[None]] = []
+
+    def meanwhile(msg: dict[str, object]) -> object:
+        if not changes:
+            prime = BRAVO.model_copy(update={"name": "Bravo Prime"})
+            changes.append(asyncio.ensure_future(setup.deleted(ALPHA, actor="admin")))
+            changes.append(asyncio.ensure_future(setup.renamed(BRAVO, prime, actor="admin")))
+        return create(msg)
+
+    home.fake.handlers["assist_pipeline/pipeline/create"] = meanwhile
+    await setup.finish(1, code, "good-code", [ALPHA, BRAVO, CHARLIE], actor="admin")
+    await asyncio.gather(*changes)
+    assert set(setup.state.pipelines) == {"bravo", "charlie"}
+    # The pipeline setup made for the deleted character can still be removed.
+    assert setup.state.deleted["alpha"].pipeline_id == "p-1"
+    assert setup.reserved_ports() == {ALPHA.port}
+    assert setup.former("bravo") == ["Bravo"]
 
 
 async def test_removes_a_deleted_characters_entry_and_pipeline(home: Home) -> None:

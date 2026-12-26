@@ -891,6 +891,9 @@ class AdminApi:
     """The Admin API's routes, bound to a running core."""
 
     def __init__(self, core: Core, panel_dir: Path | None = None) -> None:
+        #: Held from reading a setting to keeping what was changed in it, so that of two
+        #: changes made at once neither undoes the other.
+        self._changing = asyncio.Lock()
         self.core = core
         self.panel_dir = panel_dir
 
@@ -2054,14 +2057,15 @@ class AdminApi:
         data = await body(request, PersonNeedIn)
         if tool_id not in self.core.modules.tools():
             raise ApiError(404, "not_found", "No running skill offers that tool.")
-        tools = dict(self.core.person_needs.tools)
-        if data.person is None:
-            tools.pop(tool_id, None)
-        else:
-            tools[tool_id] = data.person
-        needs = PersonNeeds(tools=tools)
-        await self.core.settings.set(PERSON_NEEDS, needs, self._actor(request))
-        self.core.person_needs = needs
+        async with self._changing:
+            tools = dict(self.core.person_needs.tools)
+            if data.person is None:
+                tools.pop(tool_id, None)
+            else:
+                tools[tool_id] = data.person
+            needs = PersonNeeds(tools=tools)
+            await self.core.settings.set(PERSON_NEEDS, needs, self._actor(request))
+            self.core.person_needs = needs
         return web.Response(status=204)
 
     async def put_identity_settings(self, request: web.Request) -> web.Response:
@@ -2401,14 +2405,15 @@ class AdminApi:
                 raise ApiError(422, "not_in_room", "That satellite is not in that room.")
         if TIMERS_MODULE not in self.core.modules.modules:
             raise ApiError(503, "module_missing", "The timers module is not installed.")
-        current = await self.core.settings.get(settings_key(TIMERS_MODULE), TimersSettings)
-        chosen = dict(current.room_timer_satellite)
-        if data.device_id is None:
-            chosen.pop(area, None)
-        else:
-            chosen[area] = data.device_id
-        updated = current.model_copy(update={"room_timer_satellite": chosen})
-        await self.core.modules.configure(TIMERS_MODULE, updated, self._actor(request))
+        async with self._changing:
+            current = await self.core.settings.get(settings_key(TIMERS_MODULE), TimersSettings)
+            chosen = dict(current.room_timer_satellite)
+            if data.device_id is None:
+                chosen.pop(area, None)
+            else:
+                chosen[area] = data.device_id
+            updated = current.model_copy(update={"room_timer_satellite": chosen})
+            await self.core.modules.configure(TIMERS_MODULE, updated, self._actor(request))
         return web.Response(status=204)
 
     async def put_assignment(self, request: web.Request) -> web.Response:
@@ -2430,14 +2435,15 @@ class AdminApi:
             raise ApiError(404, "not_found", "No such satellite.")
         if data.area_id is not None and data.area_id not in rooms.areas:
             raise ApiError(422, "unknown_area", "Home Assistant has no such area.")
-        overrides = dict(rooms.overrides)
-        if data.area_id is None:
-            overrides.pop(device, None)
-        else:
-            overrides[device] = data.area_id
-        settings = RoomSettings(overrides=overrides)
-        await self.core.settings.set(ROOM_SETTINGS, settings, self._actor(request))
-        rooms.set_overrides(settings)
+        async with self._changing:
+            overrides = dict(rooms.overrides)
+            if data.area_id is None:
+                overrides.pop(device, None)
+            else:
+                overrides[device] = data.area_id
+            settings = RoomSettings(overrides=overrides)
+            await self.core.settings.set(ROOM_SETTINGS, settings, self._actor(request))
+            rooms.set_overrides(settings)
         return reply(await self.core.satellites.get(device))
 
     async def not_found(self, _request: web.Request) -> web.Response:

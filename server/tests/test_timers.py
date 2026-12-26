@@ -3,10 +3,13 @@ Assistant's own (design 10.1, ADR-008)."""
 
 from __future__ import annotations
 
+import asyncio
 import json
+from collections.abc import Mapping
 from typing import Any
 
 import pytest
+from pydantic import BaseModel
 
 from seneschal.core.conversation import Reply
 from seneschal.modules.skill_timers import clock, seconds
@@ -225,6 +228,43 @@ async def test_the_devices_page_chooses_a_rooms_timer_satellite(house: Api) -> N
     assert created(house)[-1]["target"] == {"entity_id": "timer_list.kitchen_a"}
     _, audit = await house.call("GET", "/api/admin/audit")
     assert "module.skill.timers" in str(audit)
+
+
+async def test_choices_saved_at_once_are_all_kept(
+    house: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = house.core.settings.set_many
+
+    async def slowly(values: Mapping[str, BaseModel], actor: str) -> None:
+        await asyncio.sleep(0.05)
+        await store(values, actor)
+
+    monkeypatch.setattr(house.core.settings, "set_many", slowly)
+
+    async def at_once(*calls: tuple[str, Mapping[str, object]]) -> None:
+        answers = await asyncio.gather(
+            *(house.call("PUT", f"/api/admin/{path}", dict(body)) for path, body in calls)
+        )
+        assert [status for status, _ in answers if status >= 300] == []
+
+    await at_once(
+        ("satellites/dev-ka/room", {"area_id": "hall"}),
+        ("satellites/dev-kb/room", {"area_id": "hall"}),
+    )
+    assert house.core.rooms.overrides == {"dev-ka": "hall", "dev-kb": "hall"}
+    await at_once(
+        ("satellites/dev-ka/room", {"area_id": None}),
+        ("satellites/dev-kb/room", {"area_id": None}),
+    )
+    await at_once(
+        ("areas/kitchen/timer-satellite", {"device_id": "dev-kb"}),
+        ("areas/hall/timer-satellite", {"device_id": "dev-hall"}),
+    )
+    _, devices = await house.call("GET", "/api/admin/satellites")
+    assert devices["timer_satellites"] == {"kitchen": "dev-kb", "hall": "dev-hall"}
+    tools = sorted(house.core.modules.tools())[:2]
+    await at_once(*((f"tools/{tool}/person", {"person": "any"}) for tool in tools))
+    assert sorted(house.core.person_needs.tools) == tools
 
 
 async def test_rooms_by_their_aliases(house: Api) -> None:
