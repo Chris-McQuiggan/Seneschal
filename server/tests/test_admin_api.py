@@ -259,6 +259,8 @@ async def test_tls_paths_and_panel(api: Api) -> None:
     assert (await api.call("GET", "/api/admin/nothing"))[0] == 401
     assert await api.call("GET", "/") == (200, "<!doctype html><title>panel</title>")
     assert await api.call("GET", "/devices/kitchen") == (200, "<!doctype html><title>panel</title>")
+    # One from before an update is gone, not the page itself, which is no script.
+    assert (await api.call("GET", "/assets/app-old.js"))[0] == 404
     async with api.http.get(api.base + "/assets/app-1234.js", ssl=False) as r:
         assert r.status == 200
         assert "immutable" in r.headers["Cache-Control"]

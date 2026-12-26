@@ -274,7 +274,9 @@ async function exportWorld(): Promise<void> {
 }
 
 async function importWorld(event: Event): Promise<void> {
-	const file = (event.target as HTMLInputElement).files?.[0];
+	const input = event.target as HTMLInputElement;
+	const file = input.files?.[0];
+	input.value = ""; // the same file again is a new choice
 	if (!file || !window.confirm(t("world.confirmImport"))) return;
 	error.value = "";
 	try {

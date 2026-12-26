@@ -15,6 +15,7 @@ const passphrase = ref("");
 const repeat = ref("");
 const restorePassphrase = ref("");
 const archive = ref<File | null>(null);
+const archiveInput = ref<HTMLInputElement | null>(null);
 const includeVoice = ref(false);
 const restarting = ref(false);
 
@@ -67,6 +68,7 @@ function choose(event: Event): void {
 }
 
 async function restore(): Promise<void> {
+	let staged = false;
 	const file = archive.value;
 	if (!file || !window.confirm(t("backup.confirmRestore"))) return;
 	await run(async () => {
@@ -74,10 +76,13 @@ async function restore(): Promise<void> {
 		form.append("passphrase", restorePassphrase.value);
 		form.append("archive", file);
 		status.value = await apiForm<BackupStatus>("POST", "/backup/restore", form);
+		staged = true;
 		restorePassphrase.value = "";
 		archive.value = null;
+		// Shown as unchosen too, or choosing the same file again would do nothing.
+		if (archiveInput.value) archiveInput.value.value = "";
 	});
-	await offerRestart();
+	if (staged) await offerRestart(); // not for an earlier one, when this one failed
 }
 
 async function offerRestart(): Promise<void> {
@@ -177,6 +182,7 @@ onMounted(load);
 			</v-alert>
 			<p class="text-body-2 mb-4">{{ t("backup.restoreAbout") }}</p>
 			<input
+				ref="archiveInput"
 				type="file"
 				accept="application/zip,.zip"
 				data-test="backup-file"

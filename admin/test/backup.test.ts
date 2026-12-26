@@ -114,4 +114,35 @@ describe("backup and restore", () => {
 		expect(wrapper.find('[data-test="restore-pending"]').exists()).toBe(true);
 		wrapper.unmount();
 	});
+
+	it("does not offer to restart into an earlier restore when one fails", async () => {
+		const confirm = vi.fn((_question?: string) => true);
+		vi.stubGlobal("confirm", confirm);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /backup/restore": {
+				status: 200,
+				body: { pending: MADE, undo: null },
+			},
+			"POST /backup/restore": {
+				status: 422,
+				body: { error: { code: "x", message: "Wrong passphrase." } },
+			},
+		});
+		const { wrapper } = await mountAt("/general", BackupCard);
+		const input = wrapper.find<HTMLInputElement>('[data-test="backup-file"]');
+		Object.defineProperty(input.element, "files", {
+			value: [new File(["PK"], "b.zip")],
+		});
+		await input.trigger("change");
+		await wrapper
+			.find('[data-test="restore-passphrase"] input')
+			.setValue("a long passphrase");
+		await wrapper.find('[data-test="restore-backup"]').trigger("click");
+		await flushPromises();
+		expect(wrapper.text()).toContain("Wrong passphrase.");
+		expect(confirm).toHaveBeenCalledOnce(); // whether to restore, and nothing more
+		expect(calls.some((c) => c.path === "/restart")).toBe(false);
+		wrapper.unmount();
+	});
 });

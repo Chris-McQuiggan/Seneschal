@@ -2460,6 +2460,8 @@ class AdminApi:
             if tail.startswith("assets/"):  # file names carry a content hash
                 response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
             return response
+        if tail.startswith("assets/"):  # from the panel of another version: see its router
+            raise web.HTTPNotFound
         response = web.FileResponse(root / "index.html")  # the app routes everything else
         response.headers["Cache-Control"] = "no-cache"
         return response

@@ -1,9 +1,11 @@
 import {
 	createRouter,
 	createWebHistory,
+	START_LOCATION,
 	type RouteRecordRaw,
 	type Router,
 } from "vue-router";
+import { browser } from "./navigate";
 import { loadSession, session } from "./session";
 
 export const routes: RouteRecordRaw[] = [
@@ -115,6 +117,11 @@ export function makeRouter(history = createWebHistory()): Router {
 		}
 		if (session.account && to.meta.public) return { name: "health" };
 		return true;
+	});
+	// A page's file is gone once Seneschal is updated while the panel is open: loading the page
+	// afresh gets the new panel. Not on the first page, which has just been loaded.
+	router.onError((_err, to, from) => {
+		if (from !== START_LOCATION) browser.go(to.fullPath);
 	});
 	return router;
 }
