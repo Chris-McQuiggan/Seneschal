@@ -17,7 +17,8 @@ is built.
 | `skill.maths`            | [skill-maths.md](skill-maths.md)                       | Approved                 |
 | `surface.ha_satellite`   | [surface-ha-satellite.md](surface-ha-satellite.md)     | Approved                 |
 | `surface.display`        | [surface-display.md](surface-display.md)               | Approved                 |
+| `skill.mealie` (v2)      | [skill-mealie.md](skill-mealie.md)                     | Draft, awaiting approval |
 
-v2 modules (`trainer.microwakeword`, the app skills, `llm.openai_compatible`) get their documents
+v2 modules (`trainer.microwakeword`, the other app skills, `llm.openai_compatible`) get their documents
 when v2 starts. `tts.piper`, Seneschal's own Piper server for avatar performances, is drafted for
 vx in [tts-piper.md](tts-piper.md).
