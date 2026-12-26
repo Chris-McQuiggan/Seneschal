@@ -35,6 +35,8 @@ HELLO_TIMEOUT_S = 10.0
 HEARTBEAT_S = 15.0
 #: How long an embedding may take once its stream is closed.
 EMBED_TIMEOUT_S = 5.0
+#: How long a request waits for its stream to open: its transcription waits too.
+REQUEST_OPEN_S = 1.0
 #: Traces whose spans a companion service may still send: those of its latest streams.
 TRACES_OPEN = 64
 
@@ -197,7 +199,9 @@ class Companions:
             return None
         return Health.down(self.refusals.get(kind) or "not connected")
 
-    async def open_stream(self, rate: int, width: int, channels: int) -> EmbeddingStream:
+    async def open_stream(
+        self, rate: int, width: int, channels: int, timeout_s: float = EMBED_TIMEOUT_S
+    ) -> EmbeddingStream:
         """A new embedding stream on the speaker ID service; raises CompanionUnavailable."""
         link = self._links.get(wire.SPEAKER_ID)
         if link is None or link.status.state == "down":
@@ -211,8 +215,13 @@ class Companions:
         spec = wire.OpenStream(
             stream=number, rate=rate, width=2, channels=channels, traceparent=traceparent
         )
-        await link.call("embed.open", spec, EMBED_TIMEOUT_S)
-        return EmbeddingStream(link, number)
+        stream = EmbeddingStream(link, number)
+        try:
+            await link.call("embed.open", spec, timeout_s)
+        except CompanionUnavailable:
+            await stream.cancel()  # the service may still open it, late
+            raise
+        return stream
 
     async def disconnect(self, pairing_id: int) -> None:
         """Close the connection that uses a pairing, once the pairing is revoked."""

@@ -29,7 +29,12 @@ from seneschal.core.people import (
     centroid,
 )
 from seneschal.core.vault import SecretsLocked
-from seneschal.transports.companion import Companions, CompanionUnavailable, EmbeddingStream
+from seneschal.transports.companion import (
+    REQUEST_OPEN_S,
+    Companions,
+    CompanionUnavailable,
+    EmbeddingStream,
+)
 
 log = logging.getLogger(__name__)
 
@@ -182,7 +187,9 @@ class Identity:
         if self._model() is None:
             return Utterance(self, character_id, None)
         try:
-            stream = await self._companions.open_stream(fmt.rate, fmt.width, fmt.channels)
+            stream = await self._companions.open_stream(
+                fmt.rate, fmt.width, fmt.channels, REQUEST_OPEN_S
+            )
         except CompanionUnavailable:
             return Utterance(self, character_id, None)
         return Utterance(self, character_id, stream)
