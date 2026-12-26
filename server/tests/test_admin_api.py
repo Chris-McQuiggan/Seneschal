@@ -30,7 +30,7 @@ PASSWORD = "correct horse battery"
 CHANGES_NOTHING = re.compile(
     r"/api/admin/(character-imports/inspect|characters/[^/]+/(packs/[^/]+/(preview|sample)|"
     r"voice-check)|ha-setup/start|sentences/try|people/[^/]+/(samples|enrolment)|settings/import/check|"
-    r"speech/(describe|discover|profile)|updates/check|voices/preview)"
+    r"speech/(describe|discover|profile|test)|updates/check|voices/preview)"
 )
 
 

@@ -36,7 +36,8 @@ Approved
 - Household members notice nothing beyond being understood.
 - The administrator lists upstream servers on the **Speech** page, in order of preference.
   Servers announced on the LAN are offered; others are entered by hand. Each shows its languages,
-  models and health, and **Test** transcribes a synthetic sample.
+  models and health, and **Test** has it transcribe a sentence spoken by a character's own voice,
+  so no recording is shipped and both directions are tried.
 - Closed-vocabulary servers such as Speech-to-Phrase are not supported (design 7.1). When a
   server identifies itself as one, the page says that Seneschal's own sentences will not be
   heard.
@@ -52,7 +53,6 @@ Optional:
 - `language`: a language to request instead of the one Home Assistant sends (default: HA's).
 - `connect_timeout_ms`: default 1000.
 - `transcribe_timeout_ms`: time from the end of audio to the transcript; default 8000.
-- `copy_to_speaker_id`: default on.
 
 ## Integration
 

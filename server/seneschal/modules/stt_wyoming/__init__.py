@@ -192,6 +192,22 @@ class WyomingStt(Module[WyomingSttSettings]):
     async def open_session(self, language: str | None) -> WyomingSttSession:
         return WyomingSttSession(self, language)
 
+    async def test_server(
+        self, uri: str, audio: bytes, fmt: AudioFormat, language: str | None, timeout_s: float
+    ) -> str:
+        """One server's transcript of a sample. How it did is not counted in its health. A server
+        may load its model first, so the caller gives the wait."""
+        settings = self.settings.model_copy(update={"transcribe_timeout_ms": timeout_s * 1000})
+        upstream = _Upstream(uri, settings)
+        try:
+            await upstream.connect(self.settings.language or language)
+            step = fmt.rate * fmt.width * fmt.channels // 10  # a tenth of a second, as HA sends it
+            for start in range(0, len(audio), step):
+                await upstream.send(audio[start : start + step], fmt)
+            return await upstream.finish()
+        finally:
+            await upstream.close()
+
     def server_failed(self, uri: str, err: BaseException) -> None:
         reason = str(err) or type(err).__name__
         self._failures[uri] = reason

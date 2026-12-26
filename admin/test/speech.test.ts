@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SpeechOut } from "../src/api/types";
+import type { SpeechOut, TranscriptionTest } from "../src/api/types";
 import { resetSession } from "../src/session";
 import SpeechView from "../src/views/SpeechView.vue";
 import { fakeCore, mountAt, SESSION } from "./helpers";
@@ -187,6 +187,33 @@ describe("the Speech page", () => {
 			"faster-whisper 2.5: 1 of 3 models installed; languages en",
 		);
 		expect(calls.filter((c) => c.path === "/speech/describe")).toHaveLength(2);
+	});
+
+	it("shows what a speech-to-text server heard of a spoken sample", async () => {
+		const said = "Turn on the kitchen light";
+		let out: TranscriptionTest = { said, heard: said, correct: true, ms: 800 };
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /speech": { status: 200, body: speech() },
+			"POST /speech/test": () => ({ status: 200, body: out }),
+		});
+		const { wrapper } = await mountAt("/speech", SpeechView);
+		async function heard(): Promise<string> {
+			await wrapper.find('[data-test="test"]').trigger("click");
+			await flushPromises();
+			return wrapper.find('[data-test="heard"]').text();
+		}
+		expect(await heard()).toContain("as said, in 800 ms");
+		expect(calls.at(-1)?.body).toEqual({ uri: A });
+		out = { said, heard: "kitten light", correct: false, ms: 900 };
+		expect(await heard()).toContain(`“kitten light” in 900 ms; “${said}”`);
+		out = { said, heard: "", correct: false, ms: 5 };
+		expect(await heard()).toContain("Heard nothing in 5 ms");
+		out = { said, heard: null, correct: false, ms: 0, problem: "timed out" };
+		expect(await heard()).toBe("It could not transcribe: timed out.");
+		expect(
+			wrapper.find('[data-test="speech-tts"] [data-test="test"]').exists(),
+		).toBe(false);
 	});
 
 	it("names a server that offers nothing of its kind, and the core's errors", async () => {

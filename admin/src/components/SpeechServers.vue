@@ -7,6 +7,7 @@ import type {
 	ModuleSettingsOut,
 	ServerInfo,
 	SpeechKindOut,
+	TranscriptionTest,
 } from "../api/types";
 import { savedSettingsKey } from "../savedSettings";
 
@@ -23,6 +24,9 @@ const saved = ref("");
 /** What each server said of itself when checked, by URI. */
 const infos = ref<Record<string, ServerInfo>>({});
 const checking = ref<Set<string>>(new Set());
+/** What each speech-to-text server heard when tested, by URI. */
+const tests = ref<Record<string, TranscriptionTest>>({});
+const testing = ref<Set<string>>(new Set());
 
 const URI = /^tcp:\/\/([^\s/:[\]]+|\[[0-9a-fA-F:.]+\]):\d{1,5}$/;
 
@@ -108,6 +112,34 @@ async function check(uri: string): Promise<void> {
 	}
 }
 
+function heard(test: TranscriptionTest): string {
+	if (test.heard === null || test.heard === undefined) {
+		return t("speech.testFailed", { problem: test.problem });
+	}
+	const { said, heard, ms } = test;
+	if (test.correct) return t("speech.testCorrect", { heard, ms });
+	return t(heard ? "speech.testWrong" : "speech.testNothing", {
+		said,
+		heard,
+		ms,
+	});
+}
+
+async function test(uri: string): Promise<void> {
+	testing.value = new Set([...testing.value, uri]);
+	error.value = "";
+	try {
+		const found = await api<TranscriptionTest>("POST", "/speech/test", { uri });
+		tests.value = { ...tests.value, [uri]: found };
+	} catch (err) {
+		error.value = err instanceof Error ? err.message : String(err);
+	} finally {
+		const next = new Set(testing.value);
+		next.delete(uri);
+		testing.value = next;
+	}
+}
+
 async function save(): Promise<void> {
 	busy.value = true;
 	saved.value = "";
@@ -163,6 +195,9 @@ async function save(): Promise<void> {
 					t("speech.otherSettings")
 				}}</router-link>
 			</p>
+			<p v-if="kind === 'stt' && servers.length" class="text-body-2 mb-2">
+				{{ t("speech.testIntro") }}
+			</p>
 			<p v-if="!servers.length" class="mb-2" data-test="no-servers">
 				{{ t("speech.noServers") }}
 			</p>
@@ -194,7 +229,23 @@ async function save(): Promise<void> {
 								: t("speech.unreachable", { problem: infos[uri].problem })
 						}}
 					</v-list-item-subtitle>
+					<v-list-item-subtitle
+						v-if="tests[uri]"
+						role="status"
+						data-test="heard"
+					>
+						{{ heard(tests[uri]) }}
+					</v-list-item-subtitle>
 					<template #append>
+						<v-btn
+							v-if="kind === 'stt'"
+							size="small"
+							variant="text"
+							:loading="testing.has(uri)"
+							data-test="test"
+							@click="test(uri)"
+							>{{ t("speech.test") }}</v-btn
+						>
 						<v-btn
 							size="small"
 							variant="text"

@@ -24,6 +24,7 @@ from whenever import Date, Instant
 
 from seneschal import __version__
 from seneschal.api import (
+    AudioFormat,
     ClaimRecognizer,
     Fact,
     Health,
@@ -47,6 +48,7 @@ from seneschal.api import (
     SpeechChunk,
     SpeechUnavailable,
     SttProvider,
+    SttTester,
     SubstituteSpeaker,
     TtsProvider,
     Voice,
@@ -57,7 +59,7 @@ from seneschal.api import (
     VoiceOption,
     WorldState,
 )
-from seneschal.core import backup, export, tls
+from seneschal.core import backup, export, speech, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.answering import Answering
 from seneschal.core.characters import (
@@ -1294,30 +1296,59 @@ class Core:
 
     async def preview(self, text: str, voice: Voice, language: str) -> bytes:
         """`text` spoken in `voice`, as a WAV file, for the panel to play."""
+        audio, fmt = await self._spoken(text, voice, language)
+        out = io.BytesIO()
+        with wave.open(out, "wb") as writer:
+            writer.setnchannels(fmt.channels)
+            writer.setsampwidth(fmt.width)
+            writer.setframerate(fmt.rate)
+            writer.writeframes(audio)
+        return out.getvalue()
+
+    async def _spoken(self, text: str, voice: Voice, language: str) -> tuple[bytes, AudioFormat]:
         module = self.modules.instance(TTS_MODULE)
         if not isinstance(module, TtsProvider):
             raise CharacterError("speech_unavailable", "No text-to-speech module is running.")
-        out = io.BytesIO()
-        writer: wave.Wave_write | None = None
+        audio = bytearray()
+        fmt: AudioFormat | None = None
         try:
             async for chunk in module.synthesize(
                 text, voice, language, first_audio_timeout_s=PREVIEW_FIRST_AUDIO_S
             ):
-                if writer is None:
-                    writer = wave.open(out, "wb")  # noqa: SIM115 - closed below
-                    writer.setnchannels(chunk.fmt.channels)
-                    writer.setsampwidth(chunk.fmt.width)
-                    writer.setframerate(chunk.fmt.rate)
-                writer.writeframes(chunk.audio)
+                fmt = fmt or chunk.fmt
+                audio += chunk.audio
         except (SpeechUnavailable, ConnectionError) as err:
             raise CharacterError(
                 "speech_unavailable",
                 f"No server could speak it: {err}",
             ) from err
-        if writer is None:
+        if fmt is None:
             raise CharacterError("speech_unavailable", "The server sent no audio.")
-        writer.close()
-        return out.getvalue()
+        return bytes(audio), fmt
+
+    async def test_speech_to_text(self, uri: str) -> speech.TranscriptionTest:
+        """Have a speech-to-text server, saved or not, transcribe a sentence said by the first
+        character whose voice can be heard: no recording is shipped, or needed. Raises
+        ValueError for a URI that is not a server's."""
+        speech.parse_server(uri)
+        module = self.modules.instance(STT_MODULE)
+        if not isinstance(module, SttTester):
+            raise CharacterError("speech_unavailable", "No speech-to-text module is running.")
+        silent = CharacterError("speech_unavailable", "There is no character to speak.")
+        for character in self.known.values():
+            language = character.language
+            try:
+                audio, fmt = await self._spoken(speech.SAMPLE, character.voice, language)
+                sample = await asyncio.to_thread(speech.as_home_assistant_sends, audio, fmt)
+            except CharacterError as err:
+                silent = err
+            except ValueError as err:
+                silent = CharacterError("speech_unavailable", f"The voice gives {err}.")
+            else:
+                return await speech.test_transcription(
+                    module, uri, sample, language, PREVIEW_FIRST_AUDIO_S
+                )
+        raise silent
 
     async def _clear_tts_cache(self) -> None:
         """Home Assistant caches speech by text and voice name, and a character's voice name

@@ -4,14 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import socket
+from array import array
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 from wyoming.info import AsrProgram, Attribution, Info, TtsProgram, TtsVoice
 
+from seneschal.api import AudioFormat
 from seneschal.core import speech
 from seneschal.core.modules import settings_key
 from seneschal.modules.stt_wyoming import WyomingSttSettings
+from tests.conftest import VOICE
 from tests.fakes.wyoming_servers import FakeServer, FakeStt, FakeTts
 from tests.test_admin_api import Api
 
@@ -350,3 +353,95 @@ async def test_the_setup_wizard_s_profile_api(
         "POST", "/api/admin/speech/profile", {"profile": "remote_speech", "host": " "}
     )
     assert (status, err["error"]["code"]) == (422, "invalid_host")
+
+
+async def test_a_server_transcribes_a_sentence_a_character_says(
+    api: Api, servers: tuple[FakeStt, FakeTts]
+) -> None:
+    stt, _ = servers
+    # The default character's voice is not on the server; the next one's is.
+    await api.call("POST", "/api/admin/characters", {"name": "Alpha", "voice": {"name": VOICE}})
+
+    async def heard(uri: str = stt.uri) -> dict[str, object]:
+        status, out = await api.call("POST", "/api/admin/speech/test", {"uri": uri})
+        assert status == 200, out
+        return out
+
+    out = await heard()
+    assert (out["heard"], out["correct"], out["problem"]) == (stt.transcript, True, "")
+    # The sample is what Home Assistant would send, with 0.3 s of quiet before and after.
+    assert stt.audio_bytes > 2 * 9600
+    stt.transcript = "Turn on the kitten light."
+    out = await heard()
+    assert (out["heard"], out["correct"]) == ("Turn on the kitten light.", False)
+    stt.fail = True
+    out = await heard()
+    assert (out["heard"], out["problem"]) == (None, "server closed the connection")
+    # Testing a server says nothing of the module's health.
+    assert api.core.modules.health()["stt.wyoming"].reason == (
+        "no speech-to-text server is configured"
+    )
+
+    status, out = await api.call("POST", "/api/admin/speech/test", {"uri": "http://x.example"})
+    assert (status, out["error"]["code"]) == (422, "invalid_uri")
+
+
+async def test_testing_needs_both_kinds_of_speech(
+    api: Api, servers: tuple[FakeStt, FakeTts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uri = servers[0].uri
+    draft = {"name": "Alpha", "voice": {"name": VOICE}}
+    await api.call("POST", "/api/admin/characters", draft)
+
+    async def refused() -> str:
+        status, out = await api.call("POST", "/api/admin/speech/test", {"uri": uri})
+        assert (status, out["error"]["code"]) == (503, "speech_unavailable")
+        return out["error"]["message"]
+
+    def eight_bit(_audio: bytes, _fmt: AudioFormat) -> bytes:
+        raise ValueError("8-bit audio")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(speech, "as_home_assistant_sends", eight_bit)
+        assert "8-bit" in await refused()
+    await api.call("PUT", "/api/admin/modules/tts.wyoming/enabled", {"enabled": False})
+    assert "text-to-speech" in await refused()
+    await api.call("PUT", "/api/admin/modules/stt.wyoming/enabled", {"enabled": False})
+    assert "speech-to-text" in await refused()
+
+
+async def test_a_server_that_gives_no_transcript(
+    servers: tuple[FakeStt, FakeTts], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class Tester:
+        def __init__(self, error: Exception) -> None:
+            self.error = error
+
+        async def test_server(
+            self, uri: str, audio: bytes, fmt: AudioFormat, language: str | None, timeout_s: float
+        ) -> str:
+            raise self.error
+
+    async def problem(error: Exception) -> str:
+        found = await speech.test_transcription(Tester(error), servers[0].uri, b"", "en", 1)
+        assert found.heard is None
+        return found.problem
+
+    assert await problem(TimeoutError()) == "did not answer in time"
+    assert await problem(OSError(111, "Connection refused")) == "Connection refused"
+    assert await problem(KeyError("text")) == speech.NOT_WYOMING
+
+
+def test_the_sample_is_as_home_assistant_sends_it() -> None:
+    quiet = 2 * 9600
+    stereo = array("h", [100, 300] * 48000)  # a second of it at 48 kHz
+    out = speech.as_home_assistant_sends(
+        stereo.tobytes(), AudioFormat(rate=48000, width=2, channels=2)
+    )
+    assert len(out) == 32000 + quiet
+    assert set(array("h", out[9600:-9600])) == {200}
+    rising = array("h", [0, 100, 200, 300]).tobytes()
+    out = speech.as_home_assistant_sends(rising, AudioFormat(rate=8000, width=2, channels=1))
+    assert list(array("h", out[9600:-9600])) == [0, 50, 100, 150, 200, 250, 300, 300]
+    with pytest.raises(ValueError, match="8-bit"):
+        speech.as_home_assistant_sends(b"", AudioFormat(rate=8000, width=1, channels=1))

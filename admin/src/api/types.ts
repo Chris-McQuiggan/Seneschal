@@ -1494,6 +1494,19 @@ export interface TraceSummary {
 	status: "ok" | "error" | "unset";
 	trace_id: string;
 }
+/**
+ * What a speech-to-text server made of the sample.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TranscriptionTest".
+ */
+export interface TranscriptionTest {
+	correct?: boolean;
+	heard?: string | null;
+	ms?: number;
+	problem?: string;
+	said: string;
+}
 export interface UpdateSettings {
 	check?: boolean;
 	url?: string;
