@@ -292,9 +292,15 @@ class HaSetup:
                 wyoming_host=pending.wyoming_host,
                 entities_s=self._entities_s,
             )
-            results = [await runner.character(c, created, former) for c in characters]
+            # Removals first: Home Assistant knows a character's entry only by its name, so a new
+            # character with a deleted one's name would be matched to the old entry, and lose it.
             removed = [
                 await runner.remove(cid, deleted) for cid in pending.remove if cid in deleted
+            ]
+            left = {name for gone in deleted.values() for name in gone.names}
+            results = [
+                _name_in_use(c) if c.name in left else await runner.character(c, created, former)
+                for c in characters
             ]
         finally:
             await ha.stop()
@@ -305,6 +311,20 @@ class HaSetup:
         )
         await self._save(state, actor)
         return results, removed
+
+
+def _name_in_use(c: Character) -> CharacterResult:
+    return CharacterResult(
+        character_id=c.id,
+        name=c.name,
+        entry="failed",
+        pipeline="skipped",
+        pipeline_name=pipeline_name(c),
+        problem=(
+            "Home Assistant still has a deleted character with this name. Run setup again and let "
+            "it remove that one."
+        ),
+    )
 
 
 class _Run:

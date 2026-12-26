@@ -916,10 +916,16 @@ class Core:
         """Tell the displays showing a character what it looks like now."""
         self.activity.changed(self._get(character_id), self.portrait_path(character_id))
 
+    def _check_name(self, name: str, but: str | None = None) -> None:
+        """Home Assistant tells characters apart by name, so no two may share one."""
+        if any(c.name.casefold() == name.casefold() for c in self.known.values() if c.id != but):
+            raise CharacterError("name_taken", f"There is already a character called {name}.")
+
     async def add_character(
         self, draft: CharacterDraft, actor: str, preferred_id: str | None = None
     ) -> Character:
         """Add a character with an ID from its name, or `preferred_id` when that is free."""
+        self._check_name(draft.name)
         taken = {*self.known, *self.characters.ids(), *self.ha_setup.state.deleted}
         ports = {
             *(c.port for c in self.known.values()),
@@ -933,8 +939,13 @@ class Core:
             port=free_port(ports),
             **draft.model_dump(),
         )
-        await asyncio.to_thread(self.characters.save, character)
+        # Known at once, so that another added meanwhile takes another ID, port and name.
         self.known[character.id] = character
+        try:
+            await asyncio.to_thread(self.characters.save, character)
+        except BaseException:
+            del self.known[character.id]
+            raise
         self._load_packs(character)
         await self._start_endpoint(character, self._allowed())
         await self.audit.record(actor, "character.create", {"character": character.id})
@@ -948,6 +959,8 @@ class Core:
         new = Character.model_validate({**old.model_dump(), **draft.model_dump()})
         if new == old:
             return old
+        if new.name != old.name:
+            self._check_name(new.name, but=character_id)
         await asyncio.to_thread(self.characters.save, new)
         self.known[new.id] = new
         endpoint = self.endpoint(new.id)

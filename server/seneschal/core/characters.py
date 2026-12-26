@@ -470,12 +470,12 @@ class ArchiveSummary(BaseModel):
 
 
 def copy_name(name: str, taken: Iterable[str]) -> str:
-    """`name`, or `name 2`, `name 3`… when another character has it."""
-    names = set(taken)
-    if name not in names:
+    """`name`, or `name 2`, `name 3`… when another character has it, in any case."""
+    names = {t.casefold() for t in taken}
+    if name.casefold() not in names:
         return name
     n = 2
-    while (candidate := f"{name[: 64 - len(str(n)) - 1]} {n}") in names:
+    while (candidate := f"{name[: 64 - len(str(n)) - 1]} {n}").casefold() in names:
         n += 1
     return candidate
 

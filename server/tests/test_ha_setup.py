@@ -430,3 +430,41 @@ async def test_a_failed_removal_is_kept_for_next_time(home: Home) -> None:
     report = await setup.finish(1, begin(setup, remove=("alpha",)), "good-code", [], "admin")
     assert report.removed[0].entry == "failed"
     assert (report.removed[0].problem or "").startswith("Home Assistant:")
+
+
+async def test_a_new_character_may_take_a_deleted_ones_name(home: Home) -> None:
+    """Such as a shipped character deleted and then added again."""
+
+    def delete_entry(_r: web.Request, _d: dict[str, object]) -> tuple[int, object]:
+        home.registry = [
+            r
+            for r in home.registry
+            if not isinstance(r, dict) or r.get("config_entry_id") != "e-alpha"  # pyright: ignore[reportUnnecessaryIsInstance]
+        ]
+        return 200, {}
+
+    def add_again(_r: web.Request, data: dict[str, object]) -> tuple[int, object]:
+        assert data["port"] == again.port
+        home.registry.extend(entities(again))
+        return 200, {"type": "create_entry", "title": "Seneschal - Alpha"}
+
+    again = Character(id="alpha-2", name="Alpha", port=10705)
+    home.fake.rest["DELETE /api/config/config_entries/entry/e-alpha"] = delete_entry
+    home.fake.rest["POST /api/config/config_entries/flow/f-new"] = add_again
+    setup = make(home, Settings())
+    await setup.finish(1, begin(setup), "good-code", [ALPHA], actor="admin")
+    await setup.deleted(ALPHA, actor="admin")
+
+    # The old one is still there: its entry must not be taken for the new character's.
+    report = await setup.finish(1, begin(setup), "good-code", [again], actor="admin")
+    [result] = report.characters
+    assert (result.entry, result.pipeline) == ("failed", "skipped")
+    assert "deleted character with this name" in (result.problem or "")
+
+    report = await setup.finish(1, begin(setup, remove=("alpha",)), "good-code", [again], "admin")
+    [result] = report.characters
+    assert (result.entry, result.pipeline, result.problem) == ("added", "created", None)
+    assert report.removed[0].entry == "removed"
+    assert [r["config_entry_id"] for r in home.registry if "config_entry_id" in r] == [
+        "e-alpha-2"
+    ] * 3
