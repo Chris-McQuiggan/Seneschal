@@ -132,6 +132,10 @@ onMounted(async () => {
 					class="text-body-2"
 					data-test="phrase-check"
 				>
+					<template v-if="item.check.ends"
+						>{{ t(`modules.sentences.ends.${item.check.ends}`)
+						}}{{ " " }}</template
+					>
 					<template v-if="item.check.tool">{{
 						t("modules.sentences.runs", { tool: item.check.tool })
 					}}</template>

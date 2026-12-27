@@ -2542,6 +2542,21 @@
 			"additionalProperties": false,
 			"description": "What a phrase's meaning would do; nothing is run.",
 			"properties": {
+				"ends": {
+					"anyOf": [
+						{
+							"enum": [
+								"always",
+								"listening"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Ends"
+				},
 				"home_assistant": {
 					"anyOf": [
 						{
@@ -2566,7 +2581,8 @@
 			},
 			"required": [
 				"tool",
-				"home_assistant"
+				"home_assistant",
+				"ends"
 			],
 			"title": "MeaningOut",
 			"type": "object"
@@ -4688,6 +4704,21 @@
 			"additionalProperties": false,
 			"description": "What a sentence would do; nothing is run.",
 			"properties": {
+				"ends": {
+					"anyOf": [
+						{
+							"enum": [
+								"always",
+								"listening"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Ends"
+				},
 				"home_assistant": {
 					"anyOf": [
 						{
@@ -4732,7 +4763,8 @@
 				"person",
 				"meaning",
 				"matches",
-				"home_assistant"
+				"home_assistant",
+				"ends"
 			],
 			"title": "SentenceTryOut",
 			"type": "object"

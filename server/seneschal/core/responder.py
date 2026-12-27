@@ -39,6 +39,7 @@ PLAIN_LINES: dict[str, str] = {
     "person.voice_unavailable": "Sorry, I can't recognise voices just now.",
     "ask.person": "Who's asking?",
     "ask.room": "Which room?",
+    "ask.cancelled": "All right.",
     "timer.started": "A {duration} timer is running in {room}.",
     "timer.no_timer_list": "Sorry, nothing in {room} can hold a timer.",
     "timer.failed": "Sorry, I couldn't start the timer in {room}.",

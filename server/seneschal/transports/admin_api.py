@@ -892,8 +892,11 @@ class SentenceTryOut(Model):
     meaning: str | None
     #: The tools it matches: the first is the one called, and none means Home Assistant is asked.
     matches: list[SentenceMatchOut]
-    #: Null when a tool matches.
+    #: Null when a tool matches, or when it always ends the conversation.
     home_assistant: HomeAssistantSaysOut | None
+    #: It ends the conversation: always, or only while the character is listening for more, when
+    #: the rest says what it does otherwise.
+    ends: Literal["always", "listening"] | None
 
 
 class PhraseIn(Model):
@@ -915,6 +918,9 @@ class MeaningOut(Model):
     #: The tool it runs, or what Home Assistant makes of it.
     tool: str | None
     home_assistant: HomeAssistantSaysOut | None
+    #: It ends the conversation: always, or only while the character is listening for more, when
+    #: the rest says what it does otherwise.
+    ends: Literal["always", "listening"] | None
 
 
 class PhrasesOut(Model):
@@ -1094,7 +1100,7 @@ def _spaced(text: str) -> str:
 
 
 def _home_says(tried: TriedSentence) -> HomeAssistantSaysOut | None:
-    if tried.matches:
+    if tried.matches or tried.ends == "always":
         return None
     home = tried.home
     if home is None:
@@ -1995,6 +2001,7 @@ class AdminApi:
                     for m in tried.matches
                 ],
                 home_assistant=_home_says(tried),
+                ends=tried.ends,
             )
         )
 
@@ -2034,7 +2041,7 @@ class AdminApi:
         data = await body(request, MeaningIn)
         tried = await self.core.check_meaning(_spaced(data.means))
         tool = tried.matches[0].tool_id if tried.matches else None
-        return reply(MeaningOut(tool=tool, home_assistant=_home_says(tried)))
+        return reply(MeaningOut(tool=tool, home_assistant=_home_says(tried), ends=tried.ends))
 
     async def put_phrases(self, request: web.Request) -> web.Response:
         data = await body(request, PhrasesIn)

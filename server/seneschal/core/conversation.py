@@ -8,7 +8,8 @@ before the text leaves.
 A request may say who is speaking ("it's Sam"): the claim is accepted unless the voice confidently
 matched someone else (design 7.3). A tool that needs a person and lacks one makes the core ask
 "Who's asking?" and keep the tool call, for one turn, as the conversation's pending question
-(design 6.5). Neither a voice nor a claim authorises anything (ADR-006).
+(design 6.5). "Never mind" and the like end a conversation. Neither a voice nor a claim
+authorises anything (ADR-006).
 """
 
 from __future__ import annotations
@@ -46,6 +47,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
+from seneschal.core.ending import ends
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
@@ -164,6 +166,8 @@ class Conversation:
         self._clock = clock
         #: Questions waiting for their answer, by conversation (or device): one each.
         self._pending: dict[str, _Pending] = {}
+        #: Conversations whose last reply kept listening: the character, and when.
+        self._listening: dict[str, tuple[str, float]] = {}
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
         #: Requests arriving and answered, for display clients (design 3.3 step 8).
@@ -204,6 +208,8 @@ class Conversation:
                     device_id=device_id,
                     satellite_id=satellite_id,
                 )
+                if reply.continue_conversation and (key := conversation_id or device_id):
+                    self._listening[key] = (character.id, self._clock())
                 span.set_attribute("seneschal.outcome", reply.outcome_key)
                 if reply.outcome_key.startswith("error."):
                     span.set_status(StatusCode.ERROR)
@@ -244,12 +250,20 @@ class Conversation:
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
         pending = self._take_pending(key, character.id)
+        listening = self._take_listening(key, character.id)
         if pending is not None and pending.need == "choice":
             answered = await self._answer_choice(pending, text)
             if answered is not None:
                 return answered
             pending = None
             log.info("a pending question was not answered; routing the request afresh")
+        # After the choices, one of which may be such a word.
+        if any(
+            ends(said, character.name, listening=listening)
+            for said in (text, self._meaning(text))
+            if said is not None
+        ):
+            return self._reply(Outcome(key="ask.cancelled"), context)
         if pending is not None and pending.need == "room":
             answered = await self._answer_room(pending, text, key)
             if answered is not None:
@@ -355,6 +369,12 @@ class Conversation:
         if pending is None or pending.character_id != character_id:
             return None
         return pending
+
+    def _take_listening(self, key: str | None, character_id: str) -> bool:
+        """Whether the character's last reply in this conversation kept listening."""
+        now = self._clock()
+        self._listening = {k: v for k, v in self._listening.items() if now - v[1] < PENDING_S}
+        return key is not None and self._listening.pop(key, ("", 0.0))[0] == character_id
 
     async def _answer(self, pending: _Pending, claim: Claim, turn: Turn, key: str | None) -> Reply:
         """Run the waiting tool call for the person named; a name nobody has gets the tool's

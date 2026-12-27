@@ -80,6 +80,9 @@ watch(asked, (say) => {
 				<p v-if="result.meaning">
 					{{ t("modules.sentences.meaning", { meaning: result.meaning }) }}
 				</p>
+				<p v-if="result.ends">
+					{{ t(`modules.sentences.ends.${result.ends}`) }}
+				</p>
 				<template v-if="best">
 					<i18n-t keypath="modules.sentences.runs" tag="p">
 						<template #tool

@@ -405,6 +405,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   administrator's own (checked before they are saved, matched at once, in the audit log and in
   backups). Tried in headless Chromium.
 
+- Ending a conversation (design 6.5): "never mind" and "forget it" at any time, and "stop",
+  "cancel" or "no thanks" while the character is listening for more, end it with a line of the
+  character's own and run nothing, without asking Home Assistant. They end learning a voice from a
+  satellite too. The **Phrases** page says when a request would do so. English only; not tried on a
+  satellite.
 - The panel's **Phrases** page: phrases of the administrator's own and what each is treated as
   (design 9.1), with what it would do; trying a request, which names the phrase, the tool and
   arguments, or what Home Assistant makes of it, without running it; and what Home Assistant

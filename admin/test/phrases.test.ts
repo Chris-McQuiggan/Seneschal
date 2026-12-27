@@ -47,6 +47,7 @@ function tried(over: Partial<SentenceTryOut> = {}): SentenceTryOut {
 		meaning: null,
 		matches: [],
 		home_assistant: null,
+		ends: null,
 		...over,
 	};
 }
@@ -62,7 +63,7 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 		"GET /sentences/home-assistant/en": { status: 200, body: HA },
 		"POST /phrases/check": {
 			status: 200,
-			body: { tool: null, home_assistant: says() },
+			body: { tool: null, home_assistant: says(), ends: null },
 		},
 		...over,
 	});
@@ -91,8 +92,8 @@ describe("the Phrases page", () => {
 				status: 200,
 				body:
 					(call.body as MeaningIn).means === tea.means
-						? { tool: "timers.start", home_assistant: null }
-						: { tool: null, home_assistant: says() },
+						? { tool: "timers.start", home_assistant: null, ends: null }
+						: { tool: null, home_assistant: says(), ends: null },
 			}),
 			"PUT /phrases": {
 				status: 200,
@@ -160,13 +161,37 @@ describe("the Phrases page", () => {
 			core({
 				"POST /phrases/check": {
 					status: 200,
-					body: { tool: null, home_assistant: given },
+					body: { tool: null, home_assistant: given, ends: null },
 				},
 			});
 			const wrapper = await page();
 			expect(wrapper.get('[data-test="phrase-check"]').text()).toContain(text);
 		},
 	);
+
+	it("says that a phrase ends the conversation", async () => {
+		core({
+			"POST /phrases/check": {
+				status: 200,
+				body: { tool: null, home_assistant: null, ends: "always" },
+			},
+			"POST /sentences/try": {
+				status: 200,
+				body: tried({ home_assistant: says(), ends: "listening" }),
+			},
+		});
+		const wrapper = await page();
+		expect(wrapper.get('[data-test="phrase-check"]').text()).toBe(
+			"This ends the conversation.",
+		);
+		const card = wrapper.get('[data-test="try"]');
+		await card.get("input").setValue("stop");
+		await card.get("form").trigger("submit");
+		await flushPromises();
+		const result = card.get('[data-test="try-result"]').text();
+		expect(result).toContain("while the character is listening for more");
+		expect(result).toContain("goes to Home Assistant");
+	});
 
 	it("tries a request, and an example of Home Assistant's", async () => {
 		let answer = tried({

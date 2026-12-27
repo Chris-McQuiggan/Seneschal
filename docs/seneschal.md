@@ -728,10 +728,16 @@ also ask the person to choose between a few things it names, such as which of tw
   once for each missing value, so it never loops.
 - The next turn in that conversation is first matched against the answer's sentences ("the
   kitchen"; "Sam", "it's Sam"; "the hall one"). A valid answer fills in the value and the tool runs. Anything else
-  drops the pending question and is routed as a new request, so "never mind" or a different
-  request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
+  drops the pending question and is routed as a new request, so a different request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
 - Text requests from HA's chat are asked the same way; HA keeps the conversation open.
+- **Ending a conversation.** "Never mind", "forget it" and the like end it at any time: nothing is
+  done, the character says so in a word (`ask.cancelled`) and stops listening. While the character is
+  listening for more, whether after a question or not, "stop", "cancel", "no thanks" and "that's all"
+  do too; at any other time those are ordinary requests, since "stop" may be for the music. It works
+  while Home Assistant is unreachable, and for every tool that asks something. In enrolment through
+  a satellite (section 7.3) it ends the enrolment and keeps nothing. A phrase of the administrator's
+  own can mean "never mind" (section 9.1).
 
 ## 7. Voice
 

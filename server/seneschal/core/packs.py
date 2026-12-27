@@ -137,6 +137,10 @@ PERSON_OUTCOMES = (
         description="Asks which room the request is for; the request waits (design 6.5, 8)",
     ),
     OutcomeSpec(
+        key="ask.cancelled",
+        description='Someone ended the conversation, such as with "never mind"; nothing is done',
+    ),
+    OutcomeSpec(
         key="room.unknown",
         description="A room was needed, and the one given is not a room Seneschal knows",
         facts={

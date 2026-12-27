@@ -90,6 +90,7 @@ from seneschal.core.displays import (
     DisplayPairings,
     Remembered,
 )
+from seneschal.core.ending import ends
 from seneschal.core.entity_states import (
     CALENDARS,
     NO_VALUE,
@@ -221,6 +222,8 @@ class TriedSentence:
     home: Understanding | None
     #: Home Assistant was asked, and did not say.
     silent: bool
+    #: It ends the conversation, always or only while the character is listening for more.
+    ends: Literal["always", "listening"] | None = None
 
 
 class Core:
@@ -716,12 +719,22 @@ class Core:
             person, text = people[claim.person_id], claim.text
         meaning = self.phrases.meaning(text)
         text = text if meaning is None else meaning
+        ending = self._ending(text) if person is None else None
+        if ending == "always":
+            return TriedSentence(None, meaning, (), None, silent=False, ends=ending)
         matches = module.matches(text, context) if isinstance(module, SentenceEditor) else ()
         found, silent = None, False
         if not matches and text.strip():
             found = await understand(self.ha, [text], locale)
             silent = found is None
-        return TriedSentence(person, meaning, matches, found[0] if found else None, silent)
+        return TriedSentence(person, meaning, matches, found[0] if found else None, silent, ending)
+
+    def _ending(self, text: str) -> Literal["always", "listening"] | None:
+        """Whether a request ends the conversation, to whichever character it is said."""
+        names = ["", *(c.name for c in self.known.values())]
+        if any(ends(text, name, listening=False) for name in names):
+            return "always"
+        return "listening" if any(ends(text, name, listening=True) for name in names) else None
 
     # The administrator's phrases.
 
@@ -734,6 +747,9 @@ class Core:
         """What a phrase's meaning would do, in the first character's language; nothing is run.
         A placeholder is tried as a word and as a number, since either may be what fits, and is
         itself no unknown name."""
+        ending = self._ending(means)
+        if ending == "always":
+            return TriedSentence(None, None, (), None, silent=False, ends=ending)
         language = self.languages()[0]
         names = placeholders(means)
         ways = [fill(means, {})]
@@ -746,10 +762,10 @@ class Core:
         if isinstance(module, SentenceEditor):
             for way in ways:
                 if matches := module.matches(way, context):
-                    return TriedSentence(None, None, matches, None, silent=False)
+                    return TriedSentence(None, None, matches, None, silent=False, ends=ending)
         heard = await understand(self.ha, ways, language)
         if heard is None:
-            return TriedSentence(None, None, (), None, silent=True)
+            return TriedSentence(None, None, (), None, silent=True, ends=ending)
         filled = {*(name.casefold() for name in names), "10"} if names else set[str]()
         found = [
             replace(
@@ -761,7 +777,7 @@ class Core:
             if u is not None
         ]
         best = min(found, key=lambda u: len(u.unknown), default=None)
-        return TriedSentence(None, None, (), best, silent=False)
+        return TriedSentence(None, None, (), best, silent=False, ends=ending)
 
     async def save_phrases(self, settings: PhraseSettings, actor: str) -> None:
         """Replace the phrases; the next request is matched with them."""

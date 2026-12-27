@@ -139,6 +139,37 @@ async def test_a_text_request_asks_which_room(house: Api) -> None:
     assert reply.outcome_key == "room.unknown"
 
 
+@pytest.mark.parametrize("said", ["never mind", "Stop.", "Cancel that, please", "no thanks"])
+async def test_a_question_can_be_ended(house: Api, said: str) -> None:
+    assert (await say(house, "set a timer for 5 minutes", None, "c")).outcome_key == "ask.room"
+    asked = len(house.ha.received)
+    reply = await say(house, said, None, "c")
+    assert (reply.outcome_key, reply.continue_conversation) == ("ask.cancelled", False)
+    assert reply.text
+    assert len(house.ha.received) == asked  # nothing reached Home Assistant
+    # The question is gone: a room is no longer its answer.
+    assert (await say(house, "the kitchen", None, "c")).outcome_key == "ha.done"
+    assert created(house) == []
+
+
+async def test_only_plain_words_end_a_conversation_that_is_not_listening(house: Api) -> None:
+    assert (await say(house, "stop", "dev-hall")).outcome_key == "ha.done"  # it may be the music
+    assert (await say(house, "never mind", "dev-hall")).outcome_key == "ask.cancelled"
+    # Another conversation's question is not this one's.
+    assert (await say(house, "set a timer for 5 minutes", None, "c")).outcome_key == "ask.room"
+    assert (await say(house, "stop", None, "other")).outcome_key == "ha.done"
+
+
+async def test_a_phrase_can_mean_never_mind(house: Api) -> None:
+    status, _ = await house.call(
+        "PUT",
+        "/api/admin/phrases",
+        {"phrases": [{"says": ["as you were"], "means": "never mind"}]},
+    )
+    assert status == 200
+    assert (await say(house, "as you were", "dev-hall")).outcome_key == "ask.cancelled"
+
+
 async def test_a_room_with_no_timer_list(house: Api) -> None:
     reply = await say(house, "set a timer for two minutes in the attic", "dev-hall")
     assert reply.outcome_key == "timer.no_timer_list"

@@ -160,7 +160,11 @@ async def check(api: Api, means: str) -> dict[str, Any]:
 async def test_checking_what_a_meaning_would_do(api: Api) -> None:
     # The fake Home Assistant refuses a command it has no handler for.
     assert (await check(api, "activate cosy"))["home_assistant"]["status"] == "silent"
-    assert await check(api, "what time is it") == {"tool": "clock.time", "home_assistant": None}
+    assert await check(api, "what time is it") == {
+        "tool": "clock.time",
+        "home_assistant": None,
+        "ends": None,
+    }
     asked: list[Any] = []
 
     def answer(message: dict[str, Any]) -> object:
@@ -227,6 +231,26 @@ async def test_trying_a_request_follows_a_phrase_and_asks_home_assistant(api: Ap
     await api.call("PUT", "/api/admin/modules/intent.templates/enabled", {"enabled": False})
     assert (await tried("make it cosy"))["meaning"] == "activate the cosy scene"
     assert (await check(api, "what time is it"))["tool"] is None
+
+
+async def test_trying_what_ends_a_conversation(api: Api) -> None:
+    await api.call("PUT", PHRASES, {"phrases": [{"says": ["as you were"], "means": "forget it"}]})
+    api.ha.handlers[ha_sentences.DEBUG] = debug(None)
+
+    async def tried(text: str) -> tuple[Any, Any]:
+        given = {"text": text, "locale": "en"}
+        status, out = await api.call("POST", "/api/admin/sentences/try", given)
+        assert status == 200, out
+        return out["ends"], out["home_assistant"]
+
+    assert await tried("never mind") == ("always", None)
+    assert await tried("as you were") == ("always", None)
+    ends, says = await tried("stop")  # which may be for the music
+    assert (ends, says["status"]) == ("listening", "no_match")
+    assert (await tried("make it cosy"))[0] is None
+    found = await check(api, "forget it")
+    assert (found["ends"], found["home_assistant"]) == ("always", None)
+    assert (await check(api, "stop"))["ends"] == "listening"
 
 
 async def test_the_sentences_built_into_home_assistant(api: Api) -> None:
