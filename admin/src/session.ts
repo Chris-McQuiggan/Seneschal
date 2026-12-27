@@ -2,8 +2,10 @@
 import { reactive, readonly } from "vue";
 import { api, ApiError, setCsrf, whenSignedOut } from "./api/client";
 import { forgetCapture } from "./capture";
+import { usePasskey } from "./passkeys";
 import type {
 	AccountOut,
+	PasskeyOptions,
 	SessionOut,
 	SetupRequest,
 	SetupState,
@@ -58,6 +60,18 @@ export async function createFirstAccount(request: SetupRequest): Promise<void> {
 
 export async function signIn(request: SignIn): Promise<void> {
 	signedIn(await api<SessionOut>("POST", "/session", request));
+}
+
+export async function signInWithPasskey(): Promise<void> {
+	const { options } = await api<PasskeyOptions>(
+		"POST",
+		"/session/passkey/begin",
+	);
+	signedIn(
+		await api<SessionOut>("POST", "/session/passkey", {
+			credential: await usePasskey(options),
+		}),
+	);
 }
 
 export async function signOut(): Promise<void> {

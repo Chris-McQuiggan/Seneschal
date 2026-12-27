@@ -84,6 +84,7 @@ from seneschal.core.metrics import MONITORING_SETTINGS, MonitoringSettings
 from seneschal.core.modules import LoadedModule, settings_key
 from seneschal.core.monitoring import MonitoringToken, NewMonitoringToken
 from seneschal.core.packs import CatalogueEntry
+from seneschal.core.passkeys import Passkey, Site
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
     PERSON_NEEDS,
@@ -155,6 +156,8 @@ _OPEN = {
     ("POST", f"{PREFIX}/setup"),
     ("GET", f"{PREFIX}/session"),
     ("POST", f"{PREFIX}/session"),
+    ("POST", f"{PREFIX}/session/passkey/begin"),
+    ("POST", f"{PREFIX}/session/passkey"),
 }
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
@@ -172,6 +175,17 @@ _SESSION = web.RequestKey("session", Session)
 _STATUS = {
     "rate_limited": 429,
     "sign_in_failed": 401,
+    "code_needed": 401,
+    "code_wrong": 403,
+    "code_locked": 503,
+    "two_step_on": 409,
+    "two_step_off": 409,
+    "no_authenticator": 409,
+    "passkey_unknown": 401,
+    "passkey_wrong": 401,
+    "passkey_expired": 409,
+    "passkeys_unavailable": 409,
+    "enough_passkeys": 409,
     "setup_code_wrong": 401,
     "setup_done": 409,
     "name_taken": 409,
@@ -227,6 +241,8 @@ class Model(BaseModel):
 
 class SetupState(Model):
     needs_account: bool
+    #: Whether any passkey works on the host name the panel was opened by (ADR-027).
+    passkeys: bool
     #: This run of the core: it changes at every start, so the panel can tell a restarted core
     #: from one that has not stopped yet.
     run: str
@@ -241,12 +257,17 @@ class SetupRequest(Model):
 class SignIn(Model):
     name: str = Field(max_length=256)
     password: str = Field(max_length=4096)
+    #: From the authenticator app, or a recovery code; asked for with `code_needed` (ADR-027).
+    code: str | None = Field(default=None, max_length=64, repr=False)
 
 
 class AccountOut(Model):
     id: int
     name: str
     created_ms: int
+    two_step: bool
+    #: Recovery codes not used yet.
+    recovery_codes: int
 
 
 class SessionOut(Model):
@@ -262,6 +283,58 @@ class NewAccount(Model):
 class PasswordChange(Model):
     current: str = Field(max_length=4096)
     new: str = Field(max_length=4096)
+
+
+class PasswordCheck(Model):
+    """The signed-in administrator's own password, for a step that asks for it again."""
+
+    password: str = Field(max_length=4096, repr=False)
+
+
+class NewAuthenticatorOut(Model):
+    secret: str
+    uri: str
+
+
+class AuthenticatorCode(Model):
+    code: str = Field(max_length=64, repr=False)
+
+
+class RecoveryCodesOut(Model):
+    codes: list[str]
+
+
+class PasskeyOut(Model):
+    id: int
+    name: str
+    #: The host name it works on.
+    host: str
+    created_ms: int
+    last_used_ms: int | None
+
+
+class PasskeysOut(Model):
+    #: The host name a new passkey would work on; null where the panel cannot offer one, such as
+    #: at an IP address.
+    host: str | None
+    passkeys: list[PasskeyOut]
+
+
+class PasskeyOptions(Model):
+    """What to ask the browser for, as WebAuthn's JSON."""
+
+    options: dict[str, Any]
+
+
+class NewPasskey(Model):
+    name: str = Field(max_length=256)
+    #: The browser's answer, as WebAuthn's RegistrationResponseJSON.
+    credential: dict[str, Any] = Field(repr=False)
+
+
+class PasskeySignIn(Model):
+    #: The browser's answer, as WebAuthn's AuthenticationResponseJSON.
+    credential: dict[str, Any] = Field(repr=False)
 
 
 class CoreSettingsOut(Model):
@@ -1036,7 +1109,19 @@ def _home_says(tried: TriedSentence) -> HomeAssistantSaysOut | None:
 
 
 def _account(a: Account) -> AccountOut:
-    return AccountOut(id=a.id, name=a.name, created_ms=a.created_ms)
+    return AccountOut(
+        id=a.id,
+        name=a.name,
+        created_ms=a.created_ms,
+        two_step=a.two_step,
+        recovery_codes=a.recovery_codes,
+    )
+
+
+def _passkey(p: Passkey) -> PasskeyOut:
+    return PasskeyOut(
+        id=p.id, name=p.name, host=p.host, created_ms=p.created_ms, last_used_ms=p.last_used_ms
+    )
 
 
 def _same_origin(request: web.Request) -> bool:
@@ -1045,6 +1130,10 @@ def _same_origin(request: web.Request) -> bool:
         return True
     parsed = urlparse(origin)
     return parsed.scheme == request.scheme and parsed.netloc == request.host
+
+
+def _site(request: web.Request) -> Site | None:
+    return Site.at(request.scheme, request.host)
 
 
 class AdminApi:
@@ -1067,10 +1156,7 @@ class AdminApi:
         r.add_post(f"{PREFIX}/session", self.post_session)
         r.add_delete(f"{PREFIX}/session", self.delete_session)
         r.add_get(f"{PREFIX}/health", self.get_health)
-        r.add_get(f"{PREFIX}/accounts", self.get_accounts)
-        r.add_post(f"{PREFIX}/accounts", self.post_account)
-        r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
-        r.add_post(f"{PREFIX}/account/password", self.post_password)
+        self._add_accounts(r)
         r.add_get(f"{PREFIX}/audit", self.get_audit)
         r.add_get(f"{PREFIX}/tls", self.get_tls)
         r.add_get(f"{PREFIX}/characters", self.get_characters)
@@ -1109,6 +1195,22 @@ class AdminApi:
         r.add_route("*", f"{PREFIX}/{{tail:.*}}", self.not_found)
         r.add_get(CHANGE_PASSWORD_URL, self.change_password)
         r.add_get("/{tail:.*}", self.panel)
+
+    def _add_accounts(self, r: web.UrlDispatcher) -> None:
+        r.add_get(f"{PREFIX}/accounts", self.get_accounts)
+        r.add_post(f"{PREFIX}/accounts", self.post_account)
+        r.add_delete(f"{PREFIX}/accounts/{{id:\\d+}}", self.delete_account)
+        r.add_post(f"{PREFIX}/account/password", self.post_password)
+        r.add_post(f"{PREFIX}/account/authenticator", self.post_authenticator)
+        r.add_put(f"{PREFIX}/account/authenticator", self.put_authenticator)
+        r.add_post(f"{PREFIX}/account/recovery-codes", self.post_recovery_codes)
+        r.add_post(f"{PREFIX}/accounts/{{id:\\d+}}/two-step-off", self.post_two_step_off)
+        r.add_get(f"{PREFIX}/account/passkeys", self.get_passkeys)
+        r.add_post(f"{PREFIX}/account/passkeys", self.post_passkey)
+        r.add_post(f"{PREFIX}/account/passkeys/begin", self.post_passkey_begin)
+        r.add_post(f"{PREFIX}/account/passkeys/{{id:\\d+}}/remove", self.post_passkey_remove)
+        r.add_post(f"{PREFIX}/session/passkey/begin", self.post_session_passkey_begin)
+        r.add_post(f"{PREFIX}/session/passkey", self.post_session_passkey)
 
     async def change_password(self, _request: web.Request) -> web.Response:
         """Password managers open this to change a password (ADR-023 10)."""
@@ -1271,8 +1373,14 @@ class AdminApi:
 
     # Setup and sessions.
 
-    async def get_setup(self, _request: web.Request) -> web.Response:
-        return reply(SetupState(needs_account=not await self.core.accounts.any(), run=self._run))
+    async def get_setup(self, request: web.Request) -> web.Response:
+        return reply(
+            SetupState(
+                needs_account=not await self.core.accounts.any(),
+                passkeys=await self.core.passkeys.usable(_site(request)),
+                run=self._run,
+            )
+        )
 
     async def post_setup(self, request: web.Request) -> web.Response:
         data = await body(request, SetupRequest)
@@ -1290,7 +1398,17 @@ class AdminApi:
     async def post_session(self, request: web.Request) -> web.Response:
         data = await body(request, SignIn)
         session_id, session = await self.core.accounts.sign_in(
-            data.name, data.password, self._client(request)
+            data.name, data.password, self._client(request), data.code
+        )
+        return self._signed_in(session_id, session)
+
+    async def post_session_passkey_begin(self, request: web.Request) -> web.Response:
+        return reply(PasskeyOptions(options=self.core.passkeys.begin_sign_in(_site(request))))
+
+    async def post_session_passkey(self, request: web.Request) -> web.Response:
+        data = await body(request, PasskeySignIn)
+        session_id, session = await self.core.passkeys.sign_in(
+            data.credential, _site(request), self._client(request)
         )
         return self._signed_in(session_id, session)
 
@@ -1355,6 +1473,66 @@ class AdminApi:
         response = web.Response(status=204)
         response.del_cookie(COOKIE, path="/")
         return response
+
+    async def post_authenticator(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        new = await self.core.accounts.new_authenticator(
+            self._current(request).account.id, data.password
+        )
+        return reply(NewAuthenticatorOut(secret=new.secret, uri=new.uri))
+
+    async def put_authenticator(self, request: web.Request) -> web.Response:
+        data = await body(request, AuthenticatorCode)
+        account = self._current(request).account
+        codes = await self.core.accounts.confirm_authenticator(
+            account.id, data.code, request.cookies[COOKIE], account.name
+        )
+        return reply(RecoveryCodesOut(codes=codes))
+
+    async def post_recovery_codes(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        account = self._current(request).account
+        codes = await self.core.accounts.new_recovery_codes(account.id, data.password, account.name)
+        return reply(RecoveryCodesOut(codes=codes))
+
+    async def post_two_step_off(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        account_id = int(request.match_info["id"])
+        await self.core.accounts.two_step_off(
+            account_id, self._current(request).account, data.password
+        )
+        return web.Response(status=204)
+
+    async def get_passkeys(self, request: web.Request) -> web.Response:
+        site = _site(request)
+        passkeys = await self.core.passkeys.list(self._current(request).account.id)
+        return reply(
+            PasskeysOut(
+                host=site.host if site else None,
+                passkeys=[_passkey(p) for p in passkeys],
+            )
+        )
+
+    async def post_passkey_begin(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        options = await self.core.passkeys.begin_adding(
+            self._current(request).account, data.password, _site(request)
+        )
+        return reply(PasskeyOptions(options=options))
+
+    async def post_passkey(self, request: web.Request) -> web.Response:
+        data = await body(request, NewPasskey)
+        await self.core.passkeys.add(
+            self._current(request).account, data.name, data.credential, _site(request)
+        )
+        return web.Response(status=204)
+
+    async def post_passkey_remove(self, request: web.Request) -> web.Response:
+        data = await body(request, PasswordCheck)
+        await self.core.passkeys.remove(
+            self._current(request).account, int(request.match_info["id"]), data.password
+        )
+        return web.Response(status=204)
 
     async def get_audit(self, request: web.Request) -> web.Response:
         try:
@@ -2870,6 +3048,14 @@ def json_schemas() -> dict[str, Any]:
         SessionOut,
         NewAccount,
         PasswordChange,
+        PasswordCheck,
+        NewAuthenticatorOut,
+        AuthenticatorCode,
+        RecoveryCodesOut,
+        PasskeysOut,
+        PasskeyOptions,
+        NewPasskey,
+        PasskeySignIn,
         CoreSettingsOut,
         CoreSettingsIn,
         RetentionSettings,

@@ -20,6 +20,8 @@ OPEN = {
     ("POST", "/api/admin/setup"),
     ("GET", "/api/admin/session"),
     ("POST", "/api/admin/session"),
+    ("POST", "/api/admin/session/passkey/begin"),
+    ("POST", "/api/admin/session/passkey"),
 }
 
 

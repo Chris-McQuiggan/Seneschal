@@ -126,6 +126,7 @@ from seneschal.core.packs import (
     catalogue,
     sample_facts,
 )
+from seneschal.core.passkeys import Passkeys
 from seneschal.core.people import (
     IDENTITY_SETTINGS,
     PERSON_NEEDS,
@@ -244,7 +245,7 @@ class Core:
     #: The administrator's phrases, replaced as a whole when they change.
     phrases = Phrases()
 
-    def __init__(self, config: CoreConfig) -> None:
+    def __init__(self, config: CoreConfig) -> None:  # noqa: PLR0915 - one line for each part
         self.config = config
         self.db = Database(
             config.data_dir / "seneschal.db", MIGRATIONS, not_in_snapshots=(CAPTURE_TABLE,)
@@ -252,7 +253,8 @@ class Core:
         self.settings = SettingsStore(self.db)
         self.secrets = Secrets(self.db)
         self.audit = AuditLog(self.db)
-        self.accounts = Accounts(self.db, config.data_dir)
+        self.accounts = Accounts(self.db, config.data_dir, self.secrets)
+        self.passkeys = Passkeys(self.db, self.accounts)
         self.pairings = Pairings(self.db)
         self.tracing = Tracing(self.db)
         self.companions = Companions(

@@ -152,4 +152,30 @@ MIGRATIONS: tuple[str, ...] = (
     ) STRICT;
     CREATE INDEX captures_at ON captures (at_ms);
     """,
+    # 11: two-step sign-in and passkeys (ADR-027): each account's sealed secret, hashed recovery
+    # codes, and its passkeys' public keys.
+    """
+    CREATE TABLE account_two_step (
+        account_id INTEGER PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+        secret BLOB NOT NULL,
+        last_step INTEGER NOT NULL,
+        created_ms INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE account_recovery_codes (
+        account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        code_hash BLOB NOT NULL,
+        PRIMARY KEY (account_id, code_hash)
+    ) STRICT;
+    CREATE TABLE account_passkeys (
+        id INTEGER PRIMARY KEY,
+        account_id INTEGER NOT NULL REFERENCES accounts (id) ON DELETE CASCADE,
+        credential_id BLOB NOT NULL UNIQUE,
+        credential BLOB NOT NULL,
+        name TEXT NOT NULL,
+        host TEXT NOT NULL,
+        created_ms INTEGER NOT NULL,
+        last_used_ms INTEGER
+    ) STRICT;
+    CREATE INDEX account_passkeys_account ON account_passkeys (account_id);
+    """,
 )

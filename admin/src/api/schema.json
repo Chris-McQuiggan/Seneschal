@@ -14,12 +14,22 @@
 				"name": {
 					"title": "Name",
 					"type": "string"
+				},
+				"recovery_codes": {
+					"title": "Recovery Codes",
+					"type": "integer"
+				},
+				"two_step": {
+					"title": "Two Step",
+					"type": "boolean"
 				}
 			},
 			"required": [
 				"id",
 				"name",
-				"created_ms"
+				"created_ms",
+				"two_step",
+				"recovery_codes"
 			],
 			"title": "AccountOut",
 			"type": "object"
@@ -298,6 +308,21 @@
 				"detail"
 			],
 			"title": "AuditEntry",
+			"type": "object"
+		},
+		"AuthenticatorCode": {
+			"additionalProperties": false,
+			"properties": {
+				"code": {
+					"maxLength": 64,
+					"title": "Code",
+					"type": "string"
+				}
+			},
+			"required": [
+				"code"
+			],
+			"title": "AuthenticatorCode",
 			"type": "object"
 		},
 		"BackupIn": {
@@ -2939,6 +2964,25 @@
 			"title": "NewAccount",
 			"type": "object"
 		},
+		"NewAuthenticatorOut": {
+			"additionalProperties": false,
+			"properties": {
+				"secret": {
+					"title": "Secret",
+					"type": "string"
+				},
+				"uri": {
+					"title": "Uri",
+					"type": "string"
+				}
+			},
+			"required": [
+				"secret",
+				"uri"
+			],
+			"title": "NewAuthenticatorOut",
+			"type": "object"
+		},
 		"NewDisplay": {
 			"additionalProperties": false,
 			"properties": {
@@ -2991,6 +3035,27 @@
 				"name"
 			],
 			"title": "NewPairing",
+			"type": "object"
+		},
+		"NewPasskey": {
+			"additionalProperties": false,
+			"properties": {
+				"credential": {
+					"additionalProperties": true,
+					"title": "Credential",
+					"type": "object"
+				},
+				"name": {
+					"maxLength": 256,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name",
+				"credential"
+			],
+			"title": "NewPasskey",
 			"type": "object"
 		},
 		"NthWeekday": {
@@ -3468,6 +3533,107 @@
 			"title": "PairingCreated",
 			"type": "object"
 		},
+		"PasskeyOptions": {
+			"additionalProperties": false,
+			"description": "What to ask the browser for, as WebAuthn's JSON.",
+			"properties": {
+				"options": {
+					"additionalProperties": true,
+					"title": "Options",
+					"type": "object"
+				}
+			},
+			"required": [
+				"options"
+			],
+			"title": "PasskeyOptions",
+			"type": "object"
+		},
+		"PasskeyOut": {
+			"additionalProperties": false,
+			"properties": {
+				"created_ms": {
+					"title": "Created Ms",
+					"type": "integer"
+				},
+				"host": {
+					"title": "Host",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"last_used_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Used Ms"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"host",
+				"created_ms",
+				"last_used_ms"
+			],
+			"title": "PasskeyOut",
+			"type": "object"
+		},
+		"PasskeySignIn": {
+			"additionalProperties": false,
+			"properties": {
+				"credential": {
+					"additionalProperties": true,
+					"title": "Credential",
+					"type": "object"
+				}
+			},
+			"required": [
+				"credential"
+			],
+			"title": "PasskeySignIn",
+			"type": "object"
+		},
+		"PasskeysOut": {
+			"additionalProperties": false,
+			"properties": {
+				"host": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Host"
+				},
+				"passkeys": {
+					"items": {
+						"$ref": "#/$defs/PasskeyOut"
+					},
+					"title": "Passkeys",
+					"type": "array"
+				}
+			},
+			"required": [
+				"host",
+				"passkeys"
+			],
+			"title": "PasskeysOut",
+			"type": "object"
+		},
 		"PasswordChange": {
 			"additionalProperties": false,
 			"properties": {
@@ -3487,6 +3653,22 @@
 				"new"
 			],
 			"title": "PasswordChange",
+			"type": "object"
+		},
+		"PasswordCheck": {
+			"additionalProperties": false,
+			"description": "The signed-in administrator's own password, for a step that asks for it again.",
+			"properties": {
+				"password": {
+					"maxLength": 4096,
+					"title": "Password",
+					"type": "string"
+				}
+			},
+			"required": [
+				"password"
+			],
+			"title": "PasswordCheck",
 			"type": "object"
 		},
 		"PeopleOut": {
@@ -3963,6 +4145,23 @@
 				"names"
 			],
 			"title": "ProgramInfo",
+			"type": "object"
+		},
+		"RecoveryCodesOut": {
+			"additionalProperties": false,
+			"properties": {
+				"codes": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Codes",
+					"type": "array"
+				}
+			},
+			"required": [
+				"codes"
+			],
+			"title": "RecoveryCodesOut",
 			"type": "object"
 		},
 		"Reference": {
@@ -4908,6 +5107,10 @@
 					"title": "Needs Account",
 					"type": "boolean"
 				},
+				"passkeys": {
+					"title": "Passkeys",
+					"type": "boolean"
+				},
 				"run": {
 					"title": "Run",
 					"type": "string"
@@ -4915,6 +5118,7 @@
 			},
 			"required": [
 				"needs_account",
+				"passkeys",
 				"run"
 			],
 			"title": "SetupState",
@@ -4950,6 +5154,19 @@
 		"SignIn": {
 			"additionalProperties": false,
 			"properties": {
+				"code": {
+					"anyOf": [
+						{
+							"maxLength": 64,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Code"
+				},
 				"name": {
 					"maxLength": 256,
 					"title": "Name",

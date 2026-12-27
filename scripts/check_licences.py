@@ -7,7 +7,8 @@ Checks, against the dependency register (docs/dependencies.json, ADR-015):
 3. Every direct runtime dependency has an approved entry that is not optional: the workspace
    members' `[project] dependencies`, and the panel's `dependencies` in admin/package.json.
 4. Every Python package those pull in, from uv.lock, has an allowed licence, read from the
-   installed environment's metadata (run `uv sync --all-packages` first). A package that is not
+   installed environment's metadata (run `uv sync --all-packages` first), or from READ_BY_HAND
+   where that cannot be read. A package that is not
    installed and has a platform marker is skipped: Seneschal ships for Linux only.
 
 With `--panel FILE`, checks instead the panel's packages that reach the built app, from the JSON
@@ -74,6 +75,13 @@ ALIASES = {
     "MIT License": "MIT",
     "Mozilla Public License 2.0 (MPL 2.0)": "MPL-2.0",
     "Python Software Foundation License": "PSF-2.0",
+}
+
+# Packages whose metadata holds a licence's text and nothing this check can read: what their
+# licence files say, read by a person.
+READ_BY_HAND = {
+    # The library, with Google's pyu2f and Mozilla's public suffix list in it.
+    "fido2": "BSD-2-Clause AND Apache-2.0 AND MPL-2.0",
 }
 
 FIELDS = {"name", "licence", "purpose", "replacement", "status"}
@@ -292,6 +300,8 @@ def installed_licence(name: str) -> tuple[str, str] | None:
     }
     if len(classifiers) == 1 and None not in classifiers:
         return cast(str, classifiers.pop()), "classifier"
+    if name in READ_BY_HAND:
+        return READ_BY_HAND[name], "READ_BY_HAND"
     return None
 
 

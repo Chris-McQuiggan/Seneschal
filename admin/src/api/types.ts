@@ -6,6 +6,8 @@ export interface AccountOut {
 	created_ms: number;
 	id: number;
 	name: string;
+	recovery_codes: number;
+	two_step: boolean;
 }
 /**
  * What an archive would import, for the panel to show before anything changes.
@@ -136,6 +138,9 @@ export interface AuditEntry {
 	detail: {
 		[k: string]: unknown | undefined;
 	};
+}
+export interface AuthenticatorCode {
+	code: string;
 }
 export interface BackupIn {
 	include_voice?: boolean;
@@ -1017,6 +1022,10 @@ export interface NewAccount {
 	name: string;
 	password: string;
 }
+export interface NewAuthenticatorOut {
+	secret: string;
+	uri: string;
+}
 export interface NewDisplay {
 	name: string;
 }
@@ -1025,6 +1034,12 @@ export interface NewMonitoringToken {
 }
 export interface NewPairing {
 	kind: "speaker_id";
+	name: string;
+}
+export interface NewPasskey {
+	credential: {
+		[k: string]: unknown | undefined;
+	};
 	name: string;
 }
 export interface PackIn {
@@ -1151,9 +1166,45 @@ export interface PairingCreated {
 	pairing: Pairing;
 	token: string;
 }
+/**
+ * What to ask the browser for, as WebAuthn's JSON.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PasskeyOptions".
+ */
+export interface PasskeyOptions {
+	options: {
+		[k: string]: unknown | undefined;
+	};
+}
+export interface PasskeyOut {
+	created_ms: number;
+	host: string;
+	id: number;
+	last_used_ms: number | null;
+	name: string;
+}
+export interface PasskeySignIn {
+	credential: {
+		[k: string]: unknown | undefined;
+	};
+}
+export interface PasskeysOut {
+	host: string | null;
+	passkeys: PasskeyOut[];
+}
 export interface PasswordChange {
 	current: string;
 	new: string;
+}
+/**
+ * The signed-in administrator's own password, for a step that asks for it again.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PasswordCheck".
+ */
+export interface PasswordCheck {
+	password: string;
 }
 export interface PeopleOut {
 	max_samples: number;
@@ -1274,6 +1325,9 @@ export interface ProfilePlan {
 	profile: "all_local" | "remote_speech";
 	stt: ServerInfo[];
 	tts: ServerInfo[];
+}
+export interface RecoveryCodesOut {
+	codes: string[];
 }
 export interface Release {
 	published?: string | null;
@@ -1485,6 +1539,7 @@ export interface SetupRequest {
 }
 export interface SetupState {
 	needs_account: boolean;
+	passkeys: boolean;
 	run: string;
 }
 /**
@@ -1499,6 +1554,7 @@ export interface ShippedCharacterOut {
 	portrait: boolean;
 }
 export interface SignIn {
+	code?: string | null;
 	name: string;
 	password: string;
 }

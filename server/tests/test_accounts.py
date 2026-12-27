@@ -1,6 +1,7 @@
 """Admin accounts, the setup code, sign-in limits and sessions (ADR-023)."""
 
 import asyncio
+import base64
 import stat
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -8,11 +9,15 @@ from pathlib import Path
 import pytest
 from argon2 import PasswordHasher
 
+from seneschal.core import totp
 from seneschal.core.accounts import (
+    ENROL_MS,
     IDLE_MS,
     LIFETIME_MS,
     MAX_WAIT_S,
+    RECOVERY_CODES,
     SETUP_CODE_FILE,
+    Account,
     AccountError,
     Accounts,
     SignInLimiter,
@@ -21,6 +26,7 @@ from seneschal.core.accounts import (
 )
 from seneschal.core.schema import MIGRATIONS
 from seneschal.core.storage import Database
+from seneschal.core.vault import Secrets
 
 PASSWORD = "correct horse battery"
 
@@ -44,7 +50,9 @@ async def setup(tmp_path: Path) -> AsyncIterator[tuple[Accounts, Clock, Database
     db = Database(tmp_path / "seneschal.db", MIGRATIONS)
     await db.open()
     clock = Clock()
-    yield Accounts(db, tmp_path, now_ms=clock, hasher=FAST), clock, db
+    vault = Secrets(db)
+    await vault.unlock(tmp_path / "keys" / "test.key")
+    yield Accounts(db, tmp_path, vault, now_ms=clock, hasher=FAST), clock, db
     await db.close()
 
 
@@ -198,10 +206,10 @@ async def test_old_hashes_are_upgraded_at_sign_in(tmp_path: Path) -> None:
     db = Database(tmp_path / "seneschal.db", MIGRATIONS)
     await db.open()
     try:
-        old = Accounts(db, tmp_path, hasher=FAST)
+        old = Accounts(db, tmp_path, Secrets(db), hasher=FAST)
         await first(old, tmp_path)
         stronger = PasswordHasher(time_cost=2, memory_cost=16, parallelism=1)
-        new = Accounts(db, tmp_path, hasher=stronger)
+        new = Accounts(db, tmp_path, Secrets(db), hasher=stronger)
         await new.sign_in("admin", PASSWORD, "192.0.2.1")
         [(stored,)] = await db.query("SELECT password_hash FROM accounts")
         assert not stronger.check_needs_rehash(str(stored))
@@ -270,3 +278,144 @@ async def test_guessing_ones_own_password_is_slowed(
     clock.advance(2)
     await accounts.confirm(admin.id, PASSWORD)
     await accounts.confirm(admin.id, PASSWORD)
+
+
+# Two-step sign-in (ADR-027).
+
+CLIENT = "192.0.2.1"
+
+
+async def enrolled(accounts: Accounts, clock: Clock, tmp_path: Path) -> tuple[Account, bytes, str]:
+    """An account with two-step sign-in on: the account, its secret and one recovery code."""
+    await accounts.prepare_setup()
+    account = await accounts.create_first(code_of(tmp_path), "admin", PASSWORD, CLIENT)
+    session_id, _ = await accounts.sign_in("admin", PASSWORD, CLIENT)
+    new = await accounts.new_authenticator(account.id, PASSWORD)
+    secret = base64.b32decode(new.secret)
+    code = totp.code_at(secret, clock.ms // totp.STEP_MS)
+    codes = await accounts.confirm_authenticator(account.id, code, session_id, "admin")
+    assert len(set(codes)) == RECOVERY_CODES
+    clock.advance(60)
+    return account, secret, codes[0]
+
+
+async def refused(accounts: Accounts, code: str | None, client: str = CLIENT) -> str:
+    with pytest.raises(AccountError) as err:
+        await accounts.sign_in("admin", PASSWORD, client, code)
+    return err.value.code
+
+
+async def test_two_step_sign_in_needs_a_code_that_works_once(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, db = setup
+    _, secret, _ = await enrolled(accounts, clock, tmp_path)
+    code = totp.code_at(secret, clock.ms // totp.STEP_MS)
+    assert await refused(accounts, None) == "code_needed"
+    assert await refused(accounts, "000000" if code != "000000" else "111111") == "code_wrong"
+    _, session = await accounts.sign_in("admin", PASSWORD, CLIENT, f" {code[:3]} {code[3:]} ")
+    assert session.account.two_step
+    assert session.account.recovery_codes == RECOVERY_CODES
+    assert await refused(accounts, code) == "code_wrong"  # used already
+    rows = await db.query("SELECT actor, detail FROM audit WHERE action = 'session.wrong_code'")
+    assert rows == [("anonymous", '{"name": "admin"}')] * 2
+    # The secret is not stored as it is.
+    stored = (await db.query("SELECT secret FROM account_two_step"))[0][0]
+    assert isinstance(stored, bytes)
+    assert secret not in stored
+
+
+async def test_the_same_code_sent_twice_at_once_signs_in_once(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, _ = setup
+    _, secret, _ = await enrolled(accounts, clock, tmp_path)
+    code = totp.code_at(secret, clock.ms // totp.STEP_MS)
+    results = await asyncio.gather(
+        *(accounts.sign_in("admin", PASSWORD, f"192.0.2.{n}", code) for n in range(3)),
+        return_exceptions=True,
+    )
+    assert sum(not isinstance(r, BaseException) for r in results) == 1
+
+
+async def test_a_right_password_does_not_give_more_guesses_at_the_code(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, _ = setup
+    await enrolled(accounts, clock, tmp_path)
+    seen = [await refused(accounts, None if n % 2 else "nonsense") for n in range(6)]
+    assert seen[-1] == "rate_limited"
+
+
+async def test_a_recovery_code_works_once_even_with_secrets_locked(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, db = setup
+    account, secret, recovery = await enrolled(accounts, clock, tmp_path)
+    locked = Accounts(db, tmp_path, Secrets(db), now_ms=clock, hasher=FAST)
+    code = totp.code_at(secret, clock.ms // totp.STEP_MS)
+    assert await refused(locked, code) == "code_locked"
+    _, session = await locked.sign_in("admin", PASSWORD, CLIENT, recovery.lower())
+    assert session.account.recovery_codes == RECOVERY_CODES - 1
+    assert await refused(locked, recovery) == "code_wrong"
+    # New ones replace the rest, and it can be turned off without the key.
+    fresh = await locked.new_recovery_codes(account.id, PASSWORD, "admin")
+    assert recovery not in fresh
+    assert len(fresh) == RECOVERY_CODES
+    await locked.two_step_off(account.id, account, PASSWORD)
+    await locked.sign_in("admin", PASSWORD, CLIENT)
+    assert not await db.query("SELECT 1 FROM account_recovery_codes")
+
+
+async def test_an_authenticator_counts_only_once_confirmed(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, _ = setup
+    await accounts.prepare_setup()
+    account = await accounts.create_first(code_of(tmp_path), "admin", PASSWORD, CLIENT)
+    this, _ = await accounts.sign_in("admin", PASSWORD, CLIENT)
+    other, _ = await accounts.sign_in("admin", PASSWORD, CLIENT)
+
+    async def confirm(code: str) -> None:
+        await accounts.confirm_authenticator(account.id, code, this, "admin")
+
+    with pytest.raises(AccountError, match="Start adding"):
+        await confirm("123456")
+    with pytest.raises(AccountError, match="password is not right"):
+        await accounts.new_authenticator(account.id, "not the password")
+    new = await accounts.new_authenticator(account.id, PASSWORD)
+    secret = base64.b32decode(new.secret)
+    with pytest.raises(AccountError, match="not right"):
+        await confirm("nonsense")
+    await accounts.sign_in("admin", PASSWORD, CLIENT)  # still off
+    clock.advance(ENROL_MS / 1000 + 1)
+    with pytest.raises(AccountError, match="Start adding"):
+        await confirm(totp.code_at(secret, clock.ms // totp.STEP_MS))
+    new = await accounts.new_authenticator(account.id, PASSWORD)
+    secret = base64.b32decode(new.secret)
+    await confirm(totp.code_at(secret, clock.ms // totp.STEP_MS))
+    # Sessions started without a code end, except the one that turned it on.
+    assert await accounts.session(other) is None
+    assert await accounts.session(this) is not None
+    with pytest.raises(AccountError, match="already on"):
+        await accounts.new_authenticator(account.id, PASSWORD)
+
+
+async def test_another_administrator_can_turn_it_off(
+    setup: tuple[Accounts, Clock, Database], tmp_path: Path
+) -> None:
+    accounts, clock, db = setup
+    account, _, _ = await enrolled(accounts, clock, tmp_path)
+    robin = await accounts.create("Robin", PASSWORD, actor="admin")
+    with pytest.raises(AccountError, match="password is not right"):
+        await accounts.two_step_off(account.id, robin, "not the password")
+    with pytest.raises(AccountError, match="is not on"):
+        await accounts.two_step_off(robin.id, robin, PASSWORD)
+    with pytest.raises(AccountError, match="No such account"):
+        await accounts.two_step_off(99, robin, PASSWORD)
+    with pytest.raises(AccountError, match="is not on"):
+        await accounts.new_recovery_codes(robin.id, PASSWORD, "Robin")
+    await accounts.two_step_off(account.id, robin, PASSWORD)
+    await accounts.sign_in("admin", PASSWORD, CLIENT)
+    rows = await db.query("SELECT actor, detail FROM audit WHERE action = 'account.two_step_off'")
+    assert rows == [("Robin", '{"name": "admin"}')]
