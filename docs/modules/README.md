@@ -16,6 +16,7 @@ is built.
 | `skill.clock`            | [skill-clock.md](skill-clock.md)                       | Approved |
 | `skill.maths`            | [skill-maths.md](skill-maths.md)                       | Approved |
 | `skill.chat`             | [skill-chat.md](skill-chat.md)                         | Approved |
+| `skill.random`           | [skill-random.md](skill-random.md)                     | Approved |
 | `surface.ha_satellite`   | [surface-ha-satellite.md](surface-ha-satellite.md)     | Approved |
 | `surface.display`        | [surface-display.md](surface-display.md)               | Approved |
 
