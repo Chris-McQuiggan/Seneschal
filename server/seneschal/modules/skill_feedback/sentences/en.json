@@ -1,0 +1,29 @@
+{
+	"intents": {
+		"feedback.report": {
+			"data": [
+				{
+					"sentences": [
+						"<feedback_so><feedback_wrong>",
+						"<feedback_so><feedback_report>",
+						"<feedback_so><feedback_wrong> <feedback_wanted> {expected}",
+						"<feedback_so><feedback_report> <feedback_wanted> {expected}"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"expected": {
+			"wildcard": true
+		}
+	},
+	"expansion_rules": {
+		"feedback_so": "[no] [hey|oh|but|sorry]",
+		"feedback_that": "(that's|that is|that was|this is|you're|you are|you were|you got (that|it))",
+		"feedback_not": "(that's not|that is not|that isn't|that was not|that wasn't)",
+		"feedback_wrong": "(<feedback_that> [all|completely|totally|just] wrong|you did the wrong thing|that's a mistake|you made a mistake|you got it wrong|you misunderstood [me]|you misheard [me]|you heard me wrong|<feedback_not> (what i (meant|said|asked for|asked|wanted|told you)|right|correct))",
+		"feedback_report": "((i want to|i'd like to|can i|let me|please) report (a|the|this|that) (problem|mistake|issue|bug|fault)|report (a|the|this|that) (problem|mistake|issue|bug|fault)|(send|leave|give|i have|i want to (leave|give|send)) [some] feedback)",
+		"feedback_wanted": "(i (wanted|meant|said|asked for|asked you to|asked|was after)|it should (have been|be)|you should have|you should've|i was talking about)"
+	}
+}

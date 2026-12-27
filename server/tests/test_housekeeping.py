@@ -40,6 +40,7 @@ async def test_retention_is_configurable(api: Api) -> None:
         "match_scores_days": 30,
         "traces_days": 7,
         "traces_kept": 1000,
+        "feedback_days": 30,
         "snapshots": 7,
     }
     status, problem = await api.call(

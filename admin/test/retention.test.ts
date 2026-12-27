@@ -24,6 +24,7 @@ describe("the retention card", () => {
 					match_scores_days: 30,
 					traces_days: 7,
 					traces_kept: 1000,
+					feedback_days: 30,
 					snapshots: 7,
 				},
 			},
@@ -34,6 +35,7 @@ describe("the retention card", () => {
 					match_scores_days: 30,
 					traces_days: 7,
 					traces_kept: 1000,
+					feedback_days: 30,
 					snapshots: 7,
 				},
 			},
@@ -50,6 +52,7 @@ describe("the retention card", () => {
 			match_scores_days: 30,
 			traces_days: 7,
 			traces_kept: 1000,
+			feedback_days: 30,
 			snapshots: 7,
 		});
 		expect(wrapper.text()).toContain("Saved.");
@@ -66,6 +69,7 @@ describe("the retention card", () => {
 					match_scores_days: null,
 					traces_days: 7,
 					traces_kept: null,
+					feedback_days: 30,
 					snapshots: 7,
 				},
 			},
@@ -76,6 +80,7 @@ describe("the retention card", () => {
 					match_scores_days: 30,
 					traces_days: 7,
 					traces_kept: 1000,
+					feedback_days: 30,
 					snapshots: 7,
 				},
 			},
@@ -104,6 +109,7 @@ describe("the retention card", () => {
 			match_scores_days: 30,
 			traces_days: null,
 			traces_kept: null,
+			feedback_days: 30,
 			snapshots: 7,
 		});
 		wrapper.unmount();
@@ -119,6 +125,7 @@ describe("the retention card", () => {
 					match_scores_days: 30,
 					traces_days: 7,
 					traces_kept: 1000,
+					feedback_days: 30,
 					snapshots: 7,
 				},
 			},

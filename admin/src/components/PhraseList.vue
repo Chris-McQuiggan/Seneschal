@@ -11,8 +11,9 @@ import type {
 } from "../api/types";
 import HomeAssistantSays from "./HomeAssistantSays.vue";
 
-/** The administrator's phrases: "when someone says this, treat it as that". */
-const props = defineProps<{ phrases: PhraseIn[] }>();
+/** The administrator's phrases: "when someone says this, treat it as that". `start` begins a new
+ * one with those words. */
+const props = defineProps<{ phrases: PhraseIn[]; start?: string }>();
 
 interface Row {
 	id: number;
@@ -27,6 +28,7 @@ interface Row {
 const { t } = useI18n();
 let next = 0;
 const rows = ref<Row[]>(props.phrases.map(row));
+if (props.start) rows.value.push(row({ says: [props.start], means: "" }));
 const stored = ref(JSON.stringify(props.phrases));
 const busy = ref(false);
 const saved = ref(false);

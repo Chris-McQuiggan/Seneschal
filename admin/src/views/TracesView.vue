@@ -5,6 +5,7 @@
 import { mdiRefresh } from "@mdi/js";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useRoute } from "vue-router";
 import { api, apiBlob } from "../api/client";
 import type { Captured, SpanOut, TraceSummary } from "../api/types";
 import CaptureCard from "../components/CaptureCard.vue";
@@ -103,7 +104,15 @@ const rows = computed(() => {
 	});
 });
 
-onMounted(load);
+/** From the Feedback page: open one request, if its trace is still kept. */
+const wanted = useRoute().query.trace;
+onMounted(async () => {
+	await load();
+	if (typeof wanted !== "string" || !traces.value) return;
+	const trace = traces.value.find((x) => x.trace_id === wanted);
+	if (trace) await show(trace);
+	else error.value = t("traces.gone");
+});
 onUnmounted(close);
 </script>
 

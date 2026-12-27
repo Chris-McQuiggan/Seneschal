@@ -18,6 +18,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Iterable, Mapping
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
@@ -49,6 +50,7 @@ from seneschal.api import (
 from seneschal.core import markup
 from seneschal.core.characters import Character
 from seneschal.core.ending import ends, without_name
+from seneschal.core.feedback import Exchange, place
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
@@ -65,10 +67,12 @@ INTENT_MODULE = "intent.templates"
 DELEGATE_TOOL = "ha.delegate"
 #: The outcome when a request needs a skill or tool the character may not use (design 5.1).
 NOT_PERMITTED = "character.not_permitted"
-#: How long a question waits for its answer (design 6.5).
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
 _NOT_HANDLED = {"ha.no_match", "ha.unavailable", NOT_PERMITTED}
+#: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
+#: The request being answered, filled in on the way: each request has a context of its own.
+_exchange: ContextVar[Exchange] = ContextVar("exchange")
 
 
 class Speakers(Protocol):
@@ -107,6 +111,8 @@ class _Pending:
     need: Literal["person", "room", "choice"] = "person"
     #: For `choice`: the question the tool's outcome asked.
     ask: Ask | None = None
+    #: What had been heard when the question was asked.
+    said: str = ""
 
 
 #: Words around a room given as an answer ("the kitchen", "in the kitchen"). English, like v1.
@@ -146,6 +152,7 @@ class Conversation:
         portrait: Callable[[str], str | None] = lambda _c: None,
         capture: Callable[[str, str, str], None] = lambda _character, _trace, _text: None,
         meaning: Callable[[str], str | None] = lambda _t: None,
+        remember: Callable[[str | None, Exchange], None] = lambda _place, _exchange: None,
     ) -> None:
         self._modules = modules
         #: A character's portrait path for display clients, by its ID.
@@ -154,6 +161,8 @@ class Conversation:
         self._capture = capture
         #: What one of the administrator's phrases is treated as; None for anything else.
         self._meaning = meaning
+        #: Told each request and its reply, by satellite or chat, so that it can be reported.
+        self._remember = remember
         #: Each request is a trace, each step a span (ADR-022 point 1).
         self._tracer: Tracer = tracer if tracer is not None else trace.NoOpTracer()
         self._room = room
@@ -197,12 +206,15 @@ class Conversation:
             )
 
         self.activity.emit(event("thinking"))
+        exchange = Exchange(character_id=character.id, text=text)
+        entered = _exchange.set(exchange)
         try:
             with self._tracer.start_as_current_span(
                 "conversation", attributes={"seneschal.character": character.id}
             ) as span:
                 if (trace_id := trace_id_of(span)) is not None:
                     self._capture(character.id, trace_id, text)
+                    exchange.trace_id = trace_id
                 reply = await self._handle(
                     character,
                     text,
@@ -216,7 +228,10 @@ class Conversation:
                 span.set_attribute("seneschal.outcome", reply.outcome_key)
                 if reply.outcome_key.startswith("error."):
                     span.set_status(StatusCode.ERROR)
+            exchange.reply, exchange.outcome = reply.text, reply.outcome_key
+            self._remember(place(device_id, conversation_id), exchange)
         finally:  # a request that fails is over too: no display is left thinking
+            _exchange.reset(entered)
             self.activity.emit(event("answered"))
         return reply
 
@@ -251,11 +266,13 @@ class Conversation:
             world=self._world_now(),
         )
         if turn.outcome is not None:
+            _exchange.get().request = False
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
         pending = self._take_pending(key, character.id)
         listening = self._take_listening(key, character.id)
-        if pending is not None and pending.need == "choice":
+        words = pending is not None and pending.ask is not None and pending.ask.words
+        if pending is not None and pending.need == "choice" and not words:
             answered = await self._answer_choice(pending, text)
             if answered is not None:
                 return answered
@@ -267,7 +284,10 @@ class Conversation:
             for said in (text, self._meaning(text))
             if said is not None
         ):
-            return self._reply(Outcome(key="ask.cancelled"), context)
+            cancelled = pending.ask.cancelled if pending and pending.ask else "ask.cancelled"
+            return self._reply(Outcome(key=cancelled), context)
+        if pending is not None and words:
+            return await self._answer_words(pending, text)
         if pending is not None and pending.need == "room":
             answered = await self._answer_room(pending, text, key)
             if answered is not None:
@@ -305,6 +325,9 @@ class Conversation:
     def _reply(
         self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
     ) -> Reply:
+        if (exchange := _exchange.get(None)) is not None:
+            exchange.area_id = context.area_id
+            exchange.person_id = context.person.id if context.person else None
         with self._tracer.start_as_current_span(
             "respond", attributes={"seneschal.outcome": outcome.key}
         ):
@@ -384,6 +407,7 @@ class Conversation:
         """Run the waiting tool call for the person named; a name nobody has gets the tool's
         usual reply for a missing person."""
         context = pending.context
+        _answered(pending)
         if claim.person_id is None:
             return self._reply(Outcome(key="person.unknown", severity="warning"), context)
         context, refused = await self._apply_claim(claim, turn, context)
@@ -401,10 +425,12 @@ class Conversation:
         if area_id is None:
             if not said or len(said.split()) > _ROOM_WORDS or said == normalise(text):
                 return None
+            _answered(pending)
             outcome = Outcome(
                 key="room.unknown", severity="warning", facts={"room": TextFact(value=said)}
             )
             return self._reply(outcome, pending.context)
+        _answered(pending)
         arguments = {**pending.match.arguments, "room": area_id}
         match = pending.match.model_copy(update={"arguments": arguments})
         outcome = await self._call(pending.skill, match, pending.context)
@@ -426,7 +452,17 @@ class Conversation:
         value = choices.get(said)
         if value is None:
             return None
-        arguments = {**pending.match.arguments, ask.argument: value}
+        return await self._fill(pending, ask.argument, value)
+
+    async def _answer_words(self, pending: _Pending, text: str) -> Reply:
+        """Run the waiting tool call with what was said, whatever it was."""
+        assert pending.ask is not None
+        return await self._fill(pending, pending.ask.argument, text.strip())
+
+    async def _fill(self, pending: _Pending, argument: str, value: str) -> Reply:
+        """Run the waiting tool call with its question answered."""
+        _answered(pending)
+        arguments = {**pending.match.arguments, argument: value}
         match = pending.match.model_copy(update={"arguments": arguments})
         outcome = await self._call(pending.skill, match, pending.context)
         if outcome.key == DECLINED or outcome.ask is not None:
@@ -512,7 +548,9 @@ class Conversation:
         if instead is not None and instead.key.startswith("ask."):
             if key is None or self._speakers is None:
                 return Outcome(key="person.unknown", severity="warning")
-            self._pending[key] = _Pending(skill, match, context, character.id, self._clock())
+            self._pending[key] = _Pending(
+                skill, match, context, character.id, self._clock(), said=_heard()
+            )
         if instead is not None:
             return instead
         outcome = await self._call(skill, match, context)
@@ -547,10 +585,13 @@ class Conversation:
             self._clock(),
             need=need,
             ask=outcome.ask,
+            said=_heard(),
         )
         return outcome.model_copy(update={"continue_conversation": True})
 
     async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:
+        if (exchange := _exchange.get(None)) is not None:
+            exchange.tool = match.tool_id
         with self._tracer.start_as_current_span(
             "tool",
             attributes={
@@ -642,6 +683,8 @@ class Conversation:
         skill = self._modules.instance(DELEGATE_MODULE)
         if not isinstance(skill, Skill):
             return Outcome(key="ha.unavailable", severity="error")
+        if (exchange := _exchange.get(None)) is not None:
+            exchange.tool = DELEGATE_TOOL
         with self._tracer.start_as_current_span(
             "delegate", attributes={"seneschal.module": DELEGATE_MODULE}
         ) as span:
@@ -658,3 +701,14 @@ class Conversation:
 
 def _named(person: PersonRef | None) -> dict[str, Fact]:
     return {} if person is None else {"person": TextFact(value=person.name)}
+
+
+def _answered(pending: _Pending) -> None:
+    """Note that the request answers a question, and which request led to it."""
+    if (exchange := _exchange.get(None)) is not None:
+        exchange.first = pending.said
+
+
+def _heard() -> str:
+    exchange = _exchange.get(None)
+    return "" if exchange is None else exchange.heard

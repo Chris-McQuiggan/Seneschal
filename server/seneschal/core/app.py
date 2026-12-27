@@ -103,6 +103,7 @@ from seneschal.core.entity_states import (
     EntityStates,
 )
 from seneschal.core.fallback import FallbackLines
+from seneschal.core.feedback import FEEDBACK_TABLE, Feedback
 from seneschal.core.ha_sentences import Understanding, understand
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
@@ -255,7 +256,9 @@ class Core:
     def __init__(self, config: CoreConfig) -> None:  # noqa: PLR0915 - one line for each part
         self.config = config
         self.db = Database(
-            config.data_dir / "seneschal.db", MIGRATIONS, not_in_snapshots=(CAPTURE_TABLE,)
+            config.data_dir / "seneschal.db",
+            MIGRATIONS,
+            not_in_snapshots=(CAPTURE_TABLE, FEEDBACK_TABLE),
         )
         self.settings = SettingsStore(self.db)
         self.secrets = Secrets(self.db)
@@ -297,6 +300,7 @@ class Core:
         self.captures = Captures(
             self.db, self.secrets, self._spawn, self.identity.satellite_enrolling
         )
+        self.feedback = Feedback(self.db, self.secrets)
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
@@ -326,6 +330,7 @@ class Core:
             RoomPlaces(self.rooms, self.satellite_states),
             self.displays,
             self.activity,
+            feedback=self.feedback,
         )
         self.displays.on_change.append(self._displays_changed)
         self.modules.restarted.append(self._module_restarted)
@@ -349,6 +354,7 @@ class Core:
             tracer=self.tracing.tracer,
             portrait=self.portrait_path,
             capture=self.captures.note,
+            remember=self.feedback.remember,
             meaning=lambda text: self.phrases.meaning(text),  # noqa: PLW0108 - replaced on a change
         )
         self.conversation.activity = self.activity
@@ -1626,6 +1632,7 @@ class Core:
         self.retention = settings
         self.people.scores_kept_days = settings.match_scores_days
         self.db.snapshots_kept = settings.snapshots
+        self.feedback.kept_days = settings.feedback_days
 
     async def _flush_traces(self) -> None:
         while True:
@@ -1644,6 +1651,7 @@ class Core:
         if not self.db.read_only:
             try:
                 await self.captures.prune()
+                await self.feedback.prune()
                 await self.accounts.prune()
                 await self.people.prune_scores()
                 await self.audit.prune(self.retention.audit_days)

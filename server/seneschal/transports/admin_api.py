@@ -1263,6 +1263,11 @@ class AdminApi:
         r.add_post(f"{PREFIX}/phrases/check", self.post_phrase_check)
         r.add_put(f"{PREFIX}/sentences/{{tool}}/{{locale:{_LOCALE}}}", self.put_sentences)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
+        r.add_get(f"{PREFIX}/feedback", self.get_feedback)
+        r.add_get(f"{PREFIX}/feedback/count", self.get_feedback_count)
+        r.add_get(f"{PREFIX}/feedback/notifiers", self.get_notifiers)
+        r.add_put(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.put_feedback)
+        r.add_delete(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.delete_feedback)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
         r.add_get(f"{PREFIX}/settings/monitoring", self.get_monitoring_settings)
         r.add_put(f"{PREFIX}/settings/monitoring", self.put_monitoring_settings)
@@ -2363,6 +2368,71 @@ class AdminApi:
         await self.core.settings_sections()[MONITORING_SETTINGS].use(data.value)
         return await self.get_monitoring_settings(request)
 
+    async def get_feedback(self, request: web.Request) -> web.Response:
+        """What people said was wrong, newest first; the audit log records who read it."""
+        try:
+            kept = await self.core.feedback.all()
+        except SecretsLocked as err:
+            raise ApiError(
+                409, "secrets_locked", "Secrets are locked, so feedback cannot be read."
+            ) from err
+        if kept:
+            await self.core.audit.record(self._actor(request), "feedback.read", {})
+        names = await self.core.identity.names()
+        areas = self.core.rooms.areas
+        characters = self.core.known
+        return reply(
+            [
+                FeedbackReport(
+                    id=k.id,
+                    at_ms=k.at_ms,
+                    done=k.done,
+                    character_id=r.character_id,
+                    character=c.name if (c := characters.get(r.character_id)) else None,
+                    heard=r.heard,
+                    expected=r.expected,
+                    reply=r.reply,
+                    outcome=r.outcome,
+                    tool=r.tool,
+                    room=a.name if (a := areas.get(r.area_id or "")) else None,
+                    person=names.get(r.person_id or ""),
+                    trace_id=r.trace_id,
+                )
+                for k in kept
+                for r in (k.report,)
+            ]
+        )
+
+    async def get_feedback_count(self, _request: web.Request) -> web.Response:
+        return reply(FeedbackCount(new=await self.core.feedback.new()))
+
+    async def get_notifiers(self, _request: web.Request) -> web.Response:
+        found = self.core.rooms.notifiers.items()
+        return reply(
+            [
+                NotifierOut(entity_id=e, name=name)
+                for e, name in sorted(found, key=lambda n: (n[1].casefold(), n[0]))
+            ]
+        )
+
+    async def _report(self, request: web.Request) -> int:
+        report_id = int(request.match_info["id"])
+        if not await self.core.feedback.exists(report_id):
+            raise ApiError(404, "not_found", "No such feedback; it may have passed its time.")
+        return report_id
+
+    async def put_feedback(self, request: web.Request) -> web.Response:
+        report_id = await self._report(request)
+        data = await body(request, FeedbackIn)
+        await self.core.feedback.mark(report_id, done=data.done)
+        return reply(FeedbackCount(new=await self.core.feedback.new()))
+
+    async def delete_feedback(self, request: web.Request) -> web.Response:
+        report_id = await self._report(request)
+        await self.core.feedback.delete(report_id)
+        await self.core.audit.record(self._actor(request), "feedback.delete", {})
+        return reply(FeedbackCount(new=await self.core.feedback.new()))
+
     async def get_traces(self, _request: web.Request) -> web.Response:
         """The latest requests' traces (ADR-022 point 1), newest first."""
         await self.core.tracing.flush()
@@ -3004,6 +3074,42 @@ class AdminApi:
         return response
 
 
+class FeedbackReport(Model):
+    """What someone reported of a reply (skill.feedback)."""
+
+    id: int
+    at_ms: int
+    done: bool
+    character_id: str
+    #: The character's name; None once it is deleted.
+    character: str | None
+    heard: str
+    expected: str
+    reply: str
+    outcome: str
+    tool: str | None
+    room: str | None
+    person: str | None
+    trace_id: str | None
+
+
+class FeedbackCount(Model):
+    """How many reports are not marked done, for the menu."""
+
+    new: int
+
+
+class FeedbackIn(Model):
+    done: bool
+
+
+class NotifierOut(Model):
+    """Something in Home Assistant that can be sent a notification, such as a phone."""
+
+    entity_id: str
+    name: str
+
+
 class ErrorBody(Model):
     code: str
     message: str
@@ -3144,6 +3250,10 @@ def json_schemas() -> dict[str, Any]:
         SpanOut,
         Captured,
         CaptureSettings,
+        FeedbackCount,
+        FeedbackIn,
+        FeedbackReport,
+        NotifierOut,
         MonitoringSettings,
         MonitoringOut,
         MonitoringIn,
