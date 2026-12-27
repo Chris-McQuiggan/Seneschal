@@ -4,8 +4,8 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type { HealthSummary, ModuleOut, SentencesOut } from "../api/types";
 import ModuleSettingsForm from "../components/ModuleSettingsForm.vue";
+import SentenceProblems from "../components/SentenceProblems.vue";
 import ToolSentences from "../components/ToolSentences.vue";
-import TrySentence from "../components/TrySentence.vue";
 
 const { t, te } = useI18n();
 const modules = ref<ModuleOut[] | null>(null);
@@ -127,7 +127,10 @@ onMounted(() => {
 	<p class="text-body-2 mb-4">{{ t("modules.intro") }}</p>
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<template v-if="modules">
-		<TrySentence
+		<p v-if="sentences" class="text-body-2 mb-4">
+			<router-link to="/phrases">{{ t("modules.toPhrases") }}</router-link>
+		</p>
+		<SentenceProblems
 			v-if="sentences"
 			:sentences="sentences"
 			class="mb-4"

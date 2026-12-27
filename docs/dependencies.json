@@ -43,6 +43,13 @@
 			"status": "approved"
 		},
 		{
+			"name": "home-assistant-intents",
+			"licence": "Apache-2.0",
+			"purpose": "Home Assistant's built-in sentences, listed on the Phrases page",
+			"replacement": "No list: trying a request against Home Assistant still works",
+			"status": "approved"
+		},
+		{
 			"name": "ruamel.yaml",
 			"licence": "MIT",
 			"purpose": "Writing ESPHome packages, a format ESPHome defines as YAML (v2)",

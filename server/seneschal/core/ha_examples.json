@@ -1,0 +1,162 @@
+{
+	"en": {
+		"lights": [
+			{
+				"say": "Turn on the kitchen lights",
+				"intent": "HassTurnOn"
+			},
+			{
+				"say": "Turn off all the lights in the bedroom",
+				"intent": "HassTurnOff"
+			},
+			{
+				"say": "Set the kitchen brightness to 40 percent",
+				"intent": "HassLightSet"
+			},
+			{
+				"say": "Set the lights in the bedroom to red",
+				"intent": "HassLightSet"
+			},
+			{
+				"say": "Are any lights on in the kitchen",
+				"intent": "HassGetState"
+			}
+		],
+		"switches": [
+			{
+				"say": "Turn on the coffee machine",
+				"intent": "HassTurnOn"
+			},
+			{
+				"say": "Turn off the kitchen fans",
+				"intent": "HassTurnOff"
+			},
+			{
+				"say": "Is the coffee machine on",
+				"intent": "HassGetState"
+			}
+		],
+		"covers": [
+			{
+				"say": "Open the bedroom blinds",
+				"intent": "HassTurnOn"
+			},
+			{
+				"say": "Close the garage door",
+				"intent": "HassTurnOff"
+			},
+			{
+				"say": "Set the bedroom blinds to 50 percent",
+				"intent": "HassSetPosition"
+			},
+			{
+				"say": "Are any windows open",
+				"intent": "HassGetState"
+			}
+		],
+		"locks": [
+			{
+				"say": "Lock the front door",
+				"intent": "HassTurnOn"
+			},
+			{
+				"say": "Unlock the front door",
+				"intent": "HassTurnOff"
+			},
+			{
+				"say": "Is the front door locked",
+				"intent": "HassGetState"
+			}
+		],
+		"climate": [
+			{
+				"say": "Set the bedroom temperature to 20 degrees",
+				"intent": "HassClimateSetTemperature"
+			},
+			{
+				"say": "What is the temperature in the kitchen",
+				"intent": "HassClimateGetTemperature"
+			},
+			{
+				"say": "What is the weather",
+				"intent": "HassGetWeather"
+			}
+		],
+		"scenes": [
+			{
+				"say": "Activate the film night scene",
+				"intent": "HassTurnOn"
+			},
+			{
+				"say": "Run the goodnight script",
+				"intent": "HassTurnOn"
+			}
+		],
+		"music": [
+			{
+				"say": "Play jazz in the kitchen",
+				"intent": "HassMediaSearchAndPlay"
+			},
+			{
+				"say": "Pause the music",
+				"intent": "HassMediaPause"
+			},
+			{
+				"say": "Next track",
+				"intent": "HassMediaNext"
+			},
+			{
+				"say": "Set the kitchen volume to 30 percent",
+				"intent": "HassSetVolume"
+			}
+		],
+		"lists": [
+			{
+				"say": "Add bread to the shopping list",
+				"intent": "HassShoppingListAddItem"
+			},
+			{
+				"say": "Add call the plumber to my jobs list",
+				"intent": "HassListAddItem"
+			},
+			{
+				"say": "Remove bread from my shopping list",
+				"intent": "HassShoppingListCompleteItem"
+			}
+		],
+		"timers": [
+			{
+				"say": "Pause the kitchen timer",
+				"intent": "HassPauseTimer"
+			},
+			{
+				"say": "Cancel all my timers in the kitchen",
+				"intent": "HassCancelAllTimers"
+			},
+			{
+				"say": "How long is left on the kitchen timer",
+				"intent": "HassTimerStatus"
+			}
+		],
+		"cleaning": [
+			{
+				"say": "Start the vacuum",
+				"intent": "HassVacuumStart"
+			},
+			{
+				"say": "Clean the kitchen",
+				"intent": "HassVacuumCleanArea"
+			},
+			{
+				"say": "Mow the lawn",
+				"intent": "HassLawnMowerStartMowing"
+			}
+		],
+		"messages": [
+			{
+				"say": "Announce that dinner is ready",
+				"intent": "HassBroadcast"
+			}
+		]
+	}
+}

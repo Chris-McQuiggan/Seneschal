@@ -10,6 +10,7 @@ dependencies = [
     "argon2-cffi>=25.1",
     "cryptography>=46",
     "hassil>=3.13.1",
+    "home-assistant-intents>=2026.12.1",
     "opentelemetry-api>=1.46",
     "opentelemetry-exporter-otlp-proto-http>=1.46",
     "opentelemetry-exporter-prometheus>=0.60b0",

@@ -29,8 +29,8 @@ PASSWORD = "correct horse battery"
 #: for it: checks, previews, and enrolment recordings, which are kept only when enrolment ends.
 CHANGES_NOTHING = re.compile(
     r"/api/admin/(character-imports/inspect|characters/[^/]+/(packs/[^/]+/(preview|sample)|"
-    r"voice-check)|ha-setup/start|sentences/try|people/[^/]+/(samples|enrolment)|settings/import/check|"
-    r"speech/(describe|discover|profile|test)|updates/check|voices/preview)"
+    r"voice-check)|ha-setup/start|sentences/try|phrases/check|people/[^/]+/(samples|enrolment)|"
+    r"settings/import/check|speech/(describe|discover|profile|test)|updates/check|voices/preview)"
 )
 
 

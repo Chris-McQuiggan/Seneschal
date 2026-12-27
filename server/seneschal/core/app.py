@@ -12,6 +12,7 @@ import socket
 import tempfile
 import wave
 from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Literal, cast
@@ -99,6 +100,7 @@ from seneschal.core.entity_states import (
     EntityStates,
 )
 from seneschal.core.fallback import FallbackLines
+from seneschal.core.ha_sentences import Understanding, understand
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
@@ -131,6 +133,7 @@ from seneschal.core.people import (
     People,
     PersonNeeds,
 )
+from seneschal.core.phrases import PHRASE_SETTINGS, Phrases, PhraseSettings, fill, placeholders
 from seneschal.core.pipelines import PipelineCheck
 from seneschal.core.rooms import (
     ROOM_SETTINGS,
@@ -203,6 +206,22 @@ TRACE_FLUSH_S = 2.0
 SAMPLE_TIMEOUT_S = 10.0
 
 
+@dataclass(frozen=True)
+class TriedSentence:
+    """What a request would do, for the panel."""
+
+    #: Who it says is speaking.
+    person: str | None
+    #: What it is treated as, when it is one of the administrator's phrases.
+    meaning: str | None
+    #: The tools it matches, best first.
+    matches: tuple[IntentMatch, ...]
+    #: What Home Assistant makes of it, when no tool matches.
+    home: Understanding | None
+    #: Home Assistant was asked, and did not say.
+    silent: bool
+
+
 class Core:
     """The Seneschal core service."""
 
@@ -222,6 +241,8 @@ class Core:
     update_settings: UpdateSettings = UpdateSettings()
     #: Home Assistant's host as last looked up, and its addresses.
     _ha_found: tuple[str, tuple[str, ...]] = ("", ())
+    #: The administrator's phrases, replaced as a whole when they change.
+    phrases = Phrases()
 
     def __init__(self, config: CoreConfig) -> None:
         self.config = config
@@ -319,6 +340,7 @@ class Core:
             tracer=self.tracing.tracer,
             portrait=self.portrait_path,
             capture=self.captures.note,
+            meaning=lambda text: self.phrases.meaning(text),  # noqa: PLW0108 - replaced on a change
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -353,6 +375,7 @@ class Core:
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
+        self.phrases = Phrases(await self.settings.get(PHRASE_SETTINGS, PhraseSettings))
         self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
         self.captures.settings = await self.settings.get(CAPTURE_SETTINGS, CaptureSettings)
         self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
@@ -673,22 +696,75 @@ class Core:
         self._load_sentences()
         await self.audit.record(actor, "tool.sentences", {"tool": tool, "locale": locale})
 
-    async def try_sentence(self, text: str, locale: str) -> tuple[str | None, list[IntentMatch]]:
-        """Who the request says is speaking, and each tool it matches, best first. Nothing
-        is run."""
-        editor = self._sentence_editor()
+    async def try_sentence(self, text: str, locale: str) -> TriedSentence:
+        """What a request would do; nothing is run. Home Assistant is asked only when no tool
+        matches."""
+        module = self.modules.instance(INTENT_MODULE)
         context = RequestContext(
             character_id="panel", language=locale, text=text, timezone=self.conversation.timezone
         )
         people = await self.identity.names()
         claim = (
-            editor.claim(text, context, people)
-            if people and isinstance(editor, ClaimRecognizer)
+            module.claim(text, context, people)
+            if people and isinstance(module, ClaimRecognizer)
             else None
         )
-        if claim is None or claim.person_id is None:
-            return None, list(editor.matches(text, context))
-        return people[claim.person_id], list(editor.matches(claim.text, context))
+        person = None
+        if claim is not None and claim.person_id is not None:
+            person, text = people[claim.person_id], claim.text
+        meaning = self.phrases.meaning(text)
+        text = text if meaning is None else meaning
+        matches = module.matches(text, context) if isinstance(module, SentenceEditor) else ()
+        found, silent = None, False
+        if not matches and text.strip():
+            found = await understand(self.ha, [text], locale)
+            silent = found is None
+        return TriedSentence(person, meaning, matches, found[0] if found else None, silent)
+
+    # The administrator's phrases.
+
+    def languages(self) -> list[str]:
+        """The languages the characters speak, without their regions, the first one's first."""
+        spoken = (c.language.replace("_", "-").split("-")[0] for c in self.known.values())
+        return list(dict.fromkeys(spoken)) or ["en"]
+
+    async def check_meaning(self, means: str) -> TriedSentence:
+        """What a phrase's meaning would do, in the first character's language; nothing is run.
+        A placeholder is tried as a word and as a number, since either may be what fits, and is
+        itself no unknown name."""
+        language = self.languages()[0]
+        names = placeholders(means)
+        ways = [fill(means, {})]
+        if names:
+            ways.append(fill(means, dict.fromkeys(names, "10")))
+        module = self.modules.instance(INTENT_MODULE)
+        context = RequestContext(
+            character_id="panel", language=language, text="", timezone=self.conversation.timezone
+        )
+        if isinstance(module, SentenceEditor):
+            for way in ways:
+                if matches := module.matches(way, context):
+                    return TriedSentence(None, None, matches, None, silent=False)
+        heard = await understand(self.ha, ways, language)
+        if heard is None:
+            return TriedSentence(None, None, (), None, silent=True)
+        filled = {*(name.casefold() for name in names), "10"} if names else set[str]()
+        found = [
+            replace(
+                u,
+                values={k: v for k, v in u.values.items() if v.casefold() not in filled},
+                unknown={k: v for k, v in u.unknown.items() if v.casefold() not in filled},
+            )
+            for u in heard
+            if u is not None
+        ]
+        best = min(found, key=lambda u: len(u.unknown), default=None)
+        return TriedSentence(None, None, (), best, silent=False)
+
+    async def save_phrases(self, settings: PhraseSettings, actor: str) -> None:
+        """Replace the phrases; the next request is matched with them."""
+        await self.settings.set(PHRASE_SETTINGS, settings, actor)
+        self.phrases = Phrases(settings)
 
     def _load_packs(self, character: Character) -> None:
         responder = self.modules.instance(RESPONDER_MODULE)
@@ -825,6 +901,10 @@ class Core:
             assert isinstance(value, WorldSettings)
             self.world_settings = value
 
+        async def phrases(value: BaseModel) -> None:
+            assert isinstance(value, PhraseSettings)
+            self.phrases = Phrases(value)
+
         async def retention(value: BaseModel) -> None:
             assert isinstance(value, RetentionSettings)
             self.apply_retention(value)
@@ -849,6 +929,7 @@ class Core:
             IDENTITY_SETTINGS: Section(IdentitySettings, identity),
             PERSON_NEEDS: Section(PersonNeeds, needs),
             WORLD_SETTINGS: Section(WorldSettings, world),
+            PHRASE_SETTINGS: Section(PhraseSettings, phrases),
             RETENTION_SETTINGS: Section(RetentionSettings, retention),
             UPDATE_SETTINGS: Section(UpdateSettings, updates),
             MODULES_SETTINGS: Section(ModulesSettings, modules),
