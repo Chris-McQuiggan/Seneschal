@@ -18,6 +18,7 @@ is built.
 | `skill.chat`             | [skill-chat.md](skill-chat.md)                         | Approved |
 | `skill.random`           | [skill-random.md](skill-random.md)                     | Approved |
 | `skill.feedback`         | [skill-feedback.md](skill-feedback.md)                 | Approved |
+| `skill.calls`            | [skill-calls.md](skill-calls.md)                       | Approved |
 | `surface.ha_satellite`   | [surface-ha-satellite.md](surface-ha-satellite.md)     | Approved |
 | `surface.display`        | [surface-display.md](surface-display.md)               | Approved |
 
