@@ -1283,7 +1283,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices; telling the administrator that a reply was wrong; ringing timers in several rooms; the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices; telling the administrator that a reply was wrong; messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.
@@ -1292,7 +1292,8 @@ Pi 4 itself works, but much more slowly, and has no target.
   ([ADR-016](adr/ADR-016-speech-at-reply-time.md)); full VRM performances (expression and gesture
   maps, cue validation) for avatar clients; character memory (shared and per-character
   memories of the world and the household, with per-person consent, section 5.5); conversations
-  started by Seneschal (reminders, follow-ups); a second language.
+  started by Seneschal (reminders, follow-ups); calls between rooms and to people, over SIP and then Matrix
+  ([ADR-029](adr/ADR-029-calls-over-sip.md)); a second language.
 - **Future.** Sandboxed modules with enforced network declarations;
   third-party modules, with a stable module API; a Debian package and a Python package; a
   character marketplace format.
