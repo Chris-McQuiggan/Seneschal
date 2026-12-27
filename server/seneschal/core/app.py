@@ -33,6 +33,7 @@ from seneschal.api import (
     HomeAssistantUnavailable,
     IntentMatch,
     IntentRecognizer,
+    LastResortRecognizer,
     LinePreview,
     NoSettings,
     Outcome,
@@ -44,6 +45,7 @@ from seneschal.api import (
     SentenceEditor,
     SentenceState,
     ServerStates,
+    SharedPacks,
     Skill,
     SlotLists,
     SpeechChunk,
@@ -90,7 +92,7 @@ from seneschal.core.displays import (
     DisplayPairings,
     Remembered,
 )
-from seneschal.core.ending import ends
+from seneschal.core.ending import ends, without_name
 from seneschal.core.entity_states import (
     CALENDARS,
     NO_VALUE,
@@ -224,6 +226,8 @@ class TriedSentence:
     silent: bool
     #: It ends the conversation, always or only while the character is listening for more.
     ends: Literal["always", "listening"] | None = None
+    #: The tool that answers if Home Assistant does not understand it.
+    last: str | None = None
 
 
 class Core:
@@ -412,6 +416,7 @@ class Core:
         self._load_sentences()
         allowed = self._allowed()
         await self.ha_setup.load()
+        self._load_shared_packs()
         for character in self.characters.load():
             self.known[character.id] = character
             self._load_packs(character)
@@ -475,8 +480,10 @@ class Core:
 
     def _module_restarted(self, module_id: str) -> None:
         """Give a module that was restarted, or switched on, what the core gave the old one; it
-        may also offer other tools or sentences, as may one switched off."""
+        may also offer other tools or sentences, or lines for every character, as may one
+        switched off."""
         self._load_sentences()
+        self._load_shared_packs()
         if module_id == RESPONDER_MODULE:
             for character in self.known.values():
                 self._load_packs(character)
@@ -727,7 +734,19 @@ class Core:
         if not matches and text.strip():
             found = await understand(self.ha, [text], locale)
             silent = found is None
-        return TriedSentence(person, meaning, matches, found[0] if found else None, silent, ending)
+        last = None if matches else self._last_resort(text, context)
+        home = found[0] if found else None
+        return TriedSentence(person, meaning, matches, home, silent, ending, last)
+
+    def _last_resort(self, text: str, context: RequestContext) -> str | None:
+        """The tool tried once Home Assistant has not understood a request."""
+        module = self.modules.instance(INTENT_MODULE)
+        if not isinstance(module, LastResortRecognizer):
+            return None
+        for name in ["", *(c.name for c in self.known.values())]:
+            if found := module.recognize_last(without_name(text, name), context):
+                return found.tool_id
+        return None
 
     def _ending(self, text: str) -> Literal["always", "listening"] | None:
         """Whether a request ends the conversation, to whichever character it is said."""
@@ -763,9 +782,10 @@ class Core:
             for way in ways:
                 if matches := module.matches(way, context):
                     return TriedSentence(None, None, matches, None, silent=False, ends=ending)
+        last = self._last_resort(ways[0], context)
         heard = await understand(self.ha, ways, language)
         if heard is None:
-            return TriedSentence(None, None, (), None, silent=True, ends=ending)
+            return TriedSentence(None, None, (), None, silent=True, ends=ending, last=last)
         filled = {*(name.casefold() for name in names), "10"} if names else set[str]()
         found = [
             replace(
@@ -777,7 +797,7 @@ class Core:
             if u is not None
         ]
         best = min(found, key=lambda u: len(u.unknown), default=None)
-        return TriedSentence(None, None, (), best, silent=False, ends=ending)
+        return TriedSentence(None, None, (), best, silent=False, ends=ending, last=last)
 
     async def save_phrases(self, settings: PhraseSettings, actor: str) -> None:
         """Replace the phrases; the next request is matched with them."""
@@ -788,6 +808,12 @@ class Core:
         responder = self.modules.instance(RESPONDER_MODULE)
         if isinstance(responder, Responder):
             responder.load_packs(character.id, self.characters.packs(character.id))
+
+    def _load_shared_packs(self) -> None:
+        """The lines skills give for every character, such as an administrator's small talk."""
+        responder = self.modules.instance(RESPONDER_MODULE)
+        if isinstance(responder, SharedPacks):
+            responder.load_shared_packs(self.modules.shared_packs())
 
     async def _seed(self) -> None:
         """Fill an empty database from the environment, once (ADR-023 8)."""

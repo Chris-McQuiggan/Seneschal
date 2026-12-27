@@ -425,6 +425,25 @@ class Responder(Protocol):
     def respond(self, outcome: Outcome, context: RequestContext) -> str | None: ...
 
 
+@runtime_checkable
+class SharedPacks(Protocol):
+    """A responder that also takes lines for every character: used for an outcome the
+    character's own pack has no line for, before a more general key's line. Optional."""
+
+    def load_shared_packs(self, packs: Mapping[str, str]) -> tuple[str, ...]:
+        """Replace the shared packs, keyed by locale; returns the problems found."""
+        ...
+
+
+@runtime_checkable
+class SharedLines(Protocol):
+    """A skill whose outcomes an administrator words for every character at once. Optional."""
+
+    def shared_packs(self) -> Mapping[str, str]:
+        """Those lines as packs, keyed by locale."""
+        ...
+
+
 type ArgumentValue = str | int | float | bool
 
 
@@ -452,6 +471,16 @@ class IntentRecognizer(Protocol):
         ...
 
     def recognize(self, text: str, context: RequestContext) -> IntentMatch | None: ...
+
+
+@runtime_checkable
+class LastResortRecognizer(Protocol):
+    """An `intent` module that matches the sentences of `last_resort` tools apart from the
+    others. Optional: without one, those tools are never called."""
+
+    def recognize_last(self, text: str, context: RequestContext) -> IntentMatch | None:
+        """The last-resort tool the text matches, which `recognize` leaves out."""
+        ...
 
 
 class SentenceState(BaseModel):

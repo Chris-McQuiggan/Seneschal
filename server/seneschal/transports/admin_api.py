@@ -897,6 +897,8 @@ class SentenceTryOut(Model):
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
+    #: The tool that answers if Home Assistant does not understand it, such as small talk.
+    last_resort: str | None
 
 
 class PhraseIn(Model):
@@ -921,6 +923,8 @@ class MeaningOut(Model):
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
+    #: The tool that answers if Home Assistant does not understand it, such as small talk.
+    last_resort: str | None
 
 
 class PhrasesOut(Model):
@@ -2002,6 +2006,7 @@ class AdminApi:
                 ],
                 home_assistant=_home_says(tried),
                 ends=tried.ends,
+                last_resort=tried.last,
             )
         )
 
@@ -2041,7 +2046,11 @@ class AdminApi:
         data = await body(request, MeaningIn)
         tried = await self.core.check_meaning(_spaced(data.means))
         tool = tried.matches[0].tool_id if tried.matches else None
-        return reply(MeaningOut(tool=tool, home_assistant=_home_says(tried), ends=tried.ends))
+        return reply(
+            MeaningOut(
+                tool=tool, home_assistant=_home_says(tried), ends=tried.ends, last_resort=tried.last
+            )
+        )
 
     async def put_phrases(self, request: web.Request) -> web.Response:
         data = await body(request, PhrasesIn)

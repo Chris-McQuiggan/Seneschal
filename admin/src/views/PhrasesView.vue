@@ -5,6 +5,7 @@ import { api } from "../api/client";
 import type { PhrasesOut } from "../api/types";
 import HomeAssistantSentences from "../components/HomeAssistantSentences.vue";
 import PhraseList from "../components/PhraseList.vue";
+import SmallTalkList from "../components/SmallTalkList.vue";
 import TrySentence from "../components/TrySentence.vue";
 
 /** What people can say: the administrator's phrases, trying one, and what Home Assistant knows. */
@@ -39,6 +40,7 @@ onMounted(async () => {
 	<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 	<template v-if="phrases">
 		<PhraseList :phrases="phrases.phrases" class="mb-4" />
+		<SmallTalkList :languages="phrases.languages" class="mb-4" />
 		<TrySentence
 			id="try"
 			v-model="say"

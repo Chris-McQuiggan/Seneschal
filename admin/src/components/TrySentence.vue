@@ -99,6 +99,9 @@ watch(asked, (say) => {
 					{{ t("modules.sentences.none") }}
 					<HomeAssistantSays :says="result.home_assistant" />
 				</p>
+				<p v-if="result.last_resort">
+					{{ t("modules.sentences.last", { tool: result.last_resort }) }}
+				</p>
 				<p v-if="others.length">
 					{{
 						t("modules.sentences.also", {

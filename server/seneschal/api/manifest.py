@@ -35,6 +35,9 @@ class ToolSpec(BaseModel):
     #: True when running the tool only reads: it changes nothing in the home or in Seneschal, so
     #: the pack editor may run it to fetch real facts for an outcome it returns.
     read_only: bool = False
+    #: True for a tool whose sentences are tried only when neither the other tools nor Home
+    #: Assistant understood a request, so that they never take over what someone set up there.
+    last_resort: bool = False
 
 
 FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]

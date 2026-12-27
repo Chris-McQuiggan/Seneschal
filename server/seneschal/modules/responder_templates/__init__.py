@@ -229,6 +229,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
     ) -> None:
         super().__init__(host, settings)
         self._packs: dict[str, dict[str, Pack]] = {}
+        self._shared: dict[str, Pack] = {}
         self._problems: dict[str, tuple[str, ...]] = {}
         self._recent: dict[tuple[str, str, str], deque[str]] = {}
         self._rng = rng or random.Random()
@@ -256,6 +257,16 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         for p in problems:
             self.host.logger.warning("pack problem for character %s: %s", character_id, p)
         self.host.report_health(self.health())
+        return tuple(problems)
+
+    def load_shared_packs(self, packs: Mapping[str, str]) -> tuple[str, ...]:
+        problems: list[str] = []
+        self._shared = {}
+        for locale, text in packs.items():
+            self._shared[locale], found = parse_pack(text)
+            problems.extend(f"{locale}: {p}" for p in found)
+        for p in problems:
+            self.host.logger.warning("problem with the lines for every character: %s", p)
         return tuple(problems)
 
     def check_pack(self, text: str) -> list[str]:
@@ -355,8 +366,8 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
             return Health.degraded(f"pack problems for {', '.join(bad)}")
         return Health.ok()
 
-    def _pack(self, context: RequestContext) -> tuple[str, Pack] | None:
-        packs = self._packs.get(context.character_id, {})
+    @staticmethod
+    def _in_language(packs: Mapping[str, Pack], context: RequestContext) -> tuple[str, Pack] | None:
         for locale in _locale_candidates(context.language):
             if locale in packs:
                 return locale, packs[locale]
@@ -367,10 +378,13 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         return None
 
     def respond(self, outcome: Outcome, context: RequestContext) -> str | None:
-        found = self._pack(context)
-        if found is None:
+        found = self._in_language(self._packs.get(context.character_id, {}), context)
+        shared = self._in_language(self._shared, context)
+        if found is None and shared is None:
             return None
-        locale, pack = found
+        empty: Pack = {}
+        locale, pack = found or ("", empty)
+        everyone = shared[1] if shared else empty
         outcome = _with_context(outcome, context)
         for key in _fallback_keys(outcome.key):
             if key == "_default" and _own_speech(outcome):
@@ -379,6 +393,10 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
             line = self._choose(
                 pack.get(key, ()), (context.character_id, locale, key), outcome, context
             )
+            if line is None and key == outcome.key:
+                line = self._choose(
+                    everyone.get(key, ()), (context.character_id, "shared", key), outcome, context
+                )
             if line is not None:
                 return line
         return None

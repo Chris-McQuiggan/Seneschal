@@ -913,6 +913,7 @@ export interface MeaningIn {
 export interface MeaningOut {
 	ends: ("always" | "listening") | null;
 	home_assistant: HomeAssistantSaysOut | null;
+	last_resort: string | null;
 	tool: string | null;
 }
 /**
@@ -1436,6 +1437,7 @@ export interface SentenceTryIn {
 export interface SentenceTryOut {
 	ends: ("always" | "listening") | null;
 	home_assistant: HomeAssistantSaysOut | null;
+	last_resort: string | null;
 	matches: SentenceMatchOut[];
 	meaning: string | null;
 	person: string | null;

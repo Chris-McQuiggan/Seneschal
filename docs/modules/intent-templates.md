@@ -80,6 +80,9 @@ sentences as `sentences/<locale>.json` in its package.
   for one that may be left out; slots that do not fit are not a match, so the request goes to
   Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
   the request then goes to Home Assistant too.
+- **Last resort:** sentences of a tool whose manifest says `last_resort` are compiled apart and
+  tried only when Home Assistant did not understand the request or cannot be reached. The
+  character's name before or after them is left out ("thanks, Isabeau").
 
 ## Privacy
 

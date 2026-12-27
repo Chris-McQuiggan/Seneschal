@@ -2567,6 +2567,17 @@
 						}
 					]
 				},
+				"last_resort": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Resort"
+				},
 				"tool": {
 					"anyOf": [
 						{
@@ -2582,7 +2593,8 @@
 			"required": [
 				"tool",
 				"home_assistant",
-				"ends"
+				"ends",
+				"last_resort"
 			],
 			"title": "MeaningOut",
 			"type": "object"
@@ -4729,6 +4741,17 @@
 						}
 					]
 				},
+				"last_resort": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Resort"
+				},
 				"matches": {
 					"items": {
 						"$ref": "#/$defs/SentenceMatchOut"
@@ -4764,7 +4787,8 @@
 				"meaning",
 				"matches",
 				"home_assistant",
-				"ends"
+				"ends",
+				"last_resort"
 			],
 			"title": "SentenceTryOut",
 			"type": "object"

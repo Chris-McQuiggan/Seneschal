@@ -380,6 +380,8 @@ class CharacterStore:
 ARCHIVE_MAX_FILES = 100
 ARCHIVE_MAX_FILE = 1024**2
 ARCHIVE_MAX_TOTAL = 5 * 1024**2
+#: The outcomes of the administrator's own small talk (`skill.chat`).
+OWN_SMALL_TALK = "chat.own."
 _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
 #: Prose fields, each kept in a file of its own (ADR-025), and their longest text.
 PROSE_FILES = {"lore": "lore.md", "licence": "LICENCE"}
@@ -480,6 +482,20 @@ def copy_name(name: str, taken: Iterable[str]) -> str:
     return candidate
 
 
+def without_own_small_talk(text: str) -> str:
+    """A pack less its lines for the administrator's own small talk: the entries they answer
+    are settings, which a character's archive does not hold."""
+    try:
+        pack: object = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(pack, dict):
+        return text
+    lines = cast("dict[str, object]", pack)
+    kept = {k: v for k, v in lines.items() if not k.startswith(OWN_SMALL_TALK)}
+    return text if len(kept) == len(lines) else _json(kept)
+
+
 def write_archive(
     character: Character, packs: Mapping[str, str], portrait: bytes | None = None
 ) -> bytes:
@@ -490,7 +506,7 @@ def write_archive(
         for name, text in files.items():
             archive.writestr(name, text)
         for locale, text in sorted(packs.items()):
-            archive.writestr(f"packs/{locale}.json", text)
+            archive.writestr(f"packs/{locale}.json", without_own_small_talk(text))
         if portrait is not None:
             archive.writestr(PORTRAIT_FILE, portrait, compress_type=zipfile.ZIP_STORED)
     return out.getvalue()

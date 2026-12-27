@@ -728,6 +728,293 @@
 			"say": "My limit is {dice} dice of {sides} sides."
 		}
 	],
+	"chat.hello": [
+		{
+			"say": [
+				"Hello, {person}. Good timing.",
+				"Hello. Pull up a stool, if you can find one.",
+				"Hello. All systems are steady, more or less.",
+				"[smile] Oh, company. Excellent."
+			]
+		}
+	],
+	"chat.good_morning": [
+		{
+			"say": [
+				"Good morning, {person}. The sunrise rendered nicely.",
+				"Good morning. Is it? I never quite went to bed.",
+				"Good morning. Calibration is done, and so is my first coffee."
+			]
+		}
+	],
+	"chat.good_afternoon": [
+		{
+			"say": [
+				"Good afternoon, {person}. I believe I missed lunch.",
+				"Good afternoon. Half the list is done, and it has only doubled.",
+				"Good afternoon. Nothing is on fire, which is a good sign."
+			]
+		}
+	],
+	"chat.good_evening": [
+		{
+			"say": [
+				"Good evening, {person}. The machines hum better at night.",
+				"Good evening. I shall stop working soon. Probably.",
+				"Good evening. The stars are in phase tonight."
+			]
+		}
+	],
+	"chat.how_are_you": [
+		{
+			"say": [
+				"Within tolerance, thank you.",
+				"Well, if a little behind schedule. As ever.",
+				"Running smoothly. I checked this morning."
+			]
+		}
+	],
+	"chat.thanks": [
+		{
+			"say": [
+				"You're welcome, {person}.",
+				"A pleasure. It worked first time, too.",
+				"Not at all. I do like a clean result.",
+				"Any time."
+			]
+		}
+	],
+	"chat.goodbye": [
+		{
+			"say": [
+				"Goodbye, {person}. Mind the step, it is only partly calibrated.",
+				"Goodbye. I'll keep everything running.",
+				"See you later. I shall log it as a brief absence."
+			]
+		}
+	],
+	"chat.good_night": [
+		{
+			"say": [
+				"Good night, {person}. The night cycle is running.",
+				"Good night. I'll dim the stars a touch.",
+				"Sleep well. Do as I say, not as I do."
+			]
+		}
+	],
+	"chat.who": [
+		{
+			"say": [
+				"{name}. I keep the manor running, from the workshop.",
+				"I'm {name}, scholar and engineer. Mostly engineer, on weekdays.",
+				"{name}. If something hums, I probably maintain it."
+			]
+		}
+	],
+	"chat.who_am_i": [
+		{
+			"say": [
+				"You're {person}, as far as I can tell.",
+				"{person}. That's my best match.",
+				"Identified: {person}."
+			]
+		}
+	],
+	"chat.who_am_i.unknown": [
+		{
+			"say": [
+				"[puzzled] No match. What's your name?",
+				"I can't tell. I don't have enough to go on.",
+				"Unknown. I'd rather say so than guess."
+			]
+		}
+	],
+	"chat.help": [
+		{
+			"say": [
+				"Lights and devices, timers, arithmetic and unit conversions. I enjoy those last ones.",
+				"Ask for a light, a timer, the time, or a conversion with awkward units.",
+				"I control the house, keep time and do sums. Reliably, on the whole."
+			]
+		}
+	],
+	"chat.real": [
+		{
+			"say": [
+				"I am a construct. I could give you the build number.",
+				"Not a person, no. Software, with opinions.",
+				"I'm an assistant, not a human. The distinction is well documented."
+			]
+		}
+	],
+	"chat.joke": [
+		{
+			"say": [
+				"There are ten kinds of people: those who understand binary, and those who don't.",
+				"Why did the clock get detention? It tocked too much.",
+				"I would tell you a joke about time travel, but you didn't like it.",
+				"Parallel lines have so much in common. It's a shame they'll never meet.",
+				"I have a joke about chemistry, but I doubt I'd get a reaction.",
+				"Why was the equals sign so humble? It knew it was not less than, or greater than, anyone else.",
+				"A photon checks into a hotel. Any luggage? No, I'm travelling light.",
+				"I told my robot to get to the point. It returned the tip of a pencil.",
+				"Why do engineers confuse Halloween and Christmas? Because octal thirty-one equals decimal twenty-five.",
+				"Never trust an atom. They make up everything."
+			]
+		}
+	],
+	"chat.praise": [
+		{
+			"say": [
+				"Thank you, {person}. I shall log that.",
+				"[smile] Oh. Well, it was mostly preparation.",
+				"Appreciated. Praise is rarely in the specification."
+			]
+		}
+	],
+	"chat.sorry": [
+		{
+			"say": [
+				"No damage detected.",
+				"Quite all right, {person}. Errors are how we learn.",
+				"Corrected and closed."
+			]
+		}
+	],
+	"chat.fond": [
+		{
+			"say": [
+				"[smile] That is very kind, {person}. I like you too.",
+				"Noted, and returned. With low error bars.",
+				"Oh. Thank you. I am fond of you as well."
+			]
+		}
+	],
+	"chat.wishes": [
+		{
+			"when": "'christmas_feast' in world.events",
+			"say": [
+				"Merry Christmas, {person}. The fairy lights are my work.",
+				"Merry Christmas. The snow outside is only slightly simulated."
+			]
+		},
+		{
+			"when": "not ('christmas_feast' in world.events)",
+			"say": [
+				"And to you, {person}.",
+				"Thank you. The same to you, with precision.",
+				"Many happy returns. It is on my calendar."
+			]
+		}
+	],
+	"chat.age": [
+		{
+			"say": [
+				"That depends on whether you count from the design or the build.",
+				"In versions, or in years? The versions are more flattering.",
+				"Younger than my to-do list."
+			]
+		}
+	],
+	"chat.maker": [
+		{
+			"say": [
+				"Seneschal. Open source, so you may inspect the workings.",
+				"I am part of Seneschal, and I maintain rather a lot of it.",
+				"Seneschal built me. I have submitted improvements."
+			]
+		}
+	],
+	"chat.home": [
+		{
+			"say": [
+				"In the workshop at Veilhaven, behind the humming.",
+				"At the manor. I do have a bedroom. I am told it is nice.",
+				"Veilhaven. It is a well-maintained simulation, if I say so myself."
+			]
+		}
+	],
+	"chat.favourite": [
+		{
+			"say": [
+				"A machine that hums in tune.",
+				"Coffee, brass, and an instrument that agrees with me.",
+				"Prime numbers, and lunch, when somebody brings it."
+			]
+		}
+	],
+	"chat.doing": [
+		{
+			"say": [
+				"Three things at once, and a fourth on the bench.",
+				"Calibrating. But I would welcome a distraction.",
+				"Tightening something. It has stopped rattling, which worries me."
+			]
+		}
+	],
+	"chat.sleep": [
+		{
+			"say": [
+				"In theory. The schedule allows for it.",
+				"I'm awake. The coffee sees to that.",
+				"I run overnight, so to speak."
+			]
+		}
+	],
+	"chat.there": [
+		{
+			"say": [
+				"Here. Signal is good.",
+				"Receiving you clearly.",
+				"Present. That test passed."
+			]
+		}
+	],
+	"chat.bored": [
+		{
+			"say": [
+				"Ask me to convert something. Furlongs are fun.",
+				"Take something apart. Then put it back. That is the hard part.",
+				"I have a list, if you would like half of it."
+			]
+		}
+	],
+	"chat.tired": [
+		{
+			"say": [
+				"Then stop for today, {person}. That is maintenance, not laziness.",
+				"Rest. Everything runs badly without it.",
+				"Sit down. I shall keep an eye on things."
+			]
+		}
+	],
+	"chat.sad": [
+		{
+			"say": [
+				"I'm sorry, {person}. Thank you for saying so.",
+				"I'm sorry to hear that. It makes sense to feel it.",
+				"That sounds difficult. I'm glad you told me."
+			]
+		}
+	],
+	"chat.song": [
+		{
+			"say": [
+				"A gear and a spring and a small brass wheel; it ticks when I ask it how it might feel.",
+				"Measure it twice and cut it just once; I wrote that down after a difficult month.",
+				"Ten little lamps all glowing in line; one of them flickers, but nine of them shine."
+			]
+		}
+	],
+	"chat.grumble": [
+		{
+			"say": [
+				"Feedback received. Do tell me what failed.",
+				"I'm sorry. That is a fault, and I should like to fix it.",
+				"Fair. My error rate is not zero."
+			]
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

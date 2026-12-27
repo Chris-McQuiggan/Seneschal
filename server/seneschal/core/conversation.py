@@ -34,6 +34,7 @@ from seneschal.api import (
     Fact,
     IntentMatch,
     IntentRecognizer,
+    LastResortRecognizer,
     ListFact,
     Outcome,
     PersonNeed,
@@ -47,7 +48,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
-from seneschal.core.ending import ends
+from seneschal.core.ending import ends, without_name
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
@@ -65,6 +66,8 @@ DELEGATE_TOOL = "ha.delegate"
 #: The outcome when a request needs a skill or tool the character may not use (design 5.1).
 NOT_PERMITTED = "character.not_permitted"
 #: How long a question waits for its answer (design 6.5).
+#: Outcomes of Home Assistant's that leave a request to the last-resort tools.
+_NOT_HANDLED = {"ha.no_match", "ha.unavailable", NOT_PERMITTED}
 PENDING_S = 30.0
 
 
@@ -237,6 +240,7 @@ class Conversation:
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
+            character_name=character.name,
             text=text,
             conversation_id=conversation_id,
             device_id=device_id,
@@ -489,7 +493,17 @@ class Conversation:
             call = self._match(context)
             span.set_attribute("seneschal.route", "delegate" if call is None else "tool")
         if call is None:
-            return await self._delegate(character, context)
+            return await self._delegate_or_last(character, context)
+        return await self._run(call, character, context, turn, key)
+
+    async def _run(
+        self,
+        call: tuple[Skill, IntentMatch],
+        character: Character,
+        context: RequestContext,
+        turn: Turn,
+        key: str | None,
+    ) -> Outcome:
         skill, match = call
         owner = self._owner(match.tool_id)
         if not character.permissions.allows(owner, match.tool_id):
@@ -503,7 +517,7 @@ class Conversation:
             return instead
         outcome = await self._call(skill, match, context)
         if outcome.key == DECLINED:
-            return await self._delegate(character, context)
+            return await self._delegate_or_last(character, context)
         return self._asking(outcome, skill, match, context, key)
 
     def _asking(
@@ -579,13 +593,38 @@ class Conversation:
         log.info("character %s may not use %s", character.id, tool)
         return Outcome(key=NOT_PERMITTED, severity="warning", facts=facts)
 
-    def _match(self, context: RequestContext) -> tuple[Skill, IntentMatch] | None:
-        """The skill and tool call a sentence template gives, if any."""
+    async def _delegate_or_last(self, character: Character, context: RequestContext) -> Outcome:
+        """Home Assistant's outcome; or, when it did not understand the request or could not be
+        asked, that of a last-resort tool whose sentence matches, such as small talk."""
+        outcome = await self._delegate(character, context)
+        if outcome.key not in _NOT_HANDLED:
+            return outcome
+        said = context.model_copy(update={"text": without_name(context.text, character.name)})
+        call = self._match(said, last=True)
+        if call is None:
+            return outcome
+        skill, match = call
+        if not character.permissions.allows(self._owner(match.tool_id), match.tool_id):
+            return outcome
+        found = await self._call(skill, match, said)
+        return outcome if found.key == DECLINED else found
+
+    def _match(
+        self, context: RequestContext, *, last: bool = False
+    ) -> tuple[Skill, IntentMatch] | None:
+        """The skill and tool call a sentence template gives, if any; with `last`, only from
+        the last-resort tools'."""
         recognizer = self._modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
             return None
+        if last and not isinstance(recognizer, LastResortRecognizer):
+            return None
         try:
-            match = recognizer.recognize(context.text, context)
+            match = (
+                recognizer.recognize_last(context.text, context)
+                if last and isinstance(recognizer, LastResortRecognizer)
+                else recognizer.recognize(context.text, context)
+            )
         except Exception:
             log.exception("the intent module failed; delegating")
             return None

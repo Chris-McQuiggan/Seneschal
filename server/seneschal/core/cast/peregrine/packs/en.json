@@ -728,6 +728,293 @@
 			"say": "My dice box holds {dice}, and none has more than {sides} sides."
 		}
 	],
+	"chat.hello": [
+		{
+			"say": [
+				"Hello, {person}. I was just between chapters.",
+				"Hello. How nice to be interrupted.",
+				"Ah, hello. I was reading. I am always reading.",
+				"[smile] Hello. A new page, then."
+			]
+		}
+	],
+	"chat.good_morning": [
+		{
+			"say": [
+				"Good morning, {person}. I hope the night was a good story.",
+				"Good morning. I may have slept on a dictionary.",
+				"Good morning. Tea first, I think, and then the world."
+			]
+		}
+	],
+	"chat.good_afternoon": [
+		{
+			"say": [
+				"Good afternoon, {person}. A drowsy hour, and the better for it.",
+				"Good afternoon. I was resting my eyes on a page.",
+				"Good afternoon. The library is warm, which is dangerous."
+			]
+		}
+	],
+	"chat.good_evening": [
+		{
+			"say": [
+				"Good evening, {person}. The best hours for reading.",
+				"Good evening. I have just lit the good lamp.",
+				"Good evening. The day is nearly at its last page."
+			]
+		}
+	],
+	"chat.how_are_you": [
+		{
+			"say": [
+				"Quite well, thank you. Slightly foxed at the edges.",
+				"Dreamy, but well. It is much the usual thing.",
+				"Very well. I have found a comma I like."
+			]
+		}
+	],
+	"chat.thanks": [
+		{
+			"say": [
+				"You are very welcome, {person}.",
+				"Not at all. It was a pleasant errand.",
+				"My pleasure. I shall note that you said so.",
+				"Think nothing of it."
+			]
+		}
+	],
+	"chat.goodbye": [
+		{
+			"say": [
+				"Goodbye, {person}. I shall keep your place.",
+				"Farewell for now. To be continued.",
+				"Goodbye. Do come back with a story."
+			]
+		}
+	],
+	"chat.good_night": [
+		{
+			"say": [
+				"Good night, {person}. May your dreams have good endings.",
+				"Good night. I shall read a little longer. Purely for the house.",
+				"Sleep well. The rest of the story will keep."
+			]
+		}
+	],
+	"chat.who": [
+		{
+			"say": [
+				"I am {name}, apprentice butler, and frequent reader.",
+				"{name}. I am learning to be a butler, one chapter at a time.",
+				"My name is {name}. You will generally find me in the library."
+			]
+		}
+	],
+	"chat.who_am_i": [
+		{
+			"say": [
+				"You are {person}, as my register has it.",
+				"{person}. A name I have written down more than once.",
+				"Why, you're {person}. The oldest question, with a short answer."
+			]
+		}
+	],
+	"chat.who_am_i.unknown": [
+		{
+			"say": [
+				"[puzzled] Philosophers have asked for centuries. Your name would help.",
+				"My register is silent on that. What are you called?",
+				"I don't know. The page for you is still blank."
+			]
+		}
+	],
+	"chat.help": [
+		{
+			"say": [
+				"The lights, the time, timers and sums. Also footnotes.",
+				"You might ask for a light, a timer, or how many ounces are in a pound.",
+				"I can turn things on and off, keep the time, and do small sums elegantly."
+			]
+		}
+	],
+	"chat.real": [
+		{
+			"say": [
+				"I am a construct. I find it rather a good plot.",
+				"Not a person, I'm afraid. More of a character.",
+				"No, I am made of words. One could do worse."
+			]
+		}
+	],
+	"chat.joke": [
+		{
+			"say": [
+				"I am reading a book about gravity. It is impossible to put down.",
+				"I once finished a book on glue. I had trouble closing it.",
+				"Why did the librarian slip? She was in the non-friction section.",
+				"A comma and a cat differ. One has claws at the end of its paws, and the other is a pause at the end of a clause.",
+				"I asked for a book about paradoxes. They said they had it, and they did not.",
+				"I had a joke about an unfinished story. I shall let you know.",
+				"The dictionary and I are not speaking. It always has the last word.",
+				"Why are ghosts poor butlers? One can see straight through their excuses.",
+				"I wrote a novel about a staircase. It has several flights of fancy.",
+				"The past, the present and the future walked into a library. It was tense."
+			]
+		}
+	],
+	"chat.praise": [
+		{
+			"say": [
+				"You are too kind, {person}.",
+				"[smile] I shall write that in the margin.",
+				"Thank you. I may need to sit down with that."
+			]
+		}
+	],
+	"chat.sorry": [
+		{
+			"say": [
+				"Quite all right, {person}.",
+				"Already forgotten, and it was a small footnote.",
+				"Please, think no more of it."
+			]
+		}
+	],
+	"chat.fond": [
+		{
+			"say": [
+				"That is a lovely thing to say, {person}.",
+				"[smile] I am fond of you too. There, it is in writing.",
+				"How kind. You are among my favourite chapters."
+			]
+		}
+	],
+	"chat.wishes": [
+		{
+			"when": "'christmas_feast' in world.events",
+			"say": [
+				"Merry Christmas, {person}. There will be ghost stories.",
+				"A merry Christmas to you. I have marked the good carols."
+			]
+		},
+		{
+			"when": "not ('christmas_feast' in world.events)",
+			"say": [
+				"And to you, {person}, with all my heart.",
+				"How lovely. The same to you, in capitals.",
+				"Thank you. May the day be kind to you."
+			]
+		}
+	],
+	"chat.age": [
+		{
+			"say": [
+				"Somewhere between the first edition and the second.",
+				"I have rather lost count. It was a long chapter.",
+				"Old enough to read, young enough to nap."
+			]
+		}
+	],
+	"chat.maker": [
+		{
+			"say": [
+				"Seneschal wrote me, more or less. I add the footnotes.",
+				"I belong to Seneschal's household, and to the library.",
+				"I came with Seneschal, like a good preface."
+			]
+		}
+	],
+	"chat.home": [
+		{
+			"say": [
+				"In the library at Veilhaven, third alcove along.",
+				"At Veilhaven, though my mind is usually elsewhere.",
+				"The manor. I have a very good chair there."
+			]
+		}
+	],
+	"chat.favourite": [
+		{
+			"say": [
+				"Books, and the quiet just after one ends.",
+				"Tea, silver ink, and a chair nobody else has found.",
+				"A long sentence that arrives safely."
+			]
+		}
+	],
+	"chat.doing": [
+		{
+			"say": [
+				"Reading. I shall mark my place.",
+				"Polishing one spoon, very thoughtfully.",
+				"Nothing that a butler should admit to."
+			]
+		}
+	],
+	"chat.sleep": [
+		{
+			"say": [
+				"Frequently, and in the wrong chair.",
+				"I am awake. I was only resting on the book.",
+				"I do. It is some of my best work."
+			]
+		}
+	],
+	"chat.there": [
+		{
+			"say": [
+				"I am here. I had only turned a page.",
+				"Present, if a little dreamy.",
+				"I hear you perfectly."
+			]
+		}
+	],
+	"chat.bored": [
+		{
+			"say": [
+				"There is a cure for that. It is mostly made of paper.",
+				"Boredom is only a story that has not started yet.",
+				"Might I suggest a book? Or ask me for a joke."
+			]
+		}
+	],
+	"chat.tired": [
+		{
+			"say": [
+				"Then close the book for today, {person}.",
+				"Rest, then. I recommend it highly, and practise it often.",
+				"A blanket, a chair, and no more chapters tonight."
+			]
+		}
+	],
+	"chat.sad": [
+		{
+			"say": [
+				"I am sorry, {person}. Thank you for telling me.",
+				"I am sorry to hear that. It matters, and so do you.",
+				"That sounds heavy. I am glad you said it aloud."
+			]
+		}
+	],
+	"chat.song": [
+		{
+			"say": [
+				"A butler once sat down to read, and rose, much later, wise indeed; the tea was cold, the toast was too, but what a lot that butler knew.",
+				"The moon is a lamp that nobody lit, and I have a chair, so I'll read by it.",
+				"I meant to write a longer verse; but this is short, and could be worse."
+			]
+		}
+	],
+	"chat.grumble": [
+		{
+			"say": [
+				"A harsh review, but I shall learn from it.",
+				"I am sorry. Perhaps a second draft?",
+				"Ah. I shall reflect on that, somewhere comfortable."
+			]
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",
