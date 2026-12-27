@@ -20,6 +20,7 @@ is built.
 | `skill.feedback`             | [skill-feedback.md](skill-feedback.md)                 | Approved |
 | `skill.calls`                | [skill-calls.md](skill-calls.md)                       | Approved |
 | `skill.music_assistant` (v2) | [skill-music-assistant.md](skill-music-assistant.md)   | Approved |
+| `skill.mealie` (v2)          | [skill-mealie.md](skill-mealie.md)                     | Approved |
 | `surface.ha_satellite`       | [surface-ha-satellite.md](surface-ha-satellite.md)     | Approved |
 | `surface.display`            | [surface-display.md](surface-display.md)               | Approved |
 
