@@ -18,10 +18,11 @@ import {
  * the page, so that each setting is edited in one place. */
 const ELSEWHERE: Record<
 	string,
-	Record<string, "devices" | "displays" | "speech">
+	Record<string, "devices" | "displays" | "phrases" | "speech">
 > = {
 	"stt.wyoming": { servers: "speech" },
 	"tts.wyoming": { servers: "speech" },
+	"skill.chat": { own: "phrases" },
 	"skill.timers": { room_timer_satellite: "devices" },
 	"skill.display": { disabled_commands: "displays" },
 	"surface.display": { speaking_offset_ms: "displays" },

@@ -5,6 +5,7 @@ each one's failure to itself (design 4, ADR-003).
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -30,6 +31,7 @@ from seneschal.api import (
     RuntimeTools,
     SatellitePlace,
     SatelliteState,
+    SharedLines,
     SlotList,
     ToolSpec,
 )
@@ -382,6 +384,20 @@ class ModuleHost:
             if specs:
                 found.append((mid, list(specs)))
         return found
+
+    def shared_packs(self) -> dict[str, str]:
+        """The running skills' lines for every character, one pack per locale. Each skill words
+        only its own outcomes, so none replaces another's."""
+        found: dict[str, dict[str, object]] = {}
+        for mid, loaded in sorted(self.modules.items()):
+            if not isinstance(loaded.instance, SharedLines):
+                continue
+            try:
+                for locale, text in loaded.instance.shared_packs().items():
+                    found.setdefault(locale, {}).update(json.loads(text))
+            except Exception:
+                log.exception("module %s could not give its lines for every character", mid)
+        return {locale: json.dumps(pack) for locale, pack in found.items()}
 
     def sentences(self) -> dict[str, dict[str, str]]:
         """Each running module's sentence files, `sentences/<locale>.json` in its package."""

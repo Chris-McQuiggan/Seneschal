@@ -48,8 +48,14 @@ function tried(over: Partial<SentenceTryOut> = {}): SentenceTryOut {
 		matches: [],
 		home_assistant: null,
 		ends: null,
+		last_resort: null,
 		...over,
 	};
+}
+
+/** The small talk module's settings, as the core gives them. */
+function talk(own: unknown[], enabled = true) {
+	return { value: { own }, json_schema: {}, module: { enabled } };
 }
 
 function core(over: Parameters<typeof fakeCore>[0] = {}) {
@@ -61,9 +67,18 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 			body: { phrases: [COSY], languages: ["en"] },
 		},
 		"GET /sentences/home-assistant/en": { status: 200, body: HA },
+		"GET /modules/skill.chat/settings": {
+			status: 200,
+			body: talk([]),
+		},
 		"POST /phrases/check": {
 			status: 200,
-			body: { tool: null, home_assistant: says(), ends: null },
+			body: {
+				tool: null,
+				home_assistant: says(),
+				ends: null,
+				last_resort: null,
+			},
 		},
 		...over,
 	});
@@ -92,8 +107,18 @@ describe("the Phrases page", () => {
 				status: 200,
 				body:
 					(call.body as MeaningIn).means === tea.means
-						? { tool: "timers.start", home_assistant: null, ends: null }
-						: { tool: null, home_assistant: says(), ends: null },
+						? {
+								tool: "timers.start",
+								home_assistant: null,
+								ends: null,
+								last_resort: null,
+							}
+						: {
+								tool: null,
+								home_assistant: says(),
+								ends: null,
+								last_resort: null,
+							},
 			}),
 			"PUT /phrases": {
 				status: 200,
@@ -161,7 +186,12 @@ describe("the Phrases page", () => {
 			core({
 				"POST /phrases/check": {
 					status: 200,
-					body: { tool: null, home_assistant: given, ends: null },
+					body: {
+						tool: null,
+						home_assistant: given,
+						ends: null,
+						last_resort: null,
+					},
 				},
 			});
 			const wrapper = await page();
@@ -169,15 +199,92 @@ describe("the Phrases page", () => {
 		},
 	);
 
+	it("edits the administrator's own small talk", async () => {
+		const fairest = {
+			id: "fairest",
+			language: "en",
+			says: ["who's the fairest"],
+			replies: ["You are, {person}.", "You are."],
+		};
+		const calls = core({
+			"GET /modules/skill.chat/settings": {
+				status: 200,
+				body: talk([fairest], false),
+			},
+			"PUT /modules/skill.chat/settings": (call) => ({
+				status: 200,
+				body: { ...talk([]), value: (call.body as { value: object }).value },
+			}),
+		});
+		const wrapper = await page();
+		const card = wrapper.get('[data-test="small-talk"]');
+		expect(card.find('[data-test="talk-off"]').exists()).toBe(true);
+		const save = card.get('[data-test="save-talk"]');
+		expect(save.attributes("disabled")).toBeDefined();
+		await card.get('[data-test="add-talk"]').trigger("click");
+		const row = card.findAll('[data-test="talk"]')[1]!;
+		await row.get('[data-test="talk-says"] textarea').setValue("boo\n");
+		await row
+			.get('[data-test="talk-replies"] textarea')
+			.setValue("Eek!\n\nOh, it's you.");
+		await save.trigger("click");
+		await flushPromises();
+		const sent = calls.at(-1)?.body as {
+			value: { own: { id: string }[] };
+		};
+		expect(sent.value.own[0]).toEqual(fairest);
+		expect(sent.value.own[1]).toEqual({
+			id: expect.stringMatching(/^e[0-9a-f]{12}$/),
+			language: "en",
+			says: ["boo"],
+			replies: ["Eek!", "Oh, it's you."],
+		});
+		expect(card.text()).toContain("Saved, and used from now on.");
+		expect(card.find('[data-test="talk-off"]').exists()).toBe(false);
+		await card.get('[data-test="remove-talk"]').trigger("click");
+		expect(card.findAll('[data-test="talk"]')).toHaveLength(1);
+	});
+
+	it("says why small talk was not saved", async () => {
+		core({
+			"PUT /modules/skill.chat/settings": {
+				status: 422,
+				body: {
+					error: {
+						code: "invalid_settings",
+						message: "These settings have problems.",
+						problems: [{ path: "own", message: "“x” is already there." }],
+					},
+				},
+			},
+		});
+		const wrapper = await page();
+		const card = wrapper.get('[data-test="small-talk"]');
+		await card.get('[data-test="add-talk"]').trigger("click");
+		await card.get('[data-test="talk-says"] textarea').setValue("x");
+		await card.get('[data-test="save-talk"]').trigger("click");
+		await flushPromises();
+		expect(card.text()).toContain("“x” is already there.");
+	});
+
 	it("says that a phrase ends the conversation", async () => {
 		core({
 			"POST /phrases/check": {
 				status: 200,
-				body: { tool: null, home_assistant: null, ends: "always" },
+				body: {
+					tool: null,
+					home_assistant: null,
+					ends: "always",
+					last_resort: null,
+				},
 			},
 			"POST /sentences/try": {
 				status: 200,
-				body: tried({ home_assistant: says(), ends: "listening" }),
+				body: tried({
+					home_assistant: says(),
+					ends: "listening",
+					last_resort: "chat.thanks",
+				}),
 			},
 		});
 		const wrapper = await page();
@@ -190,6 +297,7 @@ describe("the Phrases page", () => {
 		await flushPromises();
 		const result = card.get('[data-test="try-result"]').text();
 		expect(result).toContain("while the character is listening for more");
+		expect(result).toContain("does not understand it, this runs chat.thanks");
 		expect(result).toContain("goes to Home Assistant");
 	});
 

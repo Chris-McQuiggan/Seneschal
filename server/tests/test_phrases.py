@@ -164,6 +164,7 @@ async def test_checking_what_a_meaning_would_do(api: Api) -> None:
         "tool": "clock.time",
         "home_assistant": None,
         "ends": None,
+        "last_resort": None,
     }
     asked: list[Any] = []
 

@@ -45,6 +45,8 @@ class RequestContext(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     character_id: str
+    #: What the character is called; None outside a request to one.
+    character_name: str | None = None
     language: str
     text: str
     conversation_id: str | None = None

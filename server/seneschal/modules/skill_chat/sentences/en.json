@@ -1,0 +1,462 @@
+{
+	"intents": {
+		"chat.hello": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (hello|hi|hiya|hey|howdy|greetings|good day|yo|hello again|hi again|hey again) <all>",
+						"<so> (hello|hi) hello",
+						"<so> <im> (home|back|here)",
+						"<so> (we're|we are) (home|back)",
+						"nice to (meet|see) you [again]",
+						"good to (meet|see) you [again]",
+						"long time no see",
+						"say hello",
+						"pleased to meet you"
+					]
+				}
+			]
+		},
+		"chat.good_morning": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [a very] [good] morning [to you] <all>",
+						"top of the morning [to you]",
+						"[good] morning sunshine",
+						"rise and shine",
+						"<im> (awake|up)"
+					]
+				}
+			]
+		},
+		"chat.good_afternoon": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [a very] [good] afternoon [to you] <all>"
+					]
+				}
+			]
+		},
+		"chat.good_evening": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [a very] [good] evening [to you] <all>"
+					]
+				}
+			]
+		},
+		"chat.how_are_you": {
+			"data": [
+				{
+					"sentences": [
+						"<so> how are you [doing|feeling|getting on|keeping] <todays>",
+						"<so> how (is it|are things) [going] <todays>",
+						"<so> how's (it going|things|life|your day|your day going|tricks) <todays>",
+						"how (is|was) your (day|morning|afternoon|evening|night|week|weekend) [going|been]",
+						"how's your (morning|afternoon|evening|week) [going|been]",
+						"how have you been [today|lately]",
+						"how do you do",
+						"how do you feel <todays>",
+						"are you (all right|alright|okay|ok|well|happy) <todays>",
+						"you (all right|alright|okay|ok)",
+						"have you had a (good|nice) (day|morning|afternoon|evening|week|weekend)",
+						"(what's|what is) up",
+						"what's new"
+					]
+				}
+			]
+		},
+		"chat.thanks": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (thank you|thanks|thankyou|cheers|ta|many thanks) [so much|very much|ever so much|a lot|a million|kindly|again|for that|for your help|for everything|for helping|for asking]",
+						"thanks a bunch",
+						"<so> much appreciated",
+						"<so> (i|we) (really|) appreciate (it|that|you|your help)",
+						"that's (very|really|so) kind [of you]",
+						"that's kind [of you]",
+						"you've been [very|really|so] helpful",
+						"<so> that's great thanks",
+						"<so> great (thanks|thank you)",
+						"no thank you",
+						"thanks anyway"
+					]
+				}
+			]
+		},
+		"chat.goodbye": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (goodbye|good bye|bye|bye bye|bye for now|farewell|cheerio|ta ta|toodle pip|so long|see you|see ya|cya|laters) <all>",
+						"<so> (see|catch|speak to|talk to) you (later|soon|tomorrow|tonight|then|around|next time|in the morning)",
+						"<so> <im> [just] (off|leaving|going|heading|going out|heading out|off out|on my way out|going to work|off to work|off to school|going to school|popping out|nipping out) [now|then]",
+						"<so> (we're|we are) [just] (off|leaving|going out|heading out|off out) [now|then]",
+						"<so> i (have to|must|need to|have got to|'ve got to|'d better) (go|dash|run|leave|be off) [now]",
+						"(take care|have a (good|nice|lovely|great) (day|one|afternoon|evening|weekend|time))",
+						"until (tomorrow|next time)"
+					]
+				}
+			]
+		},
+		"chat.good_night": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (good night|goodnight|night|night night|nighty night) <all>",
+						"<so> (sleep (well|tight)|sweet dreams|pleasant dreams)",
+						"<so> <im> [just] (going|off|heading) (to bed|to sleep|up to bed|upstairs to bed) [now]",
+						"<so> (we're|we are) (going|off) to bed [now]",
+						"(it's|it is) [my] (bedtime|time for bed)",
+						"good night sleep (well|tight)",
+						"see you in my dreams"
+					]
+				}
+			]
+		},
+		"chat.who": {
+			"data": [
+				{
+					"sentences": [
+						"<so> who are you",
+						"<so> (what's|what is) your (name|job|role)",
+						"<so> what (are you|do they|do people|should i|can i|do i) (called|call you)",
+						"<so> tell me [a bit|a little|something|more] about (yourself|you)",
+						"<so> what do you do [here|for a living|all day]",
+						"introduce yourself",
+						"<so> who am i (talking|speaking) to",
+						"<so> who is (this|that|there)",
+						"who's (this|that)"
+					]
+				}
+			]
+		},
+		"chat.who_am_i": {
+			"data": [
+				{
+					"sentences": [
+						"<so> who am i",
+						"<so> who do you think i am",
+						"<so> (what's|what is|whats) my name",
+						"<so> [do] you know (who i am|me|my name|who this is|who's (speaking|talking)|who is (speaking|talking))",
+						"<so> (do|can|did) you (recognise|recognize) (me|my voice)",
+						"<so> (can|could) you tell who (i am|this is|is speaking|is talking)",
+						"<so> (who's|who is) (speaking|talking) [to you]",
+						"guess who [i am|this is|it is]"
+					]
+				}
+			]
+		},
+		"chat.help": {
+			"data": [
+				{
+					"sentences": [
+						"<so> what can you do [for me|for us]",
+						"help",
+						"help me",
+						"i need [some] help",
+						"<so> what (can|could|should) (i|we) (ask|say) [to] [you] [for|about]",
+						"<so> how (can|could|do) you help [me|us]",
+						"<so> what else can you do",
+						"<so> what (do you know|are you good at|are you for|are you able to do)",
+						"<so> (can|could) you help me",
+						"<so> what are your (skills|abilities|commands)",
+						"how do you work",
+						"how does this work",
+						"list [your] commands"
+					]
+				}
+			]
+		},
+		"chat.real": {
+			"data": [
+				{
+					"sentences": [
+						"<so> are you [a] [really] (real|human|person|robot|machine|computer|ai|a i|bot|alive|real person|chatbot|program|ghost)",
+						"<so> are you an (ai|a i|android|artificial intelligence|elf|assistant)",
+						"<so> are you (conscious|sentient|self aware|a real person|a human being)",
+						"<so> (do|can) you (have [any] feelings|feel anything|feel pain|think|have a (brain|heart|body|soul))",
+						"<so> you're not (real|human|a real person)",
+						"<so> are you listening to (me|us) [all the time]"
+					]
+				}
+			]
+		},
+		"chat.joke": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [can you|could you|will you] (tell|give) (me|us) [a|another|your best] [good|funny|bad|terrible|new|dad|silly|different] joke",
+						"<so> [can you|could you|will you] tell [a|another] joke",
+						"<so> [can you|could you] make (me|us) (laugh|smile|giggle)",
+						"<so> [can you|could you] say something (funny|silly)",
+						"<so> do you (know|have) any [good|more|other] jokes",
+						"[got|know] any [good|more|other] jokes",
+						"another joke",
+						"a joke [please]",
+						"one more joke",
+						"cheer me up"
+					]
+				}
+			]
+		},
+		"chat.praise": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (well done|good job|great job|nice job|nice work|good work|great work|nice one|good one|bravo|excellent|brilliant|perfect|fantastic|wonderful|amazing|awesome|lovely|good|great|impressive|superb|marvellous|splendid)",
+						"<so> <you_are> [so|very|really|just|absolutely|quite] (good|great|brilliant|perfect|amazing|wonderful|fantastic|awesome|clever|smart|funny|helpful|kind|nice|sweet|lovely|hilarious|excellent|marvellous|impressive|cute|beautiful|useful)",
+						"<so> <you_are> (the best|a star|a genius|a legend|a lifesaver|an angel|a gem|my favourite|a good one|a treasure)",
+						"<so> good (girl|boy|bot|lad)",
+						"<so> what would (i|we) do without you",
+						"<so> (i'm|i am|we're) [so|very|really] (proud of|impressed with|impressed by|pleased with) you",
+						"<so> that's (right|exactly right|exactly what i wanted)",
+						"<so> you did (well|it|a (good|great) job)"
+					]
+				}
+			]
+		},
+		"chat.sorry": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [i'm|i am] [so|very|really|terribly] sorry [about that|for that|for shouting]",
+						"<so> my (mistake|bad|fault|apologies)",
+						"<so> i (didn't|did not) mean (that|to|it) [like that]",
+						"<so> (apologies|pardon me|excuse me|i apologise|i take it back|please forgive me|forgive me)",
+						"<so> that was my (fault|mistake)",
+						"<so> i was wrong"
+					]
+				}
+			]
+		},
+		"chat.fond": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (i|we) [really|do|still] (love|like|adore|missed|miss|appreciate) you [so much|very much|a lot|too]",
+						"<so> love you [too|lots|loads]",
+						"<so> do you (love|like|miss) (me|us)",
+						"<so> did you miss (me|us)",
+						"<so> (will|would) you (marry me|be my friend|go out with me|date me)",
+						"<so> are (you my|we) (friend|friends)",
+						"<so> (can|could) we be friends",
+						"<so> (you're|you are) my [best] friend",
+						"<so> (give|send) me a (hug|kiss)",
+						"<so> (can i have|i need) a hug",
+						"<so> i have a crush on you"
+					]
+				}
+			]
+		},
+		"chat.wishes": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [a] [very] (merry|happy) (christmas|xmas|yule|yuletide) <all>",
+						"<so> [a] [very] happy (new year|birthday|easter|halloween|holidays|valentines day|valentine's day|diwali|hanukkah|eid|mother's day|father's day|anniversary|thanksgiving|solstice|midsummer|holi|pancake day) [to you] <all>",
+						"<so> (eid mubarak|ramadan mubarak|season's greetings|seasons greetings|compliments of the season|shana tova|ramadan kareem)",
+						"<so> (it's|it is) my birthday [today]",
+						"trick or treat"
+					]
+				}
+			]
+		},
+		"chat.age": {
+			"data": [
+				{
+					"sentences": [
+						"<so> how old are you",
+						"<so> (what's|what is) your age",
+						"<so> (when's|when is|when was) your birthday",
+						"<so> when were you (born|made|built|created)",
+						"<so> how long have you (been here|been around|been alive|worked here)",
+						"<so> are you (old|young)"
+					]
+				}
+			]
+		},
+		"chat.maker": {
+			"data": [
+				{
+					"sentences": [
+						"<so> who (made|built|created|designed|programmed|wrote|invented) you",
+						"<so> who (do you work|do you belong|are you working) (for|to)",
+						"<so> (who's|who is) your (boss|maker|creator|master|owner|employer)",
+						"<so> where (did you come|do you come) from",
+						"<so> who owns you",
+						"<so> what are you made of",
+						"<so> how were you made"
+					]
+				}
+			]
+		},
+		"chat.home": {
+			"data": [
+				{
+					"sentences": [
+						"<so> where (do you live|are you|are you from|are you based|do you sleep|is your home|do you stay)",
+						"<so> where's (home|your home|your house)",
+						"<so> what's it like (there|where you live|where you are|in the manor)",
+						"<so> do you live (here|in there|in the cloud|in a (box|house))",
+						"<so> do you have a (home|house|room|family)",
+						"<so> tell me about (your home|the manor|where you live)"
+					]
+				}
+			]
+		},
+		"chat.favourite": {
+			"data": [
+				{
+					"sentences": [
+						"<so> (what's|what is|who's|who is) your (favourite|favorite) [thing|colour|color|food|drink|animal|song|music|film|movie|book|room|day|season|number|place|flower|game|sport|band|person|weather|biscuit|cake|tea|time of day|time of year]",
+						"<so> what (do|don't) you (like|love|enjoy|hate|dislike) [best|most|to do|doing|to eat]",
+						"<so> what are your hobbies",
+						"<so> what (kind|sort) of (music|food|films|books|things) do you like",
+						"<so> do you like (music|food|tea|coffee|cats|dogs|animals|books|films|people|it here|your job|your work|chocolate|cheese|cake|me asking)",
+						"<so> do you have a (favourite|favorite|hobby|pet)",
+						"<so> do you have any (favourites|hobbies|pets)"
+					]
+				}
+			]
+		},
+		"chat.doing": {
+			"data": [
+				{
+					"sentences": [
+						"<so> what are you (doing|up to) <todays>",
+						"<so> what (have you been|you been) (doing|up to) <todays>",
+						"<so> are you busy <todays>",
+						"<so> what (are you thinking|are you thinking about|were you doing)",
+						"<so> am i (disturbing|interrupting|bothering) you",
+						"<so> what did you do (today|yesterday|this morning|at the weekend)",
+						"<so> what are your plans [for] [today|tonight|the weekend|tomorrow]",
+						"penny for your thoughts"
+					]
+				}
+			]
+		},
+		"chat.sleep": {
+			"data": [
+				{
+					"sentences": [
+						"<so> do you [ever|need to] (sleep|rest|dream|get tired|take a break|have a day off|eat)",
+						"<so> are you (awake|asleep|sleeping|tired|sleepy|up)",
+						"<so> did you sleep [well|okay|all right]",
+						"<so> did i wake you [up]",
+						"<so> wake up",
+						"<so> what do you dream about",
+						"<so> do you get [any] (sleep|time off|holidays|days off)"
+					]
+				}
+			]
+		},
+		"chat.there": {
+			"data": [
+				{
+					"sentences": [
+						"<so> are you [still] (there|here|listening|on|working|with me|ready|with us)",
+						"<so> can you [still] hear (me|us)",
+						"<so> do you hear me",
+						"<so> (testing|test|testing testing|testing one two three|test test|testing 1 2 3|testing 1 2)",
+						"<so> is (anyone|anybody|somebody|someone) (there|home|in)",
+						"<so> anybody (there|home)",
+						"<so> (do you copy|knock knock|is this thing on|is this on|can you speak|say something|do you understand me)"
+					]
+				}
+			]
+		},
+		"chat.bored": {
+			"data": [
+				{
+					"sentences": [
+						"<so> <im> [so|very|really|a bit|quite|getting] bored",
+						"<so> (entertain|amuse) (me|us)",
+						"<so> what (should|can|could|shall) (i|we) do [now|today|tonight|next]",
+						"<so> <im> bored [out of my mind|to tears|stiff]",
+						"<so> (i've|i have) (nothing|got nothing) to do",
+						"<so> there's nothing to do",
+						"<so> this is boring",
+						"<so> <im> at a loose end",
+						"<so> tell me something [interesting|new|i don't know]",
+						"<so> [can you] (chat|talk) (to|with) me",
+						"<so> let's (chat|talk|play a game)"
+					]
+				}
+			]
+		},
+		"chat.tired": {
+			"data": [
+				{
+					"sentences": [
+						"<so> <im> <very> (tired|exhausted|sleepy|shattered|knackered|worn out|weary|drained|beat|done in|run down|wiped out)",
+						"<so> (it's|it has|it's been|it was) [been] [such] a (long|busy|tiring|hard) (day|week|night)",
+						"<so> what a (day|week|long day)",
+						"<so> (i|we) (had|didn't get|slept) (a bad night|a rough night|a terrible night|much sleep|badly|terribly)",
+						"<so> (i can't|i couldn't) sleep",
+						"<so> i need [a] (sleep|rest|nap|break|coffee|lie down|sit down|holiday)",
+						"<so> <im> (ready for bed|overworked|stressed|so stressed|really stressed)"
+					]
+				}
+			]
+		},
+		"chat.sad": {
+			"data": [
+				{
+					"sentences": [
+						"<so> <im> <very> (sad|down|lonely|upset|unhappy|miserable|low|blue|depressed|heartbroken|fed up|worried|anxious|scared|frightened|not okay|not ok|not all right|not happy|homesick|crying)",
+						"<so> (i've|i have|i|i'm) (had|having) a [really|very|pretty|such a] (bad|rough|terrible|horrible|awful|hard|difficult|tough) (day|week|time|morning|evening)",
+						"<so> i feel <very> (sad|down|lonely|upset|unhappy|miserable|low|blue|depressed|awful|terrible|alone|anxious|worried|scared)",
+						"<so> nobody (likes|loves|understands) me",
+						"<so> i miss (my|him|her|them) [mum|dad|mother|father|wife|husband|partner|friend|friends|family|dog|cat|gran|nan|grandad|sister|brother]",
+						"<so> today was (awful|terrible|horrible|rubbish)"
+					]
+				}
+			]
+		},
+		"chat.song": {
+			"data": [
+				{
+					"sentences": [
+						"<so> [can you|could you|will you|please] sing [me|us|for me|for us|something] [a|another|your favourite] [little] [song|tune|lullaby]",
+						"<so> do you (sing|know any songs|know a song|know any poems|write poetry)",
+						"<so> [can you|could you|will you] (tell|read|recite|give|write) [me|us] (a|another) (poem|rhyme|limerick|verse|haiku|song)",
+						"<so> do you know a (poem|rhyme|limerick)",
+						"<so> a (poem|song) please"
+					]
+				}
+			]
+		},
+		"chat.grumble": {
+			"data": [
+				{
+					"sentences": [
+						"<so> <you_are> [so|very|really|just|absolutely|completely|a bit] (useless|annoying|stupid|dumb|rubbish|boring|terrible|awful|bad|horrible|slow|rude|wrong|hopeless|an idiot|a pain|not funny|not helpful|unhelpful|daft|silly|the worst|a disappointment)",
+						"<so> i (don't|do not) (like|love|need|want|trust) you [any more|anymore]",
+						"<so> i hate (you|this)",
+						"<so> you (never|don't) (listen|understand|work|help|get it right|know anything|understand me|listen to me)",
+						"<so> (that's|that was) not (funny|very funny|helpful|good enough|very good)",
+						"<so> you (suck|stink|got it wrong|got that wrong|are fired|'re fired)",
+						"<so> (i'm|i am) [so|very|really] (angry|annoyed|cross|disappointed) (with|at|in) you",
+						"<so> (alexa|siri|google) (is|was) better",
+						"<so> what is wrong with you",
+						"<so> what's wrong with you",
+						"bad (bot|robot)"
+					]
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"so": "[oh|well|right|okay|ok|um|so|please|hey]",
+		"very": "[so|very|really|quite|a bit|a little|just|pretty|absolutely|feeling|feeling so|feeling very|feeling really|feeling a bit]",
+		"you_are": "(you're|you are|youre|you were|that's|that was|that is)",
+		"im": "(i'm|i am|im)",
+		"todays": "[today|this morning|this afternoon|this evening|tonight|now|right now]",
+		"all": "[all|everyone|everybody|there|both|my friend]"
+	}
+}

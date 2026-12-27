@@ -143,6 +143,9 @@ onMounted(async () => {
 						v-else-if="item.check.home_assistant"
 						:says="item.check.home_assistant"
 					/>
+					<template v-if="item.check.last_resort">{{
+						" " + t("modules.sentences.last", { tool: item.check.last_resort })
+					}}</template>
 				</p>
 			</div>
 			<div class="d-flex align-center flex-wrap ga-3">

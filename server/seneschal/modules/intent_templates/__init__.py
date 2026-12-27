@@ -228,6 +228,8 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     def __init__(self, host: ModuleHost, settings: IntentTemplatesSettings) -> None:
         super().__init__(host, settings)
         self._intents: dict[str, Intents] = {}
+        #: The sentences of last-resort tools, matched apart.
+        self._last: dict[str, Intents] = {}
         self._tools: dict[str, ToolSpec] = {}
         self._problems: tuple[str, ...] = ()
         #: Lists the sentences use that no sentence file defines: empty until set at run time.
@@ -269,16 +271,23 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
                 target = merged.setdefault(locale, {"language": locale, "intents": {}})
                 problems.extend(_merge(target, data, where))
         compiled: dict[str, Intents] = {}
+        last: dict[str, Intents] = {}
         usable = set(tools) - set(self.settings.disabled_tools)
         for locale, data in merged.items():
             intents = cast("dict[str, Any]", data.get("intents", {}))
-            data["intents"] = {k: v for k, v in intents.items() if k in usable}
-            problems.extend(_repeated(data["intents"], locale))
+            groups: tuple[dict[str, Any], dict[str, Any]] = {}, {}
+            for tool, intent in intents.items():
+                if tool in usable:
+                    groups[tools[tool].last_resort][tool] = intent
+            problems.extend(_repeated(groups[False], locale))
+            data["intents"] = {**groups[False], **groups[True]}
             try:
-                compiled[locale] = Intents.from_dict(data)
+                compiled[locale] = Intents.from_dict({**data, "intents": groups[False]})
+                last[locale] = Intents.from_dict({**data, "intents": groups[True]})
             except Exception as err:
                 problems.append(f"{locale}: {type(err).__name__}: {err}")
         self._intents = compiled
+        self._last = last
         self._missing = {
             name: TextSlotList(name=name, values=[])
             for data in merged.values()
@@ -298,12 +307,18 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             return Health.degraded(f"{len(self._problems)} sentence problems")
         return Health.ok()
 
-    def _locale(self, language: str) -> Intents | None:
+    def _locale(self, language: str, *, last: bool = False) -> Intents | None:
         tag = language.replace("_", "-")
-        return self._intents.get(tag) or self._intents.get(tag.split("-")[0])
+        intents = self._last if last else self._intents
+        return intents.get(tag) or intents.get(tag.split("-")[0])
 
     def recognize(self, text: str, context: RequestContext) -> IntentMatch | None:
-        intents = self._locale(context.language)
+        return self._recognize(self._locale(context.language), text)
+
+    def recognize_last(self, text: str, context: RequestContext) -> IntentMatch | None:
+        return self._recognize(self._locale(context.language, last=True), text)
+
+    def _recognize(self, intents: Intents | None, text: str) -> IntentMatch | None:
         if intents is None or not text.strip():
             return None
         result = recognize_best(text, intents, slot_lists={**self._missing, **self._lists})

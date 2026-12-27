@@ -162,6 +162,7 @@
 				"always": "This ends the conversation.",
 				"listening": "This ends the conversation while the character is listening for more. Otherwise:"
 			},
+			"last": "If Home Assistant does not understand it, this runs {tool}.",
 			"none": "No sentence of Seneschal's matches, so the request goes to Home Assistant.",
 			"problems": "Problems with the sentences:",
 			"show": "Sentences",
@@ -229,6 +230,9 @@
 					"cup": "Cups",
 					"cupHint": "Metric (250 ml) or US cups; Default follows the request's language."
 				},
+				"chat": {
+					"own": "Your own small talk"
+				},
 				"timers": {
 					"room_timer_satellite": "The satellite holding each room's timers"
 				},
@@ -267,6 +271,15 @@
 			"means": "Treat it as",
 			"add": "Add a phrase",
 			"saved": "Saved, and used from now on."
+		},
+		"talk": {
+			"title": "Your own small talk",
+			"intro": "Things people might say, and what to answer: “who's the fairest of them all?”, “You are. I checked.” Greetings, thanks, jokes and more are already there; yours come first. Home Assistant is always asked before either.",
+			"replies": "Answer with one of",
+			"repliesHint": "One reply per line, for every character. {'{'}person{'}'} is the name of whoever is speaking; a reply with it is skipped when nobody knows. For a different reply from one character, open its responses from the {characters} page.",
+			"language": "Language",
+			"add": "Add small talk",
+			"off": "The small talk module is switched off, so none of this is used. Switch it on, on the {modules} page."
 		},
 		"says": {
 			"understood": "Home Assistant understands: {does}.",

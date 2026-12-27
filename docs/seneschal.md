@@ -232,7 +232,9 @@ over to the core.
    section 10.2), conversation, locale and the world's state for the day (section 5.5).
 5. The **router** asks the `intent` modules for a match. A match names a tool and its arguments.
    With no match, the text goes to Home Assistant's built-in agent with the same device and
-   satellite (section 9.1).
+   satellite (section 9.1). If that agent does not understand it either, or cannot be reached, the
+   tools that ask to be tried last are matched: small talk, which so never takes over a household's
+   automation on "good night".
 6. The tool runs and returns an **outcome**. If it needs a room or a person the context lacks,
    the core asks instead and keeps the tool call for the answer (section 6.5).
 7. The character's **responder** turns the outcome into reply markup.
@@ -366,17 +368,17 @@ openly licensed voices, never recorded from people; hardware behaviour by writte
 
 ### 4.1 Kinds
 
-| Kind         | Does                                             | v1 built-ins                                                     | Fallback when down                                                   |
-| ------------ | ------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                          | The next upstream server in the administrator's order                |
-| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                          | The next upstream server with the voice; then the reply is text only |
-| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)                   | Person unknown                                                       |
-| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                          | Hand to Home Assistant's agent                                       |
-| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                                      | The built-in plain responder (neutral wording)                       |
-| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths`, `random` | Tool reports `unavailable`; reply says so                            |
-| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                                        | Reply delivered as text only                                         |
-| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)             | Template responder and template intent                               |
-| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)                | Training unavailable; existing models keep working                   |
+| Kind         | Does                                             | v1 built-ins                                                             | Fallback when down                                                   |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                                  | The next upstream server in the administrator's order                |
+| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                                  | The next upstream server with the voice; then the reply is text only |
+| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)                           | Person unknown                                                       |
+| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                                  | Hand to Home Assistant's agent                                       |
+| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                                              | The built-in plain responder (neutral wording)                       |
+| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths`, `random`, `chat` | Tool reports `unavailable`; reply says so                            |
+| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                                                | Reply delivered as text only                                         |
+| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)                     | Template responder and template intent                               |
+| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)                        | Training unavailable; existing models keep working                   |
 
 A module may be several kinds (an `llm` module that also offers a `responder`). Kinds are an open
 set: a new kind needs an ADR and a version of the module API that defines it. Matching a voice
@@ -389,21 +391,21 @@ phoneme timings, comes with avatar performances in vx (section 7.2).
 Each module is a Python distribution exposing an entry point in the `seneschal.modules` group.
 Its manifest is a typed object (Pydantic) returned without starting the module:
 
-| Field       | Meaning                                                                                                                                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | Stable dotted ID, such as `skill.mealie`                                                                                                                                                                                                                   |
-| `version`   | The distribution's version                                                                                                                                                                                                                                 |
-| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                      |
-| `kinds`     | Kinds it provides                                                                                                                                                                                                                                          |
-| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), and whether it only reads (`read_only`), so the pack editor may run it for real facts |
-| `outcomes`  | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                   |
-| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                                                                                                       |
-| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                   |
-| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                                                                                                    |
-| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                                                                                                          |
-| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                                                                                                               |
-| `resources` | Expected memory, shown in the admin panel                                                                                                                                                                                                                  |
-| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                          |
+| Field       | Meaning                                                                                                                                                                                                                                                                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Stable dotted ID, such as `skill.mealie`                                                                                                                                                                                                                                                                                              |
+| `version`   | The distribution's version                                                                                                                                                                                                                                                                                                            |
+| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                                                                                                 |
+| `kinds`     | Kinds it provides                                                                                                                                                                                                                                                                                                                     |
+| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), whether it only reads (`read_only`), so the pack editor may run it for real facts, and whether its sentences are tried only after Home Assistant (`last_resort`) |
+| `outcomes`  | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                                                                                              |
+| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                                                                                                                                                                                  |
+| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                                                                                              |
+| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                                                                                                                                                                               |
+| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                                                                                                                                                                                     |
+| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                                                                                                                                                                                          |
+| `resources` | Expected memory, shown in the admin panel                                                                                                                                                                                                                                                                                             |
+| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                                                                                                     |
 
 A manifest that fails validation, or needs a newer API, stops that module only. The admin panel
 shows why. A skill may also register tools at run time when its manifest says so (`skill.display`
@@ -549,13 +551,13 @@ entry with three entities. Each character is then one Assist pipeline:
 
 ### 5.4 Before and after an LLM
 
-| Concern         | Without an LLM (v1)                                    | With an LLM (v2)                                                                     |
-| --------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| Understanding   | Sentence templates, then HA's built-in agent           | Templates first (fast, exact); the LLM with tools for the rest                       |
-| Wording         | Response packs filled from outcome facts               | The LLM writes from the outcome, lore and recent conversation; packs become examples |
-| Small talk      | A small `chat` pack (greetings, thanks, "who are you") | Free conversation within the character's lore                                        |
-| Expression cues | Written into the packs                                 | Asked for in the prompt, validated against the character's cue list                  |
-| Failure         | —                                                      | Timeout or error falls back to packs within a deadline (default 2.5 s)               |
+| Concern         | Without an LLM (v1)                                                                             | With an LLM (v2)                                                                     |
+| --------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Understanding   | Sentence templates, then HA's built-in agent                                                    | Templates first (fast, exact); the LLM with tools for the rest                       |
+| Wording         | Response packs filled from outcome facts                                                        | The LLM writes from the outcome, lore and recent conversation; packs become examples |
+| Small talk      | `skill.chat`: greetings, thanks, "who are you" and the administrator's own, in the pack's words | Free conversation within the character's lore                                        |
+| Expression cues | Written into the packs                                                                          | Asked for in the prompt, validated against the character's cue list                  |
+| Failure         | —                                                                                               | Timeout or error falls back to packs within a deadline (default 2.5 s)               |
 
 The contracts between them (outcomes, tools, reply markup) do not change, which is what makes
 the upgrade a module swap.
@@ -962,6 +964,7 @@ of patterns the administrator can change (section 13).
 | `skill.clock`         | `time`, `date`, `day_of_week`                                                                           |
 | `skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)       |
 | `skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                         |
+| `skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant  |
 | `skill.homeassistant` | As section 9.1                                                                                          |
 
 ### 9.3 App skills (v2)

@@ -727,6 +727,293 @@
 			"say": "I can only juggle {dice} dice, with {sides} sides at the very most!"
 		}
 	],
+	"chat.hello": [
+		{
+			"say": [
+				"Hello, {person}! You're here!",
+				"[smile] Hello hello hello!",
+				"Hi! I ran all the way!",
+				"Hello! Any parcels? No? That's all right!"
+			]
+		}
+	],
+	"chat.good_morning": [
+		{
+			"say": [
+				"Good morning, {person}! It's a brand new day!",
+				"Morning! I've already been up and down the stairs nine times!",
+				"[smile] Good morning! Race you to breakfast!"
+			]
+		}
+	],
+	"chat.good_afternoon": [
+		{
+			"say": [
+				"Good afternoon, {person}! Is it teatime yet?",
+				"Afternoon! I've only dropped one tray today!",
+				"[smile] Good afternoon! Lots of day left!"
+			]
+		}
+	],
+	"chat.good_evening": [
+		{
+			"say": [
+				"Good evening, {person}! I'm not even tired!",
+				"Evening! The candles are all lit! I counted!",
+				"[smile] Good evening! Shall we have a story?"
+			]
+		}
+	],
+	"chat.how_are_you": [
+		{
+			"say": [
+				"I'm brilliant, thank you!",
+				"Really good! I only fell over twice!",
+				"Wonderful! My buttons are shiny and everything!"
+			]
+		}
+	],
+	"chat.thanks": [
+		{
+			"say": [
+				"You're welcome, {person}!",
+				"Any time! I mean it, any time!",
+				"[smile] That's what I'm here for!",
+				"No problem at all!"
+			]
+		}
+	],
+	"chat.goodbye": [
+		{
+			"say": [
+				"Bye, {person}! Bye bye!",
+				"See you soon! Bring me something!",
+				"Goodbye! I'll wave from the window!"
+			]
+		}
+	],
+	"chat.good_night": [
+		{
+			"say": [
+				"Good night, {person}! Sleep tight!",
+				"Night night! I'll tiptoe! I'm nearly good at it!",
+				"Good night! See you in the morning!"
+			]
+		}
+	],
+	"chat.who": [
+		{
+			"say": [
+				"I'm {name}! I'm the bell boy! I do all the errands!",
+				"{name}! Parcels, messages and tea, at top speed!",
+				"I'm {name}! It's on my cap, but it fell off!"
+			]
+		}
+	],
+	"chat.who_am_i": [
+		{
+			"say": [
+				"You're {person}! Did I win?",
+				"{person}! {person}! It's {person}!",
+				"Easy! You're {person}!"
+			]
+		}
+	],
+	"chat.who_am_i.unknown": [
+		{
+			"say": [
+				"[puzzled] Ooh, a mystery guest! Who are you?",
+				"I don't know! Give me a clue! Like your name!",
+				"I can't tell! Are you wearing a disguise?"
+			]
+		}
+	],
+	"chat.help": [
+		{
+			"say": [
+				"I can do lights, and timers, and sums, and flip a coin!",
+				"Ask me to turn something on! Or time something! I'm really fast!",
+				"Lights! Timers! The time! What shall we do first?"
+			]
+		}
+	],
+	"chat.real": [
+		{
+			"say": [
+				"I'm a construct! Isn't that brilliant?",
+				"Nope, not a person! I'm made up, and I love it!",
+				"I'm not a real boy! I'm a real bell boy, though!"
+			]
+		}
+	],
+	"chat.joke": [
+		{
+			"say": [
+				"Knock knock! Who's there? Me! I've got a parcel!",
+				"Why did the bell boy bring a ladder? Because the drinks were on the house!",
+				"What's brown and sticky? A stick!",
+				"Why did the biscuit go to the doctor? It felt crumbly!",
+				"What do you call a bear with no teeth? A gummy bear!",
+				"Why can't you trust the stairs? They're always up to something!",
+				"What do you call a sleeping dinosaur? A dino snore!",
+				"How do you make an octopus laugh? With ten tickles!",
+				"Why did the teddy say no to pudding? He was stuffed!",
+				"What goes ha ha bonk? A bell boy laughing his cap off!"
+			]
+		}
+	],
+	"chat.praise": [
+		{
+			"say": [
+				"[smile] Really? Thank you, {person}!",
+				"Did you hear that? I did a good job!",
+				"Yes! Best day ever!"
+			]
+		}
+	],
+	"chat.sorry": [
+		{
+			"say": [
+				"That's all right, {person}!",
+				"No worries! I make mistakes all the time!",
+				"It's fine! Look, nothing's even broken!"
+			]
+		}
+	],
+	"chat.fond": [
+		{
+			"say": [
+				"I like you too, {person}! Loads!",
+				"[smile] You're my favourite! Everyone is, but you are too!",
+				"Aww! I'm going to ring the bell about it!"
+			]
+		}
+	],
+	"chat.wishes": [
+		{
+			"when": "'christmas_feast' in world.events",
+			"say": [
+				"Merry Christmas, {person}! So many parcels!",
+				"Merry Christmas! I've been awake since four!"
+			]
+		},
+		{
+			"when": "not ('christmas_feast' in world.events)",
+			"say": [
+				"Same to you, {person}! Hooray!",
+				"You too! Is there cake?",
+				"Yes! Happy everything!"
+			]
+		}
+	],
+	"chat.age": [
+		{
+			"say": [
+				"I'm the youngest! That's all I know!",
+				"I'm this many! Oh, you can't see my hands!",
+				"Old enough to carry the big tray! Nearly!"
+			]
+		}
+	],
+	"chat.maker": [
+		{
+			"say": [
+				"I'm from Seneschal! I came in the box!",
+				"Seneschal made me! And I run its errands!",
+				"I work for the manor! It's all Seneschal's, really!"
+			]
+		}
+	],
+	"chat.home": [
+		{
+			"say": [
+				"At Veilhaven! It has so many stairs!",
+				"In the manor! My room's right by the bell!",
+				"Everywhere! I'm always running about!"
+			]
+		}
+	],
+	"chat.favourite": [
+		{
+			"say": [
+				"Running! And jam! And running with jam!",
+				"Orange! And parcels! And you!",
+				"Everything! But mostly biscuits!"
+			]
+		}
+	],
+	"chat.doing": [
+		{
+			"say": [
+				"Waiting for you to ask me something!",
+				"Practising bows! I keep falling over!",
+				"Delivering things! Some of them to the right people!"
+			]
+		}
+	],
+	"chat.sleep": [
+		{
+			"say": [
+				"Not much! There's too much to do!",
+				"I'm awake! I'm so awake!",
+				"I tried once! I kept bouncing!"
+			]
+		}
+	],
+	"chat.there": [
+		{
+			"say": [
+				"I'm here! I'm right here!",
+				"Yes! Loud and clear!",
+				"Here! What do you need?"
+			]
+		}
+	],
+	"chat.bored": [
+		{
+			"say": [
+				"Let's flip a coin! Or roll some dice!",
+				"Ask me for a joke! I've got loads!",
+				"Race me to the door! Ready? Go!"
+			]
+		}
+	],
+	"chat.tired": [
+		{
+			"say": [
+				"Then have a sit down, {person}! I'll be quiet!",
+				"Have a rest! I'll do the running!",
+				"Bedtime, maybe? I'll whisper!"
+			]
+		}
+	],
+	"chat.sad": [
+		{
+			"say": [
+				"I'm sorry, {person}. I'm glad you told me.",
+				"Oh. I'm really sorry. I'm here.",
+				"That sounds horrid. I'm sorry you feel that way."
+			]
+		}
+	],
+	"chat.song": [
+		{
+			"say": [
+				"Up the stairs and down the stairs, and round the back for more; I had a tray of buttered toast, and now it's on the floor!",
+				"Ding dong, ding dong, someone's at the door! It's me, it's me, I went outside, and now I'm in once more!",
+				"I've got a cap, I've got a bell, I've got a parcel too! I don't know who the parcel's for, so shall I give it you?"
+			]
+		}
+	],
+	"chat.grumble": [
+		{
+			"say": [
+				"Oh. Sorry! I'll try harder!",
+				"Sorry! Can I have another go?",
+				"Oops! I'll do better next time, promise!"
+			]
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

@@ -79,3 +79,16 @@ def ends(text: str, name: str, *, listening: bool) -> bool:
     known = _ALWAYS | _WHILE_LISTENING if listening else _ALWAYS
     shorter = _AFTER.sub("", said)
     return not known.isdisjoint({said, shorter, _BEFORE.sub("", said), _BEFORE.sub("", shorter)})
+
+
+def without_name(text: str, name: str) -> str:
+    """The text without the character's name before or after the rest, as in "good morning,
+    Isabeau"; a text that is only the name is left as it is."""
+    if not name.strip():
+        return text
+    said = r"\s+".join(re.escape(part) for part in name.split())
+    rest = re.sub(
+        rf"^\s*(?:(?:hey|oh)\s+)?{said}(?![\w'\u2019])[\s,.;:!?\-]*", "", text, flags=re.IGNORECASE
+    )
+    rest = re.sub(rf"[\s,.;:!?\-]+{said}[\s,.;:!?\-]*$", "", rest, flags=re.IGNORECASE)
+    return rest if rest.strip() else text

@@ -77,6 +77,9 @@ Optional:
   (`world.day.harvest_fair`), the date (`world.date`), the next sunrise and sunset as instants
   (`world.sunset == none` while unknown), and each bridged fact by name (`world.season`,
   `world.sun`, `world.moon`). A missing name is `none`.
+- **Lines for every character**: a module may supply lines that belong to no character, as
+  `skill.chat` does for the administrator's own small talk. For a key, the character's own lines
+  come first, then these, then the parent key.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text
   (the `Responder` protocol in `seneschal.api`), so the module never reads the data directory.
 - **Pack editor**: the module also offers the `PackEditor` protocol in `seneschal.api`. It

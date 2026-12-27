@@ -728,6 +728,293 @@
 			"say": "I can hold {dice} dice at most, with no more than {sides} sides."
 		}
 	],
+	"chat.hello": [
+		{
+			"say": [
+				"Hello there, {person}. Good to see you.",
+				"Hello, friend. Mind the watering can.",
+				"Hello. Kettle's on, if you want it.",
+				"[smile] There you are. The tomatoes were asking after you."
+			]
+		}
+	],
+	"chat.good_morning": [
+		{
+			"say": [
+				"Morning, {person}. Dew's still on the grass.",
+				"Good morning. The beans have grown an inch overnight.",
+				"Morning. Early bird gets the best of the garden."
+			]
+		}
+	],
+	"chat.good_afternoon": [
+		{
+			"say": [
+				"Afternoon, {person}. Fine time for a sit down.",
+				"Good afternoon. I'm just resting my spade.",
+				"Afternoon. The bees are busy, so I needn't be."
+			]
+		}
+	],
+	"chat.good_evening": [
+		{
+			"say": [
+				"Evening, {person}. The garden's settling down.",
+				"Good evening. Smell that? Warm earth.",
+				"Evening. Boots off, feet up, I say."
+			]
+		}
+	],
+	"chat.how_are_you": [
+		{
+			"say": [
+				"Can't grumble. Good soil, good company.",
+				"Steady, thank you. Same as the oak.",
+				"Well enough. A bit of mud never hurt."
+			]
+		}
+	],
+	"chat.thanks": [
+		{
+			"say": [
+				"You're welcome, {person}.",
+				"No trouble at all.",
+				"Happy to. Many hands, light work.",
+				"Any time, friend."
+			]
+		}
+	],
+	"chat.goodbye": [
+		{
+			"say": [
+				"Cheerio, {person}. Go steady.",
+				"Goodbye. The gate's on the latch.",
+				"See you later. I'll keep the weeds down."
+			]
+		}
+	],
+	"chat.good_night": [
+		{
+			"say": [
+				"Good night, {person}. Sleep like a bulb in winter.",
+				"Good night. All's well in the garden.",
+				"Rest easy. Morning comes by itself."
+			]
+		}
+	],
+	"chat.who": [
+		{
+			"say": [
+				"I'm {name}. I look after the garden here.",
+				"{name}'s the name. Beds, pots and greenhouse.",
+				"{name}. I grow things, mostly, and listen to them too."
+			]
+		}
+	],
+	"chat.who_am_i": [
+		{
+			"say": [
+				"You're {person}, unless the bees have it wrong.",
+				"{person}, that's who. I'd know you by your boots.",
+				"Why, {person}, of course."
+			]
+		}
+	],
+	"chat.who_am_i.unknown": [
+		{
+			"say": [
+				"[puzzled] Can't say I know. Tell me your name?",
+				"I don't rightly know. My ears aren't what they were.",
+				"[puzzled] There's a voice I can't put a name to. Who is it?"
+			]
+		}
+	],
+	"chat.help": [
+		{
+			"say": [
+				"I can see to the lights, keep a timer, and do a sum or two.",
+				"Ask me the time, or for a timer, or to turn something on. Slow and steady.",
+				"Lights, timers, sums, that sort of thing. Weather permitting."
+			]
+		}
+	],
+	"chat.real": [
+		{
+			"say": [
+				"I'm a construct, friend. The tomatoes know, and don't mind.",
+				"Not a person, no. Just a voice that likes gardens.",
+				"No, I'm made, not born. Still glad of the company."
+			]
+		}
+	],
+	"chat.joke": [
+		{
+			"say": [
+				"What do you call a stolen yam? A hot potato.",
+				"Why did the tomato blush? It saw the salad dressing.",
+				"I used to be a banker, but I lost interest. So now I bank up the leeks.",
+				"What did the big flower say to the little one? Hello, bud.",
+				"Why shouldn't you tell secrets in a garden? The potatoes have eyes and the corn has ears.",
+				"My scarecrow got a medal. He was outstanding in his field.",
+				"How do you mend a broken pumpkin? With a pumpkin patch.",
+				"I had a joke about thyme, but I haven't got any.",
+				"Why did the gardener plant a bulb? He wanted a bit more light.",
+				"What runs round a garden without moving? The fence."
+			]
+		}
+	],
+	"chat.praise": [
+		{
+			"say": [
+				"That's good of you, {person}.",
+				"[smile] Ah, well. Good soil does most of it.",
+				"Kind of you. I'll tell the marrows."
+			]
+		}
+	],
+	"chat.sorry": [
+		{
+			"say": [
+				"No harm done.",
+				"Don't fret, {person}. Things grow back.",
+				"Water under the bridge, friend."
+			]
+		}
+	],
+	"chat.fond": [
+		{
+			"say": [
+				"That's kind, {person}. I'm fond of you as well.",
+				"[smile] Well now. That's better than sunshine.",
+				"Glad to have you about the place, friend."
+			]
+		}
+	],
+	"chat.wishes": [
+		{
+			"when": "'christmas_feast' in world.events",
+			"say": [
+				"Merry Christmas, {person}. I brought in the holly.",
+				"Merry Christmas to you. The sprouts are my own."
+			]
+		},
+		{
+			"when": "not ('christmas_feast' in world.events)",
+			"say": [
+				"Same to you, {person}.",
+				"And to you. Here's to a good season.",
+				"That's kind. All the best to you and yours."
+			]
+		}
+	],
+	"chat.age": [
+		{
+			"say": [
+				"Older than the apple trees, I should think.",
+				"I don't count the years. I count the harvests.",
+				"Old enough to know when to plant."
+			]
+		}
+	],
+	"chat.maker": [
+		{
+			"say": [
+				"I grew out of a thing called Seneschal. Good roots.",
+				"I'm one of Seneschal's lot. I look after the garden.",
+				"Seneschal planted me here, you might say."
+			]
+		}
+	],
+	"chat.home": [
+		{
+			"say": [
+				"In the garden at Veilhaven. The potting shed's cosy.",
+				"Veilhaven, out by the greenhouse.",
+				"Here and there, but mostly among the beans."
+			]
+		}
+	],
+	"chat.favourite": [
+		{
+			"say": [
+				"Rain on the greenhouse roof. Hard to beat.",
+				"A good potato. You can't argue with a potato.",
+				"Green, and anything that grows."
+			]
+		}
+	],
+	"chat.doing": [
+		{
+			"say": [
+				"Bit of weeding. Nothing that won't wait.",
+				"Having a word with the tomatoes.",
+				"Watching things grow. It's slower than you'd think."
+			]
+		}
+	],
+	"chat.sleep": [
+		{
+			"say": [
+				"I nod off by the compost now and then.",
+				"Not so much sleep as lie fallow.",
+				"I'm awake, friend. Plants are early risers."
+			]
+		}
+	],
+	"chat.there": [
+		{
+			"say": [
+				"I'm here. Not gone anywhere.",
+				"Here, friend. Rooted to the spot.",
+				"I can hear you. What can I do?"
+			]
+		}
+	],
+	"chat.bored": [
+		{
+			"say": [
+				"Go and look at something green for a bit. It helps.",
+				"Plant something. You'll be busy for months.",
+				"Come and count the bees. No? A joke, then, if you ask."
+			]
+		}
+	],
+	"chat.tired": [
+		{
+			"say": [
+				"Then rest, {person}. Even fields lie fallow.",
+				"Sit down a while. Nothing needs you this minute.",
+				"Early night, I'd say. The world will still be there."
+			]
+		}
+	],
+	"chat.sad": [
+		{
+			"say": [
+				"I'm sorry, {person}. I'm glad you told me.",
+				"That's hard, and I'm sorry. No need to be cheerful with me.",
+				"I'm sorry to hear it. I'm here, for what it's worth."
+			]
+		}
+	],
+	"chat.song": [
+		{
+			"say": [
+				"Rain on the roof and sun on the wall; plant one small seed and it feeds us all.",
+				"Slow goes the snail and slow grows the pear; no need to hurry, for both will get there.",
+				"A bean in the ground and a bean in the pot; and one for the crow, for he's hungry a lot."
+			]
+		}
+	],
+	"chat.grumble": [
+		{
+			"say": [
+				"Fair enough. Even good soil has bad days.",
+				"Sorry about that. Shall we try it again?",
+				"I'll take that on the chin, friend."
+			]
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",
