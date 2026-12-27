@@ -143,8 +143,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `release` environment, which only `v*` tags may use, are set up. The workflow passes actionlint
   but has not run: no release has been made.
 - The satellite deployment (`packaging/satellite/`): Linux Voice Assistant 2.2.1 pinned by digest,
-  host networking, the host's audio socket, noise suppression, ESPHome API encryption on, and a
-  guide to PipeWire's echo cancellation.
+  host networking, the host's audio socket, noise suppression and ESPHome API encryption on. One
+  command (`packaging/satellite/setup`) sets it up on a Debian computer beside whatever the computer
+  already shows: it shares the sound of the user signed in at the screen, cancels the echo of
+  whichever speaker is in use, and starts again when that user's session or Docker restarts. CI
+  runs it (`scripts/satellite_test.sh`, the `satellite` job) for a kiosk-like user with a virtual
+  microphone and speaker: its encrypted API answers, and it records from the right microphone,
+  after restarts too. Debian 13's packages are checked in a container. Not verified: a real
+  microphone, how well echo cancellation works, and the whole setup on Debian 13 (CI's machine is
+  Ubuntu).
 - Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
   switched off and given an address (for the Home Assistant app, which announces nothing).
 - `responder.templates`: response packs with conditions, weights, repeat avoidance, English fact

@@ -10,8 +10,9 @@ There is no release yet. Until there is one, [build it from the repository](#bef
 - **A computer that is always on**, with Docker and its Compose plugin. A small PC or a Raspberry
   Pi 5 can run everything. A Raspberry Pi 4 can run Seneschal while another computer hears and
   speaks. Home Assistant OS cannot run it yet.
-- **A voice satellite**, such as a Home Assistant Voice Preview Edition. You can start without
-  one and type to a character in Home Assistant.
+- **A voice satellite**, such as a Home Assistant Voice Preview Edition, or
+  [a Linux computer with a microphone and a speaker](../packaging/satellite/README.md). You can
+  start without one and type to a character in Home Assistant.
 
 ## 1. Prepare Home Assistant
 

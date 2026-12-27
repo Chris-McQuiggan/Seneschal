@@ -5,6 +5,15 @@ A Home Assistant Voice PE, and Linux Voice Assistant from
 speaker, such as a display hub. Start with [the preparation](README.md#before-each-checklist). Run it
 once for each kind of satellite.
 
+## Setting up a Linux computer
+
+- [ ] On a kiosk that has never had the satellite, [the setup](../../packaging/satellite/README.md)
+      finishes, and Home Assistant discovers the device and accepts its key.
+- [ ] The display's own sound still plays, and changing its speaker keeps both it and the satellite
+      heard.
+- [ ] After the kiosk restarts, and after the computer restarts, the satellite answers within two
+      minutes with nobody touching it.
+
 ## Wake words and characters
 
 - [ ] The **Devices** page lists the satellite, in its room.

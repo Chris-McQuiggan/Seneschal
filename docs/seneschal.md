@@ -327,8 +327,11 @@ until there is a need for them (section 15); developers run the core from a chec
 pinned by digest, on any Linux host with a microphone and speaker; a display hub is the case it is
 tuned for. Seneschal writes no satellite code: the file only chooses settings. It uses host
 networking and a device name the administrator sets (so that Home Assistant keeps the same device),
-the host's PipeWire or PulseAudio socket, and WebRTC noise suppression; a short guide covers
-PipeWire's echo cancellation for microphones without their own audio processor. The satellite
+the host's PipeWire or PulseAudio socket, and WebRTC noise suppression. A setup script does the host's
+part on Debian: it shares the sound of the user signed in at the screen (a kiosk's user, on a
+display hub), turns on PipeWire's echo cancellation against whichever speaker is in use, for
+microphones without their own audio processor, and ties the satellite to that user's session with a
+systemd service, since the audio socket is replaced when the session restarts. The satellite
 joins Home Assistant like any other and is then assigned characters on the **Devices** page. A
 display client on the same host lowers its own media while the satellite listens or speaks
 (section 12). Spike S13 measures it on a hub.

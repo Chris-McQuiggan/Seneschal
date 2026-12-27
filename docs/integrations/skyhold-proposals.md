@@ -115,8 +115,10 @@ manifest's `network` and `memory` declarations become enforced limits. The media
   Assistant Assist (Seneschal or another) can use it: Linux Voice Assistant as its own service
   beside Skyhold (Skyhold's plugins may not start processes), with its own Home Assistant device.
   Seneschal's satellite deployment (a compose file running Linux Voice Assistant's upstream image,
-  tuned for a hub) is one way: Skyhold can ship it in its image or start it beside itself
-  (Seneschal design 3.6).
+  tuned for a hub, with [a setup script](../../packaging/satellite/README.md)) is one way: Skyhold can
+  ship it in its image or start it beside itself (Seneschal design 3.6). The script needs nothing
+  from Skyhold: it finds the kiosk's user from the screen's session, and its echo cancellation
+  follows the audio output chosen in Skyhold.
 - As an ESPHome-protocol satellite it gets a timer list in Home Assistant (P2), two wake words and
   two assistants.
 - Skyhold's audio rules (one audible source, ducking) apply to the satellite's listening and

@@ -31,7 +31,8 @@ services:
 
   satellite:
     image: *lva-image
-    restart: unless-stopped
+    # The setup script starts it from a systemd service instead, once the sound is there.
+    restart: ${LVA_RESTART:-unless-stopped}
     # Home Assistant discovers the satellite by mDNS and connects to its ESPHome API port.
     network_mode: host
     user: "${LVA_USER_ID:-1000}:${LVA_USER_GROUP:-1000}"
@@ -60,8 +61,13 @@ services:
       - configuration:/app/configuration
       - sounds_custom:/app/sounds/custom
       - /etc/localtime:/etc/localtime:ro
-      # The host's PipeWire or PulseAudio socket.
-      - ${LVA_XDG_RUNTIME_DIR:-/run/user/1000}:${LVA_XDG_RUNTIME_DIR:-/run/user/1000}
+      # The folder of the host's PipeWire or PulseAudio socket, and nothing else of the user's
+      # session. Docker must not create it when it is missing, or the sound could not start.
+      - type: bind
+        source: ${LVA_XDG_RUNTIME_DIR:-/run/user/1000}/pulse
+        target: ${LVA_XDG_RUNTIME_DIR:-/run/user/1000}/pulse
+        bind:
+          create_host_path: false
     depends_on:
       fix-permissions:
         condition: service_completed_successfully
