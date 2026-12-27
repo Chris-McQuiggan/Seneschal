@@ -1977,6 +1977,145 @@
 			"title": "FactSpec",
 			"type": "object"
 		},
+		"FeedbackCount": {
+			"additionalProperties": false,
+			"description": "How many reports are not marked done, for the menu.",
+			"properties": {
+				"new": {
+					"title": "New",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"new"
+			],
+			"title": "FeedbackCount",
+			"type": "object"
+		},
+		"FeedbackIn": {
+			"additionalProperties": false,
+			"properties": {
+				"done": {
+					"title": "Done",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"done"
+			],
+			"title": "FeedbackIn",
+			"type": "object"
+		},
+		"FeedbackReport": {
+			"additionalProperties": false,
+			"description": "What someone reported of a reply (skill.feedback).",
+			"properties": {
+				"at_ms": {
+					"title": "At Ms",
+					"type": "integer"
+				},
+				"character": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Character"
+				},
+				"character_id": {
+					"title": "Character Id",
+					"type": "string"
+				},
+				"done": {
+					"title": "Done",
+					"type": "boolean"
+				},
+				"expected": {
+					"title": "Expected",
+					"type": "string"
+				},
+				"heard": {
+					"title": "Heard",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "integer"
+				},
+				"outcome": {
+					"title": "Outcome",
+					"type": "string"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Person"
+				},
+				"reply": {
+					"title": "Reply",
+					"type": "string"
+				},
+				"room": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Room"
+				},
+				"tool": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Tool"
+				},
+				"trace_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Trace Id"
+				}
+			},
+			"required": [
+				"id",
+				"at_ms",
+				"done",
+				"character_id",
+				"character",
+				"heard",
+				"expected",
+				"reply",
+				"outcome",
+				"tool",
+				"room",
+				"person",
+				"trace_id"
+			],
+			"title": "FeedbackReport",
+			"type": "object"
+		},
 		"Fixed": {
 			"additionalProperties": false,
 			"description": "The same day each year: 25 December.",
@@ -3084,6 +3223,26 @@
 				"credential"
 			],
 			"title": "NewPasskey",
+			"type": "object"
+		},
+		"NotifierOut": {
+			"additionalProperties": false,
+			"description": "Something in Home Assistant that can be sent a notification, such as a phone.",
+			"properties": {
+				"entity_id": {
+					"title": "Entity Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"entity_id",
+				"name"
+			],
+			"title": "NotifierOut",
 			"type": "object"
 		},
 		"NthWeekday": {
@@ -4340,6 +4499,21 @@
 					"default": 365,
 					"description": "Days an entry is kept; empty: never deleted.",
 					"title": "Audit log"
+				},
+				"feedback_days": {
+					"anyOf": [
+						{
+							"maximum": 36500,
+							"minimum": 1,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": 30,
+					"description": "Days a report of a wrong reply is kept; empty: never deleted for age.",
+					"title": "Feedback"
 				},
 				"match_scores_days": {
 					"anyOf": [

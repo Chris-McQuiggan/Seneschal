@@ -9,8 +9,11 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from whenever import Date, Instant, TimeDelta
+
+#: An outcome's key.
+_KEY = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
 
 
 class _Fact(BaseModel):
@@ -112,13 +115,23 @@ DECLINED = "router.declined"
 class Ask(BaseModel):
     """A question an outcome asks, whose answer fills one of the tool's arguments: the core
     keeps the tool call and, when the next request names one of the choices, runs it again
-    with that value (design 6.5)."""
+    with that value (design 6.5). With `words`, the next request is the value, whatever it is,
+    and is not acted on in any other way."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     argument: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     #: The ways people may say each choice, to its value.
-    choices: dict[str, str] = Field(min_length=2, max_length=50)
+    choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=50)
+    words: bool = False
+    #: The outcome when the answer is "never mind".
+    cancelled: str = Field(default="ask.cancelled", pattern=_KEY)
+
+    @model_validator(mode="after")
+    def _answerable(self) -> Ask:
+        if self.words == bool(self.choices) or len(self.choices) == 1:
+            raise ValueError("a question needs at least two choices, or `words`")
+        return self
 
 
 class Outcome(BaseModel):
@@ -126,7 +139,7 @@ class Outcome(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    key: str = Field(pattern=r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
+    key: str = Field(pattern=_KEY)
     facts: dict[str, Fact] = Field(default_factory=dict[str, Fact])
     severity: Severity = "info"
     #: False when a display shows the result: its line is a short acknowledgement, left out when

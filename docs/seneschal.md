@@ -368,17 +368,17 @@ openly licensed voices, never recorded from people; hardware behaviour by writte
 
 ### 4.1 Kinds
 
-| Kind         | Does                                             | v1 built-ins                                                             | Fallback when down                                                   |
-| ------------ | ------------------------------------------------ | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                                  | The next upstream server in the administrator's order                |
-| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                                  | The next upstream server with the voice; then the reply is text only |
-| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)                           | Person unknown                                                       |
-| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                                  | Hand to Home Assistant's agent                                       |
-| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                                              | The built-in plain responder (neutral wording)                       |
-| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths`, `random`, `chat` | Tool reports `unavailable`; reply says so                            |
-| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                                                | Reply delivered as text only                                         |
-| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)                     | Template responder and template intent                               |
-| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)                        | Training unavailable; existing models keep working                   |
+| Kind         | Does                                             | v1 built-ins                                                                         | Fallback when down                                                   |
+| ------------ | ------------------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                                              | The next upstream server in the administrator's order                |
+| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                                              | The next upstream server with the voice; then the reply is text only |
+| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)                                       | Person unknown                                                       |
+| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                                              | Hand to Home Assistant's agent                                       |
+| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                                                          | The built-in plain responder (neutral wording)                       |
+| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths`, `random`, `chat`, `feedback` | Tool reports `unavailable`; reply says so                            |
+| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                                                            | Reply delivered as text only                                         |
+| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)                                 | Template responder and template intent                               |
+| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)                                    | Training unavailable; existing models keep working                   |
 
 A module may be several kinds (an `llm` module that also offers a `responder`). Kinds are an open
 set: a new kind needs an ADR and a version of the module API that defines it. Matching a voice
@@ -732,6 +732,8 @@ also ask the person to choose between a few things it names, such as which of tw
   kitchen"; "Sam", "it's Sam"; "the hall one"). A valid answer fills in the value and the tool runs. Anything else
   drops the pending question and is routed as a new request, so a different request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
+- **A question whose answer is any words** ("What should I have done?", `skill.feedback`) takes the
+  next turn as it was heard and does nothing else with it. "Never mind" still ends it.
 - Text requests from HA's chat are asked the same way; HA keeps the conversation open.
 - **Ending a conversation.** "Never mind", "forget it" and the like end it at any time: nothing is
   done, the character says so in a word (`ask.cancelled`) and stops listening. While the character is
@@ -965,6 +967,7 @@ of patterns the administrator can change (section 13).
 | `skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)       |
 | `skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                         |
 | `skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant  |
+| `skill.feedback`      | `report`: the last reply was wrong, and what was wanted instead, for the administrator                  |
 | `skill.homeassistant` | As section 9.1                                                                                          |
 
 ### 9.3 App skills (v2)
@@ -1196,20 +1199,22 @@ What Skyhold would need for this is written up in
 **Retention** (defaults; each is configurable, and what the database keeps may also be kept
 forever):
 
-| Data                                            | Where               | Kept                                                                              |
-| ----------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
-| Utterance ledger (transcript, person match)     | Memory              | 30 seconds                                                                        |
-| Pending question (a waiting tool call)          | Memory              | 30 seconds, one turn                                                              |
-| Speech cache (vx: reply audio and timings)      | Memory              | 10 minutes, within a size limit                                                   |
-| Request traces (transcripts redacted)           | Database            | 7 days, at most 1,000 requests                                                    |
-| Debug capture (request audio, full transcripts) | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |
-| Match scores per person                         | Database            | 30 days                                                                           |
-| What an offline display client last declared    | Database            | 30 days without connecting, or never                                              |
-| Person notes and relationships                  | Database, encrypted | While the person is in Seneschal                                                  |
-| Audit log                                       | Database            | 1 year                                                                            |
-| Enrolment recordings and voice profiles         | Database, encrypted | While the person is enrolled                                                      |
-| Wake-word recordings (v2)                       | Database, encrypted | Until deleted, or the person is removed                                           |
-| Database snapshots                              | Data directory      | The last 7 daily                                                                  |
+| Data                                                                        | Where               | Kept                                                                              |
+| --------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
+| Utterance ledger (transcript, person match)                                 | Memory              | 30 seconds                                                                        |
+| Pending question (a waiting tool call)                                      | Memory              | 30 seconds, one turn                                                              |
+| The last exchange on each satellite or chat (`skill.feedback`)              | Memory              | 5 minutes                                                                         |
+| Speech cache (vx: reply audio and timings)                                  | Memory              | 10 minutes, within a size limit                                                   |
+| Request traces (transcripts redacted)                                       | Database            | 7 days, at most 1,000 requests                                                    |
+| Debug capture (request audio, full transcripts)                             | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |
+| Feedback: a request, its reply and what was wanted, once someone reports it | Database, encrypted | 30 days, at most 1,000 reports; not in snapshots or backups                       |
+| Match scores per person                                                     | Database            | 30 days                                                                           |
+| What an offline display client last declared                                | Database            | 30 days without connecting, or never                                              |
+| Person notes and relationships                                              | Database, encrypted | While the person is in Seneschal                                                  |
+| Audit log                                                                   | Database            | 1 year                                                                            |
+| Enrolment recordings and voice profiles                                     | Database, encrypted | While the person is enrolled                                                      |
+| Wake-word recordings (v2)                                                   | Database, encrypted | Until deleted, or the person is removed                                           |
+| Database snapshots                                                          | Data directory      | The last 7 daily                                                                  |
 
 ## 14. Fail-soft, health and performance
 
@@ -1293,7 +1298,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong; messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.

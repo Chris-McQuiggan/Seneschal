@@ -12,6 +12,7 @@ type Field =
 	| "match_scores_days"
 	| "traces_days"
 	| "traces_kept"
+	| "feedback_days"
 	| "snapshots";
 
 /** Each field's default, used when "never delete" is switched off again, and its limits. */
@@ -49,6 +50,13 @@ const FIELDS: {
 		fallback: 1000,
 		max: 1000000,
 		days: false,
+	},
+	{
+		key: "feedback_days",
+		label: "retention.feedback",
+		fallback: 30,
+		max: 36500,
+		days: true,
 	},
 	{
 		key: "snapshots",

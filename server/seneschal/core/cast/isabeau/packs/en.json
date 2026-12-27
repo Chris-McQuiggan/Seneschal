@@ -1016,6 +1016,40 @@
 			]
 		}
 	],
+	"feedback.ask": [
+		{
+			"say": [
+				"I heard “{heard}”. What should I have done?",
+				"[puzzled] “{heard}”, to my ears. What did you want instead?"
+			]
+		}
+	],
+	"feedback.sent": [
+		{
+			"say": [
+				"[nod] Noted. I have left word for whoever runs this house.",
+				"Written down, and neatly. It will be seen."
+			]
+		}
+	],
+	"feedback.cancelled": [
+		{
+			"say": [
+				"Very well. Nothing written down.",
+				"Then it stays between us."
+			]
+		}
+	],
+	"feedback.error.nothing": [
+		{
+			"say": "I've done nothing lately to be sorry for."
+		}
+	],
+	"feedback.error.not_kept": [
+		{
+			"say": "I'm sorry, I can't leave word just now."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

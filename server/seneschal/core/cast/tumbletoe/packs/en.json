@@ -1014,6 +1014,40 @@
 			]
 		}
 	],
+	"feedback.ask": [
+		{
+			"say": [
+				"Oops! I heard “{heard}”. What should I have done?",
+				"[puzzled] “{heard}”? That's what I heard! What did you mean?"
+			]
+		}
+	],
+	"feedback.sent": [
+		{
+			"say": [
+				"[nod] Told! Somebody important will read it!",
+				"I've passed it on! Quick as a cartwheel!"
+			]
+		}
+	],
+	"feedback.cancelled": [
+		{
+			"say": [
+				"Okay! I won't tell a soul!",
+				"Never minded! Nothing sent!"
+			]
+		}
+	],
+	"feedback.error.nothing": [
+		{
+			"say": "But I haven't done anything lately! Honest!"
+		}
+	],
+	"feedback.error.not_kept": [
+		{
+			"say": "Sorry! I tried to pass it on and dropped it!"
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

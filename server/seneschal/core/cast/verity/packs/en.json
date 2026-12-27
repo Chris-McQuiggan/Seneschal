@@ -1015,6 +1015,40 @@
 			]
 		}
 	],
+	"feedback.ask": [
+		{
+			"say": [
+				"I heard “{heard}”. What was the correct action?",
+				"[puzzled] Input: “{heard}”. What did you expect?"
+			]
+		}
+	],
+	"feedback.sent": [
+		{
+			"say": [
+				"[nod] Report filed.",
+				"Logged. The administrator will see it."
+			]
+		}
+	],
+	"feedback.cancelled": [
+		{
+			"say": [
+				"Understood. Nothing filed.",
+				"Report discarded."
+			]
+		}
+	],
+	"feedback.error.nothing": [
+		{
+			"say": "No recent request here to report."
+		}
+	],
+	"feedback.error.not_kept": [
+		{
+			"say": "The report could not be stored. Sorry."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

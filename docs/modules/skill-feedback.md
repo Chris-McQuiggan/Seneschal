@@ -70,7 +70,8 @@ Optional:
 - Whom to tell in Home Assistant: a notification says there is new feedback, and from which
   character. It holds none of the words, since it may pass through the phone maker's servers. None by
   default; the panel's count is always there.
-- How long reports are kept: 30 days by default.
+- How long reports are kept: 30 days by default, set with the other periods on the **General** page.
+  The newest 1,000 are kept at most.
 
 ## Integration
 
@@ -85,7 +86,8 @@ Optional:
 - Requests are otherwise not kept in words. The last exchange of each satellite or chat is held in
   memory for five minutes, so that it can be reported, and then dropped.
 - A report is kept only because someone asked for it. It is encrypted, deleted after its time, and
-  left out of telemetry, logs and settings exports. Reading reports is in the audit log.
+  left out of telemetry, logs, settings exports, snapshots and backups. Reading reports is in the
+  audit log. The person is kept by ID, so a report no longer names someone who was removed.
 - No audio is kept. Reports stay in the house: none go to the Seneschal project.
 - Everyone who uses a satellite can hear the last request repeated, for five minutes.
 
@@ -102,9 +104,9 @@ Optional:
 
 ## Definition of done
 
-- [ ] A complaint after a request makes a report with everything in the table.
-- [ ] "Never mind", silence, and a complaint with no recent request keep nothing.
-- [ ] The expected action is never carried out from the answer.
-- [ ] Reports are encrypted, go after their time, and appear in no log, trace or telemetry.
-- [ ] A notification holds none of the words.
-- [ ] Each shipped character has lines for every outcome.
+- [x] A complaint after a request makes a report with everything in the table.
+- [x] "Never mind", silence, and a complaint with no recent request keep nothing.
+- [x] The expected action is never carried out from the answer.
+- [x] Reports are encrypted, go after their time, and appear in no log, trace or telemetry.
+- [x] A notification holds none of the words.
+- [x] Each shipped character has lines for every outcome.

@@ -178,4 +178,14 @@ MIGRATIONS: tuple[str, ...] = (
     ) STRICT;
     CREATE INDEX account_passkeys_account ON account_passkeys (account_id);
     """,
+    # 12: feedback on replies (design 13), each report encrypted.
+    """
+    CREATE TABLE feedback (
+        id INTEGER PRIMARY KEY,
+        at_ms INTEGER NOT NULL,
+        done INTEGER NOT NULL,
+        report BLOB NOT NULL
+    ) STRICT;
+    CREATE INDEX feedback_at ON feedback (at_ms);
+    """,
 )

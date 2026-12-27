@@ -756,6 +756,39 @@ export interface ErrorOut {
 	error: ErrorBody;
 }
 /**
+ * How many reports are not marked done, for the menu.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "FeedbackCount".
+ */
+export interface FeedbackCount {
+	new: number;
+}
+export interface FeedbackIn {
+	done: boolean;
+}
+/**
+ * What someone reported of a reply (skill.feedback).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "FeedbackReport".
+ */
+export interface FeedbackReport {
+	at_ms: number;
+	character: string | null;
+	character_id: string;
+	done: boolean;
+	expected: string;
+	heard: string;
+	id: number;
+	outcome: string;
+	person: string | null;
+	reply: string;
+	room: string | null;
+	tool: string | null;
+	trace_id: string | null;
+}
+/**
  * A speech server found on the LAN, with what it offers.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1042,6 +1075,16 @@ export interface NewPasskey {
 	credential: {
 		[k: string]: unknown | undefined;
 	};
+	name: string;
+}
+/**
+ * Something in Home Assistant that can be sent a notification, such as a phone.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "NotifierOut".
+ */
+export interface NotifierOut {
+	entity_id: string;
 	name: string;
 }
 export interface PackIn {
@@ -1356,6 +1399,10 @@ export interface RetentionSettings {
 	 * Days an entry is kept; empty: never deleted.
 	 */
 	audit_days?: number | null;
+	/**
+	 * Days a report of a wrong reply is kept; empty: never deleted for age.
+	 */
+	feedback_days?: number | null;
 	/**
 	 * Days each person's match scores are kept; empty: never deleted.
 	 */

@@ -130,6 +130,24 @@ class ActivityFeed(Protocol):
         ...
 
 
+class FeedbackBox(Protocol):
+    """Where someone's word that a reply was wrong goes, for the administrator."""
+
+    @property
+    def ready(self) -> bool:
+        """Whether a report could be kept now."""
+        ...
+
+    def last(self, context: RequestContext) -> str | None:
+        """The last request on the same satellite or chat, as it was heard; None when there was
+        none lately."""
+        ...
+
+    async def send(self, context: RequestContext, expected: str) -> bool:
+        """Report that request, with what the person expected; False if it was not kept."""
+        ...
+
+
 class ModuleHost(Protocol):
     """What the core offers a module while it runs."""
 
@@ -147,6 +165,9 @@ class ModuleHost(Protocol):
 
     @property
     def activity(self) -> ActivityFeed: ...
+
+    @property
+    def feedback(self) -> FeedbackBox: ...
 
     def report_health(self, health: Health) -> None: ...
 

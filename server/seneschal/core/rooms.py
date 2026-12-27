@@ -145,6 +145,8 @@ class Rooms:
         self.platforms: dict[str, str] = {}
         self.device_names: dict[str, str] = {}
         self.satellites: dict[str, SatelliteEntities] = {}
+        #: Each entity that can be sent a notification, to its device's name.
+        self.notifiers: dict[str, str] = {}
         self.overrides: dict[str, str] = {}
         self._loaded = False
         self.problem = ""
@@ -229,6 +231,11 @@ class Rooms:
             if (d := _text(row, "id"))
         }
         self.satellites = _satellites(listed)
+        self.notifiers = {
+            e: self.device_names.get(self._entity_device.get(e, ""), "") or _text(row, "en") or e
+            for row in listed
+            if (e := _text(row, "ei")) and e.startswith("notify.")
+        }
         self._loaded = True
         self.problem = ""
         if self.areas != before or self.floors != before_floors:

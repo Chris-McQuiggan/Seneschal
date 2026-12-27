@@ -59,6 +59,13 @@ class RetentionSettings(BaseModel):
         title="Request traces kept",
         description="How many of the newest requests' traces are kept; empty: no limit.",
     )
+    feedback_days: int | None = Field(
+        default=30,
+        ge=1,
+        le=36500,
+        title="Feedback",
+        description="Days a report of a wrong reply is kept; empty: never deleted for age.",
+    )
     snapshots: int | None = Field(
         default=SNAPSHOTS_KEPT,
         ge=1,

@@ -15,6 +15,7 @@
 			"modules": "Modules",
 			"general": "General",
 			"accounts": "Accounts",
+			"feedback": "Feedback",
 			"traces": "Traces",
 			"audit": "Audit log"
 		}
@@ -232,6 +233,9 @@
 				},
 				"chat": {
 					"own": "Your own small talk"
+				},
+				"feedback": {
+					"notify": "Whom to tell of new feedback"
 				},
 				"timers": {
 					"room_timer_satellite": "The satellite holding each room's timers"
@@ -564,12 +568,36 @@
 		"about": "The latest requests and how long each step took, kept for 7 days, at most 1,000 of them. They hold no transcripts and no names. While debug capture is on, what was said is kept separately.",
 		"refresh": "Refresh",
 		"none": "No requests yet.",
+		"gone": "That request's trace is no longer kept.",
 		"when": "When",
 		"step": "Request",
 		"character": "Character",
 		"outcome": "Outcome",
 		"took": "Took",
 		"error": "error"
+	},
+	"feedback": {
+		"title": "Feedback",
+		"intro": "When a reply is wrong, anyone can say “that's not what I meant” to the character. What they had asked, and what they expected instead, is listed here.",
+		"kept": "Reports are encrypted and never leave the house. How long they are kept is set on the {general} page.",
+		"none": "Nobody has reported a wrong reply.",
+		"new": "New",
+		"count": "{n} new",
+		"gone": "A deleted character",
+		"heard": "Heard",
+		"replied": "Replied",
+		"expected": "Expected",
+		"did": "Did",
+		"try": "Try it again",
+		"meaning": "Give it a meaning",
+		"trace": "Open its trace",
+		"done": "Mark done",
+		"undo": "Mark not done",
+		"tell": "Tell someone",
+		"tellIntro": "Home Assistant can notify a phone when there is new feedback. The notification says only that there is some, and from which character.",
+		"tellWhom": "Notify",
+		"tellNobody": "Nobody",
+		"off": "The feedback skill is switched off, so nobody can report a reply. Switch it on on the {modules} page."
 	},
 	"capture": {
 		"title": "Debug capture",
@@ -983,6 +1011,7 @@
 		"scores": "Voice match scores",
 		"traces": "Request traces",
 		"tracesKept": "Newest request traces kept",
+		"feedback": "Feedback",
 		"snapshots": "Daily database snapshots kept",
 		"days": "days",
 		"never": "Never delete",

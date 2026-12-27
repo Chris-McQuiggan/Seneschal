@@ -1015,6 +1015,40 @@
 			]
 		}
 	],
+	"feedback.ask": [
+		{
+			"say": [
+				"I heard “{heard}”. What were you after?",
+				"[puzzled] “{heard}”, I had. What should it have been?"
+			]
+		}
+	],
+	"feedback.sent": [
+		{
+			"say": [
+				"[nod] I'll see it's passed along.",
+				"Ta. I've left word at the big house."
+			]
+		}
+	],
+	"feedback.cancelled": [
+		{
+			"say": [
+				"Right you are. I'll say nothing.",
+				"Back in the shed with it, then."
+			]
+		}
+	],
+	"feedback.error.nothing": [
+		{
+			"say": "I've not done anything lately to get wrong."
+		}
+	],
+	"feedback.error.not_kept": [
+		{
+			"say": "Sorry, I can't pass that along just now."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

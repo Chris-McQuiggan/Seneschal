@@ -1015,6 +1015,40 @@
 			]
 		}
 	],
+	"feedback.ask": [
+		{
+			"say": [
+				"I heard “{heard}”. What ought I to have done?",
+				"[puzzled] My ledger reads “{heard}”. What should it say?"
+			]
+		}
+	],
+	"feedback.sent": [
+		{
+			"say": [
+				"[nod] Entered in the record, for the steward's eyes.",
+				"Noted, dated and filed."
+			]
+		}
+	],
+	"feedback.cancelled": [
+		{
+			"say": [
+				"Then the page stays blank.",
+				"As you wish. Nothing is recorded."
+			]
+		}
+	],
+	"feedback.error.nothing": [
+		{
+			"say": "The record shows nothing lately to correct."
+		}
+	],
+	"feedback.error.not_kept": [
+		{
+			"say": "Forgive me, the record is locked to me just now."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

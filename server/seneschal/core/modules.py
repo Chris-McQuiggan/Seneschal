@@ -22,12 +22,14 @@ from seneschal.api import (
     AreaRef,
     DisplayClient,
     DisplayClients,
+    FeedbackBox,
     Health,
     HomeAssistant,
     Manifest,
     Module,
     OutcomeSpec,
     Places,
+    RequestContext,
     RuntimeTools,
     SatellitePlace,
     SatelliteState,
@@ -70,6 +72,18 @@ class NoActivity:
 
     def last(self, device_id: str) -> Activity | None:
         return None
+
+
+class NoFeedback:
+    """Nowhere to send feedback."""
+
+    ready = False
+
+    def last(self, context: RequestContext) -> str | None:
+        return None
+
+    async def send(self, context: RequestContext, expected: str) -> bool:
+        return False
 
 
 class NoDisplays:
@@ -123,6 +137,7 @@ class _Host:
     where: Places
     screens: DisplayClients
     feed: ActivityFeed
+    box: FeedbackBox
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -144,6 +159,10 @@ class _Host:
     def activity(self) -> ActivityFeed:
         return self.feed
 
+    @property
+    def feedback(self) -> FeedbackBox:
+        return self.box
+
     def report_health(self, health: Health) -> None:
         self.module.reported = health
 
@@ -162,12 +181,15 @@ class ModuleHost:
         places: Places | None = None,
         displays: DisplayClients | None = None,
         activity: ActivityFeed | None = None,
+        *,
+        feedback: FeedbackBox | None = None,
     ) -> None:
         self._settings = settings
         self._ha = home_assistant
         self._places = NoPlaces() if places is None else places
         self._displays = NoDisplays() if displays is None else displays
         self._activity = NoActivity() if activity is None else activity
+        self._feedback = NoFeedback() if feedback is None else feedback
         self.modules: dict[str, LoadedModule] = {}
         #: The modules switched off; read from settings by `start_all`.
         self.disabled: frozenset[str] = frozenset()
@@ -238,7 +260,15 @@ class ModuleHost:
         try:
             settings = await self._settings.get(settings_key(loaded.id), loaded.cls.settings_model)
             instance = loaded.cls(
-                _Host(loaded, self._ha, self._places, self._displays, self._activity), settings
+                _Host(
+                    loaded,
+                    self._ha,
+                    self._places,
+                    self._displays,
+                    self._activity,
+                    self._feedback,
+                ),
+                settings,
             )
             await instance.start()
         except Exception as err:

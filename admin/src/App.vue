@@ -11,6 +11,7 @@ import {
 	mdiHistory,
 	mdiHomeImportOutline,
 	mdiLogout,
+	mdiMessageAlert,
 	mdiMessageText,
 	mdiMicrophone,
 	mdiPuzzle,
@@ -20,6 +21,7 @@ import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRoute, useRouter } from "vue-router";
 import { capture, loadCapture } from "./capture";
+import { feedback, loadNewFeedback } from "./feedback";
 import { session, signOut } from "./session";
 
 const { t } = useI18n();
@@ -40,15 +42,19 @@ const pages = [
 	{ to: "/modules", icon: mdiPuzzle, label: "app.nav.modules" },
 	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
 	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
+	{ to: "/feedback", icon: mdiMessageAlert, label: "app.nav.feedback" },
 	{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },
 	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
 ] as const;
 
-// Asked again on every page: another administrator may have turned debug capture on or off.
+// Asked again on every page: another administrator may have turned debug capture on or off, and
+// someone may have reported a reply.
 watch(
 	() => [route.path, session.account?.id],
 	() => {
-		if (session.account) loadCapture().catch(() => undefined);
+		if (!session.account) return;
+		loadCapture().catch(() => undefined);
+		loadNewFeedback().catch(() => undefined);
 	},
 	{ immediate: true },
 );
@@ -82,7 +88,17 @@ async function leave(): Promise<void> {
 						:prepend-icon="page.icon"
 						:title="t(page.label)"
 						exact
-					/>
+					>
+						<template v-if="page.to === '/feedback' && feedback.new" #append>
+							<v-badge
+								inline
+								color="primary"
+								:content="feedback.new"
+								:label="t('feedback.count', { n: feedback.new })"
+								data-test="feedback-count"
+							/>
+						</template>
+					</v-list-item>
 				</v-list>
 			</v-navigation-drawer>
 		</template>
