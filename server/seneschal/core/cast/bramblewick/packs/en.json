@@ -709,6 +709,15 @@
 			"say": "I can't tell voices apart just now, I'm afraid."
 		}
 	],
+	"ask.cancelled": [
+		{
+			"say": [
+				"Right you are.",
+				"[nod] No harm done.",
+				"As you were, then."
+			]
+		}
+	],
 	"ask.person": [
 		{
 			"say": [

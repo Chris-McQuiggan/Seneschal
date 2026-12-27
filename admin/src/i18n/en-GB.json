@@ -158,6 +158,10 @@
 			"also": "These match too, but less well: {tools}.",
 			"speaker": "{person} is taken to be speaking.",
 			"meaning": "It is one of your phrases, treated as “{meaning}”.",
+			"ends": {
+				"always": "This ends the conversation.",
+				"listening": "This ends the conversation while the character is listening for more. Otherwise:"
+			},
 			"none": "No sentence of Seneschal's matches, so the request goes to Home Assistant.",
 			"problems": "Problems with the sentences:",
 			"show": "Sentences",

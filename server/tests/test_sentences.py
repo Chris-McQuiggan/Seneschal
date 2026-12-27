@@ -132,6 +132,7 @@ async def test_trying_a_sentence_hears_who_is_speaking(world: World) -> None:
         "meaning": None,
         "matches": [{"tool": "clock.time", "arguments": {}}],
         "home_assistant": None,
+        "ends": None,
     }
 
 

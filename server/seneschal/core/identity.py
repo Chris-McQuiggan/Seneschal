@@ -19,6 +19,7 @@ from opentelemetry.trace import StatusCode, Tracer
 
 import seneschal_wire as wire
 from seneschal.api import AudioFormat, CountFact, Fact, Outcome, PersonRef, TextFact
+from seneschal.core.ending import ends
 from seneschal.core.ledger import Entry, UtteranceLedger, normalise
 from seneschal.core.people import (
     IdentitySettings,
@@ -414,6 +415,9 @@ class Identity:
     ) -> Outcome:
         """One sentence said to a satellite in enrolment: kept when it is the prompt, in a voice
         the speaker ID service could embed; the reply says the next one, and keeps listening."""
+        if ends(text, "", listening=True):
+            self.cancel_enrolment(person_id)
+            return Outcome(key="ask.cancelled")
         prompt = session.prompt
         vector = entry.embedding if entry is not None else None
         likeness = difflib.SequenceMatcher(None, normalise(text), normalise(prompt)).ratio()

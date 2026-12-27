@@ -710,6 +710,15 @@
 			"say": "I'm afraid I can't tell voices apart just now."
 		}
 	],
+	"ask.cancelled": [
+		{
+			"say": [
+				"Very well.",
+				"[nod] Forgotten already.",
+				"Then I shall get on."
+			]
+		}
+	],
 	"ask.person": [
 		{
 			"say": [

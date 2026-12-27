@@ -709,6 +709,15 @@
 			"say": "I'm afraid I can't tell voices apart just now."
 		}
 	],
+	"ask.cancelled": [
+		{
+			"say": [
+				"As you wish.",
+				"[nod] Struck from the record.",
+				"The matter is closed."
+			]
+		}
+	],
 	"ask.person": [
 		{
 			"say": [

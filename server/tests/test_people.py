@@ -744,6 +744,19 @@ async def test_a_voice_is_enrolled_by_talking_to_a_satellite(world: World) -> No
     assert (sams["person"]["samples"], sams["enrolling_satellite"]) == (SATELLITE_SAMPLES, None)
 
 
+async def test_enrolment_through_a_satellite_can_be_ended_by_voice(
+    identity: tuple[Identity, Companions, Clock],
+) -> None:
+    found, _, _ = identity
+    sam = await found.people.add("Sam")
+    await found.start_enrolment(sam.id, satellite="dev-hall")
+    turn = await found.turn("alpha", "Stop.", "c1", "dev-hall")
+    assert turn.outcome is not None
+    assert (turn.outcome.key, turn.outcome.continue_conversation) == ("ask.cancelled", False)
+    assert found.enrolment_state(sam.id) is None
+    assert (await found.turn("alpha", "turn on the light", "c1", "dev-hall")).outcome is None
+
+
 async def test_a_satellite_sentence_needs_a_voice_to_embed(
     identity: tuple[Identity, Companions, Clock],
 ) -> None:

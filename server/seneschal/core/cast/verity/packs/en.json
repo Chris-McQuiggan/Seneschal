@@ -709,6 +709,15 @@
 			"say": "Voice matching is offline just now, I'm afraid."
 		}
 	],
+	"ask.cancelled": [
+		{
+			"say": [
+				"Understood. Discarded.",
+				"[nod] Disregarded.",
+				"Very well. Nothing done."
+			]
+		}
+	],
 	"ask.person": [
 		{
 			"say": [
