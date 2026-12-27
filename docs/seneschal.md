@@ -1264,6 +1264,9 @@ Pi 4 itself works, but much more slowly, and has no target.
   6. The world: the shipped manor world, its calendar with holidays from Home Assistant, bridges, and
      `world` in each request's context for response packs (section 5.5).
   7. Throughout: the admin panel, settings export and import, and backups.
+  8. Before the release, once the panel's design is settled: a documentation site for the people who
+     use Seneschal, on GitHub Pages. It is built from Markdown in `docs/`, starting with
+     [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
   Jellyfin, SparkyFitness); ringing timers in several rooms; the `llm` kind with an LLM responder

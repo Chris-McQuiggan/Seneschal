@@ -62,7 +62,7 @@ describe("signing in", () => {
 			FirstAccountView,
 		);
 		expect(wrapper.text()).toContain(
-			"docker exec seneschal cat /data/admin-setup-code",
+			"docker compose exec seneschal cat /data/admin-setup-code",
 		);
 		await fill(wrapper, ["abcd-efgh-jklm-npqr", "admin", "a long password"]);
 		await wrapper.find("form").trigger("submit");

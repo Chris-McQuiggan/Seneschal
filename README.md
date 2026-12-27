@@ -8,7 +8,11 @@ machine, and later a local LLM on a separate server.
 
 ## Status
 
-Design stage. Start with [the design](docs/seneschal.md); decisions are in [`docs/adr/`](docs/adr/).
+In development, with no release yet. [The status page](docs/status.md) says what is built and what
+has been checked.
+
+- [Installing Seneschal](docs/install.md)
+- [The design](docs/seneschal.md), and [the decisions](docs/adr/) behind it
 
 ## Highlights
 
