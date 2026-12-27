@@ -669,6 +669,64 @@
 			"say": "I don't know how much {ingredient} weighs! Bramblewick might."
 		}
 	],
+	"random.coin.heads": [
+		{
+			"say": [
+				"Heads!",
+				"[smile] Heads! I caught it on my nose."
+			]
+		}
+	],
+	"random.coin.tails": [
+		{
+			"say": [
+				"Tails!",
+				"[smile] Tails! It rolled under the stairs, but I saw."
+			]
+		}
+	],
+	"random.dice": [
+		{
+			"when": "facts.dice == none",
+			"say": [
+				"{total}!",
+				"It's {total}! What a roll!"
+			]
+		},
+		{
+			"when": "facts.dice != none",
+			"say": [
+				"{dice}! That's {total}!",
+				"{total}! I got {dice}!"
+			]
+		}
+	],
+	"random.number": [
+		{
+			"say": [
+				"{number}!",
+				"{number}! It just popped into my head."
+			]
+		}
+	],
+	"random.pick": [
+		{
+			"say": [
+				"{choice}!",
+				"Ooh, {choice}!"
+			]
+		}
+	],
+	"random.error.range": [
+		{
+			"say": "I only know whole numbers, and none bigger than {highest}!"
+		}
+	],
+	"random.error.too_many": [
+		{
+			"say": "I can only juggle {dice} dice, with {sides} sides at the very most!"
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

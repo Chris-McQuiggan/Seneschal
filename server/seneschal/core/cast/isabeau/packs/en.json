@@ -671,6 +671,64 @@
 			"say": "I'm afraid I don't know what {ingredient} weighs. Bramblewick might."
 		}
 	],
+	"random.coin.heads": [
+		{
+			"say": [
+				"Heads.",
+				"Heads. I have dusted it off."
+			]
+		}
+	],
+	"random.coin.tails": [
+		{
+			"say": [
+				"Tails.",
+				"Tails. I have swept it up."
+			]
+		}
+	],
+	"random.dice": [
+		{
+			"when": "facts.dice == none",
+			"say": [
+				"{total}.",
+				"[nod] {total}. The die is back in its box."
+			]
+		},
+		{
+			"when": "facts.dice != none",
+			"say": [
+				"{dice}. That makes {total}.",
+				"{total} in all: {dice}."
+			]
+		}
+	],
+	"random.number": [
+		{
+			"say": [
+				"{number}.",
+				"{number}. Naturally."
+			]
+		}
+	],
+	"random.pick": [
+		{
+			"say": [
+				"{choice}.",
+				"{choice}. Use a tablecloth, if it needs one."
+			]
+		}
+	],
+	"random.error.range": [
+		{
+			"say": "Whole numbers only, please, and none beyond {highest}."
+		}
+	],
+	"random.error.too_many": [
+		{
+			"say": "No more than {dice} dice, and {sides} sides apiece. I have to pick them all up."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",
