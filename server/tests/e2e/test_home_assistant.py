@@ -13,6 +13,7 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import aiohttp
 import pytest
@@ -195,6 +196,42 @@ async def test_music_is_found_played_and_paused_in_character(home: Home) -> None
     ):
         said, outcome = await home.ask(text)
         assert outcome == f"ha.done.{key}", (text, said)
+
+
+async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Home) -> None:
+    async def check(means: str) -> dict[str, Any]:
+        status, out = await home.api.call("POST", "/api/admin/phrases/check", {"means": means})
+        assert status == 200, out
+        return out["home_assistant"]
+
+    says = await check("turn off the kitchen lights")
+    assert (says["status"], says["source"], says["intent"]) == (
+        "understood",
+        "builtin",
+        "HassTurnOff",
+    )
+    says = await check("turn on the {name}")
+    assert (says["status"], says["intent"]) == ("understood", "HassTurnOn"), says
+    says = await check("set the kitchen brightness to {level} percent")
+    assert (says["status"], says["intent"]) == ("understood", "HassLightSet"), says
+    says = await check("turn on the attic chandelier")
+    assert says["status"] == "unknown", says
+    assert (await check("colourless green ideas sleep furiously"))["status"] == "no_match"
+
+    given = [
+        {"says": ["time for bed"], "means": "turn off the kitchen lights"},
+        {"says": ["engage the {name}"], "means": "turn on the {name}"},
+    ]
+    status, out = await home.api.call("PUT", "/api/admin/phrases", {"phrases": given})
+    assert status == 200, out
+    await home.owner.act("light", "turn_on", LIGHT)
+    said, outcome = await home.ask("time for bed")
+    assert outcome == "ha.done.turned_off", said
+    assert (await home.owner.state(LIGHT))["state"] == "off"
+    said, outcome = await home.ask("engage the kitchen lights")
+    assert outcome == "ha.done.turned_on", said
+    assert (await home.owner.state(LIGHT))["state"] == "on"
+    await home.api.call("PUT", "/api/admin/phrases", {"phrases": []})
 
 
 async def test_seneschals_own_skills_answer(home: Home) -> None:

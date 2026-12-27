@@ -403,8 +403,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   with them, and the form says if it is off or did not start.
 - Sentences on the **Modules** page: every tool's sentences and where they come from, the
   administrator's own (checked before they are saved, matched at once, in the audit log and in
-  backups), and trying a sentence to see the tool and arguments it gives, without running it.
-  Tried in headless Chromium.
+  backups). Tried in headless Chromium.
+
+- The panel's **Phrases** page: phrases of the administrator's own and what each is treated as
+  (design 9.1), with what it would do; trying a request, which names the phrase, the tool and
+  arguments, or what Home Assistant makes of it, without running it; and what Home Assistant
+  understands, as examples and as every sentence built into it. The examples are tested against
+  Home Assistant's own sentences. Tried in headless Chromium.
 
 - The panel's **Speech** page: the speech-to-text and text-to-speech servers in the order they are
   tried, each marked when it failed the module's last call, with the module's health, and the

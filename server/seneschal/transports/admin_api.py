@@ -38,7 +38,7 @@ from seneschal.api import (
     VoiceOption,
     WorldState,
 )
-from seneschal.core import markup, speech
+from seneschal.core import ha_sentences, markup, speech
 from seneschal.core.accounts import LIFETIME_MS, Account, AccountError, Session
 from seneschal.core.backup import (
     PASSPHRASE_MAX,
@@ -94,6 +94,7 @@ from seneschal.core.people import (
     PersonNeeds,
     Score,
 )
+from seneschal.core.phrases import PhraseSettings
 from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
 from seneschal.core.satellites import (
     AreaOut,
@@ -143,7 +144,7 @@ from seneschal.modules.tts_wyoming import WyomingTtsSettings
 from seneschal.transports.character_endpoint import program_names
 
 if TYPE_CHECKING:
-    from seneschal.core.app import Core
+    from seneschal.core.app import Core, TriedSentence
 
 log = logging.getLogger(__name__)
 
@@ -796,13 +797,84 @@ class SentenceMatchOut(Model):
     arguments: dict[str, str | int | float | bool]
 
 
+class HomeAssistantSaysOut(Model):
+    """What Home Assistant makes of a request no tool matches, without running it."""
+
+    #: `unknown`: it understands the request, but not a name in it. `no_match`: no sentence
+    #: matches, though it may still work it out. `silent`: it did not say, as when it is away.
+    status: Literal["understood", "unknown", "no_match", "silent"]
+    #: Its own sentences, the administrator's files or an automation's.
+    source: Literal["builtin", "custom", "trigger"] | None = None
+    intent: str = ""
+    values: dict[str, str] = {}
+    unknown: dict[str, str] = {}
+
+
 class SentenceTryOut(Model):
     """What a sentence would do; nothing is run."""
 
     #: The person it says is speaking ("it's Sam, …"), if any.
     person: str | None
+    #: What it is treated as, when it is one of the administrator's phrases.
+    meaning: str | None
     #: The tools it matches: the first is the one called, and none means Home Assistant is asked.
     matches: list[SentenceMatchOut]
+    #: Null when a tool matches.
+    home_assistant: HomeAssistantSaysOut | None
+
+
+class PhraseIn(Model):
+    says: list[str]
+    means: str
+
+
+class PhrasesIn(Model):
+    phrases: list[PhraseIn]
+
+
+class MeaningIn(Model):
+    means: str = Field(min_length=1, max_length=MAX_LENGTH)
+
+
+class MeaningOut(Model):
+    """What a phrase's meaning would do; nothing is run."""
+
+    #: The tool it runs, or what Home Assistant makes of it.
+    tool: str | None
+    home_assistant: HomeAssistantSaysOut | None
+
+
+class PhrasesOut(Model):
+    """The administrator's phrases (the Phrases page)."""
+
+    phrases: list[PhraseIn]
+    #: The languages the characters speak.
+    languages: list[str]
+
+
+class HaExampleOut(Model):
+    say: str
+    intent: str
+
+
+class HaTopicOut(Model):
+    topic: str
+    examples: list[HaExampleOut]
+
+
+class HaIntentOut(Model):
+    intent: str
+    sentences: list[str]
+
+
+class HaSentencesOut(Model):
+    """The sentences built into Home Assistant."""
+
+    #: The Home Assistant release they are for, and the one connected.
+    release: str
+    ha_version: str | None
+    topics: list[HaTopicOut]
+    intents: list[HaIntentOut]
 
 
 class ModuleSettingsOut(Model):
@@ -944,6 +1016,25 @@ async def body[M: BaseModel](request: web.Request, model: type[M]) -> M:
         raise ApiError(422, "invalid", f"{err.error_count()} problems in the request.") from err
 
 
+def _spaced(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _home_says(tried: TriedSentence) -> HomeAssistantSaysOut | None:
+    if tried.matches:
+        return None
+    home = tried.home
+    if home is None:
+        return HomeAssistantSaysOut(status="silent" if tried.silent else "no_match")
+    return HomeAssistantSaysOut(
+        status="unknown" if home.unknown else "understood",
+        source=home.source,
+        intent=home.intent,
+        values=home.values,
+        unknown=home.unknown,
+    )
+
+
 def _account(a: Account) -> AccountOut:
     return AccountOut(id=a.id, name=a.name, created_ms=a.created_ms)
 
@@ -1054,6 +1145,10 @@ class AdminApi:
         r.add_put(f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings", self.put_module_settings)
         r.add_get(f"{PREFIX}/sentences", self.get_sentences)
         r.add_post(f"{PREFIX}/sentences/try", self.post_sentence_try)
+        r.add_get(f"{PREFIX}/sentences/home-assistant/{{locale:{_LOCALE}}}", self.get_ha_sentences)
+        r.add_get(f"{PREFIX}/phrases", self.get_phrases)
+        r.add_put(f"{PREFIX}/phrases", self.put_phrases)
+        r.add_post(f"{PREFIX}/phrases/check", self.post_phrase_check)
         r.add_put(f"{PREFIX}/sentences/{{tool}}/{{locale:{_LOCALE}}}", self.put_sentences)
         r.add_get(f"{PREFIX}/monitoring-tokens", self.get_monitoring_tokens)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
@@ -1712,15 +1807,73 @@ class AdminApi:
 
     async def post_sentence_try(self, request: web.Request) -> web.Response:
         data = await body(request, SentenceTryIn)
-        person, matches = await self.core.try_sentence(data.text, data.locale)
+        tried = await self.core.try_sentence(data.text, data.locale)
         return reply(
             SentenceTryOut(
-                person=person,
+                person=tried.person,
+                meaning=tried.meaning,
                 matches=[
-                    SentenceMatchOut(tool=m.tool_id, arguments=dict(m.arguments)) for m in matches
+                    SentenceMatchOut(tool=m.tool_id, arguments=dict(m.arguments))
+                    for m in tried.matches
+                ],
+                home_assistant=_home_says(tried),
+            )
+        )
+
+    async def get_ha_sentences(self, request: web.Request) -> web.Response:
+        locale = request.match_info["locale"]
+        found = await asyncio.to_thread(ha_sentences.patterns, locale)
+        return reply(
+            HaSentencesOut(
+                release=".".join(ha_sentences.version().split(".")[:2]),
+                ha_version=self.core.ha.ha_version,
+                topics=[
+                    HaTopicOut(
+                        topic=topic.id,
+                        examples=[HaExampleOut(say=e.say, intent=e.intent) for e in topic.examples],
+                    )
+                    for topic in ha_sentences.topics(locale)
+                ],
+                intents=[
+                    HaIntentOut(intent=intent, sentences=list(sentences))
+                    for intent, sentences in found.items()
                 ],
             )
         )
+
+    async def get_phrases(self, _request: web.Request) -> web.Response:
+        return reply(
+            PhrasesOut(
+                phrases=[
+                    PhraseIn(says=list(phrase.says), means=phrase.means)
+                    for phrase in self.core.phrases.settings.phrases
+                ],
+                languages=self.core.languages(),
+            )
+        )
+
+    async def post_phrase_check(self, request: web.Request) -> web.Response:
+        data = await body(request, MeaningIn)
+        tried = await self.core.check_meaning(_spaced(data.means))
+        tool = tried.matches[0].tool_id if tried.matches else None
+        return reply(MeaningOut(tool=tool, home_assistant=_home_says(tried)))
+
+    async def put_phrases(self, request: web.Request) -> web.Response:
+        data = await body(request, PhrasesIn)
+        given = [
+            {"says": [w for s in p.says if (w := _spaced(s))], "means": _spaced(p.means)}
+            for p in data.phrases
+        ]
+        try:
+            settings = PhraseSettings.model_validate({"phrases": given})
+        except ValidationError as err:
+            first = err.errors()[0]
+            why = first["msg"].removeprefix("Value error, ")
+            row = next((n for n in first["loc"] if isinstance(n, int)), None)
+            where = "" if row is None else f"Phrase {row + 1}: "
+            raise ApiError(422, "invalid_phrase", f"{where}{why}") from err
+        await self.core.save_phrases(settings, self._actor(request))
+        return await self.get_phrases(request)
 
     def _settings_module(self, request: web.Request) -> tuple[LoadedModule, type[BaseModel]]:
         loaded = self.core.modules.modules.get(request.match_info["id"])
@@ -2734,6 +2887,11 @@ def json_schemas() -> dict[str, Any]:
         SentencesIn,
         SentenceTryIn,
         SentenceTryOut,
+        PhrasesOut,
+        PhrasesIn,
+        MeaningIn,
+        MeaningOut,
+        HaSentencesOut,
         PacksOut,
         PackIn,
         PackPreviewIn,
