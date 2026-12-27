@@ -45,7 +45,8 @@ Approved
 - Every result is equally likely, and nothing about earlier ones is remembered.
 - "Between 20 and 8" is taken as 8 to 20. Whole numbers only, from minus to plus a thousand
   million; anything else is refused in words. Up to 20 dice, of 2 to 1,000 sides, are rolled at once.
-- The words said for a choice are said back as they were heard. A choice needs at least two.
+- The words said for a choice are said back as they were heard. A choice needs at least two. With no
+  "or" and no commas in what speech-to-text wrote, only "and" separates them.
 - "Pick" is matched only with choices or a number, so that "pick a song" is still left to others.
 - The character's lines never hint at a result that was not drawn: the outcome holds it as a fact.
 
@@ -70,6 +71,6 @@ None. What was drawn is kept only as the request's trace is.
 
 ## Definition of done
 
-- [ ] Each example above gives its outcome, and both ends of a range can be drawn.
-- [ ] Ranges the wrong way round, too wide, or not whole numbers are answered in words.
-- [ ] Each shipped character has lines for every outcome.
+- [x] Each example above gives its outcome, and both ends of a range can be drawn.
+- [x] Ranges the wrong way round, too wide, or not whole numbers are answered in words.
+- [x] Each shipped character has lines for every outcome.

@@ -68,9 +68,10 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_display import DisplaySkill
     from seneschal.modules.skill_homeassistant import HomeAssistantSkill
     from seneschal.modules.skill_maths import MathsSkill
+    from seneschal.modules.skill_random import RandomSkill
     from seneschal.modules.skill_timers import TimersSkill
 
-    skills = (ClockSkill, DisplaySkill, HomeAssistantSkill, MathsSkill, TimersSkill)
+    skills = (ClockSkill, DisplaySkill, HomeAssistantSkill, MathsSkill, RandomSkill, TimersSkill)
     keys = {e.key for e in catalogue([s.manifest() for s in skills])}
     assert set(PLAIN_LINES) <= keys
 

@@ -1,0 +1,69 @@
+{
+	"intents": {
+		"random.coin": {
+			"data": [
+				{
+					"sentences": [
+						"(flip|toss) (a|the) coin [for me]",
+						"(flip|toss) a coin and (tell me|say) [what|which] [it is|you get]",
+						"heads or tails",
+						"(can|could) you (flip|toss) a coin [for me]"
+					]
+				}
+			]
+		},
+		"random.dice": {
+			"data": [
+				{
+					"sentences": [
+						"[can you|could you] (roll|throw) [a|one|the|some] (dice|die) [for me]",
+						"[can you|could you] (roll|throw) {1..100000:count} (dice|die) [for me]",
+						"[can you|could you] (roll|throw) [a|an|one] {1..100000:sides}[-| ]sided (dice|die) [for me]",
+						"[can you|could you] (roll|throw) {1..100000:count} {1..100000:sides}[-| ]sided (dice|die) [for me]",
+						"[can you|could you] (roll|throw) [a|an|one] d[ ]{1..100000:sides} [for me]",
+						"[can you|could you] (roll|throw) {1..100000:count}[ ]d[ ]{1..100000:sides} [for me]"
+					]
+				}
+			]
+		},
+		"random.number": {
+			"data": [
+				{
+					"sentences": [
+						"<draw> [a|any|me a] [random] number",
+						"[a] random number",
+						"<draw> [a|any|me a] [random] number (between|from) {lowest} (and|to) {highest}",
+						"[a] random number (between|from) {lowest} (and|to) {highest}",
+						"<draw> [a|any|me a] [random] number (up to|under or equal to|to) {highest}",
+						"[a] random number (up to|to) {highest}"
+					]
+				}
+			]
+		},
+		"random.pick": {
+			"data": [
+				{
+					"sentences": [
+						"<choose> (between|from|one of|out of) {choices}",
+						"(help me|help us) (choose|decide|pick) between {choices}"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"lowest": {
+			"wildcard": true
+		},
+		"highest": {
+			"wildcard": true
+		},
+		"choices": {
+			"wildcard": true
+		}
+	},
+	"expansion_rules": {
+		"draw": "[can you|could you] (pick|choose|give me|give us|tell me|think of|draw|generate|get me)",
+		"choose": "[can you|could you] (pick|choose|decide) [for me|for us]"
+	}
+}

@@ -670,6 +670,64 @@
 			"say": "I'm afraid I don't know how much {ingredient} weighs."
 		}
 	],
+	"random.coin.heads": [
+		{
+			"say": [
+				"Heads.",
+				"Heads. I shall make a note of it."
+			]
+		}
+	],
+	"random.coin.tails": [
+		{
+			"say": [
+				"Tails.",
+				"Tails. So it is written."
+			]
+		}
+	],
+	"random.dice": [
+		{
+			"when": "facts.dice == none",
+			"say": [
+				"{total}.",
+				"The die shows {total}."
+			]
+		},
+		{
+			"when": "facts.dice != none",
+			"say": [
+				"{dice}, which is {total} in all.",
+				"{total}: {dice}."
+			]
+		}
+	],
+	"random.number": [
+		{
+			"say": [
+				"{number}.",
+				"Let us say {number}."
+			]
+		}
+	],
+	"random.pick": [
+		{
+			"say": [
+				"{choice}.",
+				"{choice}. The oracle has spoken."
+			]
+		}
+	],
+	"random.error.range": [
+		{
+			"say": "I deal only in whole numbers, and none past {highest}."
+		}
+	],
+	"random.error.too_many": [
+		{
+			"say": "My dice box holds {dice}, and none has more than {sides} sides."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

@@ -161,6 +161,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - `skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
   measures, temperature with gas marks, speed, area, and volume to weight for five ingredients),
   rounded only for speech.
+- `skill.random`: a coin, up to 20 dice of up to 1,000 sides, a whole number between two others, or
+  one of the things someone names, drawn with the system's secure randomness. English; not tried on
+  a satellite, where speech-to-text decides whether "3d6" and the commas between choices arrive.
 - Rooms from Home Assistant's area, floor, device and entity registries, read as the non-admin
   user and followed through their update events: a request's room is its device's area, else its
   satellite entity's, unless the administrator set another room for the device in the panel.

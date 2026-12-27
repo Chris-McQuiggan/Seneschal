@@ -366,17 +366,17 @@ openly licensed voices, never recorded from people; hardware behaviour by writte
 
 ### 4.1 Kinds
 
-| Kind         | Does                                             | v1 built-ins                                           | Fallback when down                                                   |
-| ------------ | ------------------------------------------------ | ------------------------------------------------------ | -------------------------------------------------------------------- |
-| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                | The next upstream server in the administrator's order                |
-| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                | The next upstream server with the voice; then the reply is text only |
-| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)         | Person unknown                                                       |
-| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                | Hand to Home Assistant's agent                                       |
-| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                            | The built-in plain responder (neutral wording)                       |
-| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths` | Tool reports `unavailable`; reply says so                            |
-| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                              | Reply delivered as text only                                         |
-| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)   | Template responder and template intent                               |
-| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)      | Training unavailable; existing models keep working                   |
+| Kind         | Does                                             | v1 built-ins                                                     | Fallback when down                                                   |
+| ------------ | ------------------------------------------------ | ---------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `stt`        | Audio to text                                    | `wyoming` (any upstream Wyoming server)                          | The next upstream server in the administrator's order                |
+| `tts`        | Text to audio                                    | `wyoming` (any upstream Wyoming server)                          | The next upstream server with the voice; then the reply is text only |
+| `speaker_id` | Audio to voice embedding                         | `sherpa_onnx` (CAM++ model, companion service)                   | Person unknown                                                       |
+| `intent`     | Text to tool call                                | `templates` (hassil sentence templates)                          | Hand to Home Assistant's agent                                       |
+| `responder`  | Outcome to reply markup in a character's voice   | `templates`                                                      | The built-in plain responder (neutral wording)                       |
+| `skill`      | Tools that act                                   | `homeassistant`, `timers`, `display`, `clock`, `maths`, `random` | Tool reports `unavailable`; reply says so                            |
+| `surface`    | Delivers replies to a client                     | `ha_satellite`, `display`                                        | Reply delivered as text only                                         |
+| `llm` (v2)   | A local model endpoint for responders and intent | `openai_compatible` (llama.cpp server, Ollama, vLLM)             | Template responder and template intent                               |
+| `trainer`    | Trains wake-word models (v2)                     | `microwakeword` (the trainer, best on a GPU host)                | Training unavailable; existing models keep working                   |
 
 A module may be several kinds (an `llm` module that also offers a `responder`). Kinds are an open
 set: a new kind needs an ADR and a version of the module API that defines it. Matching a voice
@@ -961,6 +961,7 @@ of patterns the administrator can change (section 13).
 | `skill.display`       | The commands each display client declares, and `accept_offer` (section 12)                              |
 | `skill.clock`         | `time`, `date`, `day_of_week`                                                                           |
 | `skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)       |
+| `skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                         |
 | `skill.homeassistant` | As section 9.1                                                                                          |
 
 ### 9.3 App skills (v2)
@@ -1289,7 +1290,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices; telling the administrator that a reply was wrong; messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong; messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.

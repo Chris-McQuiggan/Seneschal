@@ -670,6 +670,64 @@
 			"say": "I don't have a density for {ingredient}, I'm afraid."
 		}
 	],
+	"random.coin.heads": [
+		{
+			"say": [
+				"Heads.",
+				"Heads. The coin was fair."
+			]
+		}
+	],
+	"random.coin.tails": [
+		{
+			"say": [
+				"Tails.",
+				"Tails. The coin was fair."
+			]
+		}
+	],
+	"random.dice": [
+		{
+			"when": "facts.dice == none",
+			"say": [
+				"{total}.",
+				"Result: {total}."
+			]
+		},
+		{
+			"when": "facts.dice != none",
+			"say": [
+				"{dice}. Total, {total}.",
+				"{total}, from {dice}."
+			]
+		}
+	],
+	"random.number": [
+		{
+			"say": [
+				"{number}.",
+				"{number}. Entirely unpredictable."
+			]
+		}
+	],
+	"random.pick": [
+		{
+			"say": [
+				"{choice}.",
+				"{choice}. Selected without bias."
+			]
+		}
+	],
+	"random.error.range": [
+		{
+			"say": "Whole numbers only, no further from zero than {highest}."
+		}
+	],
+	"random.error.too_many": [
+		{
+			"say": "My limit is {dice} dice of {sides} sides."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",

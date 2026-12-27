@@ -670,6 +670,64 @@
 			"say": "I don't know what {ingredient} weighs, I'm afraid. I'd have to grow some."
 		}
 	],
+	"random.coin.heads": [
+		{
+			"say": [
+				"Heads.",
+				"Heads it is. Landed in the seedlings."
+			]
+		}
+	],
+	"random.coin.tails": [
+		{
+			"say": [
+				"Tails.",
+				"Tails it is. Landed in the turnips."
+			]
+		}
+	],
+	"random.dice": [
+		{
+			"when": "facts.dice == none",
+			"say": [
+				"{total}.",
+				"{total}, once it stopped rolling."
+			]
+		},
+		{
+			"when": "facts.dice != none",
+			"say": [
+				"{dice}. {total} all told.",
+				"{total}, that is: {dice}."
+			]
+		}
+	],
+	"random.number": [
+		{
+			"say": [
+				"{number}.",
+				"{number}, I'd say."
+			]
+		}
+	],
+	"random.pick": [
+		{
+			"say": [
+				"{choice}.",
+				"{choice}, if you're asking me."
+			]
+		}
+	],
+	"random.error.range": [
+		{
+			"say": "Whole numbers is all I've got, and none past {highest}."
+		}
+	],
+	"random.error.too_many": [
+		{
+			"say": "I can hold {dice} dice at most, with no more than {sides} sides."
+		}
+	],
 	"character.not_permitted": [
 		{
 			"when": "facts.others != none",
