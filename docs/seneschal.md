@@ -1283,7 +1283,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices; ringing timers in several rooms; the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices; telling the administrator that a reply was wrong; ringing timers in several rooms; the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.
