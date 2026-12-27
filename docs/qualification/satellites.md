@@ -1,9 +1,18 @@
 # Satellites
 
 A Home Assistant Voice PE, and Linux Voice Assistant from
-[the satellite deployment](../../packaging/satellite/README.md) on a host with a microphone and
-speaker, such as a display hub. Start with [the preparation](README.md#before-each-checklist). Run it
-once for each kind of satellite.
+[the satellite deployment](../../packaging/satellite/README.md) on a computer with a microphone and
+speaker. Start with [the preparation](README.md#before-each-checklist). Run it once for each kind of
+satellite.
+
+## Setting up a Linux computer
+
+- [ ] On a kiosk that has never had the satellite, [the setup](../../packaging/satellite/README.md)
+      finishes, and Home Assistant discovers the device and accepts its key.
+- [ ] The display's own sound still plays, and changing its speaker keeps both it and the satellite
+      heard.
+- [ ] After the kiosk restarts, and after the computer restarts, the satellite answers within two
+      minutes with nobody touching it.
 
 ## Wake words and characters
 
@@ -13,6 +22,8 @@ once for each kind of satellite.
       each in its own voice (criteria 1 and 2).
 - [ ] The same with a television or music on in the room. Record how many times out of 10.
 - [ ] In an hour of television, note how often it wakes by itself.
+- [ ] Said in one breath, with no pause after the wake word, 9 of 10 requests are heard from their first
+      word.
 
 ## Requests
 
@@ -22,6 +33,8 @@ once for each kind of satellite.
 - [ ] When a character asks which room, the satellite keeps listening, and the answer works.
 - [ ] A long reply is spoken to its end, with no clicks or gaps.
 - [ ] "Stop" ends a ringing timer.
+- [ ] Linux Voice Assistant: a timer that runs while Home Assistant restarts still rings, and "stop"
+      ends it.
 
 ## People
 

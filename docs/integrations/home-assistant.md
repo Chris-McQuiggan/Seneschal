@@ -137,6 +137,12 @@ Timers live in Home Assistant's timer lists ([ADR-008](../adr/ADR-008-timers-in-
 - HA holds timers in memory, so they survive a satellite disconnect but not an HA restart or a
   reload of the satellite's integration entry. When a Wyoming-protocol satellite reconnects, HA
   does not send it the running timers again, so a satellite that keeps a copy reads its list.
+- Linux Voice Assistant (2.2.1) keeps its own list and rings from it, with Home Assistant connected or
+  not. On reconnecting it reads Home Assistant's list, if its ESPHome entry allows the device to
+  perform actions, and keeps the timers that Home Assistant no longer has. Those still ring after a
+  restart of Home Assistant, whose voice intents no longer find them. ESPHome's own voice assistant,
+  as on a Voice PE, rings only when Home Assistant tells it that a timer has finished. (Both read in
+  source, December 2026.)
 - Finished and cancelled timers stay on the list as an archive of the ten most recent.
 - HA's voice timer intents find timers across every list by name, area and starting duration,
   preferring the asking device, its area, then its floor.

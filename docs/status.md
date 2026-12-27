@@ -143,8 +143,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `release` environment, which only `v*` tags may use, are set up. The workflow passes actionlint
   but has not run: no release has been made.
 - The satellite deployment (`packaging/satellite/`): Linux Voice Assistant 2.2.1 pinned by digest,
-  host networking, the host's audio socket, noise suppression, ESPHome API encryption on, and a
-  guide to PipeWire's echo cancellation.
+  host networking, the host's audio socket, noise suppression and ESPHome API encryption on. One
+  command (`packaging/satellite/setup`) sets it up on a Debian computer beside whatever the computer
+  already shows: it shares the sound of the user signed in at the screen, cancels the echo of
+  whichever speaker is in use, and starts again when that user's session or Docker restarts. CI
+  runs it (`scripts/satellite_test.sh`, the `satellite` job) for a kiosk-like user with a virtual
+  microphone and speaker: its encrypted API answers, and it records from the right microphone,
+  after restarts too. Debian 13's packages are checked in a container. Not verified: a real
+  microphone, how well echo cancellation works, and the whole setup on Debian 13 (CI's machine is
+  Ubuntu).
 - Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
   switched off and given an address (for the Home Assistant app, which announces nothing).
 - `responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
@@ -343,8 +350,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   was left to Home Assistant, and a request with no device asked for a room. While Home Assistant
   is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. The
   Devices page chooses which satellite holds the timers of a room with several; otherwise the first
-  by name does. The Devices page says that Home Assistant loses timers when it restarts unless a
-  display client keeps a copy (design 10.1).
+  by name does. The Devices page says that Home Assistant forgets timers when it restarts, so that
+  they no longer ring unless the satellite is Linux Voice Assistant or its display client keeps a
+  copy (design 10.1).
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
@@ -466,7 +474,7 @@ observability uses OpenTelemetry (ADR-022); and Speech-to-Phrase and the closed-
 profile were dropped: every install has a free-speech speech-to-text, and a Pi 4 core uses one on
 another host or a slower model on the Pi. A person may also say who they are, and a tool that needs
 a person asks when the voice is not enough (design 6.5 and 7.3). v1 ships a satellite deployment,
-Linux Voice Assistant's image configured for a display hub (design 3.6, spike S13).
+Linux Voice Assistant's image with its settings chosen (design 3.6, spike S13).
 **Prefer handling commands locally** is now a setup requirement (off), not a choice per character,
 and spike S14 tests hidden request tokens between pipeline stages.
 
@@ -508,9 +516,10 @@ tagged release, which is also the first run of the release pipeline.
 2. The spikes that need hardware or people, each now with a container baseline below: S3 on real
    satellites (wake words, false accepts), S5 on a real speaker and display, S6 on real voices and
    rooms, S7 with household recordings and TV audio, S9 on a Pi 5 and a Pi 4 (including which
-   speech-to-text model meets the Pi 5 target), S13 on a display hub. The Pi 5 parts and S13 are
-   non-blocking (design 16): they run when the hardware is available. The ADRs were accepted
-   before these ran; a result that contradicts one leads to a new ADR that supersedes it.
+   speech-to-text model meets the Pi 5 target), S13 on a computer that also plays media. The Pi 5
+   parts and S13 are non-blocking (design 16): they run when the hardware is available. The ADRs
+   were accepted before these ran; a result that contradicts one leads to a new ADR that supersedes
+   it.
 3. v1 in the order of [the roadmap](seneschal.md#15-roadmap).
 
 ## Spike results
