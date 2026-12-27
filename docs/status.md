@@ -346,13 +346,15 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   by name does. The Devices page says that Home Assistant loses timers when it restarts unless a
   display client keeps a copy (design 10.1).
 
-- Display clients (roadmap step 5, first part): the Surface API at 0.1 in
+- Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
-  reference client. A display client paired on the panel's **Display clients** page connects
-  over WSS with its token, pinning the core's certificate, and says who and where it is and what it
-  can do; another version, or a second connection on one pairing, is refused with the reason.
-  Revoking a pairing disconnects its client. Tested through the reference client; no real display
-  client exists yet. Not yet: the assistant's presence.
+  reference client. The panel's **Display clients** page pairs a display with a satellite or an
+  area, which can be changed later, and gives one code to paste into it. The display connects over
+  WSS with its token, pinning the core's certificate, says who it is and what it can do, and is
+  told where it is. One that speaks none of the core's versions, or a second connection on one
+  pairing, is refused with the reason. Revoking a pairing disconnects its client. Tested through
+  the reference client, and through an example client in Node that is written from the SDK's guide
+  alone, as a Skyhold plugin would be; no real display client exists yet.
 - Display voice commands (`skill.display`): each client's declared commands become tools with its
   sentences, aimed at the client named, else the one with the requesting satellite, else the one
   in the room. The client's lists match at run time, by name or position ("open the second one");
@@ -530,9 +532,9 @@ confirmed before relying on them.
 - **To the future:** a Debian package and a Python package; a stable
   module API for third-party modules.
 
-## Needs the Skyhold repository
+## Needs a display's own project
 
-Suggestions for Skyhold are in [the Skyhold proposals](integrations/skyhold-proposals.md): a
-`voice` plugin kind and voice exposure (P1), timers from Home Assistant's timer lists (P2), the
-avatar as a glance element (P3), plugin sandboxing (P4), and the hub as a satellite (P5).
-Seneschal depends on none of them.
+Skyhold's voice plugin, its hub as a satellite, its timers from Home Assistant's timer lists and
+the character on its screen are planned in
+[Skyhold's repository](https://github.com/Chris-McQuiggan/Skyhold). Seneschal depends on none of
+them, and no real display client exists yet.

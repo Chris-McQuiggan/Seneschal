@@ -76,21 +76,22 @@ async def _close_clients() -> AsyncIterator[None]:
         await _OPEN.pop().close()
 
 
-async def screen(api: Api, name: str, **hello: object) -> Screen:
-    _, token = await pair(api, name)
-    display = client(api, token, name=name, **hello)
+async def screen(
+    api: Api, name: str, instance: str, area_id: str | None = None, device: str | None = None
+) -> Screen:
+    _, token = await pair(api, name, area_id=area_id, satellite_device_id=device)
+    display = client(api, token, name=name, instance=instance)
     _OPEN.append(display)
     await display.connect()
     found = Screen(display, token)
     await display.declare(COMMANDS, replace=True)
-    instance = str(hello["instance"])
     await wait_for(lambda: f"display.{instance}.go_home" in api.core.modules.tools())
     return found
 
 
 @pytest.fixture
 async def kitchen(house: Api) -> Screen:
-    return await screen(house, "Kitchen display", instance="kitchen", satellite_device_id="dev-ka")
+    return await screen(house, "Kitchen display", "kitchen", device="dev-ka")
 
 
 async def test_declared_commands_are_tools_with_their_sentences(
@@ -249,7 +250,7 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
 
 
 async def test_targeting(house: Api, kitchen: Screen) -> None:
-    hall = await screen(house, "Hall display", instance="hall", area_id="hall")
+    hall = await screen(house, "Hall display", "hall", area_id="hall")
     # The client paired with the satellite, then the one in the room.
     await say(house, "go home", "dev-ka")
     await say(house, "go home", "dev-hall")
@@ -290,7 +291,7 @@ async def test_targeting(house: Api, kitchen: Screen) -> None:
 
 
 async def test_offers_are_accepted_on_the_targeted_client(house: Api, kitchen: Screen) -> None:
-    hall = await screen(house, "Hall display", instance="hall", area_id="hall")
+    hall = await screen(house, "Hall display", "hall", area_id="hall")
     await hall.display.set_offers((surface.Offer(id="o-hall", kind="timer"),))
     reply = await say(house, "start the timer", "dev-ka")
     assert reply.outcome_key == "display.no_offer"
@@ -328,7 +329,7 @@ async def test_a_reconnecting_client_keeps_its_commands(house: Api, kitchen: Scr
     token = kitchen.token
     await kitchen.display.close()
     await wait_for(lambda: pairing_id in displays.gone)
-    again = client(house, token, satellite_device_id="dev-ka")
+    again = client(house, token)
     _OPEN.append(again)
     await again.connect()
     await wait_for(lambda: pairing_id in displays.connected)

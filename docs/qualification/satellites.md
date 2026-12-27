@@ -33,9 +33,15 @@ once for each kind of satellite.
 
 ## With a display client
 
+Any display will do. Without one, run
+[the Surface SDK's example](../../protocol/surface/examples/client.mjs) on any computer, paired with this
+satellite: it prints what a display would show.
+
+- [ ] "Open the pancake recipe" opens it on the display, and "start the timer" starts the timer that
+      the display offers (criterion 5).
 - [ ] The display shows the answering character within 100 ms of the satellite's state changing.
-- [ ] The portrait speaks while the reply is heard. Set the offset on the **Display clients** page and
-      record it (criterion 6).
+- [ ] The character is shown as speaking while the reply is heard. Set the offset on the **Display
+      clients** page and record it (criterion 6).
 - [ ] The display's media gets quieter while the satellite listens and speaks.
 
 ## Results

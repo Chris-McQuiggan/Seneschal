@@ -1,8 +1,9 @@
 """Display clients' pairings (design 12, 13; ADR-009, ADR-012).
 
-The administrator pairs each display client in the panel: its token is shown once, kept hashed,
+The administrator pairs each display client in the panel, saying where it is: with one of Home
+Assistant's satellites, or in an area. Its token is shown once, in its pairing code, kept hashed,
 and revocable. A display client is not a companion service: there may be any number of them, and
-each says who and where it is when it connects.
+each says who it is and what it can do when it connects.
 
 What a pairing's client last said of itself (its hello and its commands) is remembered, so that
 the panel can show it and set its voice settings while it is offline. It is forgotten when the
@@ -19,7 +20,7 @@ import sqlite3
 from collections.abc import Iterable
 
 import seneschal_surface as surface
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 from whenever import Instant
 
 from seneschal.core.storage import Database
@@ -33,10 +34,25 @@ def _hash(token: str) -> bytes:
     return hashlib.sha256(token.encode("utf-8")).digest()
 
 
-class DisplayPairing(BaseModel):
-    """A display client's pairing as the panel sees it: never its token."""
+class DisplayPlace(BaseModel):
+    """Where a display client is: with a satellite, or in an area, or not said."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: The Home Assistant device of the satellite that is the display's own (design 10.2).
+    satellite_device_id: str | None = Field(default=None, max_length=256)
+    #: The Home Assistant area of a display without a satellite of its own.
+    area_id: str | None = Field(default=None, max_length=256)
+
+    @model_validator(mode="after")
+    def _one(self) -> DisplayPlace:
+        if self.satellite_device_id is not None and self.area_id is not None:
+            raise ValueError("a display is with a satellite or in an area, not both")
+        return self
+
+
+class DisplayPairing(DisplayPlace):
+    """A display client's pairing as the panel sees it: never its token."""
 
     id: int
     name: str
@@ -44,10 +60,11 @@ class DisplayPairing(BaseModel):
     last_used_ms: int | None
 
 
-class NewDisplay(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
+class NewDisplay(DisplayPlace):
     name: str = Field(min_length=1, max_length=64)
+    #: Seneschal's own address, host and port, for the pairing code; None: the address this
+    #: request came to. Not a reverse proxy's, whose certificate the display would refuse.
+    address: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:\[\]-]{1,255}$")
 
 
 #: The modules that hold display clients' voice settings, by instance name.
@@ -86,16 +103,18 @@ class DisplayError(Exception):
         self.code = code
 
 
-_COLUMNS = "id, name, created_ms, last_used_ms"
+_COLUMNS = "id, name, created_ms, last_used_ms, satellite_device_id, area_id"
 
 
 def _pairing(row: tuple[object, ...]) -> DisplayPairing:
-    used = row[3]
+    used, satellite, area = row[3:6]
     return DisplayPairing(
         id=int(str(row[0])),
         name=str(row[1]),
         created_ms=int(str(row[2])),
         last_used_ms=None if used is None else int(str(used)),
+        satellite_device_id=None if satellite is None else str(satellite),
+        area_id=None if area is None else str(area),
     )
 
 
@@ -109,15 +128,27 @@ class DisplayPairings:
 
         return await self._db.transaction(work)
 
-    async def issue(self, name: str) -> tuple[DisplayPairing, str]:
+    async def issue(self, name: str, place: DisplayPlace) -> tuple[DisplayPairing, str]:
         """A new pairing and its token, which is not kept."""
         token = secrets.token_urlsafe(32)
         rows = await self._write(
-            "INSERT INTO display_pairings (name, token_hash, created_ms) VALUES (?, ?, ?) "
-            f"RETURNING {_COLUMNS}",
-            (name, _hash(token), _now_ms()),
+            "INSERT INTO display_pairings "
+            "(name, token_hash, created_ms, satellite_device_id, area_id) "
+            f"VALUES (?, ?, ?, ?, ?) RETURNING {_COLUMNS}",
+            (name, _hash(token), _now_ms(), place.satellite_device_id, place.area_id),
         )
         return _pairing(rows[0]), token
+
+    async def place(self, pairing_id: int, place: DisplayPlace) -> DisplayPairing:
+        """Say where a pairing's client is."""
+        rows = await self._write(
+            "UPDATE display_pairings SET satellite_device_id = ?, area_id = ? WHERE id = ? "
+            f"RETURNING {_COLUMNS}",
+            (place.satellite_device_id, place.area_id, pairing_id),
+        )
+        if not rows:
+            raise DisplayError("not_found", "No such display client.")
+        return _pairing(rows[0])
 
     async def find(self, token: str) -> DisplayPairing | None:
         """The pairing the token belongs to, noting that it was used."""

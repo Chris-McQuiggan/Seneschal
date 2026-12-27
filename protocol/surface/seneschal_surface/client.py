@@ -1,6 +1,6 @@
 """A reference display client for the Surface API: what a client must do, in the fewest lines.
 
-It connects with its pairing token, pinning the core's certificate by its SHA-256 fingerprint,
+It connects with its pairing code, pinning the core's certificate by its SHA-256 fingerprint,
 says hello, then answers the core's requests with the handlers it was given. Seneschal's own
 tests drive the core through it; at Surface API 1.0 it becomes the conformance kit (ADR-009).
 """
@@ -11,6 +11,7 @@ import asyncio
 import contextlib
 import itertools
 from collections.abc import Awaitable, Callable, Mapping, Sequence
+from typing import Any
 
 import aiohttp
 
@@ -29,6 +30,7 @@ from seneschal_surface import (
     Message,
     Offer,
     OffersUpdate,
+    Pairing,
     SurfaceError,
     Value,
     Welcome,
@@ -46,16 +48,18 @@ type Handler = Callable[[Envelope], Awaitable[Message | None]]
 class Refused(Exception):
     """The core refused the client, or one of its requests."""
 
-    def __init__(self, code: int, message: str) -> None:
+    def __init__(self, code: int, message: str, data: dict[str, Any] | None = None) -> None:
         super().__init__(message)
         self.code = code
+        self.data = data or {}
 
 
 class SurfaceClient:
-    def __init__(self, core_url: str, token: str, fingerprint: str, hello: Hello) -> None:
-        self._url = core_url.rstrip("/") + PATH
-        self._token = token
-        self._pin = aiohttp.Fingerprint(bytes.fromhex(fingerprint.replace(":", "")))
+    def __init__(self, pairing: Pairing, hello: Hello) -> None:
+        """A client with the pairing the administrator's code gives (`Pairing.read`)."""
+        self._url = pairing.url + PATH
+        self._token = pairing.token
+        self._pin = aiohttp.Fingerprint(bytes.fromhex(pairing.fingerprint.replace(":", "")))
         self.hello = hello
         #: The core's requests this client answers, by method.
         self.handlers: dict[str, Handler] = {}
@@ -117,7 +121,7 @@ class SurfaceClient:
         finally:
             self._pending.pop(id_, None)
         if answer.error is not None:
-            raise Refused(answer.error.code, answer.error.message)
+            raise Refused(answer.error.code, answer.error.message, answer.error.data)
         return answer
 
     # Updates, each with the next sequence number (design 12, dynamic content).

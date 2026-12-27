@@ -53,9 +53,10 @@ declared `media`, so that they can duck):
 - **Character** (`assistant.character`) when a character answers on the client's satellite: its
   ID, name, accent colour and the path of its portrait, fetched over HTTPS with the client's
   token; the path changes with the portrait. It is sent again when that character's name, accent or
-  portrait changes, and to a client that connects, from the core's memory of who last answered on
-  each satellite. When the character is deleted the client is sent `assistant.no_character`, and
-  shows none until the next answer. The VRM file and its maps come with performances
+  portrait changes, and to a client that connects or is moved to another satellite, from the
+  core's memory of who last answered on each. When the character is deleted, or nobody has answered
+  yet where the client is now, it is sent `assistant.no_character`, and shows none until the next
+  answer. The VRM file and its maps come with performances
   (vx).
 - **Assistant state** from the satellite entity's state (`idle`, `listening`, `processing`,
   `responding`) and the core's own processing, as `idle`, `listening`, `thinking`, `speaking`.

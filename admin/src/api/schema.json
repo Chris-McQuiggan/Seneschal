@@ -1447,31 +1447,19 @@
 		},
 		"DisplayCreated": {
 			"additionalProperties": false,
-			"description": "A new display client's pairing, with its token: shown this once and never again.",
+			"description": "A new display client's pairing, and the code to give it, which holds its token: shown this\nonce and never again.",
 			"properties": {
-				"fingerprint": {
-					"anyOf": [
-						{
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"title": "Fingerprint"
+				"code": {
+					"title": "Code",
+					"type": "string"
 				},
 				"pairing": {
 					"$ref": "#/$defs/DisplayPairing"
-				},
-				"token": {
-					"title": "Token",
-					"type": "string"
 				}
 			},
 			"required": [
 				"pairing",
-				"token",
-				"fingerprint"
+				"code"
 			],
 			"title": "DisplayCreated",
 			"type": "object"
@@ -1512,17 +1500,6 @@
 						}
 					],
 					"title": "Address"
-				},
-				"area_id": {
-					"anyOf": [
-						{
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"title": "Area Id"
 				},
 				"capabilities": {
 					"items": {
@@ -1601,17 +1578,6 @@
 					],
 					"title": "Refusal"
 				},
-				"satellite_device_id": {
-					"anyOf": [
-						{
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"title": "Satellite Device Id"
-				},
 				"software": {
 					"title": "Software",
 					"type": "string"
@@ -1625,8 +1591,6 @@
 				"connected",
 				"instance",
 				"name",
-				"satellite_device_id",
-				"area_id",
 				"capabilities",
 				"software",
 				"address",
@@ -1642,6 +1606,19 @@
 			"additionalProperties": false,
 			"description": "A display client's pairing as the panel sees it: never its token.",
 			"properties": {
+				"area_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Area Id"
+				},
 				"created_ms": {
 					"title": "Created Ms",
 					"type": "integer"
@@ -1664,6 +1641,19 @@
 				"name": {
 					"title": "Name",
 					"type": "string"
+				},
+				"satellite_device_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Satellite Device Id"
 				}
 			},
 			"required": [
@@ -1673,6 +1663,40 @@
 				"last_used_ms"
 			],
 			"title": "DisplayPairing",
+			"type": "object"
+		},
+		"DisplayPlace": {
+			"additionalProperties": false,
+			"description": "Where a display client is: with a satellite, or in an area, or not said.",
+			"properties": {
+				"area_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Area Id"
+				},
+				"satellite_device_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Satellite Device Id"
+				}
+			},
+			"title": "DisplayPlace",
 			"type": "object"
 		},
 		"DisplayVoice": {
@@ -1708,30 +1732,21 @@
 					"title": "Displays",
 					"type": "array"
 				},
-				"fingerprint": {
-					"anyOf": [
-						{
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"title": "Fingerprint"
-				},
 				"memory": {
 					"$ref": "#/$defs/DisplayMemory"
 				},
-				"protocol": {
-					"title": "Protocol",
-					"type": "string"
+				"protocols": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Protocols",
+					"type": "array"
 				}
 			},
 			"required": [
 				"displays",
 				"memory",
-				"protocol",
-				"fingerprint"
+				"protocols"
 			],
 			"title": "DisplaysOut",
 			"type": "object"
@@ -3153,11 +3168,50 @@
 		"NewDisplay": {
 			"additionalProperties": false,
 			"properties": {
+				"address": {
+					"anyOf": [
+						{
+							"pattern": "^[A-Za-z0-9._:\\[\\]-]{1,255}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Address"
+				},
+				"area_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Area Id"
+				},
 				"name": {
 					"maxLength": 64,
 					"minLength": 1,
 					"title": "Name",
 					"type": "string"
+				},
+				"satellite_device_id": {
+					"anyOf": [
+						{
+							"maxLength": 256,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Satellite Device Id"
 				}
 			},
 			"required": [

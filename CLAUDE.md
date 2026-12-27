@@ -41,7 +41,7 @@ its own.
 | Runtime dependencies and licences                                                            | [docs/dependencies.json](docs/dependencies.json)                                 |
 | Module-specific behaviour                                                                    | `docs/modules/<module>.md`, from [the template](docs/templates/module.md)        |
 | How Seneschal uses Home Assistant, the HA permissions, and the HA facts the design relies on | [docs/integrations/home-assistant.md](docs/integrations/home-assistant.md)       |
-| Changes proposed to Skyhold                                                                  | [docs/integrations/skyhold-proposals.md](docs/integrations/skyhold-proposals.md) |
+| What a display client needs, for whoever writes one                                          | [protocol/surface/README.md](protocol/surface/README.md)                         |
 | What is built and what is unverified                                                         | [docs/status.md](docs/status.md)                                                 |
 | Installing, updating and troubleshooting, for the person who installs it                     | [docs/install.md](docs/install.md)                                               |
 | Checks on real hardware, and their results                                                   | [docs/qualification/](docs/qualification/README.md)                              |
@@ -104,8 +104,8 @@ These summarise binding parts of the design; the linked sections are authoritati
 - Building v2 or vx scope.
 - Implementing a module before its module document is approved. Draft it from
   [the template](docs/templates/module.md) with status "Draft, awaiting approval" first.
-- Changes the Skyhold repository must make: add them to
-  [the Skyhold proposals](docs/integrations/skyhold-proposals.md) instead.
+- Changes another repository must make, such as Skyhold's: they belong in its own documents and
+  pull requests, not here.
 - Anything in [the open questions](docs/seneschal.md#17-open-questions).
 
 ## Implementation approach

@@ -45,15 +45,8 @@ async def _close_clients() -> AsyncIterator[None]:
 async def connect(
     api: Api, instance: str, *capabilities: str, device: str = "dev-ka"
 ) -> SurfaceClient:
-    _, token = await pair(api, instance)
-    display = client(
-        api,
-        token,
-        instance=instance,
-        name=instance,
-        satellite_device_id=device,
-        capabilities=list(capabilities),
-    )
+    _, token = await pair(api, instance, satellite_device_id=device)
+    display = client(api, token, instance=instance, name=instance, capabilities=list(capabilities))
     _OPEN.append(display)
     await display.connect()
     return display
@@ -77,7 +70,8 @@ async def test_state_and_character_reach_the_satellites_clients(home: Api) -> No
     plain = await connect(home, "panel", "display")
     elsewhere = await connect(home, "hall", "avatar", device="dev-hall")
     # A client that connects is told what its satellite is doing.
-    await wait_for(lambda: states(avatar) == ["idle"] and states(media) == ["idle"])
+    for display in (avatar, media, elsewhere):
+        await wait_for(lambda display=display: states(display) == ["idle"])
 
     await change(home, "listening")
     await wait_for(lambda: states(avatar)[-1:] == ["listening"])
@@ -247,16 +241,10 @@ async def test_displays_follow_changes_to_the_character_they_show(home: Api) -> 
 
 async def test_a_client_that_comes_straight_back_is_told_again(home: Api) -> None:
     """A page that reloads connects again within a moment, knowing nothing."""
-    _, token = await pair(home, "kitchen")
+    _, token = await pair(home, "kitchen", satellite_device_id="dev-ka")
 
     async def load() -> SurfaceClient:
-        display = client(
-            home,
-            token,
-            instance="kitchen",
-            satellite_device_id="dev-ka",
-            capabilities=["avatar"],
-        )
+        display = client(home, token, instance="kitchen", capabilities=["avatar"])
         _OPEN.append(display)
         await display.connect()
         return display
@@ -270,3 +258,31 @@ async def test_a_client_that_comes_straight_back_is_told_again(home: Api) -> Non
     page = await load()
     await wait_for(lambda: bool(sent(page, "assistant.character")))
     await wait_for(lambda: states(page) == ["idle"])
+
+
+async def test_a_display_moved_to_another_satellite_follows_that_one(home: Api) -> None:
+    avatar = await connect(home, "kitchen", "avatar")
+    await wait_for(lambda: states(avatar) == ["idle"])
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: bool(sent(avatar, "assistant.character")))
+    await change(home, "listening")
+    await wait_for(lambda: states(avatar)[-1] == "listening")
+    [pairing] = home.core.displays.connected
+
+    async def place(**where: str) -> None:
+        status, _ = await home.call("PUT", f"/api/admin/displays/{pairing}/place", where)
+        assert status == 204
+
+    # Nobody has answered in the hall yet, and nothing is happening there.
+    await place(satellite_device_id="dev-hall")
+    await wait_for(lambda: bool(sent(avatar, "assistant.no_character")))
+    await wait_for(lambda: states(avatar)[-1] == "idle")
+    seen = len(states(avatar))
+    await change(home, "responding")
+    await place(satellite_device_id="dev-ka")
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 2)
+    await wait_for(lambda: states(avatar)[seen:] == ["speaking"])
+    # In no satellite's place it shows no one.
+    await place()
+    await wait_for(lambda: len(sent(avatar, "assistant.no_character")) == 2)
+    await wait_for(lambda: states(avatar)[-1] == "idle")

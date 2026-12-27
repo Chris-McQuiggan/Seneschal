@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-13; accepted 2026-12-16
+Date: 2026-12-13; accepted 2026-12-16; points 2, 6 and 7 amended on 2026-12-28: the administrator
+says where a display is, in the panel, and what a display needs of its own project is written there
 
 ## Context
 
@@ -23,8 +24,11 @@ itself what voice may do on it.
    conformance kit a client can run in its own CI
    ([ADR-019](ADR-019-api-versioning.md)).
 2. **Outbound, paired, declared.** A display client connects to the core over WSS with a pairing
-   token and declares its instance, its room or satellite device, and its capabilities
-   (`display`; `avatar`; `media`, for a client that plays media and can duck it).
+   token and declares its instance and its capabilities (`display`; `avatar`; `media`, for a client
+   that plays media and can duck it). (Amended 2026-12-28.) Where it is, with which satellite or in
+   which area, the administrator says when pairing it and can change later, and the core tells the
+   client: the setting is in one place, and a client needs no Home Assistant IDs. Everything a
+   client needs in order to connect is one code to paste.
 3. **Clients declare their own voice commands**: ID, argument schema, sentence templates per
    locale, and result outcomes. `skill.display` registers them as tools for that client. A
    matched command is invoked on the client, which checks it against its own rules and returns a
@@ -38,11 +42,10 @@ itself what voice may do on it.
 5. **Presence.** Avatar-capable clients receive the character, the assistant's state and the
    character's files, and performances from vx ([ADR-010](ADR-010-avatar-vrm-and-performances.md)).
 6. **Display hubs as satellites.** A display that also listens is an ordinary HA satellite plus a
-   display client that names its satellite device at pairing; how it is a satellite is its own
-   business.
-7. **No client code here.** A client's integration lives in its own repository. What Skyhold
-   would need is written up in [the Skyhold proposals](../integrations/skyhold-proposals.md) for
-   Skyhold's own process.
+   display client paired with it; how it is a satellite is its own business.
+7. **No client code here.** A client's integration lives in its own repository, with what that
+   project decides about it. (Amended 2026-12-28.) This repository holds no plans for a client: what
+   one needs of Seneschal is in the Surface SDK's guide.
 
 ## Consequences
 

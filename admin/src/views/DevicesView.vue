@@ -62,9 +62,11 @@ async function load(): Promise<void> {
 	}
 }
 
-/** The display clients that said this satellite is theirs. */
+/** The display clients set to be with this satellite. */
 function displaysOf(sat: SatelliteOut): DisplayOut[] {
-	return displays.value.filter((d) => d.satellite_device_id === sat.device_id);
+	return displays.value.filter(
+		(d) => d.pairing.satellite_device_id === sat.device_id,
+	);
 }
 
 type Field = keyof Assignment;

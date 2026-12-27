@@ -89,7 +89,9 @@ from seneschal.core.displays import (
     DISPLAY_MODULE,
     PRESENCE_MODULE,
     DisplayMemory,
+    DisplayPairing,
     DisplayPairings,
+    DisplayPlace,
     Remembered,
 )
 from seneschal.core.ending import ends, without_name
@@ -280,7 +282,10 @@ class Core:
         self.tracing.add_processor(MetricsProcessor(lambda: self.metrics))
         self.updates = UpdateCheck(lambda: self.update_settings)
         self.displays = Displays(
-            self.display_pairings, self.audit.record, portraits=self.characters_portrait
+            self.display_pairings,
+            self.audit.record,
+            portraits=self.characters_portrait,
+            places=self._display_place,
         )
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
@@ -304,6 +309,7 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
+        self.rooms.on_places_read = lambda: self._spawn(self.displays.tell_places())
         self.satellite_states = DomainStates(self.ha, SATELLITES)
         #: The weather, and the sun and moon entities, the world's bridges read; and the
         #: calendars and sun entities, for the panel to offer (the Sun integration's entity is
@@ -586,6 +592,34 @@ class Core:
             for display in self.displays.clients():
                 self._spawn(self._remember_display(display))
 
+    def _display_place(self, pairing: DisplayPairing) -> surface.Place:
+        """Where a display client is, with Home Assistant's names; what Home Assistant does not
+        know, or has not said yet, is named by its ID."""
+
+        def named(id_: str, name: str | None) -> surface.Named:
+            return surface.Named(id=id_, name=name or id_)
+
+        areas = self.rooms.areas
+        device, area_id = pairing.satellite_device_id, pairing.area_id
+        if device is None:
+            if area_id is None:
+                return surface.Place()
+            area = areas.get(area_id)
+            return surface.Place(area=named(area_id, area.name if area else None))
+        satellite = self.rooms.satellites.get(device)
+        room = self.rooms.room_for(device, satellite.entity_id if satellite else None)
+        return surface.Place(
+            satellite=named(device, self.rooms.device_names.get(device)),
+            area=named(room.id, room.name) if room else None,
+        )
+
+    async def place_display(self, pairing_id: int, place: DisplayPlace, actor: str) -> None:
+        """Say where a display client is; raises DisplayError("not_found")."""
+        pairing = await self.display_pairings.place(pairing_id, place)
+        detail: dict[str, object] = {"pairing": pairing_id, **place.model_dump()}
+        await self.audit.record(actor, "display.place", detail)
+        await self.displays.move(pairing)
+
     async def _remember_display(self, display: Display) -> None:
         """Note what a client says of itself, for the panel while it is offline."""
         declared = bool(display.commands) or "commands.update" in display.seqs
@@ -632,9 +666,9 @@ class Core:
         found = await self.display_pairings.forget(pairing_id)
         if found is None:
             return None
-        instance = found.hello.instance
-        others = {r.hello.instance for r in (await self.display_pairings.remembered()).values()}
-        others |= {d.hello.instance for d in self.displays.clients()}
+        instance = found.hello.key
+        others = {r.hello.key for r in (await self.display_pairings.remembered()).values()}
+        others |= {d.hello.key for d in self.displays.clients()}
         if instance not in others:
             installed = {DISPLAY_MODULE, PRESENCE_MODULE} <= self.modules.modules.keys()
             if installed:

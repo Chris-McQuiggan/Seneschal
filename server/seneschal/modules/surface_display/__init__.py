@@ -6,9 +6,9 @@ declared only `media`, the state alone, so that they can duck. The state follows
 in Home Assistant (`idle`, `listening`, `processing`, `responding`) and the core's own work on a
 request: `thinking` as a request arrives, and `speaking` from `responding` plus the client's
 offset, so that the portrait speaks while the satellite plays the reply. A client that has just
-connected is sent the character that last answered there and the state of its satellite; clients
-showing a character are told when it changes or is deleted. Clients receive no request text,
-audio or person.
+connected, or was moved to another satellite in the panel, is sent the character that last answered
+there and the state of its satellite; clients showing a character are told when it changes or is
+deleted. Clients receive no request text, audio or person.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ FROM_SATELLITE: dict[str, State] = {
     "processing": "thinking",
     "responding": "speaking",
 }
-#: How often clients that connect are looked for, to send them their satellite's state.
+#: How often clients that connect or move are looked for, to send them their satellite's state.
 WATCH_S = 1.0
 
 
@@ -63,8 +63,8 @@ class DisplayPresence(Module[PresenceSettings]):
         self._sent: dict[str, State] = {}
         self._later: dict[str, asyncio.TimerHandle] = {}
         self._tasks: set[asyncio.Task[None]] = set()
-        #: The clients connected at the last look, by instance.
-        self._seen: dict[str, DisplayClient] = {}
+        #: The clients connected at the last look and their satellites, by instance.
+        self._seen: dict[str, tuple[DisplayClient, str | None]] = {}
         self._watch: asyncio.Task[None] | None = None
 
     @classmethod
@@ -98,16 +98,18 @@ class DisplayPresence(Module[PresenceSettings]):
 
     # Where things happen.
 
-    def _clients(self, device_id: str | None) -> list[DisplayClient]:
-        if device_id is None:
-            return []
+    def _following(self) -> list[DisplayClient]:
+        """The connected clients that show the assistant, or make way for it."""
         return [
             c
             for c in self.host.displays.clients()
-            if c.connected
-            and c.satellite_device_id == device_id
-            and ("avatar" in c.capabilities or "media" in c.capabilities)
+            if c.connected and ("avatar" in c.capabilities or "media" in c.capabilities)
         ]
+
+    def _clients(self, device_id: str | None) -> list[DisplayClient]:
+        if device_id is None:
+            return []
+        return [c for c in self._following() if c.satellite_device_id == device_id]
 
     def _device(self, entity_id: str) -> str | None:
         return next(
@@ -140,10 +142,10 @@ class DisplayPresence(Module[PresenceSettings]):
 
     def _show(self, client: DisplayClient, activity: Activity) -> None:
         """Tell an avatar client which character its satellite has, or that it is gone."""
-        if "avatar" not in client.capabilities:
-            return
         if activity.phase == "removed":
-            self._send(client, "assistant.no_character", NoCharacter())
+            self._forget_character(client)
+            return
+        if "avatar" not in client.capabilities:
             return
         info = CharacterInfo(
             id=activity.character_id,
@@ -153,24 +155,33 @@ class DisplayPresence(Module[PresenceSettings]):
         )
         self._send(client, "assistant.character", info)
 
+    def _forget_character(self, client: DisplayClient) -> None:
+        if "avatar" in client.capabilities:
+            self._send(client, "assistant.no_character", NoCharacter())
+
     async def _watch_clients(self) -> None:
-        """Tell each client that connects who last answered on its satellite, and what the
-        satellite is doing now."""
+        """Tell each client that connects, or is now with another satellite, who last answered
+        there and what that satellite is doing."""
         while True:
-            connected = {c.instance: c for c in self.host.displays.clients() if c.connected}
-            for instance, client in connected.items():
-                # One that went and came back between two looks is another connection.
-                if self._seen.get(instance) is client:
+            now = {c.instance: (c, c.satellite_device_id) for c in self._following()}
+            for instance, (client, device) in now.items():
+                before = self._seen.get(instance)
+                if before == (client, device):
                     continue
                 self._sent.pop(instance, None)
-                entity = self._entity(client.satellite_device_id or "")
-                now = self.host.places.satellite_state(entity) if entity else None
-                if client in self._clients(client.satellite_device_id):
-                    last = self.host.activity.last(client.satellite_device_id or "")
-                    if last is not None:
-                        self._show(client, last)
-                    self._set(client, FROM_SATELLITE.get(now or "idle", "idle"), at_once=True)
-            self._seen = connected
+                # One that went and came back between two looks is another connection.
+                moved = before is not None and before[0] is client
+                if device is None and not moved:
+                    continue
+                last = self.host.activity.last(device or "")
+                if last is not None:
+                    self._show(client, last)
+                elif moved:
+                    self._forget_character(client)
+                entity = self._entity(device or "")
+                state = self.host.places.satellite_state(entity) if entity else None
+                self._set(client, FROM_SATELLITE.get(state or "idle", "idle"), at_once=True)
+            self._seen = now
             await asyncio.sleep(WATCH_S)
 
     # Sending.
