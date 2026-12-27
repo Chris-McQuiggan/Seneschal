@@ -44,6 +44,7 @@ its own.
 | Changes proposed to Skyhold                                                                  | [docs/integrations/skyhold-proposals.md](docs/integrations/skyhold-proposals.md) |
 | What is built and what is unverified                                                         | [docs/status.md](docs/status.md)                                                 |
 | Installing, updating and troubleshooting, for the person who installs it                     | [docs/install.md](docs/install.md)                                               |
+| Checks on real hardware, and their results                                                   | [docs/qualification/](docs/qualification/README.md)                              |
 | How a release is built, signed and checked                                                   | [docs/releasing.md](docs/releasing.md)                                           |
 
 ## Documentation authority
