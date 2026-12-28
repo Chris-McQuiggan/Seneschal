@@ -1,5 +1,5 @@
-"""`core.surface.display`: the answering character and the assistant's state reach the display
-clients paired with the satellite (design 11, ADR-010)."""
+"""`core.surface.display`: the answering character, the assistant's state and what was heard and
+said reach the display clients where a request was made (design 11, ADR-010)."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from tests.test_timers import house, say
 __all__ = ["house"]
 
 KITCHEN = "assist_satellite.kitchen_a"
+KITCHEN_B = "assist_satellite.kitchen_b"
 
 
 @pytest.fixture
@@ -43,9 +44,15 @@ async def _close_clients() -> AsyncIterator[None]:
 
 
 async def connect(
-    api: Api, instance: str, *capabilities: str, device: str = "dev-ka"
+    api: Api,
+    instance: str,
+    *capabilities: str,
+    device: str | None = "dev-ka",
+    area: str | None = None,
 ) -> SurfaceClient:
-    _, token = await pair(api, instance, satellite_device_id=device)
+    """A display client with a satellite, or else in an area."""
+    where = {"area_id": area} if area is not None else {"satellite_device_id": device}
+    _, token = await pair(api, instance, **where)
     display = client(api, token, instance=instance, name=instance, capabilities=list(capabilities))
     _OPEN.append(display)
     await display.connect()
@@ -286,3 +293,144 @@ async def test_a_display_moved_to_another_satellite_follows_that_one(home: Api) 
     await place()
     await wait_for(lambda: len(sent(avatar, "assistant.no_character")) == 2)
     await wait_for(lambda: states(avatar)[-1] == "idle")
+
+
+def words(display: SurfaceClient) -> list[tuple[str, object]]:
+    """What a display was told was heard and said, in order."""
+    return [
+        (n.method.removeprefix("assistant."), (n.params or {})["text"])
+        for n in display.notifications
+        if n.method in ("assistant.heard", "assistant.reply")
+    ]
+
+
+async def test_displays_show_what_was_heard_and_said(home: Api) -> None:
+    beside = await connect(home, "beside", "captions")
+    across = await connect(home, "across", "display", "captions", device="dev-kb")
+    plain = await connect(home, "plain", "avatar", "media")
+    elsewhere = await connect(home, "hall", "captions", area="hall")
+    for display in (beside, across, plain, elsewhere):
+        await wait_for(lambda display=display: states(display) == ["idle"])
+
+    reply = await say(home, "Go home.", "dev-ka")
+    await wait_for(lambda: len(words(beside)) == 2)
+    # As it was heard, then as it is said, before the satellite says it.
+    assert words(beside) == [("heard", "Go home."), ("reply", reply.text)]
+    [heard], [said] = sent(beside, "assistant.heard"), sent(beside, "assistant.reply")
+    assert heard["turn"] == said["turn"]
+    assert said["listening"] is False
+    # With who says it and what the assistant is doing, but not who asked.
+    [character] = sent(beside, "assistant.character")
+    assert character["name"] == home.core.known["isabeau"].name
+    assert states(beside) == ["idle", "thinking", "idle"]
+    # Not on one that does not show it, nor where it was not said.
+    assert words(plain) == words(elsewhere) == []
+    # The other satellite in the kitchen has a display of its own.
+    assert words(across) == []
+
+    # A question says that the satellite then listens. Each request has a number of its own.
+    assert (await say(home, "that's not what I meant", "dev-ka")).continue_conversation
+    await wait_for(lambda: len(words(beside)) == 4)
+    asked = sent(beside, "assistant.reply")[-1]
+    assert asked["listening"] is True
+    assert asked["turn"] == sent(beside, "assistant.heard")[-1]["turn"] != heard["turn"]
+
+    # Typed on a phone or in a browser, it is on no display.
+    seen = [len(words(d)) for d in (beside, across, elsewhere)]
+    await say(home, "go home", None)
+    await say(home, "go home", "dev-phone")
+    await asyncio.sleep(0.1)
+    assert [len(words(d)) for d in (beside, across, elsewhere)] == seen
+    # The core keeps none of it.
+    last = home.core.activity.last("dev-ka")
+    assert last is not None
+    assert (last.text, last.listening) == ("", False)
+
+
+async def test_a_request_that_fails_leaves_nothing_on_the_display(
+    home: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    display = await connect(home, "kitchen", "captions")
+    await wait_for(lambda: states(display) == ["idle"])
+
+    async def broken(*_a: object, **_k: object) -> None:
+        raise RuntimeError("broken")
+
+    monkeypatch.setattr(home.core.conversation, "_handle", broken)
+    with pytest.raises(RuntimeError):
+        await say(home, "go home", "dev-ka")
+    await wait_for(lambda: len(words(display)) == 2)
+    assert words(display) == [("heard", "go home"), ("reply", "")]
+    assert states(display) == ["idle", "thinking", "idle"]
+
+
+async def test_the_administrator_keeps_what_was_said_off_a_display(home: Api) -> None:
+    display = await connect(home, "kitchen", "avatar", "captions")
+    only = await connect(home, "strip", "captions")
+    for each in (display, only):
+        await wait_for(lambda each=each: states(each) == ["idle"])
+    await home.core.set_display_voice("kitchen", (), 0, "test", captions=False)
+    await home.core.set_display_voice("strip", (), 0, "test", captions=False)
+    _, presence = await home.core.display_voice()
+    assert presence.captions_off == ("kitchen", "strip")
+    await wait_for(lambda: len(states(display)) == 3)  # told again at each change
+    seen = len(only.notifications)
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: bool(sent(display, "assistant.character")))
+    assert words(display) == words(only) == []
+    # With nothing else to show, a display is told nothing.
+    assert len(only.notifications) == seen
+
+    await home.core.set_display_voice("kitchen", (), 0, "test")
+    await wait_for(lambda: len(sent(display, "assistant.character")) == 2)
+    await say(home, "go home", "dev-ka")
+    await wait_for(lambda: len(words(display)) == 2)
+    assert words(only) == []
+
+
+async def test_a_display_shows_the_satellites_in_its_room(home: Api) -> None:
+    wall = await connect(home, "wall", "avatar", "media", area="kitchen")
+    hall = await connect(home, "hall", "avatar", area="hall")
+    for display in (wall, hall):
+        await wait_for(lambda display=display: states(display) == ["idle"])
+    await change(home, "listening")
+    await wait_for(lambda: states(wall)[-1] == "listening")
+    # With two satellites busy, the last to change is shown, and then the one still busy.
+    await change(home, "listening", KITCHEN_B)
+    await change(home, "responding", KITCHEN_B)
+    await wait_for(lambda: states(wall)[-1] == "speaking")
+    await change(home, "idle", KITCHEN_B)
+    await wait_for(lambda: states(wall)[-1] == "listening")
+    await change(home, "idle")
+    await wait_for(lambda: states(wall)[-1] == "idle")
+    assert states(hall) == ["idle"]
+
+    # The character is the last to have answered in the room.
+    await home.core.add_shipped("peregrine", "test")
+    shown = lambda: [c["id"] for c in sent(wall, "assistant.character")]  # noqa: E731
+    await say(home, "go home", "dev-kb")
+    await wait_for(lambda: shown() == ["isabeau"])
+    await home.core.conversation.handle(
+        home.core.known["peregrine"],
+        "go home",
+        language="en",
+        conversation_id="c9",
+        device_id="dev-ka",
+        satellite_id=KITCHEN,
+    )
+    await wait_for(lambda: shown() == ["isabeau", "peregrine"])
+    # A change to the one before is not shown over it.
+    await home.core.set_portrait("isabeau", None, "test")
+    await home.core.set_portrait("peregrine", None, "test")
+    await wait_for(lambda: len(shown()) == 3)
+    assert shown() == ["isabeau", "peregrine", "peregrine"]
+
+    # A satellite that gets a display of its own is shown there instead.
+    before = len(states(wall))
+    own = await connect(home, "own", "avatar", device="dev-ka")
+    await wait_for(lambda: shown()[-1] == "isabeau")
+    await wait_for(lambda: bool(sent(own, "assistant.character")))
+    await change(home, "listening")
+    await wait_for(lambda: states(own)[-1] == "listening")
+    assert len(states(wall)) == before
+    assert sent(hall, "assistant.character") == []

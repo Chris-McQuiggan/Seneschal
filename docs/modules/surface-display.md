@@ -7,7 +7,7 @@ put only this module's behaviour here.
 ## Purpose
 
 Gives display clients the assistant's presence: the answering character, its state and its
-files, and from vx a performance for each reply to their satellite (design 10.2, 11,
+files, what was heard and said, and from vx a performance for each reply (design 10.2, 11,
 [ADR-010](../adr/ADR-010-avatar-vrm-and-performances.md)).
 
 ## Status
@@ -33,9 +33,11 @@ Approved
 
 ## User experience
 
-- A display paired with a satellite shows the character answering: its portrait with the
-  assistant's state, speaking while the satellite plays the reply. From vx, clients that render
-  one show an avatar with lip sync, expressions and gestures.
+- A display shows the character that answers on its satellite, or on one in its room: its portrait
+  with the assistant's state, speaking while the satellite plays the reply. From vx, clients that
+  render one show an avatar with lip sync, expressions and gestures.
+- It shows what was heard as soon as it is known, so that people see at once that they were heard, and
+  what was misheard. The reply follows as text, before it is spoken.
 - Media on a client with the `media` capability can duck while the assistant listens or speaks.
 
 ## Configuration
@@ -44,17 +46,24 @@ Optional:
 
 - `speaking_offset_ms`: per client, the delay from the satellite's `responding` state to
   `speaking` (and, from vx, to the start of each timeline); default 0, to be set from spike S5.
+- `captions_off`: the clients not sent what was heard and said. None by default.
 
 ## Integration
 
-Over the Surface API, to clients that declared `avatar` (and the state alone to clients that
-declared `media`, so that they can duck):
+Over the Surface API, to clients that declared `avatar` or `captions` (and the state alone to clients
+that declared `media`, so that they can duck):
 
-- **Character** (`assistant.character`) when a character answers on the client's satellite: its
+- **Where.** A client follows its own satellite, and those in its room that no other display has. The room
+  is the one the administrator gave it, or its satellite's. A display that has just gone keeps its
+  satellite for as long as the core remembers its commands, so that a reconnect moves nothing. A request
+  from any other device, such as a phone, is shown nowhere.
+
+- **Character** (`assistant.character`) when a character answers where the client is: its
   ID, name, accent colour and the path of its portrait, fetched over HTTPS with the client's
   token; the path changes with the portrait. It is sent again when that character's name, accent or
-  portrait changes, and to a client that connects or is moved to another satellite, from the
-  core's memory of who last answered on each. When the character is deleted, or nobody has answered
+  portrait changes, and to a client that connects or is moved, from the
+  core's memory of who last answered on each satellite. In a room with several it is the last of them
+  to have answered. When the character is deleted, or nobody has answered
   yet where the client is now, it is sent `assistant.no_character`, and shows none until the next
   answer. The VRM file and its maps come with performances
   (vx).
@@ -62,15 +71,21 @@ declared `media`, so that they can duck):
   `responding`) and the core's own processing, as `idle`, `listening`, `thinking`, `speaking`.
   `speaking` starts at `responding` plus the client's offset; any other state before the offset
   ends cancels it. A request reaching the core is `thinking` at once. A client that connects is
-  sent its satellite's state. The core follows every satellite with one `subscribe_entities`
+  sent the state there. With several satellites busy in a room, it is that of the last to change. A
+  request answered while Home Assistant says that the satellite is idle leaves it `idle`. The core
+  follows every satellite with one `subscribe_entities`
   subscription for the `assist_satellite` domain, which a non-admin user may make.
+- **Words**, to clients that declared `captions`: `assistant.heard` with a request's text as it arrives,
+  and `assistant.reply` with the reply's plain text once it is worded, whether the satellite then listens,
+  and the same `turn`. Each request heard gets a reply; one that failed gets an empty one.
 - **Performance (vx)** per reply, built from the reply's cues and the speech cache's timings, with
   a URL for the speech so that a client may play it itself.
 
 ## Privacy
 
-Clients receive reply text and the character's files; never the request's text or audio. Presence
-never says who is speaking; a voice command may
+Clients that show text receive a request's words and the reply's, unless the administrator switched
+that off for the client. They receive only what was said aloud where they are, never what was typed, and
+no audio. The core keeps and logs none of it. Presence never says who is speaking; a voice command may
 ([the display skill](skill-display.md#integration)).
 
 ## Health and fallback
@@ -88,10 +103,14 @@ never says who is speaking; a voice command may
 
 ## Definition of done
 
-- [x] The character and its state reach only the client paired with the satellite that answered.
+- [x] The character and its state reach only the client with the satellite that answered, or, when it
+      has none, those in its room.
+- [x] What was heard and said reaches the same clients, if they show it and the administrator has not
+      switched it off; nothing typed does, and a request that fails leaves nothing shown.
 - [x] `speaking` follows `responding` plus the client's offset; tested.
 - [ ] State changes reach the client within 100 ms of Home Assistant's. (Sent as each event
       arrives, with no polling; not measured against real hardware.)
 - [x] Clients with only `media` receive the state, and nothing else.
+- [x] With several satellites in a room, a client shows the last to change, and then the one still busy.
 - [x] The portrait is served to paired clients with their token; tested through the reference
       client.

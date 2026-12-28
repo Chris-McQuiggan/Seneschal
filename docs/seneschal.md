@@ -247,8 +247,8 @@ over to the core.
    the core asks instead and keeps the tool call for the answer (section 6.5).
 7. The character's **responder** turns the outcome into reply markup.
 8. The core renders the markup: plain text for HA and text surfaces, and, for a display client
-   paired with the satellite, the character and the assistant's state, so that its portrait shows
-   who is answering (section 11).
+   with the satellite or in its room, the character, the assistant's state and what was heard and
+   said, so that it shows who is answering and what (sections 11 and 12).
 9. The conversation agent answers HA with the plain text and whether to keep listening for a
    follow-up (`continue_conversation`).
 10. HA asks the character's endpoint for the speech of that text. The `tts` module synthesises it
@@ -1057,11 +1057,12 @@ timers on its LED ring and rings them. Seneschal stores no timers.
 | HA satellite (Voice PE, LVA)    | yes     | no        | no                | Plain text through HA, spoken by the character endpoint's text-to-speech                                            |
 | Display hub that is a satellite | yes     | yes       | if the client can | Plain text through HA, plus the character and the assistant's state through the Surface API (a performance from vx) |
 | HA app (text Assist)            | no      | yes       | no                | Plain text                                                                                                          |
-| Display client, no satellite    | no      | yes       | no                | Results of its own commands                                                                                         |
+| Display client in a room        | no      | yes       | if the client can | Results of its own commands, and the presence of the satellites there that have no display of their own             |
 
-The administrator says, when pairing a display client, which HA satellite is its own, if any. When
-a reply goes to that satellite, the client also receives the character and the assistant's state,
-and, from vx, the performance with the reply's cues. Every other surface gets clean text. This is the
+The administrator says, when pairing a display client, which HA satellite is its own, if any, or which
+room it is in. When a reply goes to that satellite, or to one in the room that has no display of its
+own, the client also receives the character, the assistant's state and the words (section 12), and,
+from vx, the performance with the reply's cues. Every other surface gets clean text. This is the
 rule "cues only reach surfaces that speak and display".
 
 ## 11. Avatar
@@ -1124,7 +1125,7 @@ client says what it can do.
   is: with a satellite, or in an area. The panel gives one pairing code to paste into the client,
   which holds the core's address, a token and the certificate's fingerprint. The client connects
   out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
-  capabilities (`display`, `avatar`, `media`). The core tells it where it is, and again when that
+  capabilities (`display`, `avatar`, `captions`, `media`). The core tells it where it is, and again when that
   changes: a client needs no Home Assistant IDs, and its place is set in one project only.
 - **Commands.** The client declares what voice may do on it. For what any display may do, Seneschal
   has the words, and the client names the action: opening and closing apps, lists and cameras,
@@ -1180,7 +1181,12 @@ client says what it can do.
   name an outcome in the same way. A new client needs no change to Seneschal.
 - **Assistant presence.** Avatar-capable clients receive the character, its state and its files,
   and performances from vx (section 11). Clients with the `media` capability can duck their media
-  while the satellite listens or speaks.
+  while the satellite listens or speaks. A client follows its own satellite, and those in its room that
+  have no display of their own: with a satellite on the shelf, the display on the wall shows who is
+  answering.
+- **What was heard and said.** A client that can show text (`captions`) is sent a request's words as soon
+  as they are known, and the reply's before it is spoken, so that people see that they were heard and
+  what was misheard. It is on by default; the administrator can switch it off for a display (section 13).
 - **Offline clients.** Seneschal remembers what each pairing's client last said of itself and
   declared, so that the panel shows its commands and sets its voice settings while it is offline.
   The administrator can forget one, with its voice settings; one that has not connected for 30
@@ -1213,6 +1219,10 @@ What a client needs in order to do all this is in
   Every admin change goes to the audit log.
 - **Clients.** Each display client and companion service (speaker ID; the trainer from v2) gets its
   own pairing token, scoped to its API, shown once, stored hashed, revocable in the panel.
+- **Words on displays.** A display that can show what was heard and said (section 12) is sent only what
+  was said aloud on its satellite or in its room, where others could hear it anyway: nothing typed, and
+  never who said it. The core keeps none of it for this, and the administrator can switch it off for
+  each display.
 - **Home Assistant.** Seneschal uses a dedicated non-administrator HA user's long-lived token. HA
   does not restrict a non-admin user to some entities, so Seneschal limits itself: delegated
   requests reach only entities exposed to Assist; direct tools control only what the administrator's

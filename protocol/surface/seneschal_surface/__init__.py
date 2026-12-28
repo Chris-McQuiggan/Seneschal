@@ -39,9 +39,9 @@ PATH = "/api/surface"
 #: Where a character's portrait is served, over HTTPS with the client's token (design 11).
 PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
 
-#: What a client can do (design 12): show things; render the assistant's presence; play media
-#: it can duck while the assistant listens or speaks.
-Capability = Literal["display", "avatar", "media"]
+#: What a client can do (design 12): show things; render the assistant's presence; show what was
+#: heard and said as text; play media it can duck while the assistant listens or speaks.
+Capability = Literal["display", "avatar", "captions", "media"]
 
 # JSON-RPC error codes: the standard ones, and the Surface API's own from -32001.
 INVALID_REQUEST = -32600
@@ -162,7 +162,7 @@ class Hello(Versions):
     instance: str = Field(pattern=INSTANCE)
     #: A name for people, such as "Kitchen display".
     name: str = Field(min_length=1, max_length=64)
-    capabilities: tuple[Capability, ...] = Field(default=(), max_length=3)
+    capabilities: tuple[Capability, ...] = Field(default=(), max_length=4)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
     #: The product's name, the same for every instance of it: the client's own outcome keys begin
@@ -582,9 +582,9 @@ class CommandResult(Message):
 
 
 class CharacterInfo(Message):
-    """`assistant.character`, from the core to avatar clients: the character answering on the
-    client's satellite. Sent with each answer, again when that character changes, and to a client
-    that connects or is moved to another satellite."""
+    """`assistant.character`, from the core to avatar and captions clients: the character answering
+    where the client is. Sent with each answer, again when that character changes, and to a client
+    that connects or is moved."""
 
     id: str
     name: str
@@ -596,17 +596,37 @@ class CharacterInfo(Message):
 
 
 class NoCharacter(Message):
-    """`assistant.no_character`, from the core to avatar clients: the character last shown no
-    longer exists, or the client is with another satellite now, on which none has answered yet.
-    The client shows none until the next `assistant.character`."""
+    """`assistant.no_character`, from the core to avatar and captions clients: the character last
+    shown no longer exists, or the client is somewhere else now, where none has answered yet. The
+    client shows none until the next `assistant.character`."""
 
 
 class AssistantState(Message):
-    """`assistant.state`, from the core to avatar and media clients: what the assistant on the
-    client's satellite is doing. `speaking` starts when the satellite starts its reply, plus the
+    """`assistant.state`, from the core to avatar, captions and media clients: what the assistant
+    is doing where the client is. `speaking` starts when the satellite starts its reply, plus the
     client's offset."""
 
     state: Literal["idle", "listening", "thinking", "speaking"]
+
+
+class AssistantHeard(Message):
+    """`assistant.heard`, from the core to captions clients: what someone just said where the client
+    is, as it was understood. An `assistant.reply` of the same `turn` always follows."""
+
+    #: Says which reply is to which request; it means nothing else.
+    turn: int
+    text: str
+
+
+class AssistantReply(Message):
+    """`assistant.reply`, from the core to captions clients: what the character is about to say,
+    sent as soon as that is known. `text` is empty when it says nothing: there is then nothing to
+    show, nor any longer of what was heard."""
+
+    turn: int
+    text: str
+    #: Whether the satellite listens again afterwards, such as for the answer to a question.
+    listening: bool = False
 
 
 class RpcError(Message):
@@ -713,5 +733,7 @@ MESSAGES: tuple[type[Message], ...] = (
     CharacterInfo,
     NoCharacter,
     AssistantState,
+    AssistantHeard,
+    AssistantReply,
     Envelope,
 )
