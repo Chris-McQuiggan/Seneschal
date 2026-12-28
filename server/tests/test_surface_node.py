@@ -103,7 +103,7 @@ async def test_the_node_example_does_all_a_display_does(
     assert portrait is not None
     await node.until(f"character {home.core.known['isabeau'].name} {len(portrait)}")
     # Words the characters have already, for a timer the display starts.
-    reply = await say(home, "start the timer", "dev-ka")
+    reply = await say(home, "start the five minute timer", "dev-ka")
     assert reply.outcome_key == "core.timer.started"
     await node.until("accept step-2")
     # Moved in the panel, it is told where it is now.

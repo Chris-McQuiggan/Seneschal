@@ -114,7 +114,7 @@
 			"type": "object"
 		},
 		"ClientList": {
-			"description": "A list's values in the order shown, so that \"the second one\" is the second. A wildcard\nlist takes any words instead, and needs a free-speech upstream STT (design 7.1).",
+			"description": "A list's values. Those of the list `ITEMS` are what is on the screen to choose from, in\nthe order shown. A wildcard list takes any words instead, and needs a free-speech upstream STT\n(design 7.1); `ITEMS` cannot be one.",
 			"properties": {
 				"values": {
 					"default": [],
@@ -135,7 +135,7 @@
 			"type": "object"
 		},
 		"Command": {
-			"description": "A voice command the client offers (design 12): Seneschal makes it a tool, and its\nsentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the\nclient's lists, filled by `lists.update`.",
+			"description": "A voice command the client offers (design 12): Seneschal makes it a tool, and its\nsentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the\nclient's lists, filled by `lists.update`: see [ClientList].",
 			"properties": {
 				"arguments": {
 					"additionalProperties": {
@@ -567,13 +567,8 @@
 			"description": "One value of a list: what the command receives, and the ways people say it.",
 			"properties": {
 				"names": {
-					"items": {
-						"type": "string"
-					},
-					"maxItems": 8,
-					"minItems": 1,
-					"title": "Names",
-					"type": "array"
+					"$ref": "#/$defs/Names",
+					"minLength": 1
 				},
 				"value": {
 					"maxLength": 200,
@@ -590,7 +585,7 @@
 			"type": "object"
 		},
 		"ListsUpdate": {
-			"description": "`lists.update`: lists replaced; lists not named keep their values.",
+			"description": "`lists.update`: lists replaced; lists not named keep their values. With nothing on the\nscreen to choose from, `ITEMS` is sent empty.",
 			"properties": {
 				"lists": {
 					"additionalProperties": {
@@ -632,6 +627,13 @@
 			"title": "Named",
 			"type": "object"
 		},
+		"Names": {
+			"items": {
+				"type": "string"
+			},
+			"maxItems": 8,
+			"type": "array"
+		},
 		"NoCharacter": {
 			"description": "`assistant.no_character`, from the core to avatar clients: the character last shown no\nlonger exists, or the client is with another satellite now, on which none has answered yet.\nThe client shows none until the next `assistant.character`.",
 			"properties": {},
@@ -639,8 +641,22 @@
 			"type": "object"
 		},
 		"Offer": {
-			"description": "An action the client has ready, such as a recipe step's timer.",
+			"description": "An action the client has ready, such as a recipe step's timer. With several open, its names\nand duration tell it apart: \"start the pasta timer\", \"start the twelve minute timer\".",
 			"properties": {
+				"duration": {
+					"anyOf": [
+						{
+							"exclusiveMinimum": 0,
+							"maximum": 2678400,
+							"type": "number"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Duration"
+				},
 				"id": {
 					"maxLength": 64,
 					"minLength": 1,
@@ -652,6 +668,10 @@
 					"pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
 					"title": "Kind",
 					"type": "string"
+				},
+				"names": {
+					"$ref": "#/$defs/Names",
+					"default": []
 				}
 			},
 			"required": [

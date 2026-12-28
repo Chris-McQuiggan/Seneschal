@@ -16,36 +16,40 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ID                | `core.skill.display`                                                                                                                                                                                                                                                                                                                                                                 |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                              |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                         |
-| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                         |
-| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                           |
-| Tools             | Registered at run time from each client's declared commands; `core.display.accept_offer` (optional offer kind)                                                                                                                                                                                                                                                                       |
-| Outcomes          | `core.display.done`, `core.display.said`, `core.display.shown` (not speakable), `core.display.refused`, `core.display.not_here`, `core.display.no_client`, `core.display.ambiguous`, `core.display.which`, `core.display.no_offer`, `core.display.unavailable`; the [common ones](#integration); the outcome keys clients declare, used as they are, their own under their namespace |
-| Network           | None (clients connect to the core)                                                                                                                                                                                                                                                                                                                                                   |
-| Home Assistant    | None                                                                                                                                                                                                                                                                                                                                                                                 |
-| Secrets           | None (clients' pairing tokens are the core's)                                                                                                                                                                                                                                                                                                                                        |
-| Locales           | Those each client declares sentences for                                                                                                                                                                                                                                                                                                                                             |
-| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                               |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.display`                                                                                                                                                                                                                                                                                                                                                                                              |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Tools             | Registered at run time from each client's declared commands; `core.display.accept_offer` (optional offer kind and name)                                                                                                                                                                                                                                                                                           |
+| Outcomes          | `core.display.done`, `core.display.said`, `core.display.shown` (not speakable), `core.display.refused`, `core.display.not_here`, `core.display.no_client`, `core.display.ambiguous`, `core.display.which`, `core.display.no_such_item`, `core.display.no_offer`, `core.display.unavailable`; the [common ones](#integration); the outcome keys clients declare, used as they are, their own under their namespace |
+| Network           | None (clients connect to the core)                                                                                                                                                                                                                                                                                                                                                                                |
+| Home Assistant    | None                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Secrets           | None (clients' pairing tokens are the core's)                                                                                                                                                                                                                                                                                                                                                                     |
+| Locales           | Those each client declares sentences for                                                                                                                                                                                                                                                                                                                                                                          |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## User experience
 
 - In a room with a display, its own commands work by voice ("open the pancake recipe", "close
   that", "go home"), with the sentences the client supplies. Commands that take free text, such
   as a recipe's name, need a free-speech upstream STT (design 7.1).
-- "Start the timer" accepts a timer the display is offering, such as a recipe step's.
-- "On the kitchen screen" sends a command to the kitchen's display from elsewhere.
-- What can be said follows what is on screen: the recipes listed now can be opened by name or
-  position ("open the second one"), and a command that does not apply to this screen is
-  answered with the display's reason.
+- "Start the timer" accepts a timer the display is offering, such as a recipe step's. With two on
+  offer, "start the pasta timer" or "start the twelve minute timer" says which, and "start the timer" is
+  answered with "Which would you like: pasta or five minutes?".
+- "On the kitchen screen" or "in the kitchen", before or after a command, sends it to the kitchen's
+  display from elsewhere.
+- What can be said follows what is on screen. What it shows to choose from can be said by name, by its
+  place ("open the second one", "the last video") or by a part of its name ("the Halfords one"). A
+  command that does not apply to this screen is answered with the display's reason.
+- "Open the fifth one" with three on the screen is answered with "There are only 3".
 - "Turn it up" in a room with no display goes to Home Assistant, for the speaker there, and so does
   "stop" when the display there has nothing to stop. "Open the pancake recipe" in a room with no
   display is answered with "no display here can do that".
 - "Play lasagne" that fits two videos is answered with "Which would you like: Beef lasagne or
-  Vegetable lasagne?"; "the beef one" plays it.
+  Vegetable lasagne?"; "the beef one" plays it. So is "open the calendar" on a display with two.
 - The administrator sees each client's commands and sentences on the **Display clients** page,
   and can switch any of them off for voice in Seneschal as well.
 
@@ -65,15 +69,17 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   templates per locale, result outcomes with a neutral line per locale). Command `id` of client
   `instance` becomes the tool `core.display.<instance>.<id>`, with the instance's name in lower case and
   `_` for `-`, validated like a declared one; its
-  sentences go to `core.intent.templates`, each also with "on the <display>" after it. A client that
+  sentences go to `core.intent.templates`, each also with "on the <display>" before or after it, in the
+  languages this module has a sentence file for. A client that
   disconnects keeps its commands for a minute, answering `core.display.unavailable`, so that a
   reconnect does not send its sentences to Home Assistant meanwhile; then they are removed.
-- **Targeting.** The client the request names ("on the kitchen screen", by its name or its room's
-  name with "screen" or "display"); else the client paired with the requesting satellite; else
+- **Targeting.** The client the request names, by its own name or else its room's, alone or with a word
+  for a display ("in the kitchen", "on the kitchen screen"); else the client paired with the requesting
+  satellite; else
   the one in the request's room; with no room known (a typed request), the only client that can do
   it. A client can do it when it has the command and, in its lists, what the request names. Several
   candidates give `core.display.ambiguous`, which lists them and asks which (design 6.5): the answer may
-  give a display's name, its room's name with or without "screen" or "display", or its position.
+  give a display's name, its room's as above, or its place among those named.
   When no client named or in the room can do it, the request is passed on, and `core.display.no_client` is
   said only if nothing else understands it (`Outcome.yields`).
 - **Each display's own tools.** Displays of one product declare the same sentences, so a request
@@ -88,10 +94,20 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   playing. A command declared with `passes` does so itself while it is not available and while its client
   is gone. The router then tries the request's other tools and Home Assistant, and says the client's
   outcome or reason only when none of them understands it. A refusal goes no further.
-- **Questions.** The result `ask` names an argument and 2 to 10 choices. `core.display.which` asks about them,
-  naming up to three and otherwise saying that they are on the screen, unless the client gives an outcome
-  of its own for the question. The answer invokes the command again on the same client with the choice's
-  value.
+- **Names.** A list's value is meant by any of its names, in any case, with or without accents and
+  punctuation, with numbers as words or digits, without what is in brackets, and by the main part of a
+  title ("Blade Runner" for "Blade Runner: The Final Cut"). The words of a request are looked up in the
+  client's list each time, so a list that has just changed is what counts.
+- **What is on the screen.** The list `item` also takes places ("the second one", "number two", "the
+  last video"), the start of a long name (four words or more) and a part of a name with a word for
+  what it is ("the Halfords one", "the video about the puncture"). A whole name comes before a place, and a
+  place before a part. A place with nothing there gives `core.display.no_such_item`, with how many there
+  are.
+- **Questions.** For a request that fits several values, `core.display.which` asks which before the
+  client is invoked. The result `ask` does the same for what only the client knows: it names an argument
+  and 2 to 10 choices, and may give an outcome of its own for the question. Up to three things on the
+  screen are named, and more are said to be on the screen. "The second one" is then the second of those named,
+  or the second on the screen. The answer invokes the command on the same client with the choice's value.
 - **Who asked.** A command may declare `person`: it needs to know who asked, such as to open that
   person's own app. `command.invoke` then carries the person's ID and name, if the administrator turned
   that on for this client and somebody is known, by voice or because they said so. Otherwise the command
@@ -106,18 +122,18 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
     unavailable command still matches, so that the character can say why, and returns
     `core.display.not_here` with the client's reason instead of being invoked, or the outcome the client
     gives for it (`core.recipe.none_open`).
-  - `lists.update`: replace the values of a list its sentences use (`{recipe}`, `{item}`), for
-    example the names on screen, with their order so that ordinals ("the second one") resolve.
+  - `lists.update`: replace the values of a list its sentences use, such as `{recipe}`, or `{item}`
+    for what is on the screen.
 
   Each update carries a sequence number; the latest wins and stale ones are dropped. Lists are
   matched at run time, so a list update recompiles no sentences; a commands update recompiles
   them, before the next request. A match gives the words said, and the client's list then gives the
-  value they stand for, as the type its argument declares. Each value can also be said by its position
-  ("the second one"). Limits on commands, lists and update rate are the core's (`seneschal_surface`), and a
+  value they stand for, as the type its argument declares. Limits on commands, lists and update rate are the core's (`seneschal_surface`), and a
   client over them is told so and keeps its previous vocabulary.
-- **Offers.** `core.display.accept_offer` picks the newest open offer of the asked kind on the
-  targeted client and sends `offer.accept`; the client carries it out. Its sentences ask for the
-  kind `timer` ("start the timer") or any kind ("accept the offer").
+- **Offers.** `core.display.accept_offer` sends `offer.accept` for an open offer of the targeted
+  client, which carries it out. Its sentences ask for the kind `timer` ("start the timer") or any kind
+  ("accept the offer"), and may name one, by its names or how long it lasts. When several fit and differ
+  in either, `core.display.which` asks; otherwise the newest is meant.
 - **Words.** A client's outcome keys are response-pack keys, used as they are. A client may name a
   key the characters already word, or one of its own, which begins with the namespace it gives in `hello`,
   such as `skyhold.not_allowed`. Besides other skills' keys, such as `core.timer.started`, every shipped
@@ -173,7 +189,11 @@ takes that back. Context and offers from clients are held in memory.
       it needs it.
 - [x] Command, availability and list updates take effect before the next request, stale updates
       are dropped, and a list update recompiles no sentences.
-- [x] Ordinals resolve against a list's current order; an unavailable command returns
-      `core.display.not_here` with the client's reason, or the client's own outcome.
+- [x] An unavailable command returns `core.display.not_here` with the client's reason, or the client's own
+      outcome.
+- [x] What is on the screen is chosen by name, by place in its current order and by a part of a name;
+      several that fit are asked about, and a place with nothing there says how many there are.
+- [x] One of several offers is accepted by its name or length, or asked about.
+- [x] A display is called by its name or its room's, before or after the command.
 - [ ] The reference client in `protocol/` exercises every behaviour above in tests; it becomes
       the conformance kit at Surface API 1.0.

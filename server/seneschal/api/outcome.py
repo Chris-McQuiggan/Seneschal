@@ -123,7 +123,7 @@ class Ask(BaseModel):
 
     argument: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     #: The ways people may say each choice, to its value.
-    choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=200)
+    choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=5000)
     words: bool = False
     #: The outcome when the answer is "never mind".
     cancelled: str = Field(default="core.ask.cancelled", pattern=_KEY)
