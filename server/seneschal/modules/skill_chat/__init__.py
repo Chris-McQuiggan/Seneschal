@@ -63,6 +63,8 @@ KINDS: dict[str, str] = {
 }
 #: Kinds whose answer may give the character's name.
 _NAMED = ("who", "help")
+#: Kinds that people say last.
+_LAST = ("thanks", "praise", "wishes", "goodbye", "good_night")
 #: The outcome of "who am I?" when nobody knows.
 STRANGER = "core.chat.who_am_i.unknown"
 OWN = "core.chat.own"
@@ -236,7 +238,7 @@ class ChatSkill(Module[ChatSettings]):
             facts["person"] = TextFact(value=context.person.name)
         if kind in _NAMED and context.character_name:
             facts["name"] = TextFact(value=context.character_name)
-        return Outcome(key=tool_id, facts=facts)
+        return Outcome(key=tool_id, facts=facts, ends=kind in _LAST)
 
     def _own(self, context: RequestContext) -> str | None:
         """The administrator's entry the request is, word for word."""

@@ -11,6 +11,7 @@ import type {
 	DevicesOut,
 	DisplayOut,
 	DisplaysOut,
+	ListenForMore,
 	RoomOverride,
 	SatelliteOut,
 	Select,
@@ -160,14 +161,18 @@ function roomItems(sat: SatelliteOut): { title: string; value: string }[] {
 	];
 }
 
-async function setRoom(sat: SatelliteOut, areaId: string): Promise<void> {
+/** Save a setting of Seneschal's own for a satellite, which applies at once. */
+async function save(
+	sat: SatelliteOut,
+	setting: string,
+	body: RoomOverride | ListenForMore,
+): Promise<void> {
 	const id = sat.device_id;
-	const body: RoomOverride = { area_id: areaId === FOLLOW_HA ? null : areaId };
 	try {
 		replace(
 			await api<SatelliteOut>(
 				"PUT",
-				`/satellites/${encodeURIComponent(id)}/room`,
+				`/satellites/${encodeURIComponent(id)}/${setting}`,
 				body,
 			),
 		);
@@ -177,6 +182,36 @@ async function setRoom(sat: SatelliteOut, areaId: string): Promise<void> {
 			[id]: { type: "error", text: message(err) },
 		};
 	}
+}
+
+function setRoom(sat: SatelliteOut, areaId: string): Promise<void> {
+	return save(sat, "room", { area_id: areaId === FOLLOW_HA ? null : areaId });
+}
+
+type More = ListenForMore["more"];
+
+/** Whether a satellite listens for more after a reply; what "automatic" comes to depends on
+ * whether a display that is connected now can end its wait. */
+function moreItems(sat: SatelliteOut): { title: string; value: More }[] {
+	return [
+		{
+			title: sat.more_ends ? t("devices.moreAuto") : t("devices.moreAutoNot"),
+			value: "auto",
+		},
+		{ title: t("devices.moreOn"), value: "on" },
+		{ title: t("devices.moreOff"), value: "off" },
+	];
+}
+
+function moreHint(sat: SatelliteOut): string {
+	if (sat.more === "off") return t("devices.moreHint.off");
+	if (sat.more === "on")
+		return sat.more_ends
+			? t("devices.moreHint.onEnds")
+			: t("devices.moreHint.on");
+	return sat.more_ends
+		? t("devices.moreHint.autoEnds")
+		: t("devices.moreHint.auto");
 }
 
 /** Rooms with more than one satellite, which can choose the one that holds their timers. */
@@ -278,6 +313,16 @@ onMounted(load);
 				class="mb-4"
 				data-test="room"
 				@update:model-value="(v: string) => setRoom(sat, v)"
+			/>
+			<v-select
+				:model-value="sat.more"
+				:items="moreItems(sat)"
+				:label="t('devices.more')"
+				:hint="moreHint(sat)"
+				persistent-hint
+				class="mb-4"
+				data-test="more"
+				@update:model-value="(more: More) => save(sat, 'more', { more })"
 			/>
 			<div
 				v-for="display in displaysOf(sat)"

@@ -131,6 +131,8 @@ class Activity(BaseModel):
     text: str = ""
     #: Whether the satellite listens again after the reply.
     listening: bool = False
+    #: When that is only in case there is more: how long to wait for someone to speak.
+    wait_s: float | None = None
 
 
 class ActivityFeed(Protocol):

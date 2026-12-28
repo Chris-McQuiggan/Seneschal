@@ -449,6 +449,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   character's own and run nothing, without asking Home Assistant. They end learning a voice from a
   satellite too. The **Phrases** page says when a request would do so. English only; not tried on a
   satellite.
+- Listening for more after a reply (design 6.5, [ADR-033](adr/ADR-033-listening-for-more.md)), so that the
+  next request needs no wake word: set for each satellite on the **Devices** page, and by default only where
+  the satellite's own display can end the wait and nothing plays in the room. What nothing takes then
+  gets no answer. Whether a request came then or after the wake word is told from the satellite's states.
+  Tested with a simulated satellite and display, whose states follow Home Assistant's source; not tried on a
+  satellite.
 - The panel's **Phrases** page: phrases of the administrator's own and what each is treated as
   (design 9.1), with what it would do; trying a request, which names the phrase, the tool and
   arguments, or what Home Assistant makes of it, without running it; and what Home Assistant

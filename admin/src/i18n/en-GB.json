@@ -640,6 +640,18 @@
 		"roomHint": "For Seneschal's own tools only. Commands Home Assistant handles use its own area, so fixing the area there is better where you can.",
 		"followHa": "Home Assistant's area ({area})",
 		"followHaNone": "Home Assistant's area (none)",
+		"more": "After a reply",
+		"moreAuto": "Automatic: listens for more",
+		"moreAutoNot": "Automatic: does not listen for more",
+		"moreOn": "Listen for more",
+		"moreOff": "Do not listen for more",
+		"moreHint": {
+			"autoEnds": "For a few seconds after each reply people can go on without the wake word. Not while something plays in the room, because that is turned down meanwhile. What the character does not understand then is not answered or kept.",
+			"auto": "This needs a display beside it, connected now, that can end the wait. Without one, Home Assistant waits up to 15 seconds for someone to speak, with any music turned down.",
+			"onEnds": "For a few seconds after each reply people can go on without the wake word. Any music is turned down meanwhile. What the character does not understand then is not answered or kept.",
+			"on": "People can go on without the wake word. Home Assistant waits up to 15 seconds for someone to speak, with any music turned down. What the character does not understand then is not answered or kept.",
+			"off": "People say the wake word before each request. A question still waits for its answer."
+		},
 		"display": "Display: {name}",
 		"wakeWord": "Wake word {n}",
 		"answeredBy": "Answered by",
@@ -885,6 +897,7 @@
 			"display": "Show things",
 			"avatar": "Show the character",
 			"captions": "Show what was said",
+			"ends_listening": "Stop its satellite listening",
 			"media": "Play media"
 		},
 		"revoke": "Revoke",

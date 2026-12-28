@@ -81,6 +81,8 @@ much").
 - `core.chat.who_am_i` says who the voice was matched to, or who the person said they were a moment ago.
   When it knows neither, it says so and never guesses.
 - `core.chat.real` never claims to be a person, whatever the character.
+- Thanks, praise, good wishes, goodbyes and good nights are what people say last: a satellite does not
+  listen for more after them (design 6.5).
 - Nothing is remembered between requests, and the character never starts a conversation. Free
   conversation comes with the LLM (v2), which takes these requests over with the same outcomes as
   its fallback.

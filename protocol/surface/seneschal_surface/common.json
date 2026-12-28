@@ -105,7 +105,8 @@
 				"skip this one",
 				"skip"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.media.pause",
@@ -114,7 +115,8 @@
 				"pause",
 				"pause the video"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.media.previous",
@@ -123,7 +125,8 @@
 				"previous song",
 				"go back a track"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.media.resume",
@@ -146,7 +149,8 @@
 					"radio"
 				]
 			},
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.media.stop",
@@ -156,7 +160,8 @@
 				"stop the music",
 				"turn off the radio"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.recipe.amount",
@@ -277,7 +282,8 @@
 				"turn off the screen",
 				"turn the kitchen display off"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.screen.on",
@@ -339,7 +345,8 @@
 			},
 			"lists": {
 				"search_app": "app"
-			}
+			},
+			"ends": true
 		},
 		{
 			"id": "core.sound.silence",
@@ -363,7 +370,8 @@
 			"arguments": {
 				"percent": "integer?"
 			},
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.volume.mute",
@@ -372,7 +380,8 @@
 				"mute",
 				"mute the video"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.volume.set",
@@ -385,7 +394,8 @@
 			"arguments": {
 				"percent": "integer"
 			},
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.volume.unmute",
@@ -394,7 +404,8 @@
 				"unmute",
 				"turn the sound back on"
 			],
-			"passes": true
+			"passes": true,
+			"ends": true
 		},
 		{
 			"id": "core.volume.up",
@@ -407,7 +418,8 @@
 			"arguments": {
 				"percent": "integer?"
 			},
-			"passes": true
+			"passes": true,
+			"ends": true
 		}
 	],
 	"replies": [
@@ -514,7 +526,8 @@
 			"description": "What was playing stopped",
 			"lines": {
 				"en": "It has stopped."
-			}
+			},
+			"ends": true
 		},
 		{
 			"key": "core.recipe.first_step",
@@ -753,7 +766,8 @@
 			"description": "An alarm or alert went quiet, and is still on the screen",
 			"lines": {
 				"en": "It is quiet now, and still on the screen."
-			}
+			},
+			"ends": true
 		},
 		{
 			"key": "core.timer.started",
@@ -787,7 +801,8 @@
 			},
 			"lines": {
 				"en": "{title} is playing."
-			}
+			},
+			"ends": true
 		}
 	]
 }

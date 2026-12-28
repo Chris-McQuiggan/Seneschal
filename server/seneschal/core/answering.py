@@ -19,7 +19,7 @@ class Answering(Followers[Activity]):
 
     def emit(self, event: Activity) -> None:
         if event.device_id is not None and event.phase != "thinking":
-            forgotten = {"text": "", "listening": False}
+            forgotten = {"text": "", "listening": False, "wait_s": None}
             self._last[event.device_id] = event.model_copy(update=forgotten)
         super().emit(event)
 

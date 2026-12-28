@@ -645,7 +645,7 @@ class DisplaySkill(Module[DisplaySettings]):
         target = self._command_target(command_id, arguments, context)
         if isinstance(target, Outcome):
             return target
-        return await self._invoke(target, target.commands[command_id], arguments, context)
+        return await self._carry_out(target, command_id, arguments, context)
 
     async def _silence(
         self, command_id: str, arguments: Mapping[str, Value], context: RequestContext
@@ -657,9 +657,22 @@ class DisplaySkill(Module[DisplaySettings]):
         if not able:
             return Outcome(key="core.display.no_client", severity="warning", yields=True)
         came = await asyncio.gather(
-            *(self._invoke(c, c.commands[command_id], arguments, context) for c in able)
+            *(self._carry_out(c, command_id, arguments, context) for c in able)
         )
         return min(came, key=lambda outcome: (outcome.severity == "warning", outcome.yields))
+
+    async def _carry_out(
+        self,
+        client: DisplayClient,
+        command_id: str,
+        arguments: Mapping[str, Value],
+        context: RequestContext,
+    ) -> Outcome:
+        """What came of a command on a client, and whether there is nothing to listen for after."""
+        outcome = await self._invoke(client, client.commands[command_id], arguments, context)
+        if outcome.severity != "warning" and command_id in ACTIONS and ACTIONS[command_id].ends:
+            return outcome.model_copy(update={"ends": True})
+        return outcome
 
     async def _invoke(
         self,
@@ -1044,8 +1057,9 @@ class DisplaySkill(Module[DisplaySettings]):
         there is no such outcome."""
         if given is None or given.outcome is None:
             return None
+        ends = False
         if (reply := REPLIES.get(given.outcome)) is not None:
-            key, lines = reply.key, reply.lines
+            key, lines, ends = reply.key, reply.lines, reply.ends
             kinds = {name: fact.type for name, fact in reply.facts.items()}
         else:
             # An offer belongs to no command: its result may name any of the client's outcomes.
@@ -1071,7 +1085,7 @@ class DisplaySkill(Module[DisplaySettings]):
         elif reason:
             facts[SPEECH_FACT] = TextFact(value=reason)
         like = "core.display.said" if SPEECH_FACT in facts else "core.display.done"
-        return Outcome(key=key, facts=facts, like=like)
+        return Outcome(key=key, facts=facts, like=like, ends=ends)
 
 
 def _nothing_playing(facts: Mapping[str, Fact] | None = None) -> Outcome:

@@ -1087,6 +1087,15 @@
 			"say": "I can't tell voices apart just now, sorry!"
 		}
 	],
+	"core.ask.called": [
+		{
+			"say": [
+				"Yes?",
+				"[smile] That's me!",
+				"You rang?"
+			]
+		}
+	],
 	"core.ask.cancelled": [
 		{
 			"say": [
