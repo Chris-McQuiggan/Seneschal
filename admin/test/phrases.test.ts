@@ -48,6 +48,7 @@ function tried(over: Partial<SentenceTryOut> = {}): SentenceTryOut {
 		matches: [],
 		home_assistant: null,
 		ends: null,
+		again: false,
 		last_resort: null,
 		...over,
 	};
@@ -77,6 +78,7 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 				tool: null,
 				home_assistant: says(),
 				ends: null,
+				again: false,
 				last_resort: null,
 			},
 		},
@@ -111,12 +113,14 @@ describe("the Phrases page", () => {
 								tool: "core.timers.start",
 								home_assistant: null,
 								ends: null,
+								again: false,
 								last_resort: null,
 							}
 						: {
 								tool: null,
 								home_assistant: says(),
 								ends: null,
+								again: false,
 								last_resort: null,
 							},
 			}),
@@ -190,6 +194,7 @@ describe("the Phrases page", () => {
 						tool: null,
 						home_assistant: given,
 						ends: null,
+						again: false,
 						last_resort: null,
 					},
 				},
@@ -275,6 +280,7 @@ describe("the Phrases page", () => {
 					tool: null,
 					home_assistant: null,
 					ends: "always",
+					again: false,
 					last_resort: null,
 				},
 			},
@@ -301,6 +307,43 @@ describe("the Phrases page", () => {
 			"does not understand it, this runs core.chat.thanks",
 		);
 		expect(result).toContain("goes to Home Assistant");
+	});
+
+	it("says that a phrase asks for the last reply again", async () => {
+		let tool: string | null = null;
+		core({
+			"POST /phrases/check": () => ({
+				status: 200,
+				body: {
+					tool,
+					home_assistant: null,
+					ends: null,
+					again: true,
+					last_resort: null,
+				},
+			}),
+			"POST /sentences/try": () => ({
+				status: 200,
+				body: tried({
+					again: true,
+					matches: tool ? [{ tool, arguments: {} }] : [],
+				}),
+			}),
+		});
+		const only =
+			"This says the last reply again, if there was one in the last five minutes.";
+		for (tool of [null, "core.recipe.read"]) {
+			const text = tool ? `${only} Otherwise: This runs ${tool}.` : only;
+			const wrapper = await page();
+			const phrase = wrapper.get('[data-test="phrase-check"]').text();
+			expect(phrase.replace(/\s+/g, " ")).toBe(text);
+			const card = wrapper.get('[data-test="try"]');
+			await card.get("input").setValue("say that again");
+			await card.get("form").trigger("submit");
+			await flushPromises();
+			const result = card.get('[data-test="try-result"]').findAll("p");
+			expect(result.map((p) => p.text()).join(" ")).toBe(text);
+		}
 	});
 
 	it("tries a request, and an example of Home Assistant's", async () => {

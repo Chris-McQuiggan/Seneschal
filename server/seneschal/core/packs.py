@@ -145,6 +145,11 @@ PERSON_OUTCOMES = (
         description="Someone said the character's name and nothing else; asks what they want",
     ),
     OutcomeSpec(
+        key="core.ask.nothing_again",
+        description='"Say that again", when nothing was said there in the last five minutes, or it '
+        "was for somebody else",
+    ),
+    OutcomeSpec(
         key="core.room.unknown",
         description="A room was needed, and the one given is not a room Seneschal knows",
         facts={

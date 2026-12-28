@@ -84,7 +84,8 @@ Optional:
 ## Privacy
 
 - Requests are otherwise not kept in words. The last exchange of each satellite or chat is held in
-  memory for five minutes, so that it can be reported, and then dropped.
+  memory for five minutes, so that it can be reported or its reply said again (design 6.5), and then
+  dropped.
 - A report is kept only because someone asked for it. It is encrypted, deleted after its time, and
   left out of telemetry, logs, settings exports, snapshots and backups. Reading reports is in the
   audit log. The person is kept by ID, so a report no longer names someone who was removed.

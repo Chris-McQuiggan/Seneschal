@@ -763,6 +763,14 @@ fills.
   a satellite (section 7.3) it ends the enrolment and keeps nothing. A phrase of the administrator's
   own can mean "never mind" (section 9.1). While an alarm sounds, "stop" ends that and the
   conversation (section 3.3).
+- **Saying it again.** "Say that again", "what did you say?", "I didn't catch that" or just "what?" repeats
+  the character's last reply on that satellite or in that chat, word for word, until five minutes after
+  it was last said. A question in it waits for its answer again. Home Assistant is not asked. A reply
+  from a tool that needs to know who is speaking (section 7.3) is repeated only to that person. With
+  nothing to repeat, a display may read out the step of the recipe it has open; otherwise the character
+  says that it has said nothing lately (`core.ask.nothing_again`). "Read that again" is for that step
+  first, unless the last reply asked something or was about the recipe too, such as its ingredients. A
+  phrase of the administrator's own can mean any of this.
 - **Listening for more** ([ADR-033](adr/ADR-033-listening-for-more.md)). After a reply that asks nothing a
   satellite may listen again, so that the next request needs no wake word. The **Devices** page sets
   this for each satellite: automatic, always or never. Automatic is only where the satellite's own
@@ -1300,8 +1308,8 @@ forever):
 | Data                                                                        | Where               | Kept                                                                              |
 | --------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
 | Utterance ledger (transcript, person match)                                 | Memory              | 30 seconds                                                                        |
-| Pending question (a waiting tool call)                                      | Memory              | 30 seconds, one turn                                                              |
-| The last exchange on each satellite or chat (`core.skill.feedback`)         | Memory              | 5 minutes                                                                         |
+| Pending question (a waiting tool call)                                      | Memory              | 30 seconds, one turn; 5 minutes with the reply that asked it, to ask it again     |
+| The last exchange on each satellite or chat, to report it or say it again   | Memory              | 5 minutes                                                                         |
 | Speech cache (vx: reply audio and timings)                                  | Memory              | 10 minutes, within a size limit                                                   |
 | Request traces (transcripts redacted)                                       | Database            | 7 days, at most 1,000 requests                                                    |
 | Debug capture (request audio, full transcripts)                             | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |

@@ -83,6 +83,7 @@ PLAIN_LINES: dict[str, str] = {
     "core.ask.room": "Which room?",
     "core.ask.cancelled": "All right.",
     "core.ask.called": "Yes?",
+    "core.ask.nothing_again": "I haven't said anything lately.",
     "core.timer.started": "A {duration} timer is running in {room}.",
     "core.timer.no_timer_list": "Sorry, nothing in {room} can hold a timer.",
     "core.timer.failed": "Sorry, I couldn't start the timer in {room}.",

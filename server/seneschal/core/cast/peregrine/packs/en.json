@@ -1106,6 +1106,14 @@
 			]
 		}
 	],
+	"core.ask.nothing_again": [
+		{
+			"say": [
+				"The record shows I have said nothing lately.",
+				"I have not spoken lately. There is nothing to repeat."
+			]
+		}
+	],
 	"core.ask.person": [
 		{
 			"say": [

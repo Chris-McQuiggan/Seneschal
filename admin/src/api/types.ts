@@ -968,6 +968,7 @@ export interface MeaningIn {
  * via the `definition` "MeaningOut".
  */
 export interface MeaningOut {
+	again: boolean;
 	ends: ("always" | "listening") | null;
 	home_assistant: HomeAssistantSaysOut | null;
 	last_resort: string | null;
@@ -1509,6 +1510,7 @@ export interface SentenceTryIn {
  * via the `definition` "SentenceTryOut".
  */
 export interface SentenceTryOut {
+	again: boolean;
 	ends: ("always" | "listening") | null;
 	home_assistant: HomeAssistantSaysOut | null;
 	last_resort: string | null;

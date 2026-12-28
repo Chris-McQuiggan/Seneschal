@@ -1,9 +1,10 @@
 """Feedback: what someone says was wrong with a reply, for the administrator (core.skill.feedback).
 
 Requests are otherwise not kept in words. The last exchange on each satellite or chat is held in
-memory for five minutes, so that it can be reported. A report is kept only because someone asked
-for it, encrypted with the data key, for the time the retention settings give. Like debug
-capture, reports are left out of snapshots and backups, which would outlive that time.
+memory for five minutes, so that it can be reported (and in `Conversation`, so that its reply can be
+said again). A report is kept only because someone asked for it, encrypted with the data key, for
+the time the retention settings give. Like debug capture, reports are left out of snapshots and
+backups, which would outlive that time.
 """
 
 from __future__ import annotations

@@ -1105,6 +1105,14 @@
 			]
 		}
 	],
+	"core.ask.nothing_again": [
+		{
+			"say": [
+				"But I haven't said anything! Not lately!",
+				"Say what again? I've been ever so quiet!"
+			]
+		}
+	],
 	"core.ask.person": [
 		{
 			"say": [
