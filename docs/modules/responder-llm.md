@@ -57,6 +57,9 @@ Optional:
 - `reword_for_home_assistant`: default off (ADR-028 point 3).
 - `conversation_deadline`: how long a conversation may take, in seconds. Default 8.
 - `wording_deadline`: how long wording an outcome may take before the pack's line is said. Default 2.5.
+- `lore_limit`: how much of the world's lore is always sent, in characters. Default 12000, which is
+  well over twice the lore of the shipped world. See
+  [below](#what-the-llm-is-sent-and-in-what-order).
 - `remember_minutes`: how long the turns of a conversation are kept. Default 5; 0 keeps none.
 
 Guardrails are edited on the **World** page, for the household and per character (ADR-025).
@@ -65,7 +68,7 @@ Guardrails are edited on the **World** page, for the household and per character
 
 1. Templates and Home Assistant are tried first. If neither understood, this module is asked.
 2. The LLM gets the character, the world, the room, the person if known, the recent turns, and the
-   tools marked `llm`.
+   tools marked `llm`, [in a fixed order](#what-the-llm-is-sent-and-in-what-order).
 3. If it calls a tool, the tool runs and its outcome goes back to the LLM to be worded. A request may
    call at most three tools. No further tool is started once the deadline has passed.
 4. The reply is checked in this order:
@@ -77,6 +80,42 @@ Guardrails are edited on the **World** page, for the household and per character
 
 `facts_only` and `refer` are also told to the LLM before it writes. The check decides only whether the
 reply kept to the rule.
+
+## What the LLM is sent, and in what order
+
+An LLM server can keep its work on the start of a prompt and reuse it for the next prompt that starts the
+same way. It has to begin again at the first difference. So what never changes goes first, and what
+changes with each request goes last:
+
+| Order | What                                                                                                         | Changes                                                      |
+| ----- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| 1     | The rules, the guardrails and the tools, always in the same order                                            | When a setting or a display's commands change                |
+| 2     | The character: its card, all of its lore, its cues, and some of its pack's lines as examples                 | When the administrator edits it                              |
+| 3     | The world's lore, or only its opening when it is long                                                        | When the administrator edits it                              |
+| 4     | The recent turns, oldest first                                                                               | Each request adds to the end; old ones go when they time out |
+| 5     | For this request: the time, what is on in the world, the room, the person, and the lore sections it is about | Every request                                                |
+| 6     | The request itself, or the outcome to word                                                                   | Every request                                                |
+
+- The examples in row 2 are chosen when the character loads, not for each request.
+- Row 5 is sent with the newest request only. It does not stay in the recent turns, so notes about a
+  person are never repeated in a later request from someone else.
+- Nothing that changes, not even the time, may be put in rows 1 to 3.
+
+**Long lore.** A world's lore can have 50,000 characters. Sending all of it slows a small server and can
+crowd out the conversation. Up to `lore_limit`, all of it is sent, in row 3, because that is both simplest
+and quickest. Beyond it:
+
+- The text before the first `##` heading is always sent.
+- Any other section is sent, in row 5, when the request or the recent turns mention a word of its heading.
+  "The greenhouse, seedlings and compost" is sent for a question about compost. Short, common words such
+  as "the" do not count, and from four letters on, a word also matches a longer form of itself
+  ("seedling", "seedlings").
+- When the sections that match are longer than `lore_limit` together, those mentioned last come first, and
+  the rest are left out.
+- The **World** page shows which sections are always sent, and which words bring in each of the others.
+
+The headings are ordinary Markdown, so lore needs no new format and no list of trigger words to maintain.
+A character's own lore is always sent whole: it is shorter, and it says how the character speaks.
 
 ## Integration
 
@@ -113,6 +152,12 @@ What is sent to the server is in ADR-028 point 5.
 
 ## Definition of done
 
+- [ ] Two requests in a row to the same character start with exactly the same text, up to the recent turns,
+      whoever asks and in whichever room.
+- [ ] Lore under the limit is sent whole. Over it, a question about one section brings in that section and
+      no other.
+- [ ] On each real server tried, the time to a second reply is written down beside the first, with the
+      prompt's length.
 - [ ] With the module off, every existing test gives the same reply as before.
 - [ ] A fake LLM that calls an unknown tool, a tool not marked `llm`, or a tool with bad arguments
       runs nothing.

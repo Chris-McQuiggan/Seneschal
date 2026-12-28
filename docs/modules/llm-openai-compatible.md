@@ -67,6 +67,11 @@ December 2026, not tried:
   asked for with a JSON schema. The answer is checked again here, whatever the server promised.
 - Some models cannot turn thinking off. Reasoning is dropped wherever it arrives: in a field of its
   own (`reasoning`, `reasoning_content`) or in `<think>` tags.
+- Each server can reuse its work on the start of a prompt: llama.cpp does so unless told not to, and vLLM
+  has a setting for it (`--enable-prefix-caching`). Ollama's documentation describes it only for its MLX
+  engine. `responder.llm` [orders what it sends](responder-llm.md#what-the-llm-is-sent-and-in-what-order) for
+  this, and this module passes messages and tools on in the order it is given them. (Read on 28 December
+  2026, not tried.)
 - Every call has a deadline from its caller. When it passes, the module closes the connection.
 - At most two calls run at once. Another waits, within its own deadline.
 - Redirects are refused, so that an address cannot pass requests on to another one.

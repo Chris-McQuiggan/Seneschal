@@ -33,7 +33,7 @@ network, and the same API is offered by services on the internet.
    used only if it contains the outcome's facts, as Seneschal formats them; otherwise the pack's line
    is said.
 5. **What it is sent.** The request, the recent turns of that conversation, the character's card and
-   lore, the world, the room, and, for a person the request is known to come from, their name, notes
+   lore, the world (with only the parts of its lore the conversation is about, when it is long), the room, and, for a person the request is known to come from, their name, notes
    and relationship with the character. Never audio, voice match scores, other people's notes, or a
    secret.
 6. **Where it is sent.** One server the administrator names. HTTPS is the default. Plain HTTP is
