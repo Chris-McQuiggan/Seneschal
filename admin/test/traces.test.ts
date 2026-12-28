@@ -18,7 +18,7 @@ const TRACE: TraceSummary = {
 	status: "error",
 	spans: 3,
 	character: "seneschal",
-	outcome: "error.internal",
+	outcome: "core.error.internal",
 };
 const SPANS: SpanOut[] = [
 	{
@@ -38,7 +38,7 @@ const SPANS: SpanOut[] = [
 		duration_us: 30_000,
 		status: "error",
 		attributes: {
-			"seneschal.tool": "maths.calculate",
+			"seneschal.tool": "core.maths.calculate",
 			"error.type": "ValueError",
 		},
 	},
@@ -62,13 +62,13 @@ describe("the Traces page", () => {
 		});
 		const { wrapper } = await mountAt("/traces", TracesView);
 		const row = wrapper.find(`[data-trace="${ID}"]`);
-		expect(row.text()).toContain("error.internal");
+		expect(row.text()).toContain("core.error.internal");
 		expect(row.text()).toContain("42 ms");
 		await row.trigger("click");
 		await flushPromises();
 		const dialog = document.querySelector('[data-test="trace"]');
 		expect(dialog?.querySelector('[data-span="tool"]')?.textContent).toContain(
-			"tool: maths.calculate",
+			"tool: core.maths.calculate",
 		);
 		expect(dialog?.textContent).toContain("30 ms");
 		wrapper.unmount();

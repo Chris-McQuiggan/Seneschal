@@ -60,7 +60,7 @@ NAMESPACE = r"^[a-z][a-z0-9_]{0,31}$"
 #: Namespaces no client may use.
 RESERVED_NAMESPACES = frozenset({"core", "seneschal"})
 #: An outcome's key, which is the key a character's response pack words it under: one Seneschal
-#: already has lines for (`timer.started`), or one of the client's own, which begins with its
+#: already has lines for (`core.timer.started`), or one of the client's own, which begins with its
 #: namespace (`skyhold.failed`) and which an administrator words on the panel's Responses page.
 OUTCOME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
 #: Facts the core gives every outcome from a client itself.
@@ -411,7 +411,7 @@ class CommandResult(Message):
 
     - `done`, with an outcome it declared and its facts;
     - `shown`, with nothing to say;
-    - `refused`, with such an outcome (`recipe.none_open`), its reason by locale, or both: the
+    - `refused`, with such an outcome (`core.recipe.none_open`), its reason by locale, or both: the
       reason is then for a character with no words for the outcome. The request goes no further;
     - `passed`, when the request was not for it after all, such as "stop" with nothing playing: it
       goes on to whatever else could answer it, and the outcome or reason, if the client gives

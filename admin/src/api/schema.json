@@ -2033,7 +2033,7 @@
 		},
 		"FeedbackReport": {
 			"additionalProperties": false,
-			"description": "What someone reported of a reply (skill.feedback).",
+			"description": "What someone reported of a reply (core.skill.feedback).",
 			"properties": {
 				"at_ms": {
 					"title": "At Ms",

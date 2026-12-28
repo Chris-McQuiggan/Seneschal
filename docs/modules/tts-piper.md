@@ -10,7 +10,7 @@ Seneschal's own Piper server, for avatar performances (vx): a Wyoming text-to-sp
 also returns each phoneme's timing, so that the core can synthesise speech at reply time and build
 a performance from the audio that plays (design 6.4, 7.2,
 [ADR-016](../adr/ADR-016-speech-at-reply-time.md)). In v1, speech comes from any upstream Wyoming
-server through [`tts.wyoming`](tts-wyoming.md).
+server through [`core.tts.wyoming`](tts-wyoming.md).
 
 ## Status
 

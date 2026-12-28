@@ -30,18 +30,18 @@ async def servers() -> AsyncIterator[tuple[FakeStt, FakeTts]]:
 async def test_the_servers_are_listed_in_order_with_their_health(api: Api) -> None:
     core = api.core
     settings = WyomingSttSettings(servers=("tcp://stt-a.example:10300", "tcp://stt-b.example:1"))
-    await core.modules.configure("stt.wyoming", settings, "test")
+    await core.modules.configure("core.stt.wyoming", settings, "test")
     status, out = await api.call("GET", "/api/admin/speech")
     assert status == 200
-    assert out["stt"]["module"] == "stt.wyoming"
+    assert out["stt"]["module"] == "core.stt.wyoming"
     assert [s["uri"] for s in out["stt"]["servers"]] == list(settings.servers)
     assert all(s["answered"] for s in out["stt"]["servers"])
     assert out["stt"]["health"]["state"] == "ok"
     assert out["tts"]["installed"] is True
     assert out["speaker_id"] is None
 
-    await core.settings.set(settings_key("stt.wyoming"), settings, "test")
-    await api.call("PUT", "/api/admin/modules/stt.wyoming/enabled", {"enabled": False})
+    await core.settings.set(settings_key("core.stt.wyoming"), settings, "test")
+    await api.call("PUT", "/api/admin/modules/core.stt.wyoming/enabled", {"enabled": False})
     _, out = await api.call("GET", "/api/admin/speech")
     assert out["stt"]["enabled"] is False
     assert out["stt"]["health"] is None
@@ -171,7 +171,9 @@ async def test_a_server_found_twice_is_listed_once_by_its_name(
     monkeypatch.setattr(speech, "browse_zeroconf", browse)
     monkeypatch.setattr(speech, "usual_addresses", usual)
     in_use = stt.uri.replace("127.0.0.1", "localhost")
-    await api.core.modules.configure("stt.wyoming", WyomingSttSettings(servers=(in_use,)), "test")
+    await api.core.modules.configure(
+        "core.stt.wyoming", WyomingSttSettings(servers=(in_use,)), "test"
+    )
     try:
         _, found = await api.call("POST", "/api/admin/speech/discover")
     finally:
@@ -378,7 +380,7 @@ async def test_a_server_transcribes_a_sentence_a_character_says(
     out = await heard()
     assert (out["heard"], out["problem"]) == (None, "server closed the connection")
     # Testing a server says nothing of the module's health.
-    assert api.core.modules.health()["stt.wyoming"].reason == (
+    assert api.core.modules.health()["core.stt.wyoming"].reason == (
         "no speech-to-text server is configured"
     )
 
@@ -404,9 +406,9 @@ async def test_testing_needs_both_kinds_of_speech(
     with monkeypatch.context() as patched:
         patched.setattr(speech, "as_home_assistant_sends", eight_bit)
         assert "8-bit" in await refused()
-    await api.call("PUT", "/api/admin/modules/tts.wyoming/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.tts.wyoming/enabled", {"enabled": False})
     assert "text-to-speech" in await refused()
-    await api.call("PUT", "/api/admin/modules/stt.wyoming/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.stt.wyoming/enabled", {"enabled": False})
     assert "speech-to-text" in await refused()
 
 

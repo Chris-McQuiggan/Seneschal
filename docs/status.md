@@ -104,19 +104,19 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - The module host: built-in modules found by entry point, manifests checked, one module's failure
   kept to itself, health per module.
 - The Home Assistant WebSocket client, reconnecting with backoff.
-- `skill.homeassistant`: delegation with the device, satellite and Seneschal's own conversation
+- `core.skill.homeassistant`: delegation with the device, satellite and Seneschal's own conversation
   ID; direct service calls behind the administrator's list of patterns, which leaves what is denied
   out of a room or a group; state reads. What was done has an outcome for each action
-  (`ha.done.turned_on`), from asking Home Assistant what it understood (ADR-026), so the
+  (`core.ha.done.turned_on`), from asking Home Assistant what it understood (ADR-026), so the
   shipped characters answer commands, music included, in their own words, and put them round
-  Home Assistant's answers to questions and what it did without naming it (`ha.done.other`,
-  `ha.query_answer.other`). The recognition was tried on a production HA; the whole path runs against a real
+  Home Assistant's answers to questions and what it did without naming it (`core.ha.done.other`,
+  `core.ha.query_answer.other`). The recognition was tried on a production HA; the whole path runs against a real
   one in CI (below).
-- `stt.wyoming` with failover that replays the utterance, and `tts.wyoming` with voice lookup,
+- `core.stt.wyoming` with failover that replays the utterance, and `core.tts.wyoming` with voice lookup,
   failover before the first audio and volume.
 - Character endpoints over Wyoming with the address allow-list, the plain responder, the default
   character, a generated fallback chime, `/healthz` and the health summary.
-- The pre-rendered fallback line: each character's `voice.unavailable` line is rendered once its
+- The pre-rendered fallback line: each character's `core.voice.unavailable` line is rendered once its
   voice can speak, kept as `fallback.wav` and rendered again when the voice or packs change; the
   chime plays only before a line exists.
 - The substitute voice: when no server can speak in a character's voice, another installed voice
@@ -154,28 +154,28 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   Ubuntu).
 - Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
   switched off and given an address (for the Home Assistant app, which announces nothing).
-- `responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
+- `core.responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
   formatting and fallback to the parent key, `_default` and the plain responder; the default
   character ships an English pack. Cues are parsed and never reach Home Assistant or TTS; they are
   not yet checked against expression maps, which arrive with the portrait (roadmap step 5).
-- `intent.templates` on hassil, with sentences from each module and the administrator's
+- `core.intent.templates` on hassil, with sentences from each module and the administrator's
   `sentences/<locale>/`, and the router: a matched sentence runs that tool, anything else goes to
   Home Assistant. The `area` and `floor` lists hold each name and alias from Home Assistant's
   registries, in any case, and an area's aliases answer "which room?" too. A sentence that two
   tools share is reported as a problem. Claims, answers and
   display clients' sentences are described below.
-- `skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
-- `skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
+- `core.skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
+- `core.skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
   measures, temperature with gas marks, speed, area, and volume to weight for five ingredients),
   rounded only for speech.
-- `skill.random`: a coin, up to 20 dice of up to 1,000 sides, a whole number between two others, or
+- `core.skill.random`: a coin, up to 20 dice of up to 1,000 sides, a whole number between two others, or
   one of the things someone names, drawn with the system's secure randomness. English; not tried on
   a satellite, where speech-to-text decides whether "3d6" and the commas between choices arrive.
-- `skill.chat`: 29 kinds of small talk, tried only after Home Assistant did not understand the
+- `core.skill.chat`: 29 kinds of small talk, tried only after Home Assistant did not understand the
   request or could not be reached, in each shipped character's own lines, and up to 200 entries of
   the administrator's own from the **Phrases** page. English. That a household's sentence trigger
   on "good night" still runs is tested with a fake Home Assistant only.
-- `skill.feedback`: "that's not what I meant" reports the last request on that satellite or chat,
+- `core.skill.feedback`: "that's not what I meant" reports the last request on that satellite or chat,
   with its reply and what was wanted, to the panel's **Feedback** page, encrypted and for 30 days by
   default; a report opens the request's trace, tries the sentence or starts a phrase from it. It may
   notify a device through Home Assistant's `notify.send_message`, which is tested with a fake only.
@@ -338,7 +338,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   no claim. The People page sets what each tool needs. No shipped tool needs a person yet; the
   administrator can make one need it. Tested end to end with a stand-in speaker model; English
   claims only.
-- Timers (roadmap step 4, first part), `skill.timers`. "Set a timer for ten minutes in the
+- Timers (roadmap step 4, first part), `core.skill.timers`. "Set a timer for ten minutes in the
   kitchen" starts it on the timer list of a kitchen satellite through `timer_list.create_timer`,
   from any room, and the reply names the room. Without a room, a satellite's timer request goes to
   Home Assistant as it was, so its own timers apply; a text request from the Home Assistant app is
@@ -363,7 +363,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   pairing, is refused with the reason. Revoking a pairing disconnects its client. Tested through
   the reference client, and through an example client in Node that is written from the SDK's guide
   alone, as a Skyhold plugin would be; no real display client exists yet.
-- Display voice commands (`skill.display`): each client's declared commands become tools with its
+- Display voice commands (`core.skill.display`): each client's declared commands become tools with its
   sentences, aimed at the client named, else the one with the requesting satellite, else the one
   in the room. The client's lists match at run time, by name or position ("open the second one");
   an unavailable command gets the client's reason or outcome, and so does a refusal; context fills "close that"; "start the timer"
@@ -383,7 +383,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   connected or remembered: what a client last declared is kept for the panel, forgotten when the
   administrator says so, when its pairing is revoked, or after 30 days without connecting
   (configurable, or never).
-- The assistant's presence (`surface.display`): display clients paired with a satellite are told
+- The assistant's presence (`core.surface.display`): display clients paired with a satellite are told
   which character is answering there (`avatar` clients) and what the assistant is doing (`avatar`
   and `media` clients), from the satellite's state in Home Assistant and the core's own work,
   with `speaking` delayed by a per-client offset. The core follows satellites with one

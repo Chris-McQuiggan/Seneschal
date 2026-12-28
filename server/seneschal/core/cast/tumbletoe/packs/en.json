@@ -4,7 +4,7 @@
 			"say": "Done!"
 		}
 	],
-	"ha.done": [
+	"core.ha.done": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
 			"say": "{ha_speech}"
@@ -20,7 +20,7 @@
 			]
 		}
 	],
-	"ha.done.turned_on": [
+	"core.ha.done.turned_on": [
 		{
 			"when": "facts.domain == 'light' and facts.name == none",
 			"say": [
@@ -46,7 +46,7 @@
 			]
 		}
 	],
-	"ha.done.turned_off": [
+	"core.ha.done.turned_off": [
 		{
 			"when": "facts.domain == 'light' and facts.name == none",
 			"say": [
@@ -72,7 +72,7 @@
 			]
 		}
 	],
-	"ha.done.opened": [
+	"core.ha.done.opened": [
 		{
 			"say": [
 				"Opening the {name}!",
@@ -87,7 +87,7 @@
 			]
 		}
 	],
-	"ha.done.closed": [
+	"core.ha.done.closed": [
 		{
 			"say": [
 				"Closing the {name}!",
@@ -102,7 +102,7 @@
 			]
 		}
 	],
-	"ha.done.locked": [
+	"core.ha.done.locked": [
 		{
 			"say": [
 				"Locking the {name}!",
@@ -114,7 +114,7 @@
 			"say": "[nod] Locking up! Click!"
 		}
 	],
-	"ha.done.unlocked": [
+	"core.ha.done.unlocked": [
 		{
 			"say": [
 				"Unlocking the {name}!",
@@ -126,7 +126,7 @@
 			"say": "[nod] Unlocking! Is it a parcel?"
 		}
 	],
-	"ha.done.activated": [
+	"core.ha.done.activated": [
 		{
 			"say": [
 				"{name}! Ta-da!",
@@ -134,7 +134,7 @@
 			]
 		}
 	],
-	"ha.done.pressed": [
+	"core.ha.done.pressed": [
 		{
 			"say": [
 				"Pressed the {name}! I love buttons!",
@@ -142,7 +142,7 @@
 			]
 		}
 	],
-	"ha.done.light_set": [
+	"core.ha.done.light_set": [
 		{
 			"say": [
 				"The {name}, at {brightness} percent!",
@@ -158,7 +158,7 @@
 			"say": "Lights changed! Looks brilliant!"
 		}
 	],
-	"ha.done.position_set": [
+	"core.ha.done.position_set": [
 		{
 			"say": [
 				"The {name}, to {position} percent!",
@@ -166,7 +166,7 @@
 			]
 		}
 	],
-	"ha.done.temperature_set": [
+	"core.ha.done.temperature_set": [
 		{
 			"say": [
 				"{temperature} degrees! Toasty!",
@@ -175,7 +175,7 @@
 			]
 		}
 	],
-	"ha.done.fan_set": [
+	"core.ha.done.fan_set": [
 		{
 			"say": [
 				"The {name}, at {speed} percent!",
@@ -184,7 +184,7 @@
 			]
 		}
 	],
-	"ha.done.list_added": [
+	"core.ha.done.list_added": [
 		{
 			"say": [
 				"{item}, on the list!",
@@ -193,7 +193,7 @@
 			]
 		}
 	],
-	"ha.done.list_completed": [
+	"core.ha.done.list_completed": [
 		{
 			"say": [
 				"{item}, done! Tick!",
@@ -201,7 +201,7 @@
 			]
 		}
 	],
-	"ha.done.list_removed": [
+	"core.ha.done.list_removed": [
 		{
 			"say": [
 				"{item}'s off the list!",
@@ -209,7 +209,7 @@
 			]
 		}
 	],
-	"ha.done.playing": [
+	"core.ha.done.playing": [
 		{
 			"say": [
 				"[smile] {media}! I love this one!",
@@ -223,7 +223,7 @@
 			"say": "Playing {search}!"
 		}
 	],
-	"ha.done.paused": [
+	"core.ha.done.paused": [
 		{
 			"say": [
 				"Paused!",
@@ -231,7 +231,7 @@
 			]
 		}
 	],
-	"ha.done.resumed": [
+	"core.ha.done.resumed": [
 		{
 			"say": [
 				"And we're off again!",
@@ -239,7 +239,7 @@
 			]
 		}
 	],
-	"ha.done.next": [
+	"core.ha.done.next": [
 		{
 			"say": [
 				"Next one!",
@@ -247,7 +247,7 @@
 			]
 		}
 	],
-	"ha.done.previous": [
+	"core.ha.done.previous": [
 		{
 			"say": [
 				"Back one!",
@@ -255,7 +255,7 @@
 			]
 		}
 	],
-	"ha.done.volume_set": [
+	"core.ha.done.volume_set": [
 		{
 			"say": [
 				"Volume at {volume} percent!",
@@ -263,7 +263,7 @@
 			]
 		}
 	],
-	"ha.done.volume_up": [
+	"core.ha.done.volume_up": [
 		{
 			"say": [
 				"Louder!",
@@ -271,7 +271,7 @@
 			]
 		}
 	],
-	"ha.done.volume_down": [
+	"core.ha.done.volume_down": [
 		{
 			"say": [
 				"Quieter!",
@@ -279,7 +279,7 @@
 			]
 		}
 	],
-	"ha.done.muted": [
+	"core.ha.done.muted": [
 		{
 			"say": [
 				"Shh!",
@@ -287,7 +287,7 @@
 			]
 		}
 	],
-	"ha.done.unmuted": [
+	"core.ha.done.unmuted": [
 		{
 			"say": [
 				"Sound's back!",
@@ -295,7 +295,7 @@
 			]
 		}
 	],
-	"ha.done.cleaning": [
+	"core.ha.done.cleaning": [
 		{
 			"say": [
 				"The {name}'s off! I'll race it!",
@@ -307,7 +307,7 @@
 			"say": "It's off! Can I ride it?"
 		}
 	],
-	"ha.done.docked": [
+	"core.ha.done.docked": [
 		{
 			"say": "The {name}'s going home!"
 		},
@@ -316,7 +316,7 @@
 			"say": "Home it goes! Good work!"
 		}
 	],
-	"ha.done.mowing": [
+	"core.ha.done.mowing": [
 		{
 			"say": [
 				"The {name}'s off round the lawn!",
@@ -324,7 +324,7 @@
 			]
 		}
 	],
-	"ha.done.timer_cancelled": [
+	"core.ha.done.timer_cancelled": [
 		{
 			"say": "The {name} timer's cancelled!"
 		},
@@ -336,7 +336,7 @@
 			]
 		}
 	],
-	"ha.done.timer_paused": [
+	"core.ha.done.timer_paused": [
 		{
 			"say": "The {name} timer's paused!"
 		},
@@ -345,7 +345,7 @@
 			"say": "[nod] Timer's paused!"
 		}
 	],
-	"ha.done.timer_resumed": [
+	"core.ha.done.timer_resumed": [
 		{
 			"say": "The {name} timer's going again!"
 		},
@@ -354,7 +354,7 @@
 			"say": "[nod] Timer's going again!"
 		}
 	],
-	"ha.done.timer_changed": [
+	"core.ha.done.timer_changed": [
 		{
 			"say": "The {name} timer's changed!"
 		},
@@ -363,7 +363,7 @@
 			"say": "[nod] Timer's changed!"
 		}
 	],
-	"ha.done.announced": [
+	"core.ha.done.announced": [
 		{
 			"say": [
 				"[nod] I told everybody!",
@@ -371,7 +371,7 @@
 			]
 		}
 	],
-	"ha.done.never_mind": [
+	"core.ha.done.never_mind": [
 		{
 			"say": [
 				"All right!",
@@ -379,7 +379,7 @@
 			]
 		}
 	],
-	"ha.done.other": [
+	"core.ha.done.other": [
 		{
 			"say": [
 				"{result}! All done!",
@@ -387,7 +387,7 @@
 			]
 		}
 	],
-	"ha.query_answer": [
+	"core.ha.query_answer": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
 			"say": "{ha_speech}"
@@ -397,7 +397,7 @@
 			"say": "I looked everywhere, even under the stairs, and there's nothing to tell!"
 		}
 	],
-	"ha.query_answer.temperature": [
+	"core.ha.query_answer.temperature": [
 		{
 			"say": [
 				"It's {temperature} degrees!",
@@ -406,7 +406,7 @@
 			]
 		}
 	],
-	"ha.query_answer.weather": [
+	"core.ha.query_answer.weather": [
 		{
 			"say": [
 				"It's {answer} out there!",
@@ -414,7 +414,7 @@
 			]
 		}
 	],
-	"ha.query_answer.timer": [
+	"core.ha.query_answer.timer": [
 		{
 			"say": [
 				"{answer}! I've got my bell ready!",
@@ -422,7 +422,7 @@
 			]
 		}
 	],
-	"ha.query_answer.state": [
+	"core.ha.query_answer.state": [
 		{
 			"say": [
 				"{answer}! I ran and looked!",
@@ -430,7 +430,7 @@
 			]
 		}
 	],
-	"ha.query_answer.whereabouts": [
+	"core.ha.query_answer.whereabouts": [
 		{
 			"say": [
 				"{answer}! I asked the house!",
@@ -438,7 +438,7 @@
 			]
 		}
 	],
-	"ha.query_answer.yes": [
+	"core.ha.query_answer.yes": [
 		{
 			"say": [
 				"Yes, {state}!",
@@ -446,7 +446,7 @@
 			]
 		}
 	],
-	"ha.query_answer.no": [
+	"core.ha.query_answer.no": [
 		{
 			"say": [
 				"{answer}!",
@@ -454,7 +454,7 @@
 			]
 		}
 	],
-	"ha.query_answer.count": [
+	"core.ha.query_answer.count": [
 		{
 			"say": [
 				"{count}! I counted on the way past!",
@@ -462,7 +462,7 @@
 			]
 		}
 	],
-	"ha.query_answer.check": [
+	"core.ha.query_answer.check": [
 		{
 			"say": [
 				"{answer}! I looked everywhere!",
@@ -470,7 +470,7 @@
 			]
 		}
 	],
-	"ha.query_answer.other": [
+	"core.ha.query_answer.other": [
 		{
 			"say": [
 				"{answer}! I asked specially!",
@@ -478,7 +478,7 @@
 			]
 		}
 	],
-	"ha.no_match": [
+	"core.ha.no_match": [
 		{
 			"say": [
 				"[puzzled] Sorry, I didn't catch what you wanted!",
@@ -487,7 +487,7 @@
 			]
 		}
 	],
-	"ha.denied": [
+	"core.ha.denied": [
 		{
 			"say": [
 				"I'm not allowed to do that one, sorry!",
@@ -495,7 +495,7 @@
 			]
 		}
 	],
-	"ha.unavailable": [
+	"core.ha.unavailable": [
 		{
 			"say": [
 				"[sad] I can't reach the house just now!",
@@ -503,7 +503,7 @@
 			]
 		}
 	],
-	"ha.error": [
+	"core.ha.error": [
 		{
 			"when": "facts.ha_speech != none and facts.ha_speech != ''",
 			"say": "{ha_speech}"
@@ -513,7 +513,7 @@
 			"say": "[puzzled] Oops. Something went wrong. Wasn't me! Probably."
 		}
 	],
-	"ha.error.no_valid_targets": [
+	"core.ha.error.no_valid_targets": [
 		{
 			"say": [
 				"I looked, but I can't find {unknown}! Is it called something else?",
@@ -525,7 +525,7 @@
 			"say": "[puzzled] {ha_speech}"
 		}
 	],
-	"ha.error.timeout": [
+	"core.ha.error.timeout": [
 		{
 			"say": [
 				"It's being ever so slow! It might still happen!",
@@ -533,7 +533,7 @@
 			]
 		}
 	],
-	"ha.state": [
+	"core.ha.state": [
 		{
 			"say": [
 				"{entity} is {state}!",
@@ -541,17 +541,17 @@
 			]
 		}
 	],
-	"stt.unavailable": [
+	"core.stt.unavailable": [
 		{
 			"say": "[puzzled] Sorry, I didn't hear you! Too much running."
 		}
 	],
-	"voice.unavailable": [
+	"core.voice.unavailable": [
 		{
 			"say": "Sorry, I've lost my voice! Must have dropped it on the stairs."
 		}
 	],
-	"error.internal": [
+	"core.error.internal": [
 		{
 			"say": [
 				"[sad] Whoops, something went wrong on my side!",
@@ -559,7 +559,7 @@
 			]
 		}
 	],
-	"clock.time": [
+	"core.clock.time": [
 		{
 			"say": [
 				"It's {now:time}!",
@@ -567,7 +567,7 @@
 			]
 		}
 	],
-	"clock.date": [
+	"core.clock.date": [
 		{
 			"when": "'christmas_feast' in world.events",
 			"say": [
@@ -583,7 +583,7 @@
 			]
 		}
 	],
-	"clock.day": [
+	"core.clock.day": [
 		{
 			"say": [
 				"It's {date:day}!",
@@ -591,7 +591,7 @@
 			]
 		}
 	],
-	"maths.result": [
+	"core.maths.result": [
 		{
 			"when": "facts.spoken != none",
 			"say": [
@@ -614,7 +614,7 @@
 			]
 		}
 	],
-	"maths.converted": [
+	"core.maths.converted": [
 		{
 			"when": "facts.approximate != none and facts.ingredient != none",
 			"say": "{from} of {ingredient} is about {to}!"
@@ -638,7 +638,7 @@
 			]
 		}
 	],
-	"maths.error.not_understood": [
+	"core.maths.error.not_understood": [
 		{
 			"say": [
 				"[puzzled] I got lost in that sum. Again?",
@@ -646,7 +646,7 @@
 			]
 		}
 	],
-	"maths.error.divide_by_zero": [
+	"core.maths.error.divide_by_zero": [
 		{
 			"say": [
 				"You can't divide by zero! Verity told me. Twice.",
@@ -654,22 +654,22 @@
 			]
 		}
 	],
-	"maths.error.too_large": [
+	"core.maths.error.too_large": [
 		{
 			"say": "That number's way too big! It won't fit in my satchel."
 		}
 	],
-	"maths.error.incompatible_units": [
+	"core.maths.error.incompatible_units": [
 		{
 			"say": "[puzzled] I can't turn {from_unit} into {to_unit}, sorry!"
 		}
 	],
-	"maths.error.unknown_ingredient": [
+	"core.maths.error.unknown_ingredient": [
 		{
 			"say": "I don't know how much {ingredient} weighs! Bramblewick might."
 		}
 	],
-	"random.coin.heads": [
+	"core.random.coin.heads": [
 		{
 			"say": [
 				"Heads!",
@@ -677,7 +677,7 @@
 			]
 		}
 	],
-	"random.coin.tails": [
+	"core.random.coin.tails": [
 		{
 			"say": [
 				"Tails!",
@@ -685,7 +685,7 @@
 			]
 		}
 	],
-	"random.dice": [
+	"core.random.dice": [
 		{
 			"when": "facts.dice == none",
 			"say": [
@@ -701,7 +701,7 @@
 			]
 		}
 	],
-	"random.number": [
+	"core.random.number": [
 		{
 			"say": [
 				"{number}!",
@@ -709,7 +709,7 @@
 			]
 		}
 	],
-	"random.pick": [
+	"core.random.pick": [
 		{
 			"say": [
 				"{choice}!",
@@ -717,17 +717,17 @@
 			]
 		}
 	],
-	"random.error.range": [
+	"core.random.error.range": [
 		{
 			"say": "I only know whole numbers, and none bigger than {highest}!"
 		}
 	],
-	"random.error.too_many": [
+	"core.random.error.too_many": [
 		{
 			"say": "I can only juggle {dice} dice, with {sides} sides at the very most!"
 		}
 	],
-	"chat.hello": [
+	"core.chat.hello": [
 		{
 			"say": [
 				"Hello, {person}! You're here!",
@@ -737,7 +737,7 @@
 			]
 		}
 	],
-	"chat.good_morning": [
+	"core.chat.good_morning": [
 		{
 			"say": [
 				"Good morning, {person}! It's a brand new day!",
@@ -746,7 +746,7 @@
 			]
 		}
 	],
-	"chat.good_afternoon": [
+	"core.chat.good_afternoon": [
 		{
 			"say": [
 				"Good afternoon, {person}! Is it teatime yet?",
@@ -755,7 +755,7 @@
 			]
 		}
 	],
-	"chat.good_evening": [
+	"core.chat.good_evening": [
 		{
 			"say": [
 				"Good evening, {person}! I'm not even tired!",
@@ -764,7 +764,7 @@
 			]
 		}
 	],
-	"chat.how_are_you": [
+	"core.chat.how_are_you": [
 		{
 			"say": [
 				"I'm brilliant, thank you!",
@@ -773,7 +773,7 @@
 			]
 		}
 	],
-	"chat.thanks": [
+	"core.chat.thanks": [
 		{
 			"say": [
 				"You're welcome, {person}!",
@@ -783,7 +783,7 @@
 			]
 		}
 	],
-	"chat.goodbye": [
+	"core.chat.goodbye": [
 		{
 			"say": [
 				"Bye, {person}! Bye bye!",
@@ -792,7 +792,7 @@
 			]
 		}
 	],
-	"chat.good_night": [
+	"core.chat.good_night": [
 		{
 			"say": [
 				"Good night, {person}! Sleep tight!",
@@ -801,7 +801,7 @@
 			]
 		}
 	],
-	"chat.who": [
+	"core.chat.who": [
 		{
 			"say": [
 				"I'm {name}! I'm the bell boy! I do all the errands!",
@@ -810,7 +810,7 @@
 			]
 		}
 	],
-	"chat.who_am_i": [
+	"core.chat.who_am_i": [
 		{
 			"say": [
 				"You're {person}! Did I win?",
@@ -819,7 +819,7 @@
 			]
 		}
 	],
-	"chat.who_am_i.unknown": [
+	"core.chat.who_am_i.unknown": [
 		{
 			"say": [
 				"[puzzled] Ooh, a mystery guest! Who are you?",
@@ -828,7 +828,7 @@
 			]
 		}
 	],
-	"chat.help": [
+	"core.chat.help": [
 		{
 			"say": [
 				"I can do lights, and timers, and sums, and flip a coin!",
@@ -837,7 +837,7 @@
 			]
 		}
 	],
-	"chat.real": [
+	"core.chat.real": [
 		{
 			"say": [
 				"I'm a construct! Isn't that brilliant?",
@@ -846,7 +846,7 @@
 			]
 		}
 	],
-	"chat.joke": [
+	"core.chat.joke": [
 		{
 			"say": [
 				"Knock knock! Who's there? Me! I've got a parcel!",
@@ -862,7 +862,7 @@
 			]
 		}
 	],
-	"chat.praise": [
+	"core.chat.praise": [
 		{
 			"say": [
 				"[smile] Really? Thank you, {person}!",
@@ -871,7 +871,7 @@
 			]
 		}
 	],
-	"chat.sorry": [
+	"core.chat.sorry": [
 		{
 			"say": [
 				"That's all right, {person}!",
@@ -880,7 +880,7 @@
 			]
 		}
 	],
-	"chat.fond": [
+	"core.chat.fond": [
 		{
 			"say": [
 				"I like you too, {person}! Loads!",
@@ -889,7 +889,7 @@
 			]
 		}
 	],
-	"chat.wishes": [
+	"core.chat.wishes": [
 		{
 			"when": "'christmas_feast' in world.events",
 			"say": [
@@ -906,7 +906,7 @@
 			]
 		}
 	],
-	"chat.age": [
+	"core.chat.age": [
 		{
 			"say": [
 				"I'm the youngest! That's all I know!",
@@ -915,7 +915,7 @@
 			]
 		}
 	],
-	"chat.maker": [
+	"core.chat.maker": [
 		{
 			"say": [
 				"I'm from Seneschal! I came in the box!",
@@ -924,7 +924,7 @@
 			]
 		}
 	],
-	"chat.home": [
+	"core.chat.home": [
 		{
 			"say": [
 				"At Veilhaven! It has so many stairs!",
@@ -933,7 +933,7 @@
 			]
 		}
 	],
-	"chat.favourite": [
+	"core.chat.favourite": [
 		{
 			"say": [
 				"Running! And jam! And running with jam!",
@@ -942,7 +942,7 @@
 			]
 		}
 	],
-	"chat.doing": [
+	"core.chat.doing": [
 		{
 			"say": [
 				"Waiting for you to ask me something!",
@@ -951,7 +951,7 @@
 			]
 		}
 	],
-	"chat.sleep": [
+	"core.chat.sleep": [
 		{
 			"say": [
 				"Not much! There's too much to do!",
@@ -960,7 +960,7 @@
 			]
 		}
 	],
-	"chat.there": [
+	"core.chat.there": [
 		{
 			"say": [
 				"I'm here! I'm right here!",
@@ -969,7 +969,7 @@
 			]
 		}
 	],
-	"chat.bored": [
+	"core.chat.bored": [
 		{
 			"say": [
 				"Let's flip a coin! Or roll some dice!",
@@ -978,7 +978,7 @@
 			]
 		}
 	],
-	"chat.tired": [
+	"core.chat.tired": [
 		{
 			"say": [
 				"Then have a sit down, {person}! I'll be quiet!",
@@ -987,7 +987,7 @@
 			]
 		}
 	],
-	"chat.sad": [
+	"core.chat.sad": [
 		{
 			"say": [
 				"I'm sorry, {person}. I'm glad you told me.",
@@ -996,7 +996,7 @@
 			]
 		}
 	],
-	"chat.song": [
+	"core.chat.song": [
 		{
 			"say": [
 				"Up the stairs and down the stairs, and round the back for more; I had a tray of buttered toast, and now it's on the floor!",
@@ -1005,7 +1005,7 @@
 			]
 		}
 	],
-	"chat.grumble": [
+	"core.chat.grumble": [
 		{
 			"say": [
 				"Oh. Sorry! I'll try harder!",
@@ -1014,7 +1014,7 @@
 			]
 		}
 	],
-	"feedback.ask": [
+	"core.feedback.ask": [
 		{
 			"say": [
 				"Oops! I heard “{heard}”. What should I have done?",
@@ -1022,7 +1022,7 @@
 			]
 		}
 	],
-	"feedback.sent": [
+	"core.feedback.sent": [
 		{
 			"say": [
 				"[nod] Told! Somebody important will read it!",
@@ -1030,7 +1030,7 @@
 			]
 		}
 	],
-	"feedback.cancelled": [
+	"core.feedback.cancelled": [
 		{
 			"say": [
 				"Okay! I won't tell a soul!",
@@ -1038,17 +1038,17 @@
 			]
 		}
 	],
-	"feedback.error.nothing": [
+	"core.feedback.error.nothing": [
 		{
 			"say": "But I haven't done anything lately! Honest!"
 		}
 	],
-	"feedback.error.not_kept": [
+	"core.feedback.error.not_kept": [
 		{
 			"say": "Sorry! I tried to pass it on and dropped it!"
 		}
 	],
-	"character.not_permitted": [
+	"core.character.not_permitted": [
 		{
 			"when": "facts.others != none",
 			"say": [
@@ -1064,7 +1064,7 @@
 			]
 		}
 	],
-	"person.claimed": [
+	"core.person.claimed": [
 		{
 			"say": [
 				"Hello, {person}!",
@@ -1072,22 +1072,22 @@
 			]
 		}
 	],
-	"person.claim_refused": [
+	"core.person.claim_refused": [
 		{
 			"say": "Hang on, you sound like {person}, not {claimed}!"
 		}
 	],
-	"person.unknown": [
+	"core.person.unknown": [
 		{
 			"say": "I need to know who's asking for that one!"
 		}
 	],
-	"person.voice_unavailable": [
+	"core.person.voice_unavailable": [
 		{
 			"say": "I can't tell voices apart just now, sorry!"
 		}
 	],
-	"ask.cancelled": [
+	"core.ask.cancelled": [
 		{
 			"say": [
 				"All right!",
@@ -1096,7 +1096,7 @@
 			]
 		}
 	],
-	"ask.person": [
+	"core.ask.person": [
 		{
 			"say": [
 				"Who's asking?",
@@ -1104,12 +1104,12 @@
 			]
 		}
 	],
-	"ask.person_between": [
+	"core.ask.person_between": [
 		{
 			"say": "Is that {first} or {second}?"
 		}
 	],
-	"ask.room": [
+	"core.ask.room": [
 		{
 			"say": [
 				"Which room?",
@@ -1117,7 +1117,7 @@
 			]
 		}
 	],
-	"room.unknown": [
+	"core.room.unknown": [
 		{
 			"when": "facts.room != none",
 			"say": "I've run through every room, and none of them is called {room}!"
@@ -1127,7 +1127,7 @@
 			"say": "I can't tell which room you mean!"
 		}
 	],
-	"timer.started": [
+	"core.timer.started": [
 		{
 			"when": "facts.name != none",
 			"say": "The {name} timer's set: {duration}, in {room}!"
@@ -1140,17 +1140,17 @@
 			]
 		}
 	],
-	"timer.no_timer_list": [
+	"core.timer.no_timer_list": [
 		{
 			"say": "Nothing in {room} can keep a timer, sorry!"
 		}
 	],
-	"timer.failed": [
+	"core.timer.failed": [
 		{
 			"say": "The timer in {room} wouldn't start, sorry!"
 		}
 	],
-	"display.done": [
+	"core.display.done": [
 		{
 			"say": [
 				"[nod] Done!",
@@ -1158,12 +1158,12 @@
 			]
 		}
 	],
-	"display.said": [
+	"core.display.said": [
 		{
 			"say": "There you go! {display_speech}"
 		}
 	],
-	"display.shown": [
+	"core.display.shown": [
 		{
 			"say": [
 				"Ta-da! On the screen!",
@@ -1172,7 +1172,7 @@
 			]
 		}
 	],
-	"display.refused": [
+	"core.display.refused": [
 		{
 			"when": "facts.reason != none",
 			"say": "{display} said no: {reason}"
@@ -1182,7 +1182,7 @@
 			"say": "The display won't do that, sorry!"
 		}
 	],
-	"display.not_here": [
+	"core.display.not_here": [
 		{
 			"when": "facts.reason != none",
 			"say": "Not just now: {reason}"
@@ -1192,17 +1192,17 @@
 			"say": "That doesn't go with what's on the screen!"
 		}
 	],
-	"display.no_client": [
+	"core.display.no_client": [
 		{
 			"say": "There's no display here that can do that!"
 		}
 	],
-	"display.ambiguous": [
+	"core.display.ambiguous": [
 		{
 			"say": "Which display: {displays:or}?"
 		}
 	],
-	"display.which": [
+	"core.display.which": [
 		{
 			"when": "facts.choices != none",
 			"say": "Ooh, which one: {choices:or}?"
@@ -1212,12 +1212,12 @@
 			"say": "Ooh, there's lots of them, up on the screen! Which one?"
 		}
 	],
-	"display.no_offer": [
+	"core.display.no_offer": [
 		{
 			"say": "There's nothing like that on offer, sorry!"
 		}
 	],
-	"display.unavailable": [
+	"core.display.unavailable": [
 		{
 			"when": "facts.display != none",
 			"say": "{display} isn't answering!"
@@ -1227,7 +1227,7 @@
 			"say": "The display isn't answering!"
 		}
 	],
-	"app.opened": [
+	"core.app.opened": [
 		{
 			"say": [
 				"[nod] {app}, open!",
@@ -1235,7 +1235,7 @@
 			]
 		}
 	],
-	"app.closed": [
+	"core.app.closed": [
 		{
 			"say": [
 				"[nod] {app}, all shut!",
@@ -1243,17 +1243,17 @@
 			]
 		}
 	],
-	"app.unknown": [
+	"core.app.unknown": [
 		{
 			"say": "I looked everywhere, and there's no {app} on that screen!"
 		}
 	],
-	"list.opened": [
+	"core.list.opened": [
 		{
 			"say": "[nod] The {list} list, on the screen!"
 		}
 	],
-	"media.stopped": [
+	"core.media.stopped": [
 		{
 			"say": [
 				"[nod] Stopped!",
@@ -1261,7 +1261,7 @@
 			]
 		}
 	],
-	"recipe.opened": [
+	"core.recipe.opened": [
 		{
 			"say": [
 				"[nod] {recipe}, on the screen!",
@@ -1269,27 +1269,27 @@
 			]
 		}
 	],
-	"recipe.step": [
+	"core.recipe.step": [
 		{
 			"say": "Step {step} of {steps}: {text}"
 		}
 	],
-	"recipe.first_step": [
+	"core.recipe.first_step": [
 		{
 			"say": "That's the very first step of {recipe}!"
 		}
 	],
-	"recipe.last_step": [
+	"core.recipe.last_step": [
 		{
 			"say": "That was the last step of {recipe}! Is it eating time?"
 		}
 	],
-	"recipe.none_open": [
+	"core.recipe.none_open": [
 		{
 			"say": "There's no recipe open on the screen!"
 		}
 	],
-	"search.shown": [
+	"core.search.shown": [
 		{
 			"when": "facts.count != none",
 			"say": "I found {count} for {query} in {app}! They're on the screen!"
@@ -1299,12 +1299,12 @@
 			"say": "Look what {app} has for {query}!"
 		}
 	],
-	"search.nothing": [
+	"core.search.nothing": [
 		{
 			"say": "{app} hasn't got anything for {query}, sorry!"
 		}
 	],
-	"sound.silenced": [
+	"core.sound.silenced": [
 		{
 			"say": [
 				"[nod] Shh! It's still on the screen!",
@@ -1312,7 +1312,7 @@
 			]
 		}
 	],
-	"video.playing": [
+	"core.video.playing": [
 		{
 			"say": [
 				"[nod] Playing {title}!",

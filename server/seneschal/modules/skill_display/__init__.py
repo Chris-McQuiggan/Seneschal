@@ -1,30 +1,31 @@
-"""`skill.display`: the voice commands display clients declare, as tools (design 12, ADR-009).
+"""`core.skill.display`: the voice commands display clients declare, as tools (design 12, ADR-009).
 
 Seneschal knows nothing of any client: each declares its commands, their sentences and the
 outcomes a result may carry over the Surface API, and this module offers them. A command `id` on
-client `instance` is the tool `display.<instance>.<id>`, with the client's sentences and, after
+client `instance` is the tool `core.display.<instance>.<id>`, with the client's sentences and, after
 each, "on the <display>" to name a client elsewhere. A client's lists (`{recipe}`) are matched at
 run time, so a list update needs no recompiling; each value can also be said by its position on
 screen ("the second one"). A match gives the words said, and the client's list what they mean.
 
 Targeting: the client named in the request; else the one paired with the requesting satellite;
 else the one in the request's room; with no room known, the only one that can do it: that has the
-command and, in its lists, what the request names. Several give `display.ambiguous`, which asks
+command and, in its lists, what the request names. Several give `core.display.ambiguous`, which asks
 which. A tool runs only for its own client, so two displays may share their sentences. In a room
 with no display that can do it, the request is passed on, since "turn it up" may be for a speaker
-there; `display.no_client` is said only when nothing else understands it. The client checks each
-command against its own rules, may pass a request on itself, and may ask which of several things
-was meant.
+there; `core.display.no_client` is said only when nothing else understands it. The client checks
+each command against its own rules, may pass a request on itself, and may ask which of several
+things was meant.
 
 A client is told who asked only for a command that declares it needs that (`Command.person`), and
 only where the administrator allows it for that client (`tell_who`).
 
 Words: a client's outcome keys are response-pack keys. A client may name one the characters
-already word (`timer.started`, or one of `COMMON`, which are what any display may do), or its
+already word (`core.timer.started`, or one of `COMMON`, which are what any display may do), or its
 own, which begins with its namespace (`skyhold.failed`). No character needs a line for one of
-those: it says its general line (`display.said`, `display.refused` or `display.not_here`) with the
-client's words in it. The pack editor offers the client's own keys, for an administrator who wants
-more; a key that is neither is not offered, so one product never words another's.
+those: it says its general line (`core.display.said`, `core.display.refused` or
+`core.display.not_here`) with the client's words in it. The pack editor offers the client's own
+keys, for an administrator who wants more; a key that is neither is not offered, so one product
+never words another's.
 """
 
 from __future__ import annotations
@@ -67,8 +68,8 @@ from seneschal.api import (
     Value,
 )
 
-PREFIX = "display."
-ACCEPT_OFFER = "display.accept_offer"
+PREFIX = "core.display."
+ACCEPT_OFFER = "core.display.accept_offer"
 #: The list of display clients by spoken name, and the argument it fills.
 CLIENTS_LIST = "display_client"
 DISPLAY_ARG = "display"
@@ -120,26 +121,26 @@ _QUERY = _text("bike repairs", "What was searched for")
 #: What any display may do or refuse, whose words the shipped characters have. Clients declare
 #: these keys, with these facts, like any other.
 COMMON = (
-    OutcomeSpec(key="app.opened", facts={"app": _APP}, description="A display opened an app"),
-    OutcomeSpec(key="app.closed", facts={"app": _APP}, description="A display closed an app"),
+    OutcomeSpec(key="core.app.opened", facts={"app": _APP}, description="A display opened an app"),
+    OutcomeSpec(key="core.app.closed", facts={"app": _APP}, description="A display closed an app"),
     OutcomeSpec(
-        key="app.unknown",
+        key="core.app.unknown",
         facts={"app": _text("Crossword", "What was asked for")},
         description="A display has no such app",
     ),
     OutcomeSpec(
-        key="list.opened",
+        key="core.list.opened",
         facts={"list": _text("Shopping", "The list's name")},
         description="A display opened a list",
     ),
     OutcomeSpec(
-        key="media.stopped", description="A display stopped the music or video it was playing"
+        key="core.media.stopped", description="A display stopped the music or video it was playing"
     ),
     OutcomeSpec(
-        key="recipe.opened", facts={"recipe": _RECIPE}, description="A display opened a recipe"
+        key="core.recipe.opened", facts={"recipe": _RECIPE}, description="A display opened a recipe"
     ),
     OutcomeSpec(
-        key="recipe.step",
+        key="core.recipe.step",
         facts={
             "recipe": _RECIPE,
             "step": _count(3, "The step's number"),
@@ -149,20 +150,21 @@ COMMON = (
         description="Reads a step of the recipe on a display",
     ),
     OutcomeSpec(
-        key="recipe.first_step",
+        key="core.recipe.first_step",
         facts={"recipe": _RECIPE},
         description="Asked for the step before the first",
     ),
     OutcomeSpec(
-        key="recipe.last_step",
+        key="core.recipe.last_step",
         facts={"recipe": _RECIPE},
         description="Asked for the step after the last",
     ),
     OutcomeSpec(
-        key="recipe.none_open", description="Asked about a recipe with none open on the display"
+        key="core.recipe.none_open",
+        description="Asked about a recipe with none open on the display",
     ),
     OutcomeSpec(
-        key="search.shown",
+        key="core.search.shown",
         facts={
             "app": _text("YouTube", "Where it searched"),
             "query": _QUERY,
@@ -171,16 +173,16 @@ COMMON = (
         description="A display shows what a search found",
     ),
     OutcomeSpec(
-        key="search.nothing",
+        key="core.search.nothing",
         facts={"app": _text("YouTube", "Where it searched"), "query": _QUERY},
         description="A display's search found nothing",
     ),
     OutcomeSpec(
-        key="sound.silenced",
+        key="core.sound.silenced",
         description="A display silenced an alert, such as the doorbell; it stays on the screen",
     ),
     OutcomeSpec(
-        key="video.playing",
+        key="core.video.playing",
         facts={"title": _text("How to fix a puncture", "The video's title")},
         description="A display started a video",
     ),
@@ -288,7 +290,7 @@ class DisplaySkill(Module[DisplaySettings]):
         display = FactSpec(type="text", optional=True, description="The display's name")
         reason = FactSpec(type="text", optional=True, description="The display's reason")
         return Manifest(
-            id="skill.display",
+            id="core.skill.display",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
@@ -298,24 +300,24 @@ class DisplaySkill(Module[DisplaySettings]):
                     id=ACCEPT_OFFER,
                     arguments={"kind": "string?", DISPLAY_ARG: "string?"},
                     outcomes=(
-                        "display.done",
-                        "display.shown",
-                        "display.refused",
-                        "display.no_offer",
-                        "display.ambiguous",
-                        "display.unavailable",
+                        "core.display.done",
+                        "core.display.shown",
+                        "core.display.refused",
+                        "core.display.no_offer",
+                        "core.display.ambiguous",
+                        "core.display.unavailable",
                     ),
                     description="Accept what a display is offering, such as a recipe's timer",
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="display.done",
+                    key="core.display.done",
                     facts={"display": display},
                     description="A display did what was asked",
                 ),
                 OutcomeSpec(
-                    key="display.said",
+                    key="core.display.said",
                     facts={
                         "display": display,
                         SPEECH_FACT: FactSpec(
@@ -327,26 +329,26 @@ class DisplaySkill(Module[DisplaySettings]):
                     description="A display did something that only it can do, and says what",
                 ),
                 OutcomeSpec(
-                    key="display.shown",
+                    key="core.display.shown",
                     description="A display showed something; nothing needs saying",
                 ),
                 OutcomeSpec(
-                    key="display.refused",
+                    key="core.display.refused",
                     facts={"display": display, "reason": reason},
                     description="A display would not do it, and why",
                 ),
                 OutcomeSpec(
-                    key="display.not_here",
+                    key="core.display.not_here",
                     facts={"display": display, "reason": reason},
                     description="The command does not apply to what the display shows now",
                 ),
                 OutcomeSpec(
-                    key="display.no_client",
+                    key="core.display.no_client",
                     facts={"display": display},
                     description="No display here, or none by that name, can do it",
                 ),
                 OutcomeSpec(
-                    key="display.ambiguous",
+                    key="core.display.ambiguous",
                     facts={
                         "displays": FactSpec(
                             type="list",
@@ -357,7 +359,7 @@ class DisplaySkill(Module[DisplaySettings]):
                     description="Several displays could; asks which",
                 ),
                 OutcomeSpec(
-                    key="display.which",
+                    key="core.display.which",
                     facts={
                         "display": display,
                         "choices": FactSpec(
@@ -372,11 +374,11 @@ class DisplaySkill(Module[DisplaySettings]):
                     f"{SPOKEN_CHOICES} are on the screen rather than said",
                 ),
                 OutcomeSpec(
-                    key="display.no_offer",
+                    key="core.display.no_offer",
                     description="The display is offering nothing of the kind",
                 ),
                 OutcomeSpec(
-                    key="display.unavailable",
+                    key="core.display.unavailable",
                     facts={"display": display},
                     description="The display is not connected or did not answer",
                 ),
@@ -446,15 +448,15 @@ class DisplaySkill(Module[DisplaySettings]):
             arguments={**command.arguments, **words, DISPLAY_ARG: "string?"},
             outcomes=(
                 *keys,
-                "display.done",
-                "display.said",
-                "display.shown",
-                "display.refused",
-                "display.not_here",
-                "display.no_client",
-                "display.ambiguous",
-                "display.which",
-                "display.unavailable",
+                "core.display.done",
+                "core.display.said",
+                "core.display.shown",
+                "core.display.refused",
+                "core.display.not_here",
+                "core.display.no_client",
+                "core.display.ambiguous",
+                "core.display.which",
+                "core.display.unavailable",
             ),
             description=command.description or f"{client.name}: {command.id}",
             shared=True,
@@ -552,10 +554,10 @@ class DisplaySkill(Module[DisplaySettings]):
         instance, command_id, _spec = found
         target = self._command_target(command_id, arguments, context)
         if isinstance(target, Outcome):
-            return None if target.key == "display.ambiguous" else target
+            return None if target.key == "core.display.ambiguous" else target
         if target.instance == instance:
             return None
-        return Outcome(key="display.no_client", severity="warning", yields=True)
+        return Outcome(key="core.display.no_client", severity="warning", yields=True)
 
     async def run(
         self, tool_id: str, arguments: Mapping[str, Value], context: RequestContext
@@ -565,7 +567,7 @@ class DisplaySkill(Module[DisplaySettings]):
         self._refresh()
         found = self._tools.get(tool_id)
         if found is None:
-            return Outcome(key="display.unavailable", severity="warning")
+            return Outcome(key="core.display.unavailable", severity="warning")
         command_id = found[1]
         target = self._command_target(command_id, arguments, context)
         if isinstance(target, Outcome):
@@ -582,7 +584,7 @@ class DisplaySkill(Module[DisplaySettings]):
         """What came of a command on a client. One that `passes` yields while the client is gone or
         cannot do it now; once asked, the client alone says whether the request goes on."""
         gone = Outcome(
-            key="display.unavailable",
+            key="core.display.unavailable",
             severity="warning",
             facts={"display": TextFact(value=client.name)},
             yields=command.passes,
@@ -593,7 +595,7 @@ class DisplaySkill(Module[DisplaySettings]):
         if reasons is not None:
             reason = in_locale(reasons, context.language)
             why = client.unavailable_outcomes.get(command.id)
-            outcome = self._declined(client, command, why, reason, "display.not_here", context)
+            outcome = self._declined(client, command, why, reason, "core.display.not_here", context)
             return outcome.model_copy(update={"yields": command.passes})
         args = self._values(client, command.id, arguments) or {}
         for name in command.arguments:
@@ -654,8 +656,8 @@ class DisplaySkill(Module[DisplaySettings]):
         target = self._target(has, arguments.get(DISPLAY_ARG), context)
         if isinstance(target, Outcome):
             return (
-                Outcome(key="display.no_offer", severity="warning", yields=True)
-                if target.key == "display.no_client"
+                Outcome(key="core.display.no_offer", severity="warning", yields=True)
+                if target.key == "core.display.no_client"
                 else target
             )
         facts: dict[str, Fact] = {"display": TextFact(value=target.name)}
@@ -664,7 +666,7 @@ class DisplaySkill(Module[DisplaySettings]):
             result = await target.accept_offer(offer.id)
         except DisplayUnavailable as err:
             self.host.logger.warning("%s", err)
-            return Outcome(key="display.unavailable", severity="warning", facts=facts)
+            return Outcome(key="core.display.unavailable", severity="warning", facts=facts)
         return self._result(target, None, result, context)
 
     def _command_target(
@@ -695,7 +697,7 @@ class DisplaySkill(Module[DisplaySettings]):
                 if client is not None:
                     facts["display"] = TextFact(value=client.name)
                 return Outcome(
-                    key="display.no_client", severity="warning", facts=facts, yields=True
+                    key="core.display.no_client", severity="warning", facts=facts, yields=True
                 )
             return client
         able = [c for c in clients if has(c)]
@@ -709,11 +711,11 @@ class DisplaySkill(Module[DisplaySettings]):
 
     def _one(self, candidates: Sequence[DisplayClient]) -> DisplayClient | Outcome:
         if not candidates:
-            return Outcome(key="display.no_client", severity="warning", yields=True)
+            return Outcome(key="core.display.no_client", severity="warning", yields=True)
         if len(candidates) > 1:
             candidates = sorted(candidates, key=lambda c: c.name)
             return Outcome(
-                key="display.ambiguous",
+                key="core.display.ambiguous",
                 severity="warning",
                 facts={"displays": ListFact(items=tuple(c.name for c in candidates))},
                 ask=self._which(candidates),
@@ -749,15 +751,17 @@ class DisplaySkill(Module[DisplaySettings]):
         reason = in_locale(result.reason, context.language)
         match result.status:
             case "shown":
-                return Outcome(key="display.shown", facts=self._place(client), speakable=False)
+                return Outcome(key="core.display.shown", facts=self._place(client), speakable=False)
             case "done":
                 said = self._said(client, command, result, reason, context)
-                return said or Outcome(key="display.done", facts=self._place(client))
+                return said or Outcome(key="core.display.done", facts=self._place(client))
             case "refused":
-                return self._declined(client, command, result, reason, "display.refused", context)
+                return self._declined(
+                    client, command, result, reason, "core.display.refused", context
+                )
             case "passed":
                 outcome = self._declined(
-                    client, command, result, reason, "display.not_here", context
+                    client, command, result, reason, "core.display.not_here", context
                 )
                 return outcome.model_copy(update={"yields": True})
             case "ask":
@@ -802,7 +806,9 @@ class DisplaySkill(Module[DisplaySettings]):
                 client.name,
                 result.argument,
             )
-            return Outcome(key="display.refused", severity="warning", facts=self._place(client))
+            return Outcome(
+                key="core.display.refused", severity="warning", facts=self._place(client)
+            )
         said = self._said(client, command, result, None, context)
         facts = dict(said.facts) if said is not None else self._place(client)
         facts["count"] = CountFact(value=len(result.choices))
@@ -811,8 +817,8 @@ class DisplaySkill(Module[DisplaySettings]):
             facts["choices"] = ListFact(items=names)
         mark = f"{_CHOSEN}{client.instance}{_CHOSEN}"
         return Outcome(
-            key=said.key if said is not None else "display.which",
-            like="display.which" if said is not None else None,
+            key=said.key if said is not None else "core.display.which",
+            like="core.display.which" if said is not None else None,
             facts=facts,
             ask=Ask(
                 argument=result.argument,
@@ -863,7 +869,7 @@ class DisplaySkill(Module[DisplaySettings]):
             facts[SPEECH_FACT] = TextFact(value=render(line, {**named, **values}))
         elif reason:
             facts[SPEECH_FACT] = TextFact(value=reason)
-        like = "display.said" if SPEECH_FACT in facts else "display.done"
+        like = "core.display.said" if SPEECH_FACT in facts else "core.display.done"
         return Outcome(key=declared.key, facts=facts, like=like)
 
 

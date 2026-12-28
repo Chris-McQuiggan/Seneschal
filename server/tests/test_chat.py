@@ -1,4 +1,4 @@
-"""skill.chat: small talk, after Home Assistant (module document)."""
+"""core.skill.chat: small talk, after Home Assistant (module document)."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from seneschal.modules.skill_chat import KINDS, ChatSettings, ChatSkill
 from tests.fakes.host import FakeHost
 from tests.test_admin_api import Api
 
-SETTINGS = "/api/admin/modules/skill.chat/settings"
+SETTINGS = "/api/admin/modules/core.skill.chat/settings"
 FAIREST = {
     "id": "fairest",
     "language": "en",
@@ -104,7 +104,7 @@ def recognizer() -> TemplateIntents:
 def test_each_kind_is_heard(recognizer: TemplateIntents, kind: str, said: list[str]) -> None:
     for text in said:
         match, *_ = recognizer.recognize_last(text, CTX)
-        assert match.tool_id == f"chat.{kind}", text
+        assert match.tool_id == f"core.chat.{kind}", text
         assert not recognizer.recognize(text, CTX)  # only ever a last resort
 
 
@@ -148,29 +148,31 @@ async def test_each_character_answers_every_kind(character_id: str, event: str |
         update={"character_id": character_id, "character_name": character.name}
     )
     for kind in KINDS:
-        written = [v["say"] for v in lines[f"chat.{kind}"]]
+        written = [v["say"] for v in lines[f"core.chat.{kind}"]]
         count = max(len(say) for say in written)
         assert count >= (10 if kind == "joke" else 3), kind
-        outcome = await chat().run(f"chat.{kind}", {}, context)
+        outcome = await chat().run(f"core.chat.{kind}", {}, context)
         assert responder.respond(outcome, context), kind
-    unknown = [v["say"] for v in lines["chat.who_am_i.unknown"]]
+    unknown = [v["say"] for v in lines["core.chat.who_am_i.unknown"]]
     assert max(len(say) for say in unknown) >= 3
     sam = context.model_copy(update={"person": PersonRef(id="p1", name="Sam", source="voice")})
-    outcome = await chat().run("chat.who_am_i", {}, context)
-    assert outcome.key == "chat.who_am_i.unknown"
-    outcome = await chat().run("chat.who_am_i", {}, sam)
+    outcome = await chat().run("core.chat.who_am_i", {}, context)
+    assert outcome.key == "core.chat.who_am_i.unknown"
+    outcome = await chat().run("core.chat.who_am_i", {}, sam)
     assert "Sam" in (responder.respond(outcome, sam) or "")
-    who = {responder.respond(await chat().run("chat.who", {}, context), context) for _ in range(9)}
+    who = {
+        responder.respond(await chat().run("core.chat.who", {}, context), context) for _ in range(9)
+    }
     assert all(line and character.name in line for line in who)
 
 
 def test_sadness_is_no_joke_and_nobody_claims_to_be_a_person() -> None:
     for shipped in shipped_cast().values():
         lines = json.loads(shipped.packs["en"])
-        for line in (s for v in lines["chat.sad"] for s in v["say"]):
+        for line in (s for v in lines["core.chat.sad"] for s in v["say"]):
             assert "[smile]" not in line
             assert "sorry" in line or "glad you" in line, line
-        for line in (s for v in lines["chat.real"] for s in v["say"]):
+        for line in (s for v in lines["core.chat.real"] for s in v["say"]):
             assert any(w in line.lower() for w in ("construct", "not a", "no person", "no, i")) or (
                 "not a human" in line
             ), line
@@ -210,13 +212,15 @@ def test_two_entries_cannot_share_a_sentence_or_an_id() -> None:
 async def test_own_small_talk_replaces_a_kind() -> None:
     skill = chat(FAIREST, {**FAIREST, "id": "hi", "says": ["hello"], "language": "en-GB"})
     heard = CTX.model_copy(update={"text": "Hello!", "language": "en-GB"})
-    assert (await skill.run("chat.hello", {}, heard)).key == "chat.own.hi"
-    assert (await skill.run("chat.hello", {}, CTX)).key == "chat.hello"
-    assert (await skill.run("chat.own", {"entry": "fairest"}, CTX)).key == "chat.own.fairest"
-    assert (await skill.run("chat.own", {"entry": "gone"}, CTX)).key == DECLINED
-    assert (await skill.run("chat.nothing", {}, CTX)).key == DECLINED
+    assert (await skill.run("core.chat.hello", {}, heard)).key == "core.chat.own.hi"
+    assert (await skill.run("core.chat.hello", {}, CTX)).key == "core.chat.hello"
+    assert (
+        await skill.run("core.chat.own", {"entry": "fairest"}, CTX)
+    ).key == "core.chat.own.fairest"
+    assert (await skill.run("core.chat.own", {"entry": "gone"}, CTX)).key == DECLINED
+    assert (await skill.run("core.chat.nothing", {}, CTX)).key == DECLINED
     assert skill.health().state == "ok"
-    assert "name" not in (await skill.run("chat.who", {}, CTX)).facts
+    assert "name" not in (await skill.run("core.chat.who", {}, CTX)).facts
     assert chat().runtime_sentences() == {}
 
 
@@ -258,36 +262,38 @@ async def say(api: Api, text: str, character: str = "isabeau") -> Reply:
 
 async def test_small_talk_comes_after_home_assistant(home: Api) -> None:
     reply = await say(home, "Thank you, Isabeau!")
-    assert reply.outcome_key == "chat.thanks"
+    assert reply.outcome_key == "core.chat.thanks"
     assert reply.text
     asked = [m["text"] for m in home.ha.received if m["type"] == "conversation/process"]
     assert asked == ["Thank you, Isabeau!"]
     assert (await say(home, "good night")).text == "Locked up."
-    assert (await say(home, "gibberish")).outcome_key == "ha.no_match"
+    assert (await say(home, "gibberish")).outcome_key == "core.ha.no_match"
     # A sentence of the administrator's, and a phrase that means one.
     status, _ = await home.call(
         "PUT",
-        "/api/admin/sentences/chat.thanks/en",
+        "/api/admin/sentences/core.chat.thanks/en",
         {"sentences": ["ta very much"]},
     )
     assert status == 200
-    assert (await say(home, "ta very much")).outcome_key == "chat.thanks"
+    assert (await say(home, "ta very much")).outcome_key == "core.chat.thanks"
     phrases = {"phrases": [{"says": ["nice one mate"], "means": "thank you"}]}
     await home.call("PUT", "/api/admin/phrases", phrases)
-    assert (await say(home, "nice one mate")).outcome_key == "chat.thanks"
+    assert (await say(home, "nice one mate")).outcome_key == "core.chat.thanks"
 
 
 async def test_small_talk_without_home_assistant(home: Api) -> None:
-    await home.call("PUT", "/api/admin/modules/skill.homeassistant/enabled", {"enabled": False})
-    assert (await say(home, "hello")).outcome_key == "chat.hello"
-    assert (await say(home, "turn on the lamp")).outcome_key == "ha.unavailable"
+    await home.call(
+        "PUT", "/api/admin/modules/core.skill.homeassistant/enabled", {"enabled": False}
+    )
+    assert (await say(home, "hello")).outcome_key == "core.chat.hello"
+    assert (await say(home, "turn on the lamp")).outcome_key == "core.ha.unavailable"
 
 
 async def test_a_character_that_may_not_chat_gives_the_usual_reply(home: Api) -> None:
     character = home.core.known["isabeau"]
-    denied = character.permissions.model_copy(update={"denied_skills": ("skill.chat",)})
+    denied = character.permissions.model_copy(update={"denied_skills": ("core.skill.chat",)})
     home.core.known["isabeau"] = character.model_copy(update={"permissions": denied})
-    assert (await say(home, "hello")).outcome_key == "ha.no_match"
+    assert (await say(home, "hello")).outcome_key == "core.ha.no_match"
 
 
 async def test_own_small_talk_from_the_panel(home: Api) -> None:
@@ -295,27 +301,29 @@ async def test_own_small_talk_from_the_panel(home: Api) -> None:
     assert status == 200, out
     for said in ("Who's the fairest of them all?", "whos the fairest of them all, Isabeau"):
         reply = await say(home, said)
-        assert (reply.outcome_key, reply.text) == ("chat.own.fairest", "You are. I checked.")
+        assert (reply.outcome_key, reply.text) == ("core.chat.own.fairest", "You are. I checked.")
     keys = {e.key: e for e in home.core.outcome_catalogue()}
-    assert "fairest" in keys["chat.own.fairest"].description
+    assert "fairest" in keys["core.chat.own.fairest"].description
     # A character's own reply comes first; its archive leaves the entry's out.
-    text = json.dumps({"chat.own.fairest": [{"say": "I am."}], "ha.done": [{"say": "Yes."}]})
+    text = json.dumps(
+        {"core.chat.own.fairest": [{"say": "I am."}], "core.ha.done": [{"say": "Yes."}]}
+    )
     status, out = await home.call("PUT", "/api/admin/characters/isabeau/packs/en", {"text": text})
     assert status == 200, out
     assert (await say(home, "who's the fairest of them all")).text == "I am."
     archive = await home.core.export_character("isabeau", "test")
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
-        assert list(json.loads(z.read("packs/en.json"))) == ["ha.done"]
+        assert list(json.loads(z.read("packs/en.json"))) == ["core.ha.done"]
     status, out = await home.call("PUT", SETTINGS, {"value": {"own": []}})
     assert status == 200, out
-    assert (await say(home, "who's the fairest of them all")).outcome_key == "ha.no_match"
+    assert (await say(home, "who's the fairest of them all")).outcome_key == "core.ha.no_match"
 
 
 async def test_a_reply_uses_the_speakers_name() -> None:
     responder = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
     skill = chat({**FAIREST, "replies": ["You are, {person}.", "You."]})
     assert responder.load_shared_packs(skill.shared_packs()) == ()
-    outcome = await skill.run("chat.own", {"entry": "fairest"}, CTX)
+    outcome = await skill.run("core.chat.own", {"entry": "fairest"}, CTX)
     sam = CTX.model_copy(update={"person": PersonRef(id="p1", name="Sam", source="claimed")})
     assert {responder.respond(outcome, sam) for _ in range(20)} == {"You are, Sam.", "You."}
     assert responder.respond(outcome, CTX) == "You."
@@ -327,8 +335,8 @@ async def test_trying_a_request_says_what_small_talk_answers(home: Api) -> None:
         "POST", "/api/admin/sentences/try", {"text": "good night, Isabeau", "locale": "en"}
     )
     assert status == 200
-    assert (out["last_resort"], out["matches"]) == ("chat.good_night", [])
+    assert (out["last_resort"], out["matches"]) == ("core.chat.good_night", [])
     _, out = await home.call("POST", "/api/admin/phrases/check", {"means": "thank you"})
-    assert (out["tool"], out["last_resort"]) == (None, "chat.thanks")
+    assert (out["tool"], out["last_resort"]) == (None, "core.chat.thanks")
     _, out = await home.call("POST", "/api/admin/phrases/check", {"means": "turn on the lamp"})
     assert out["last_resort"] is None

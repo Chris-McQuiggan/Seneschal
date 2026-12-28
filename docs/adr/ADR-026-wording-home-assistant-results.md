@@ -26,27 +26,27 @@ standard user, it named the action for the common commands tried and mostly took
 
 ## Decision
 
-1. `skill.homeassistant` sends each delegated request to `conversation/process` as before, and asks
+1. `core.skill.homeassistant` sends each delegated request to `conversation/process` as before, and asks
    `conversation/agent/homeassistant/debug` what it understood. The reply waits at most 0.3 s longer
    for that than for the request itself. A satellite's request is sent at the same time. One that
    names no satellite, such as a typed one, is sent once the recognition has answered or 0.3 s have
    passed: Home Assistant shares unfinished results between the two, and could say that it did not
    follow the request when it only could not find the device.
-2. When Home Assistant did what was asked, the outcome is **one key per action**, `ha.done.<action>`
-   (`ha.done.turned_on`, `ha.done.list_added`, `ha.done.playing`), with the name, room and values as
-   facts. `ha_speech` stays a fact of each. A pack with no line for the action falls back to `ha.done`.
-3. When Home Assistant did something this does not name, the outcome is `ha.done.other`, with Home
+2. When Home Assistant did what was asked, the outcome is **one key per action**, `core.ha.done.<action>`
+   (`core.ha.done.turned_on`, `core.ha.done.list_added`, `core.ha.done.playing`), with the name, room and values as
+   facts. `ha_speech` stays a fact of each. A pack with no line for the action falls back to `core.ha.done`.
+3. When Home Assistant did something this does not name, the outcome is `core.ha.done.other`, with Home
    Assistant's sentence, without its full stop, as the fact `result`. A pack's line is put round it
    ("Brightness set. All in order."), so what was done is still said. This is so when Home Assistant's
    looser matching, which the recognition command does not cover, understood the request; when the
    entities changed are not the ones recognised; and for an intent with no key of its own.
 4. The answer to a question is only in Home Assistant's sentence. Its outcome is
-   `ha.query_answer.<question>` (`ha.query_answer.temperature`, `.weather`, `.state`, `.yes`, `.no`), with
+   `core.ha.query_answer.<question>` (`core.ha.query_answer.temperature`, `.weather`, `.state`, `.yes`, `.no`), with
    that sentence without its full stop as the fact `answer`, and a number from it where that is the
    whole answer. A pack's line is put round the answer. A question not named, as in point 3, is
-   `ha.query_answer.other`. When Home Assistant does not know a device, room or floor,
-   `ha.error.no_valid_targets` names it in the fact `unknown`.
-5. The outcome stays `ha.done` or `ha.query_answer`, and the packs say Home Assistant's sentence as it
+   `core.ha.query_answer.other`. When Home Assistant does not know a device, room or floor,
+   `core.ha.error.no_valid_targets` names it in the fact `unknown`.
+5. The outcome stays `core.ha.done` or `core.ha.query_answer`, and the packs say Home Assistant's sentence as it
    is, when part of the action failed, or the command is missing, refused or slow.
 6. An administrator's own sentences and sentence triggers keep the reply written for them.
 7. The shipped characters have lines of their own for every action and question.

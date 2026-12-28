@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"display.accept_offer": {
+		"core.display.accept_offer": {
 			"data": [
 				{
 					"sentences": [

@@ -1,4 +1,4 @@
-"""intent.templates and skill.clock (design 3.3 step 5, 9.1)."""
+"""core.intent.templates and core.skill.clock (design 3.3 step 5, 9.1)."""
 
 from __future__ import annotations
 
@@ -75,14 +75,14 @@ def recognizer(
 @pytest.mark.parametrize(
     ("text", "tool"),
     [
-        ("what time is it", "clock.time"),
-        ("What time is it?", "clock.time"),
-        ("What's the time?", "clock.time"),
-        ("can you tell me what time it is", "clock.time"),
-        ("what's the date today", "clock.date"),
-        ("What is today's date?", "clock.date"),
-        ("what day is it", "clock.day_of_week"),
-        ("what day of the week is it today", "clock.day_of_week"),
+        ("what time is it", "core.clock.time"),
+        ("What time is it?", "core.clock.time"),
+        ("What's the time?", "core.clock.time"),
+        ("can you tell me what time it is", "core.clock.time"),
+        ("what's the date today", "core.clock.date"),
+        ("What is today's date?", "core.clock.date"),
+        ("what day is it", "core.clock.day_of_week"),
+        ("what day of the week is it today", "core.clock.day_of_week"),
         ("turn on the kitchen light", None),
         ("", None),
     ],
@@ -112,7 +112,7 @@ def test_unfit_arguments_are_not_matched() -> None:
 
 
 def test_disabled_or_missing_tools_are_not_matched() -> None:
-    r, _ = recognizer(disabled_tools=("clock.time",))
+    r, _ = recognizer(disabled_tools=("core.clock.time",))
     assert not r.recognize("what time is it", CTX)
     r, _ = recognizer(tools=EXTRA_TOOLS)
     assert not r.recognize("what time is it", CTX)
@@ -129,7 +129,9 @@ def test_problems_leave_the_source_out() -> None:
         "bad json": {"en": "{"},
         "not object": {"en": "[]"},
         "bad template": {
-            "en": json.dumps({"intents": {"clock.time": {"data": [{"sentences": ["what (time"]}]}}})
+            "en": json.dumps(
+                {"intents": {"core.clock.time": {"data": [{"sentences": ["what (time"]}]}}}
+            )
         },
         "bad section": {"en": json.dumps({"lists": []})},
         "clash a": {"en": json.dumps({"lists": {"unit": {"values": ["a"]}}})},
@@ -145,7 +147,7 @@ def test_problems_leave_the_source_out() -> None:
 
 
 def test_intents_from_several_sources_merge() -> None:
-    more = json.dumps({"intents": {"clock.time": {"data": [{"sentences": ["time check"]}]}}})
+    more = json.dumps({"intents": {"core.clock.time": {"data": [{"sentences": ["time check"]}]}}})
     r, problems = recognizer({"clock": {"en": CLOCK_SENTENCES}, "custom": {"en": more}})
     assert problems == ()
     assert r.recognize("time check", CTX)
@@ -183,7 +185,7 @@ def test_coerce_and_fit() -> None:
     assert fit_arguments(spec, {"x": "one"}) is None
 
 
-# skill.clock
+# core.skill.clock
 
 
 def clock(now: Instant) -> ClockSkill:
@@ -195,24 +197,24 @@ async def test_clock_tools() -> None:
     skill = clock(now)
     assert isinstance(skill, Skill)
     assert skill.health().state == "ok"
-    t = await skill.run("clock.time", {}, CTX)
-    assert t.key == "clock.time"
+    t = await skill.run("core.clock.time", {}, CTX)
+    assert t.key == "core.clock.time"
     assert t.facts["now"] == InstantFact.of(now)
     assert t.facts["zone"] == TextFact(value="Europe/London")
-    d = await skill.run("clock.date", {}, CTX)
+    d = await skill.run("core.clock.date", {}, CTX)
     assert d.facts["date"] == DateFact(iso="2026-12-16")
-    day = await skill.run("clock.day_of_week", {}, CTX)
-    assert day.key == "clock.day"
+    day = await skill.run("core.clock.day_of_week", {}, CTX)
+    assert day.key == "core.clock.day"
     assert (await skill.run("clock.nothing", {}, CTX)).severity == "error"
 
 
 async def test_clock_date_is_the_households() -> None:
     late = Instant.from_utc(2026, 12, 16, 23, 30)
     tokyo = CTX.model_copy(update={"timezone": "Asia/Tokyo"})
-    d = await clock(late).run("clock.date", {}, tokyo)
+    d = await clock(late).run("core.clock.date", {}, tokyo)
     assert d.facts["date"] == DateFact(iso="2026-12-17")
     bad = CTX.model_copy(update={"timezone": "Not/AZone"})
-    t = await clock(late).run("clock.time", {}, bad)
+    t = await clock(late).run("core.clock.time", {}, bad)
     assert t.facts["zone"] == TextFact(value="UTC")
 
 
@@ -257,12 +259,12 @@ def test_date_formatting_and_specs() -> None:
 
 def test_plain_responder_says_the_clock() -> None:
     now = Instant.now()
-    line = plain_reply(Outcome(key="clock.time", facts={"now": InstantFact.of(now)}), "UTC")
+    line = plain_reply(Outcome(key="core.clock.time", facts={"now": InstantFact.of(now)}), "UTC")
     assert line.startswith("It's ")
-    assert plain_reply(Outcome(key="clock.day", facts={"date": DateFact(iso="2026-12-16")})) == (
-        "It's Wednesday."
-    )
-    assert plain_reply(Outcome(key="clock.date")) == "Done."
+    assert plain_reply(
+        Outcome(key="core.clock.day", facts={"date": DateFact(iso="2026-12-16")})
+    ) == ("It's Wednesday.")
+    assert plain_reply(Outcome(key="core.clock.date")) == "Done."
 
 
 PEOPLE = {"p1": "Sam", "p2": "Mary Ann"}

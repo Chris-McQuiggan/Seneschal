@@ -417,17 +417,17 @@ class Identity:
         the speaker ID service could embed; the reply says the next one, and keeps listening."""
         if ends(text, "", listening=True):
             self.cancel_enrolment(person_id)
-            return Outcome(key="ask.cancelled")
+            return Outcome(key="core.ask.cancelled")
         prompt = session.prompt
         vector = entry.embedding if entry is not None else None
         likeness = difflib.SequenceMatcher(None, normalise(text), normalise(prompt)).ratio()
         if vector is None or likeness < PROMPT_LIKENESS or session.model != self._model():
             facts: dict[str, Fact] = {"prompt": TextFact(value=prompt)}
-            return Outcome(key="enrolment.again", facts=facts, continue_conversation=True)
+            return Outcome(key="core.enrolment.again", facts=facts, continue_conversation=True)
         session.vectors.append(vector)
         if len(session.vectors) < SATELLITE_SAMPLES:
             return Outcome(
-                key="enrolment.next",
+                key="core.enrolment.next",
                 facts={
                     "prompt": TextFact(value=session.prompt),
                     "count": CountFact(value=len(session.vectors)),
@@ -443,9 +443,9 @@ class Identity:
             # satellite must answer requests again.
             log.exception("an enrolment through a satellite could not be finished")
             self.cancel_enrolment(person_id)
-            return Outcome(key="error.internal", severity="error")
+            return Outcome(key="core.error.internal", severity="error")
         log.info("an enrolment through a satellite finished")
-        return Outcome(key="enrolment.done", facts={"person": TextFact(value=person.name)})
+        return Outcome(key="core.enrolment.done", facts={"person": TextFact(value=person.name)})
 
     def _expire_enrolments(self) -> None:
         now = time.monotonic()

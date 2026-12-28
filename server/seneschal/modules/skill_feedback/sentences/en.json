@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"feedback.report": {
+		"core.feedback.report": {
 			"data": [
 				{
 					"sentences": [

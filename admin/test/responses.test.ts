@@ -32,7 +32,7 @@ const EN = `{
 			"say": "Done."
 		}
 	],
-	"ha.error": [
+	"core.ha.error": [
 		{
 			"say": "Something went wrong."
 		}
@@ -52,7 +52,7 @@ const PACKS: PacksOut = {
 	],
 	outcomes: [
 		{
-			key: "clock.time",
+			key: "core.clock.time",
 			source: "skill_clock",
 			description: "The time now",
 			facts: {
@@ -61,12 +61,12 @@ const PACKS: PacksOut = {
 			},
 		},
 		{
-			key: "ha.error",
+			key: "core.ha.error",
 			source: "skill_homeassistant",
 			family: true,
 			facts: {},
 		},
-		{ key: "maths.result", source: "skill_maths", facts: {} },
+		{ key: "core.maths.result", source: "skill_maths", facts: {} },
 	],
 	shipped: ["en", "de"],
 };
@@ -128,14 +128,14 @@ describe("the Responses page", () => {
 		expect(wrapper.text()).toContain("Alpha: responses");
 		const key = (k: string) => wrapper.find(`[data-key="${k}"]`).text();
 		expect(key("_default")).toContain("1 line");
-		expect(key("clock.time")).toContain("No lines: uses _default");
-		expect(key("ha.error")).toContain("ha.error.*");
+		expect(key("core.clock.time")).toContain("No lines: uses _default");
+		expect(key("core.ha.error")).toContain("core.ha.error.*");
 		expect(key("own.key")).toContain("1 line");
 		await type(wrapper, "Find an outcome", "time now");
 		expect(
 			wrapper.findAll("[data-key]").map((k) => k.attributes("data-key")),
-		).toEqual(["clock.time"]);
-		await click(wrapper, '[data-key="clock.time"]');
+		).toEqual(["core.clock.time"]);
+		await click(wrapper, '[data-key="core.clock.time"]');
 		expect(wrapper.text()).toContain("The time now");
 		const facts = wrapper.find('[data-test="facts"]').text();
 		expect(facts).toContain("{now} · instant");
@@ -192,7 +192,7 @@ describe("the Responses page", () => {
 			"/characters/alpha/responses",
 			ResponsesView,
 		);
-		await click(wrapper, '[data-key="clock.time"]');
+		await click(wrapper, '[data-key="core.clock.time"]');
 		await click(wrapper, '[data-test="add-group"]');
 		await type(wrapper, "Line 1", "[smile] It is {now}.");
 		await click(wrapper, '[data-test="add-line"]');
@@ -200,16 +200,18 @@ describe("the Responses page", () => {
 		await type(wrapper, "When", "facts.now != none");
 		await type(wrapper, "Weight", "2");
 		expect(wrapper.find('[data-locale="en"]').text()).toContain("en •");
-		expect(wrapper.find('[data-key="clock.time"]').text()).toContain("2 lines");
+		expect(wrapper.find('[data-key="core.clock.time"]').text()).toContain(
+			"2 lines",
+		);
 
 		await click(wrapper, '[data-test="preview"]');
 		const preview = calls.filter((c) => c.path.endsWith("/preview")).at(-1);
-		expect(preview?.body).toMatchObject({ key: "clock.time", facts: {} });
+		expect(preview?.body).toMatchObject({ key: "core.clock.time", facts: {} });
 		const sent = JSON.parse((preview?.body as { text: string }).text) as Record<
 			string,
 			unknown
 		>;
-		expect(sent["clock.time"]).toEqual([
+		expect(sent["core.clock.time"]).toEqual([
 			{
 				when: "facts.now != none",
 				say: ["[smile] It is {now}.", "{nope}"],
@@ -242,7 +244,7 @@ describe("the Responses page", () => {
 
 		await click(wrapper, '[data-test="save"]');
 		const put = calls.find((c) => c.method === "PUT");
-		expect((put?.body as { text: string }).text).toContain('"clock.time"');
+		expect((put?.body as { text: string }).text).toContain('"core.clock.time"');
 		expect(wrapper.text()).toContain("Saved.");
 		expect(wrapper.find('[data-locale="en"]').text()).not.toContain("•");
 	});
@@ -266,7 +268,7 @@ describe("the Responses page", () => {
 			"/characters/alpha/responses",
 			ResponsesView,
 		);
-		await click(wrapper, '[data-key="clock.time"]');
+		await click(wrapper, '[data-key="core.clock.time"]');
 		await click(wrapper, '[data-test="add-group"]');
 		await click(wrapper, '[data-test="preview"]');
 		const settle = async () => {
@@ -315,13 +317,13 @@ describe("the Responses page", () => {
 			configurable: true,
 		});
 		const STATE = {
-			key: "ha.state",
-			source: "skill.homeassistant",
+			key: "core.ha.state",
+			source: "core.skill.homeassistant",
 			facts: { entity: { type: "text" }, state: { type: "text" } },
 			sources: [
 				{
-					tool: "ha.state",
-					module: "skill.homeassistant",
+					tool: "core.ha.state",
+					module: "core.skill.homeassistant",
 					arguments: { entity_id: "string", note: "string?" },
 				},
 			],
@@ -329,7 +331,7 @@ describe("the Responses page", () => {
 		let answer: { status: number; body: unknown } = {
 			status: 200,
 			body: {
-				key: "ha.state",
+				key: "core.ha.state",
 				severity: "info",
 				facts: {
 					entity: { type: "text", value: "Front door" },
@@ -346,15 +348,15 @@ describe("the Responses page", () => {
 						...PACKS.outcomes,
 						STATE,
 						{
-							key: "ha.done",
-							source: "skill.homeassistant",
+							key: "core.ha.done",
+							source: "core.skill.homeassistant",
 							facts: { ha_speech: { type: "text" } },
 						},
 					],
 					packs: [
 						{
 							locale: "en",
-							text: '{"ha.state": [{"when": "facts.stat == \'off\'", "say": "{entity} is {state}."}]}',
+							text: '{"core.ha.state": [{"when": "facts.stat == \'off\'", "say": "{entity} is {state}."}]}',
 							problems: [],
 						},
 					],
@@ -399,7 +401,7 @@ describe("the Responses page", () => {
 			"/characters/alpha/responses",
 			ResponsesView,
 		);
-		await click(wrapper, '[data-key="ha.state"]');
+		await click(wrapper, '[data-key="core.ha.state"]');
 		expect(wrapper.find('[data-ref="{entity}"]').text()).toContain(
 			"Front door",
 		);
@@ -417,7 +419,7 @@ describe("the Responses page", () => {
 		await click(wrapper, '[data-test="fetch"]');
 		const sampleCall = calls.filter((c) => c.path.endsWith("/sample")).at(-1);
 		expect(sampleCall?.body).toEqual({
-			tool: "ha.state",
+			tool: "core.ha.state",
 			arguments: { entity_id: "binary_sensor.door" },
 		});
 		const previews = () =>
@@ -429,16 +431,20 @@ describe("the Responses page", () => {
 			},
 		});
 		expect(wrapper.find('[data-test="fetched"]').text()).toContain(
-			"Real facts from ha.state",
+			"Real facts from core.ha.state",
 		);
 
 		answer = {
 			status: 200,
-			body: { key: "ha.error.no_such_entity", severity: "error", facts: {} },
+			body: {
+				key: "core.ha.error.no_such_entity",
+				severity: "error",
+				facts: {},
+			},
 		};
 		await click(wrapper, '[data-test="fetch"]');
 		expect(wrapper.find('[data-test="fetched-other"]').text()).toContain(
-			"The real answer was ha.error.no_such_entity, not ha.state",
+			"The real answer was core.ha.error.no_such_entity, not core.ha.state",
 		);
 		expect(previews().at(-1)).toMatchObject({
 			facts: { entity: null, state: null },
@@ -456,7 +462,7 @@ describe("the Responses page", () => {
 		expect(previews().at(-1)).toMatchObject({ facts: {} });
 		expect(wrapper.find('[data-test="fetch"]').exists()).toBe(false);
 
-		await click(wrapper, '[data-key="ha.done"]');
+		await click(wrapper, '[data-key="core.ha.done"]');
 		expect(wrapper.find('[data-test="no-source"]').text()).toContain(
 			"cannot be fetched without carrying it out",
 		);
@@ -493,9 +499,9 @@ describe("the Responses page", () => {
 		);
 		await click(wrapper, '[data-test="remove-line"]');
 		expect(wrapper.find('[data-key="own.key"]').exists()).toBe(false);
-		await click(wrapper, '[data-key="ha.error"]');
+		await click(wrapper, '[data-key="core.ha.error"]');
 		await click(wrapper, '[data-test="remove-group"]');
-		expect(wrapper.find('[data-key="ha.error"]').text()).toContain(
+		expect(wrapper.find('[data-key="core.ha.error"]').text()).toContain(
 			"uses _default",
 		);
 		await click(wrapper, '[data-test="save"]');
@@ -698,14 +704,14 @@ describe("the Responses page", () => {
 					}),
 			),
 		);
-		await click(wrapper, '[data-key="ha.error"]');
+		await click(wrapper, '[data-key="core.ha.error"]');
 		await click(wrapper, '[data-key="own.key"]');
 		answers["own.key"]!("about own.key");
 		await flushPromises();
-		answers["ha.error"]!("about ha.error");
+		answers["core.ha.error"]!("about core.ha.error");
 		await flushPromises();
 		expect(wrapper.text()).toContain("about own.key");
-		expect(wrapper.text()).not.toContain("about ha.error");
+		expect(wrapper.text()).not.toContain("about core.ha.error");
 	});
 
 	it("keeps what is typed while a pack is being saved", async () => {

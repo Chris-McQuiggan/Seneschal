@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"maths.calculate": {
+		"core.maths.calculate": {
 			"data": [
 				{
 					"sentences": [
@@ -10,7 +10,7 @@
 				}
 			]
 		},
-		"maths.convert": {
+		"core.maths.convert": {
 			"data": [
 				{
 					"sentences": [

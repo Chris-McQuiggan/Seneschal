@@ -18,7 +18,7 @@ Approved
 
 | Field             | Value                                                                        |
 | ----------------- | ---------------------------------------------------------------------------- |
-| ID                | `surface.display`                                                            |
+| ID                | `core.surface.display`                                                       |
 | Kinds             | `surface`                                                                    |
 | Module API        | 0 (internal)                                                                 |
 | Isolation         | `in_process`                                                                 |

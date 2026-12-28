@@ -1,4 +1,5 @@
-"""`skill.random`: a coin, dice, a number or a choice, drawn with the system's own randomness."""
+"""`core.skill.random`: a coin, dice, a number or a choice, drawn with the system's own
+randomness."""
 
 from __future__ import annotations
 
@@ -67,45 +68,45 @@ class RandomSkill(Module[NoSettings]):
     def manifest(cls) -> Manifest:
         number = NumberFact(value="17")
         return Manifest(
-            id="skill.random",
+            id="core.skill.random",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 ToolSpec(
-                    id="random.coin",
+                    id="core.random.coin",
                     read_only=True,
                     description="Flip a coin",
-                    outcomes=("random.coin.heads", "random.coin.tails"),
+                    outcomes=("core.random.coin.heads", "core.random.coin.tails"),
                 ),
                 ToolSpec(
-                    id="random.dice",
+                    id="core.random.dice",
                     arguments={"count": "integer?", "sides": "integer?"},
                     read_only=True,
                     description="Roll dice, one with six sides unless said otherwise",
-                    outcomes=("random.dice", "random.error.too_many"),
+                    outcomes=("core.random.dice", "core.random.error.too_many"),
                 ),
                 ToolSpec(
-                    id="random.number",
+                    id="core.random.number",
                     arguments={"lowest": "string?", "highest": "string?"},
                     read_only=True,
                     description="Draw a whole number between two others, from 1 to 10 unless "
                     "said otherwise",
-                    outcomes=("random.number", "random.error.range"),
+                    outcomes=("core.random.number", "core.random.error.range"),
                 ),
                 ToolSpec(
-                    id="random.pick",
+                    id="core.random.pick",
                     arguments={"choices": "string"},
                     read_only=True,
                     description="Choose one of the things named",
-                    outcomes=("random.pick",),
+                    outcomes=("core.random.pick",),
                 ),
             ),
             outcomes=(
-                OutcomeSpec(key="random.coin.heads"),
-                OutcomeSpec(key="random.coin.tails"),
+                OutcomeSpec(key="core.random.coin.heads"),
+                OutcomeSpec(key="core.random.coin.tails"),
                 OutcomeSpec(
-                    key="random.dice",
+                    key="core.random.dice",
                     facts={
                         "total": FactSpec(type="number", example=NumberFact(value="6")),
                         "dice": FactSpec(
@@ -119,7 +120,7 @@ class RandomSkill(Module[NoSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="random.number",
+                    key="core.random.number",
                     facts={
                         "number": FactSpec(type="number", example=number),
                         "lowest": FactSpec(type="number", example=NumberFact(value="8")),
@@ -127,14 +128,14 @@ class RandomSkill(Module[NoSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="random.pick",
+                    key="core.random.pick",
                     facts={
                         "choice": FactSpec(type="text", example=TextFact(value="curry")),
                         "others": FactSpec(type="list", example=ListFact(items=("pizza", "pasta"))),
                     },
                 ),
                 OutcomeSpec(
-                    key="random.error.range",
+                    key="core.random.error.range",
                     facts={
                         "lowest": FactSpec(
                             type="number",
@@ -149,7 +150,7 @@ class RandomSkill(Module[NoSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="random.error.too_many",
+                    key="core.random.error.too_many",
                     facts={
                         "dice": FactSpec(
                             type="number",
@@ -173,13 +174,15 @@ class RandomSkill(Module[NoSettings]):
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
         match tool_id:
-            case "random.coin":
-                return Outcome(key=secrets.choice(("random.coin.heads", "random.coin.tails")))
-            case "random.dice":
+            case "core.random.coin":
+                return Outcome(
+                    key=secrets.choice(("core.random.coin.heads", "core.random.coin.tails"))
+                )
+            case "core.random.dice":
                 return self._dice(arguments.get("count", 1), arguments.get("sides", 6))
-            case "random.number":
+            case "core.random.number":
                 return self._number(arguments.get("lowest"), arguments.get("highest"))
-            case "random.pick":
+            case "core.random.pick":
                 return self._pick(as_said(str(arguments.get("choices", "")), context.text))
             case _:
                 return Outcome(key=DECLINED)
@@ -189,7 +192,7 @@ class RandomSkill(Module[NoSettings]):
             return Outcome(key=DECLINED)
         if not (1 <= count <= MAX_DICE and 2 <= sides <= MAX_SIDES):
             return Outcome(
-                key="random.error.too_many",
+                key="core.random.error.too_many",
                 severity="warning",
                 facts={
                     "dice": NumberFact(value=str(MAX_DICE)),
@@ -203,9 +206,9 @@ class RandomSkill(Module[NoSettings]):
             "sides": CountFact(value=sides),
         }
         if count == 1:
-            return Outcome(key="random.dice", facts={**facts})
+            return Outcome(key="core.random.dice", facts={**facts})
         dice = ListFact(items=tuple(str(d) for d in shown))
-        return Outcome(key="random.dice", facts={**facts, "dice": dice})
+        return Outcome(key="core.random.dice", facts={**facts, "dice": dice})
 
     def _number(self, lowest: object, highest: object) -> Outcome:
         if highest is None:
@@ -217,7 +220,7 @@ class RandomSkill(Module[NoSettings]):
             ends = _between(str(lowest), str(highest))
         if ends is None or ends[0] < -LIMIT or ends[1] > LIMIT:
             return Outcome(
-                key="random.error.range",
+                key="core.random.error.range",
                 severity="warning",
                 facts={
                     "lowest": NumberFact(value=str(-LIMIT)),
@@ -226,7 +229,7 @@ class RandomSkill(Module[NoSettings]):
             )
         low, high = ends
         return Outcome(
-            key="random.number",
+            key="core.random.number",
             facts={
                 "number": NumberFact(value=str(low + secrets.randbelow(high - low + 1))),
                 "lowest": NumberFact(value=str(low)),
@@ -240,7 +243,7 @@ class RandomSkill(Module[NoSettings]):
             return Outcome(key=DECLINED)
         choice = secrets.choice(given)
         return Outcome(
-            key="random.pick",
+            key="core.random.pick",
             facts={
                 "choice": TextFact(value=choice),
                 "others": ListFact(items=tuple(c for c in given if c != choice)),

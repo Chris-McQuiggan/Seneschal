@@ -9,7 +9,7 @@ describe("response packs", () => {
 			"say": "Done."
 		}
 	],
-	"ha.done": [
+	"core.ha.done": [
 		{
 			"when": "facts.ha_speech != none",
 			"say": [
@@ -25,13 +25,13 @@ describe("response packs", () => {
 		expect(pack?.get("_default")).toEqual([
 			{ say: ["Done."], when: "", weight: 1 },
 		]);
-		expect(pack?.get("ha.done")?.[0]).toEqual({
+		expect(pack?.get("core.ha.done")?.[0]).toEqual({
 			say: ["{ha_speech}", "Very good."],
 			when: "facts.ha_speech != none",
 			weight: 2,
 		});
 		expect(pack && packText(pack)).toBe(text);
-		expect(lineCount(pack?.get("ha.done"))).toBe(2);
+		expect(lineCount(pack?.get("core.ha.done"))).toBe(2);
 		expect(lineCount(undefined)).toBe(0);
 	});
 
@@ -60,10 +60,10 @@ describe("response packs", () => {
 	});
 
 	it("falls back as the responder does", () => {
-		const keys = ["ha.error", "_default"];
-		expect(fallbackOf("ha.error.timeout", keys)).toBe("ha.error");
-		expect(fallbackOf("ha.error", keys)).toBe("ha.error");
-		expect(fallbackOf("ha.done", keys)).toBe("_default");
-		expect(fallbackOf("ha.done", ["ha"])).toBeNull();
+		const keys = ["core.ha.error", "_default"];
+		expect(fallbackOf("core.ha.error.timeout", keys)).toBe("core.ha.error");
+		expect(fallbackOf("core.ha.error", keys)).toBe("core.ha.error");
+		expect(fallbackOf("core.ha.done", keys)).toBe("_default");
+		expect(fallbackOf("core.ha.done", ["ha"])).toBeNull();
 	});
 });

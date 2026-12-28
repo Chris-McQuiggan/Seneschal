@@ -16,20 +16,20 @@ Approved. [Ringing in several rooms](#ringing-in-several-rooms) is approved for 
 
 ## Manifest summary
 
-| Field             | Value                                                                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| ID                | `skill.timers`                                                                                                     |
-| Kinds             | `skill`                                                                                                            |
-| Module API        | 0 (internal)                                                                                                       |
-| Isolation         | `in_process`                                                                                                       |
-| Resources         | Negligible                                                                                                         |
-| Tools             | `timers.start` (`hours`, `minutes`, `seconds`, optional `name`, optional `room`)                                   |
-| Outcomes          | `timer.started` (duration, name, room), `timer.no_timer_list` (room), `timer.failed` (room); the core's `ask.room` |
-| Network           | None of its own (Home Assistant through the core)                                                                  |
-| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `skill.homeassistant`          |
-| Secrets           | None                                                                                                               |
-| Locales           | `en` in v1                                                                                                         |
-| Runtime libraries | None beyond the core's                                                                                             |
+| Field             | Value                                                                                                                                  |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.timers`                                                                                                                    |
+| Kinds             | `skill`                                                                                                                                |
+| Module API        | 0 (internal)                                                                                                                           |
+| Isolation         | `in_process`                                                                                                                           |
+| Resources         | Negligible                                                                                                                             |
+| Tools             | `core.timers.start` (`hours`, `minutes`, `seconds`, optional `name`, optional `room`)                                                  |
+| Outcomes          | `core.timer.started` (duration, name, room), `core.timer.no_timer_list` (room), `core.timer.failed` (room); the core's `core.ask.room` |
+| Network           | None of its own (Home Assistant through the core)                                                                                      |
+| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `core.skill.homeassistant`                         |
+| Secrets           | None                                                                                                                                   |
+| Locales           | `en` in v1                                                                                                                             |
+| Runtime libraries | None beyond the core's                                                                                                                 |
 
 ## User experience
 
@@ -56,12 +56,12 @@ Home Assistant timer lists ([2026.12 release](https://www.home-assistant.io/blog
 every kind of satellite has one from 2027.1, as [the HA document](../integrations/home-assistant.md#timers)
 explains):
 
-- `timers.start` with a named room (an argument, design 8): find that area's timer-capable
+- `core.timers.start` with a named room (an argument, design 8): find that area's timer-capable
   satellites through `assist_satellite/get_configuration` (its `timer_list_entity_id`), choose one
   as configured, and call `timer_list.create_timer` with the duration and name.
-- `timers.start` with no room: if the request's satellite has a timer list, decline, so that the
+- `core.timers.start` with no room: if the request's satellite has a timer list, decline, so that the
   router delegates the original text to Home Assistant and its own behaviour applies; otherwise
-  return the core's `ask.room`, and the core keeps the call open for a room in the follow-up
+  return the core's `core.ask.room`, and the core keeps the call open for a room in the follow-up
   (design 6.5), then runs it with the room as its `room` argument.
 - A room is an area ID, from the core's `area` list of Home Assistant's area names. A room's
   satellites, with the administrator's room overrides, come from the module host's places.
@@ -73,10 +73,10 @@ None beyond timer names, which stay in Home Assistant.
 
 ## Health and fallback
 
-| Health     | Examples                              | Behaviour and fallback                                       |
-| ---------- | ------------------------------------- | ------------------------------------------------------------ |
-| `degraded` | A room has no timer-capable satellite | Starting there returns `timer.no_timer_list`                 |
-| `down`     | Home Assistant unreachable            | `ha.unavailable`; the character says timers aren't available |
+| Health     | Examples                              | Behaviour and fallback                                            |
+| ---------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `degraded` | A room has no timer-capable satellite | Starting there returns `core.timer.no_timer_list`                 |
+| `down`     | Home Assistant unreachable            | `core.ha.unavailable`; the character says timers aren't available |
 
 ## Ringing in several rooms
 
@@ -104,7 +104,7 @@ When the timer finishes, the satellite that holds it rings as usual. In each oth
 satellite, chosen as for starting a timer there:
 
 1. says which timer it is, once, with `assist_satellite.announce`: "The pasta timer in the kitchen has
-   finished." The words are the room's own character's (`timer.finished`), in that satellite's voice;
+   finished." The words are the room's own character's (`core.timer.finished`), in that satellite's voice;
 2. then rings like a timer of its own, until someone stops it.
 
 An announcement ends whatever the satellite is doing in Home Assistant. If the satellite is listening
@@ -137,7 +137,7 @@ A satellite without the switch still takes part, by speaking:
 
 ### How it works
 
-- With rooms to ring, `timers.start` creates the timer itself, also on the requesting satellite's
+- With rooms to ring, `core.timers.start` creates the timer itself, also on the requesting satellite's
   own list, because it needs the timer's ID, which `timer_list.create_timer` returns. A request
   without them behaves as it does now.
 - `timers.ring` reads the satellites' lists (`timer_list/item/list`) to find a running timer, and
@@ -160,15 +160,15 @@ rooms go with them.
 
 ### What it adds
 
-| Part                | Addition                                                                                                                                                                                                                |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home Assistant      | Actions `assist_satellite.announce`, and `switch.turn_on` and `switch.turn_off` on satellites' **Timer ringing** switches and no others; commands `timer_list/item/subscribe` and `timer_list/item/list`. No admin user |
-| `timers.start`      | An optional `ring` argument: a room, or everywhere                                                                                                                                                                      |
-| New tools           | `timers.ring` (timer, rooms, add or take away); `timers.silence`                                                                                                                                                        |
-| Outcomes            | `timer.started_ringing` (duration, name, room, ringing rooms); `timer.ringing_changed` (name, ringing rooms); `timer.not_found` (name); `timer.finished` (duration, name, room); `timer.silenced`                       |
-| Module API          | A subscription that a module can hold through its host, and a way to have an outcome worded for a room's character                                                                                                      |
-| Response packs      | Lines for each outcome, with the core's default lines as the fallback                                                                                                                                                   |
-| Health and fallback | A room that cannot announce is named in the reply when the timer starts; a failed announcement is logged                                                                                                                |
+| Part                | Addition                                                                                                                                                                                                                   |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home Assistant      | Actions `assist_satellite.announce`, and `switch.turn_on` and `switch.turn_off` on satellites' **Timer ringing** switches and no others; commands `timer_list/item/subscribe` and `timer_list/item/list`. No admin user    |
+| `core.timers.start` | An optional `ring` argument: a room, or everywhere                                                                                                                                                                         |
+| New tools           | `timers.ring` (timer, rooms, add or take away); `timers.silence`                                                                                                                                                           |
+| Outcomes            | `core.timer.started_ringing` (duration, name, room, ringing rooms); `core.timer.ringing_changed` (name, ringing rooms); `core.timer.not_found` (name); `core.timer.finished` (duration, name, room); `core.timer.silenced` |
+| Module API          | A subscription that a module can hold through its host, and a way to have an outcome worded for a room's character                                                                                                         |
+| Response packs      | Lines for each outcome, with the core's default lines as the fallback                                                                                                                                                      |
+| Health and fallback | A room that cannot announce is named in the reply when the timer starts; a failed announcement is logged                                                                                                                   |
 
 ### Limits
 

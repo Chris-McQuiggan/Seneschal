@@ -779,7 +779,7 @@ export interface FeedbackIn {
 	done: boolean;
 }
 /**
- * What someone reported of a reply (skill.feedback).
+ * What someone reported of a reply (core.skill.feedback).
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "FeedbackReport".

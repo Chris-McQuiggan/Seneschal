@@ -44,7 +44,7 @@ document](../integrations/home-assistant.md#timers) gives the versions):
 2. **Voice requests are delegated** to HA's built-in agent with the satellite's device and
    satellite IDs, so starting, cancelling, pausing, resuming, changing and asking about timers
    behave exactly as HA's own (design 9.1).
-3. **`skill.timers` adds only what HA's intents do not do:** starting a timer in a named room
+3. **`core.skill.timers` adds only what HA's intents do not do:** starting a timer in a named room
    (on the timer list of a satellite in that area, confirmed in the reply), and asking for a room
    when the request has no device. HA's status intent already answers for every timer in the
    house.

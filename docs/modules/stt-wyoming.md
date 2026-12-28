@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------- |
-| ID                | `stt.wyoming`                                                                       |
-| Kinds             | `stt`                                                                               |
-| Module API        | 0 (internal)                                                                        |
-| Isolation         | `in_process`                                                                        |
-| Resources         | Memory for one utterance's audio per request (at most 30 s, about 1 MB)             |
-| Tools             | None                                                                                |
-| Outcomes          | None                                                                                |
-| Network           | `{ "setting": "servers[].uri" }`, on the LAN                                        |
-| Home Assistant    | None                                                                                |
-| Secrets           | None                                                                                |
-| Locales           | Those the upstream servers report in their Wyoming `info`                           |
-| Runtime libraries | `wyoming`                                                                           |
+| Field             | Value                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| ID                | `core.stt.wyoming`                                                      |
+| Kinds             | `stt`                                                                   |
+| Module API        | 0 (internal)                                                            |
+| Isolation         | `in_process`                                                            |
+| Resources         | Memory for one utterance's audio per request (at most 30 s, about 1 MB) |
+| Tools             | None                                                                    |
+| Outcomes          | None                                                                    |
+| Network           | `{ "setting": "servers[].uri" }`, on the LAN                            |
+| Home Assistant    | None                                                                    |
+| Secrets           | None                                                                    |
+| Locales           | Those the upstream servers report in their Wyoming `info`               |
+| Runtime libraries | `wyoming`                                                               |
 
 ## User experience
 

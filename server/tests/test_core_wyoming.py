@@ -87,8 +87,10 @@ async def env(tmp_path: Path) -> AsyncIterator[Env]:
     (packs / "en.json").write_text(
         json.dumps(
             {
-                "ha.no_match": [{"say": "[puzzled] Alpha did not follow, I'm afraid."}],
-                "clock.day": [{"when": "context.room == 'kitchen'", "say": "Kitchen {date:day}."}],
+                "core.ha.no_match": [{"say": "[puzzled] Alpha did not follow, I'm afraid."}],
+                "core.clock.day": [
+                    {"when": "context.room == 'kitchen'", "say": "Kitchen {date:day}."}
+                ],
             }
         ),
         encoding="utf-8",
@@ -315,8 +317,8 @@ async def test_stt_down_returns_empty_transcript(env: Env) -> None:
     # Each upstream server's availability is a metric (ADR-022 point 2).
     text = env.core.metrics.exposition().decode()
     tts = env.tts.uri.removeprefix("tcp://")
-    assert f'seneschal_upstream_up{{module="stt.wyoming",server="tcp://{stt}"}} 0.0' in text
-    assert f'seneschal_upstream_up{{module="tts.wyoming",server="tcp://{tts}"}} 1.0' in text
+    assert f'seneschal_upstream_up{{module="core.stt.wyoming",server="tcp://{stt}"}} 0.0' in text
+    assert f'seneschal_upstream_up{{module="core.tts.wyoming",server="tcp://{tts}"}} 1.0' in text
 
 
 async def test_ha_down_reply_says_so(env: Env) -> None:

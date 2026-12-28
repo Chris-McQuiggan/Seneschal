@@ -48,11 +48,11 @@ class Permissions(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    #: Skills (module IDs, `skill.maths`) the character may not use at all.
+    #: Skills (module IDs, `core.skill.maths`) the character may not use at all.
     denied_skills: tuple[Annotated[str, Field(pattern=_MODULE_OR_TOOL)], ...] = Field(
         default=(), max_length=200
     )
-    #: Single tools (`ha.call_service`) it may not use.
+    #: Single tools (`core.ha.call_service`) it may not use.
     denied_tools: tuple[Annotated[str, Field(pattern=_MODULE_OR_TOOL)], ...] = Field(
         default=(), max_length=1000
     )
@@ -380,8 +380,8 @@ class CharacterStore:
 ARCHIVE_MAX_FILES = 100
 ARCHIVE_MAX_FILE = 1024**2
 ARCHIVE_MAX_TOTAL = 5 * 1024**2
-#: The outcomes of the administrator's own small talk (`skill.chat`).
-OWN_SMALL_TALK = "chat.own."
+#: The outcomes of the administrator's own small talk (`core.skill.chat`).
+OWN_SMALL_TALK = "core.chat.own."
 _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
 #: Prose fields, each kept in a file of its own (ADR-025), and their longest text.
 PROSE_FILES = {"lore": "lore.md", "licence": "LICENCE"}

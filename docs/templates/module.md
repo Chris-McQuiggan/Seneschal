@@ -16,7 +16,7 @@ Draft, awaiting approval | Approved | Built (v1, v2 or vx) | Experimental
 
 | Field             | Value                                                                        |
 | ----------------- | ---------------------------------------------------------------------------- |
-| ID                | Dotted ID, such as `skill.mealie`                                            |
+| ID                | Dotted ID, such as `core.skill.mealie`                                       |
 | Kinds             | `stt` \| `tts` \| `speaker_id` \| `intent` \| `responder` \| `skill` \| …    |
 | Module API        | The version it was written for (internal until third-party modules; ADR-019) |
 | Isolation         | `in_process` or `companion`                                                  |

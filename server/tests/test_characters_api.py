@@ -146,7 +146,7 @@ async def test_no_speech_module(api: Api, monkeypatch: pytest.MonkeyPatch) -> No
 async def test_preview_waits_longer_than_a_reply(api: Api) -> None:
     """A preview may be a voice's first use, which a server downloads or loads first."""
     slow = await FakeTts(voices=(VOICE,), speak_delay_s=0.3).start()
-    module = api.core.modules.instance("tts.wyoming")
+    module = api.core.modules.instance("core.tts.wyoming")
     assert isinstance(module, WyomingTts)
     module.settings = module.settings.model_copy(
         update={"servers": (slow.uri,), "first_audio_timeout_ms": 100}
@@ -187,7 +187,7 @@ async def test_voice_check(api: Api) -> None:
 
 
 async def test_characters_voices_are_kept_ready(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
-    module = api.core.modules.instance("tts.wyoming")
+    module = api.core.modules.instance("core.tts.wyoming")
     assert isinstance(module, WyomingTts)
     kept: list[list[tuple[str, str]]] = []
 

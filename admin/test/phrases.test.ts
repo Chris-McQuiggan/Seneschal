@@ -67,7 +67,7 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 			body: { phrases: [COSY], languages: ["en"] },
 		},
 		"GET /sentences/home-assistant/en": { status: 200, body: HA },
-		"GET /modules/skill.chat/settings": {
+		"GET /modules/core.skill.chat/settings": {
 			status: 200,
 			body: talk([]),
 		},
@@ -108,7 +108,7 @@ describe("the Phrases page", () => {
 				body:
 					(call.body as MeaningIn).means === tea.means
 						? {
-								tool: "timers.start",
+								tool: "core.timers.start",
 								home_assistant: null,
 								ends: null,
 								last_resort: null,
@@ -141,7 +141,7 @@ describe("the Phrases page", () => {
 		await means.trigger("blur");
 		await flushPromises();
 		expect(row.get('[data-test="phrase-check"]').text()).toBe(
-			"This runs timers.start.",
+			"This runs core.timers.start.",
 		);
 		// What was said of the old meaning goes as soon as it is changed.
 		await means.setValue("something else");
@@ -207,11 +207,11 @@ describe("the Phrases page", () => {
 			replies: ["You are, {person}.", "You are."],
 		};
 		const calls = core({
-			"GET /modules/skill.chat/settings": {
+			"GET /modules/core.skill.chat/settings": {
 				status: 200,
 				body: talk([fairest], false),
 			},
-			"PUT /modules/skill.chat/settings": (call) => ({
+			"PUT /modules/core.skill.chat/settings": (call) => ({
 				status: 200,
 				body: { ...talk([]), value: (call.body as { value: object }).value },
 			}),
@@ -247,7 +247,7 @@ describe("the Phrases page", () => {
 
 	it("says why small talk was not saved", async () => {
 		core({
-			"PUT /modules/skill.chat/settings": {
+			"PUT /modules/core.skill.chat/settings": {
 				status: 422,
 				body: {
 					error: {
@@ -283,7 +283,7 @@ describe("the Phrases page", () => {
 				body: tried({
 					home_assistant: says(),
 					ends: "listening",
-					last_resort: "chat.thanks",
+					last_resort: "core.chat.thanks",
 				}),
 			},
 		});
@@ -297,7 +297,9 @@ describe("the Phrases page", () => {
 		await flushPromises();
 		const result = card.get('[data-test="try-result"]').text();
 		expect(result).toContain("while the character is listening for more");
-		expect(result).toContain("does not understand it, this runs chat.thanks");
+		expect(result).toContain(
+			"does not understand it, this runs core.chat.thanks",
+		);
 		expect(result).toContain("goes to Home Assistant");
 	});
 
@@ -305,8 +307,8 @@ describe("the Phrases page", () => {
 		let answer = tried({
 			person: "Sam",
 			matches: [
-				{ tool: "timers.start", arguments: { minutes: 10 } },
-				{ tool: "clock.time", arguments: {} },
+				{ tool: "core.timers.start", arguments: { minutes: 10 } },
+				{ tool: "core.clock.time", arguments: {} },
 			],
 		});
 		const calls = core({
@@ -319,9 +321,9 @@ describe("the Phrases page", () => {
 		await flushPromises();
 		let result = card.get('[data-test="try-result"]').text();
 		expect(result).toContain("Sam is taken to be speaking.");
-		expect(result).toContain("This runs timers.start.");
+		expect(result).toContain("This runs core.timers.start.");
 		expect(result).toContain("minutes: 10");
-		expect(result).toContain("tried next: clock.time");
+		expect(result).toContain("tried next: core.clock.time");
 		answer = tried({ meaning: COSY.means, home_assistant: says() });
 		await wrapper.get('[data-test="example"]').trigger("click");
 		await flushPromises();

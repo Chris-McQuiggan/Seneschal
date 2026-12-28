@@ -33,7 +33,7 @@ async def test_a_request_is_a_trace_with_its_steps(api: Api) -> None:
     assert names[0] == "conversation"
     assert {"intent", "tool", "respond"} <= set(names)
     tool = next(s for s in spans if s["name"] == "tool")
-    assert tool["attributes"]["seneschal.tool"].startswith("maths.")
+    assert tool["attributes"]["seneschal.tool"].startswith("core.maths.")
     assert tool["parent_id"] == spans[0]["span_id"]
     for span in spans:
         assert set(span["attributes"]) <= ATTRIBUTES

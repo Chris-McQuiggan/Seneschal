@@ -1,4 +1,4 @@
-"""`surface.display`: the answering character and the assistant's state reach the display
+"""`core.surface.display`: the answering character and the assistant's state reach the display
 clients paired with the satellite (design 11, ADR-010)."""
 
 from __future__ import annotations
@@ -94,7 +94,7 @@ async def test_state_and_character_reach_the_satellites_clients(home: Api) -> No
 
 async def test_speaking_waits_for_the_clients_offset(home: Api) -> None:
     await home.core.modules.configure(
-        "surface.display", PresenceSettings(speaking_offset_ms={"kitchen": 200}), "test"
+        "core.surface.display", PresenceSettings(speaking_offset_ms={"kitchen": 200}), "test"
     )
     avatar = await connect(home, "kitchen", "avatar")
     await wait_for(lambda: states(avatar) == ["idle"])

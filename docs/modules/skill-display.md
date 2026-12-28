@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                              |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.display`                                                                                                                                                                                                                                                                                                                    |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                            |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                       |
-| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                       |
-| Resources         | Negligible                                                                                                                                                                                                                                                                                                                         |
-| Tools             | Registered at run time from each client's declared commands; `display.accept_offer` (optional offer kind)                                                                                                                                                                                                                          |
-| Outcomes          | `display.done`, `display.said`, `display.shown` (not speakable), `display.refused`, `display.not_here`, `display.no_client`, `display.ambiguous`, `display.which`, `display.no_offer`, `display.unavailable`; the [common ones](#integration); the outcome keys clients declare, used as they are, their own under their namespace |
-| Network           | None (clients connect to the core)                                                                                                                                                                                                                                                                                                 |
-| Home Assistant    | None                                                                                                                                                                                                                                                                                                                               |
-| Secrets           | None (clients' pairing tokens are the core's)                                                                                                                                                                                                                                                                                      |
-| Locales           | Those each client declares sentences for                                                                                                                                                                                                                                                                                           |
-| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                             |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ID                | `core.skill.display`                                                                                                                                                                                                                                                                                                                                                                 |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                              |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                         |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                         |
+| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                           |
+| Tools             | Registered at run time from each client's declared commands; `core.display.accept_offer` (optional offer kind)                                                                                                                                                                                                                                                                       |
+| Outcomes          | `core.display.done`, `core.display.said`, `core.display.shown` (not speakable), `core.display.refused`, `core.display.not_here`, `core.display.no_client`, `core.display.ambiguous`, `core.display.which`, `core.display.no_offer`, `core.display.unavailable`; the [common ones](#integration); the outcome keys clients declare, used as they are, their own under their namespace |
+| Network           | None (clients connect to the core)                                                                                                                                                                                                                                                                                                                                                   |
+| Home Assistant    | None                                                                                                                                                                                                                                                                                                                                                                                 |
+| Secrets           | None (clients' pairing tokens are the core's)                                                                                                                                                                                                                                                                                                                                        |
+| Locales           | Those each client declares sentences for                                                                                                                                                                                                                                                                                                                                             |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                               |
 
 ## User experience
 
@@ -63,18 +63,18 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 
 - **Declarations.** On connecting, a client declares commands (ID, argument schema, sentence
   templates per locale, result outcomes with a neutral line per locale). Command `id` of client
-  `instance` becomes the tool `display.<instance>.<id>`, with the instance's name in lower case and
+  `instance` becomes the tool `core.display.<instance>.<id>`, with the instance's name in lower case and
   `_` for `-`, validated like a declared one; its
-  sentences go to `intent.templates`, each also with "on the <display>" after it. A client that
-  disconnects keeps its commands for a minute, answering `display.unavailable`, so that a
+  sentences go to `core.intent.templates`, each also with "on the <display>" after it. A client that
+  disconnects keeps its commands for a minute, answering `core.display.unavailable`, so that a
   reconnect does not send its sentences to Home Assistant meanwhile; then they are removed.
 - **Targeting.** The client the request names ("on the kitchen screen", by its name or its room's
   name with "screen" or "display"); else the client paired with the requesting satellite; else
   the one in the request's room; with no room known (a typed request), the only client that can do
   it. A client can do it when it has the command and, in its lists, what the request names. Several
-  candidates give `display.ambiguous`, which lists them and asks which (design 6.5): the answer may
+  candidates give `core.display.ambiguous`, which lists them and asks which (design 6.5): the answer may
   give a display's name, its room's name with or without "screen" or "display", or its position.
-  When no client named or in the room can do it, the request is passed on, and `display.no_client` is
+  When no client named or in the room can do it, the request is passed on, and `core.display.no_client` is
   said only if nothing else understands it (`Outcome.yields`).
 - **Each display's own tools.** Displays of one product declare the same sentences, so a request
   matches each one's tool. Only that of the display it is for runs (`SelectiveTools`): what a character
@@ -82,13 +82,13 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   sentences they have in common are no problem.
 - **Invocation.** The tool sends `command.invoke` with the arguments; the client checks it against
   its own rules and returns a result: done with facts, shown, refused, passed on, or a question. A
-  refusal may name an outcome with its facts (`recipe.last_step`), so that the character words it, and
-  give a reason for when it cannot; one with only a reason is `display.refused`.
+  refusal may name an outcome with its facts (`core.recipe.last_step`), so that the character words it, and
+  give a reason for when it cannot; one with only a reason is `core.display.refused`.
 - **Passing on.** A client passes a request on with the result `passed`, for "stop" with nothing
   playing. A command declared with `passes` does so itself while it is not available and while its client
   is gone. The router then tries the request's other tools and Home Assistant, and says the client's
   outcome or reason only when none of them understands it. A refusal goes no further.
-- **Questions.** The result `ask` names an argument and 2 to 10 choices. `display.which` asks about them,
+- **Questions.** The result `ask` names an argument and 2 to 10 choices. `core.display.which` asks about them,
   naming up to three and otherwise saying that they are on the screen, unless the client gives an outcome
   of its own for the question. The answer invokes the command again on the same client with the choice's
   value.
@@ -104,8 +104,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   - `commands.update`: add, change or remove commands; their tools and sentences follow.
   - `commands.availability`: mark commands available or not on the current screen. An
     unavailable command still matches, so that the character can say why, and returns
-    `display.not_here` with the client's reason instead of being invoked, or the outcome the client
-    gives for it (`recipe.none_open`).
+    `core.display.not_here` with the client's reason instead of being invoked, or the outcome the client
+    gives for it (`core.recipe.none_open`).
   - `lists.update`: replace the values of a list its sentences use (`{recipe}`, `{item}`), for
     example the names on screen, with their order so that ordinals ("the second one") resolve.
 
@@ -115,24 +115,24 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   value they stand for, as the type its argument declares. Each value can also be said by its position
   ("the second one"). Limits on commands, lists and update rate are the core's (`seneschal_surface`), and a
   client over them is told so and keeps its previous vocabulary.
-- **Offers.** `display.accept_offer` picks the newest open offer of the asked kind on the
+- **Offers.** `core.display.accept_offer` picks the newest open offer of the asked kind on the
   targeted client and sends `offer.accept`; the client carries it out. Its sentences ask for the
   kind `timer` ("start the timer") or any kind ("accept the offer").
 - **Words.** A client's outcome keys are response-pack keys, used as they are. A client may name a
   key the characters already word, or one of its own, which begins with the namespace it gives in `hello`,
-  such as `skyhold.not_allowed`. Besides other skills' keys, such as `timer.started`, every shipped
-  character has lines for what any display may do or refuse: `app.opened`, `app.closed`, `app.unknown`,
-  `list.opened`, `media.stopped`, `recipe.opened`, `recipe.step`, `recipe.first_step`, `recipe.last_step`,
-  `recipe.none_open`, `search.shown`, `search.nothing`, `sound.silenced` and `video.playing`. Their facts
+  such as `skyhold.not_allowed`. Besides other skills' keys, such as `core.timer.started`, every shipped
+  character has lines for what any display may do or refuse: `core.app.opened`, `core.app.closed`, `core.app.unknown`,
+  `core.list.opened`, `core.media.stopped`, `core.recipe.opened`, `core.recipe.step`, `core.recipe.first_step`, `core.recipe.last_step`,
+  `core.recipe.none_open`, `core.search.shown`, `core.search.nothing`, `core.sound.silenced` and `core.video.playing`. Their facts
   are in the [SDK's guide](../../protocol/surface/README.md#replies).
 - **A client's own keys need no line in any character.** The character says its general line for what
   happened, with the client's neutral line or reason in it (`display_speech`, with its facts in place):
-  `display.said` when done, `display.refused` when refused, `display.not_here` when not available now. The
+  `core.display.said` when done, `core.display.refused` when refused, `core.display.not_here` when not available now. The
   Responses page also offers the keys in a connected client's namespace, for an administrator who wants a
   character to have its own words for one. A key in neither place is not offered. Displays of one product
   share their keys, and two products cannot meet in one.
 - **Facts.** Each outcome carries `display`, the client's name, and `room`, its room when known, so that
-  `timer.started` is said with the lines the character uses for any timer. A `duration` fact is sent in
+  `core.timer.started` is said with the lines the character uses for any timer. A `duration` fact is sent in
   seconds, and a `list` fact as an array. An offer's result may name an outcome declared on any of the
   client's commands.
 
@@ -145,10 +145,10 @@ takes that back. Context and offers from clients are held in memory.
 
 ## Health and fallback
 
-| Health     | Examples                                    | Behaviour and fallback                                           |
-| ---------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| `degraded` | A client reconnecting                       | Its commands return `display.unavailable` until it is back       |
-| `ok`       | No client connected                         | Display sentences are not loaded; nothing else changes           |
+| Health     | Examples              | Behaviour and fallback                                          |
+| ---------- | --------------------- | --------------------------------------------------------------- |
+| `degraded` | A client reconnecting | Its commands return `core.display.unavailable` until it is back |
+| `ok`       | No client connected   | Display sentences are not loaded; nothing else changes          |
 
 ## Definition of done
 
@@ -174,6 +174,6 @@ takes that back. Context and offers from clients are held in memory.
 - [x] Command, availability and list updates take effect before the next request, stale updates
       are dropped, and a list update recompiles no sentences.
 - [x] Ordinals resolve against a list's current order; an unavailable command returns
-      `display.not_here` with the client's reason, or the client's own outcome.
+      `core.display.not_here` with the client's reason, or the client's own outcome.
 - [ ] The reference client in `protocol/` exercises every behaviour above in tests; it becomes
       the conformance kit at Surface API 1.0.

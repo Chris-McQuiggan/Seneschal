@@ -1,8 +1,8 @@
 """The outcomes a pack can word, and sample facts for the pack editor's preview (design 6.2).
 
 The catalogue joins the outcomes every module declares in its manifest with the core's own. A
-key ending in `.*` is a family: its lines go on the parent key (`ha.error.*` on `ha.error`),
-which every member falls back to.
+key ending in `.*` is a family: its lines go on the parent key (`core.ha.error.*` on
+`core.ha.error`), which every member falls back to.
 """
 
 from __future__ import annotations
@@ -34,24 +34,24 @@ SAMPLE_ROOM = RoomFact(area_id="kitchen", name="Kitchen")
 
 #: Outcomes the core itself produces, outside any module.
 CORE_OUTCOMES = (
-    OutcomeSpec(key="error.internal", description="Something went wrong inside Seneschal"),
-    OutcomeSpec(key="stt.unavailable", description="No speech-to-text server could hear it"),
+    OutcomeSpec(key="core.error.internal", description="Something went wrong inside Seneschal"),
+    OutcomeSpec(key="core.stt.unavailable", description="No speech-to-text server could hear it"),
     OutcomeSpec(
-        key="voice.unavailable",
+        key="core.voice.unavailable",
         description="The fallback line, said when no TTS server can speak",
     ),
     OutcomeSpec(
-        key="character.not_permitted",
+        key="core.character.not_permitted",
         description="The request needs a skill or tool this character may not use",
         facts={
             "tool": FactSpec(
                 type="text",
-                example=TextFact(value="maths.calculate"),
+                example=TextFact(value="core.maths.calculate"),
                 description="The tool the request matched",
             ),
             "skill": FactSpec(
                 type="text",
-                example=TextFact(value="skill.maths"),
+                example=TextFact(value="core.skill.maths"),
                 description="The skill that offers it",
             ),
             "others": FactSpec(
@@ -72,7 +72,7 @@ _PROMPT = FactSpec(
 )
 ENROLMENT_OUTCOMES = (
     OutcomeSpec(
-        key="enrolment.next",
+        key="core.enrolment.next",
         description="A sentence said to a satellite in enrolment was kept; asks for the next",
         facts={
             "prompt": _PROMPT,
@@ -85,12 +85,12 @@ ENROLMENT_OUTCOMES = (
         },
     ),
     OutcomeSpec(
-        key="enrolment.again",
+        key="core.enrolment.again",
         description="A sentence said to a satellite in enrolment could not be used; asks again",
         facts={"prompt": _PROMPT},
     ),
     OutcomeSpec(
-        key="enrolment.done",
+        key="core.enrolment.done",
         description="Enrolment through a satellite has finished",
         facts={
             "person": FactSpec(
@@ -108,12 +108,12 @@ def _name(example: str, description: str) -> FactSpec:
 #: Saying who you are, and asking (design 6.5, 7.3).
 PERSON_OUTCOMES = (
     OutcomeSpec(
-        key="person.claimed",
+        key="core.person.claimed",
         description="Someone said who they are, and nothing else",
         facts={"person": _name("Sam", "Who they said they are")},
     ),
     OutcomeSpec(
-        key="person.claim_refused",
+        key="core.person.claim_refused",
         description=(
             "Someone said they are one person, but their voice is another's; said before the "
             "request's own reply, which is for the person the voice matched"
@@ -124,24 +124,24 @@ PERSON_OUTCOMES = (
         },
     ),
     OutcomeSpec(
-        key="person.unknown",
+        key="core.person.unknown",
         description="The request needs to know who is speaking, and nobody it could be was named",
     ),
     OutcomeSpec(
-        key="person.voice_unavailable",
+        key="core.person.voice_unavailable",
         description="The request needs a voice it knows, and voices cannot be recognised now",
     ),
-    OutcomeSpec(key="ask.person", description="Asks who is speaking; the request waits"),
+    OutcomeSpec(key="core.ask.person", description="Asks who is speaking; the request waits"),
     OutcomeSpec(
-        key="ask.room",
+        key="core.ask.room",
         description="Asks which room the request is for; the request waits (design 6.5, 8)",
     ),
     OutcomeSpec(
-        key="ask.cancelled",
+        key="core.ask.cancelled",
         description='Someone ended the conversation, such as with "never mind"; nothing is done',
     ),
     OutcomeSpec(
-        key="room.unknown",
+        key="core.room.unknown",
         description="A room was needed, and the one given is not a room Seneschal knows",
         facts={
             "room": FactSpec(
@@ -153,7 +153,7 @@ PERSON_OUTCOMES = (
         },
     ),
     OutcomeSpec(
-        key="ask.person_between",
+        key="core.ask.person_between",
         description="Asks which of two people is speaking; the request waits",
         facts={
             "first": _name("Sam", "The person the voice was most like"),

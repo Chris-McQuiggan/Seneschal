@@ -17,9 +17,9 @@ const DOC = {
 	version: 1,
 	settings: {
 		identity: { threshold: 0.6 },
-		"module.skill.maths": { cup: "us" },
+		"module.core.skill.maths": { cup: "us" },
 		rooms: { overrides: "x" },
-		"module.skill.gone": {},
+		"module.core.skill.gone": {},
 		world: { hemisphere: "auto" },
 	},
 };
@@ -34,13 +34,13 @@ const CHECK: SettingsCheckOut = {
 			changes: [{ path: "threshold", before: 0.45, after: 0.6 }],
 		},
 		{
-			section: "module.skill.gone",
+			section: "module.core.skill.gone",
 			status: "unknown",
 			problems: [{ path: "", message: "No such section." }],
 			changes: [],
 		},
 		{
-			section: "module.skill.maths",
+			section: "module.core.skill.maths",
 			status: "changed",
 			problems: [],
 			changes: [{ path: "cup", before: null, after: "us" }],
@@ -113,7 +113,7 @@ describe("settings export and import", () => {
 		expect(identity.text()).toContain("threshold");
 		expect(identity.text()).toContain("0.45");
 		expect(
-			wrapper.find('[data-test="section-module.skill.maths"]').text(),
+			wrapper.find('[data-test="section-module.core.skill.maths"]').text(),
 		).toContain("(not set)");
 		expect(wrapper.find('[data-test="section-world"]').exists()).toBe(false);
 		const rooms = wrapper.find('[data-test="section-rooms"]');
@@ -123,14 +123,14 @@ describe("settings export and import", () => {
 		expect(
 			rooms.find('[data-test="choose-section"] input').attributes("disabled"),
 		).toBeDefined();
-		const gone = wrapper.find('[data-test="section-module.skill.gone"]');
+		const gone = wrapper.find('[data-test="section-module.core.skill.gone"]');
 		expect(gone.find('[data-test="edit-section"]').exists()).toBe(false);
 		expect(wrapper.find('[data-test="problems-note"]').exists()).toBe(true);
 		const apply = wrapper.find('[data-test="apply-settings"]');
 		expect(apply.text()).toContain("Apply the 2 chosen sections");
 		await wrapper
 			.find(
-				'[data-test="section-module.skill.maths"] [data-test="choose-section"] input',
+				'[data-test="section-module.core.skill.maths"] [data-test="choose-section"] input',
 			)
 			.setValue(false);
 		expect(apply.text()).toContain("Apply the chosen section");
@@ -159,7 +159,7 @@ describe("settings export and import", () => {
 			"POST /settings/import": {
 				status: 200,
 				body: {
-					sections: ["identity", "module.skill.maths", "rooms"],
+					sections: ["identity", "module.core.skill.maths", "rooms"],
 					failed: [{ section: "rooms", message: "RuntimeError: busy" }],
 				},
 			},
@@ -203,7 +203,11 @@ describe("settings export and import", () => {
 		const sent = calls.find((c) => c.path === "/settings/import")?.body as {
 			sections: string[];
 		};
-		expect(sent.sections).toEqual(["identity", "module.skill.maths", "rooms"]);
+		expect(sent.sections).toEqual([
+			"identity",
+			"module.core.skill.maths",
+			"rooms",
+		]);
 		expect(wrapper.find('[data-test="failed"]').text()).toContain(
 			"rooms was stored, but could not be put to use: RuntimeError: busy",
 		);

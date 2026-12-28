@@ -1,5 +1,5 @@
-"""`tts.wyoming`: text-to-speech through upstream Wyoming servers that have the character's voice
-(design 7.2, docs/modules/tts-wyoming.md).
+"""`core.tts.wyoming`: text-to-speech through upstream Wyoming servers that have the character's
+voice (design 7.2, docs/modules/tts-wyoming.md).
 
 The first server that has the voice speaks; if it fails before its first audio, the next one
 is asked. Audio streams back as it arrives, with the character's volume applied. If none can
@@ -130,7 +130,7 @@ class WyomingTts(Module[WyomingTtsSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="tts.wyoming",
+            id="core.tts.wyoming",
             version=__version__,
             api=MODULE_API_VERSION,
             kinds=("tts",),

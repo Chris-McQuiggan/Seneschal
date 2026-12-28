@@ -1,4 +1,4 @@
-"""`skill.feedback`: a reply was wrong, and the administrator hears of it."""
+"""`core.skill.feedback`: a reply was wrong, and the administrator hears of it."""
 
 from __future__ import annotations
 
@@ -102,13 +102,15 @@ def test_other_grumbles_are_not_reports(recognizer: TemplateIntents, said: str) 
 async def test_it_asks_and_then_sends() -> None:
     box = Box()
     it, host = skill(box)
-    asked = await it.run("feedback.report", {}, CTX)
+    asked = await it.run("core.feedback.report", {}, CTX)
     assert (asked.key, asked.ask) == (
-        "feedback.ask",
-        Ask(argument="expected", words=True, cancelled="feedback.cancelled"),
+        "core.feedback.ask",
+        Ask(argument="expected", words=True, cancelled="core.feedback.cancelled"),
     )
     assert box.sent == []
-    assert (await it.run("feedback.report", {"expected": "x"}, CTX)).key == "feedback.sent"
+    assert (
+        await it.run("core.feedback.report", {"expected": "x"}, CTX)
+    ).key == "core.feedback.sent"
     assert box.sent == ["x"]
     assert host.ha.sent == []
     assert it.health().state == "ok"
@@ -116,15 +118,15 @@ async def test_it_asks_and_then_sends() -> None:
 
 async def test_what_cannot_be_reported() -> None:
     it, _ = skill(Box(heard=None))
-    assert (await it.run("feedback.report", {}, CTX)).key == "feedback.error.nothing"
+    assert (await it.run("core.feedback.report", {}, CTX)).key == "core.feedback.error.nothing"
     box = Box()
     it, _ = skill(box)
     box.keeps = False
     assert (
-        await it.run("feedback.report", {"expected": "x"}, CTX)
-    ).key == "feedback.error.not_kept"
+        await it.run("core.feedback.report", {"expected": "x"}, CTX)
+    ).key == "core.feedback.error.not_kept"
     box.ready = False
-    assert (await it.run("feedback.report", {}, CTX)).key == "feedback.error.not_kept"
+    assert (await it.run("core.feedback.report", {}, CTX)).key == "core.feedback.error.not_kept"
     assert it.health().state == "down"
     with pytest.raises(ValueError, match="unknown tool"):
         await it.run("feedback.other", {}, CTX)
@@ -132,7 +134,7 @@ async def test_what_cannot_be_reported() -> None:
 
 async def test_a_notification_holds_none_of_the_words() -> None:
     it, host = skill(Box(), "notify.phone")
-    await it.run("feedback.report", {"expected": "the kitchen"}, CTX)
+    await it.run("core.feedback.report", {"expected": "the kitchen"}, CTX)
     await asyncio.sleep(0)
     ((type_, payload),) = host.ha.sent
     assert (type_, payload["domain"], payload["service"]) == (
@@ -146,7 +148,9 @@ async def test_a_notification_holds_none_of_the_words() -> None:
     assert "lamp" not in text
     assert "kitchen" not in text
     host.ha.error = HomeAssistantError("not_found", "gone")
-    assert (await it.run("feedback.report", {"expected": "x"}, CTX)).key == "feedback.sent"
+    assert (
+        await it.run("core.feedback.report", {"expected": "x"}, CTX)
+    ).key == "core.feedback.sent"
     await asyncio.sleep(0)
     assert it.health().state == "degraded"
     await it.stop()
@@ -164,7 +168,7 @@ def test_a_question_has_choices_or_takes_any_words() -> None:
 def test_each_character_has_lines_for_every_outcome(character_id: str) -> None:
     lines = json.loads(shipped_cast()[character_id].packs["en"])
     assert set(KEYS) <= set(lines)
-    assert "{heard}" in json.dumps(lines["feedback.ask"])
+    assert "{heard}" in json.dumps(lines["core.feedback.ask"])
 
 
 # Through the core.
@@ -205,10 +209,10 @@ async def test_a_complaint_becomes_a_report(home: Api) -> None:
     done = await say(home, "turn on the lamp")
     # A satellite's next conversation has an ID of its own.
     asked = await say(home, "That's not what I meant.", conversation="c2")
-    assert (asked.outcome_key, asked.continue_conversation) == ("feedback.ask", True)
+    assert (asked.outcome_key, asked.continue_conversation) == ("core.feedback.ask", True)
     assert "turn on the lamp" in asked.text
     reply = await say(home, "Turn on the one in the kitchen.", conversation="c2")
-    assert reply.outcome_key == "feedback.sent"
+    assert reply.outcome_key == "core.feedback.sent"
     assert asked_of_ha(home) == ["turn on the lamp"]  # the answer was not acted on
     status, count = await home.call("GET", f"{PATH}/count")
     assert (status, count) == (200, {"new": 1})
@@ -225,7 +229,7 @@ async def test_a_complaint_becomes_a_report(home: Api) -> None:
         "heard": "turn on the lamp",
         "expected": "Turn on the one in the kitchen.",
         "reply": done.text,
-        "tool": "ha.delegate",
+        "tool": "core.ha.delegate",
         "person": None,
     }
     rows = await home.core.db.query("SELECT action FROM audit")
@@ -238,7 +242,7 @@ async def test_a_complaint_becomes_a_report(home: Api) -> None:
     spans = await home.core.db.query("SELECT attributes FROM trace_spans")
     assert not [s for s in spans if "lamp" in str(s) or "kitchen" in str(s)]
     # Reported once.
-    assert (await say(home, "that's wrong")).outcome_key == "feedback.error.nothing"
+    assert (await say(home, "that's wrong")).outcome_key == "core.feedback.error.nothing"
     status, count = await home.call("PUT", f"{PATH}/{report_id}", {"done": True})
     assert (status, count) == (200, {"new": 0})
     status, count = await home.call("DELETE", f"{PATH}/{report_id}")
@@ -251,10 +255,10 @@ async def test_a_complaint_becomes_a_report(home: Api) -> None:
 async def test_changing_ones_mind_keeps_nothing(home: Api, ending: str) -> None:
     await say(home, "turn on the lamp")
     await say(home, "that's wrong")
-    assert (await say(home, ending)).outcome_key == "feedback.cancelled"
+    assert (await say(home, ending)).outcome_key == "core.feedback.cancelled"
     assert await home.core.feedback.all() == []
     # It can still be reported.
-    assert (await say(home, "that's wrong, I wanted the fan")).outcome_key == "feedback.sent"
+    assert (await say(home, "that's wrong, I wanted the fan")).outcome_key == "core.feedback.sent"
     (kept,) = await home.core.feedback.all()
     assert (kept.report.heard, kept.report.expected) == ("turn on the lamp", "the fan")
 
@@ -263,36 +267,38 @@ async def test_no_answer_and_nothing_recent(home: Api, monkeypatch: pytest.Monke
     clock = Clock()
     monkeypatch.setattr(home.core.conversation, "_clock", clock)
     monkeypatch.setattr(home.core.feedback, "_clock", clock)
-    assert (await say(home, "that's wrong")).outcome_key == "feedback.error.nothing"
+    assert (await say(home, "that's wrong")).outcome_key == "core.feedback.error.nothing"
     await say(home, "turn on the lamp")
-    assert (await say(home, "that's wrong", place="sat2")).outcome_key == "feedback.error.nothing"
+    assert (
+        await say(home, "that's wrong", place="sat2")
+    ).outcome_key == "core.feedback.error.nothing"
     await say(home, "that's wrong")
     clock.now += PENDING_S
     # Too late to be the answer: it is a request.
-    assert (await say(home, "turn on the fan")).outcome_key != "feedback.sent"
+    assert (await say(home, "turn on the fan")).outcome_key != "core.feedback.sent"
     assert asked_of_ha(home)[-1] == "turn on the fan"
     clock.now += RECENT_S
-    assert (await say(home, "that's wrong")).outcome_key == "feedback.error.nothing"
+    assert (await say(home, "that's wrong")).outcome_key == "core.feedback.error.nothing"
     assert await home.core.feedback.all() == []
 
 
 async def test_a_chat_is_a_place_of_its_own(home: Api) -> None:
     await say(home, "turn on the lamp", place="")
-    assert (await say(home, "that's wrong", "", "c2")).outcome_key == "feedback.error.nothing"
-    assert (await say(home, "that's wrong", "")).outcome_key == "feedback.ask"
+    assert (await say(home, "that's wrong", "", "c2")).outcome_key == "core.feedback.error.nothing"
+    assert (await say(home, "that's wrong", "")).outcome_key == "core.feedback.ask"
 
 
 async def test_locked_secrets_keep_nothing(home: Api, monkeypatch: pytest.MonkeyPatch) -> None:
     await say(home, "turn on the lamp")
     monkeypatch.setattr(home.core.secrets, "_data_key", None)
-    assert (await say(home, "that's wrong")).outcome_key == "feedback.error.not_kept"
+    assert (await say(home, "that's wrong")).outcome_key == "core.feedback.error.not_kept"
 
 
 # The store.
 
 
 def exchange(text: str = "hello", **given: Any) -> Exchange:
-    return Exchange(character_id="isabeau", text=text, outcome="ha.done", **given)
+    return Exchange(character_id="isabeau", text=text, outcome="core.ha.done", **given)
 
 
 async def test_an_answer_is_reported_with_its_request(home: Api) -> None:

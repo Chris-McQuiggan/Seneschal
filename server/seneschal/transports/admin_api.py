@@ -162,9 +162,9 @@ _OPEN = {
 }
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
-TIMERS_MODULE = "skill.timers"
-STT_MODULE = "stt.wyoming"
-TTS_MODULE = "tts.wyoming"
+TIMERS_MODULE = "core.skill.timers"
+STT_MODULE = "core.stt.wyoming"
+TTS_MODULE = "core.tts.wyoming"
 #: How far ahead the world page lists what is on.
 COMING_DAYS = 60
 _LOCALE = "[a-z]{2,3}(?:-[A-Z]{2})?"
@@ -415,7 +415,7 @@ class DisplayCommandOut(Model):
     description: str
     #: Its sentences in the core's languages, as the client wrote them.
     sentences: list[str]
-    #: Whether Seneschal offers it to voice (`skill.display` `disabled_commands`).
+    #: Whether Seneschal offers it to voice (`core.skill.display` `disabled_commands`).
     voice: bool
     #: Why the client says it is not available on its screen now; None when it is.
     unavailable: str | None
@@ -649,7 +649,7 @@ class DevicesOut(Model):
     satellites: list[SatelliteOut]
     areas: list[AreaOut]
     #: Per room (area ID), the satellite (device ID) chosen to hold timers started there by
-    #: name; a room not listed uses its first satellite by name (`skill.timers`).
+    #: name; a room not listed uses its first satellite by name (`core.skill.timers`).
     timer_satellites: dict[str, str]
 
 
@@ -842,7 +842,7 @@ class ToolSentences(Model):
     #: Null for a tool no running module has, which only the administrator's sentences name.
     module: str | None
     description: str
-    #: False while `intent.templates` leaves its sentences unmatched, as its settings say.
+    #: False while `core.intent.templates` leaves its sentences unmatched, as its settings say.
     matched: bool
     groups: list[SentenceGroup]
 
@@ -3105,7 +3105,7 @@ class AdminApi:
 
 
 class FeedbackReport(Model):
-    """What someone reported of a reply (skill.feedback)."""
+    """What someone reported of a reply (core.skill.feedback)."""
 
     id: int
     at_ms: int

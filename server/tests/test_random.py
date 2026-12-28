@@ -1,4 +1,4 @@
-"""skill.random: coins, dice, numbers and choices (module document)."""
+"""core.skill.random: coins, dice, numbers and choices (module document)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def skill() -> RandomSkill:
 
 
 async def draw(tool: str, **arguments: object) -> Outcome:
-    return await skill().run(f"random.{tool}", arguments, CTX)
+    return await skill().run(f"core.random.{tool}", arguments, CTX)
 
 
 @pytest.fixture
@@ -82,12 +82,12 @@ def test_whole_numbers(said: str, value: int | None) -> None:
 
 async def test_a_coin_lands_either_way() -> None:
     drawn = {(await draw("coin")).key for _ in range(200)}
-    assert drawn == {"random.coin.heads", "random.coin.tails"}
+    assert drawn == {"core.random.coin.heads", "core.random.coin.tails"}
 
 
 async def test_dice() -> None:
     one = await draw("dice")
-    assert one.key == "random.dice"
+    assert one.key == "core.random.dice"
     assert "dice" not in one.facts
     assert one.facts["sides"] == CountFact(value=6)
     drawn: set[int] = set()
@@ -100,7 +100,7 @@ async def test_dice() -> None:
         drawn |= set(map(int, dice.items))
     assert drawn == {1, 2, 3}
     for wrong in ({"count": 21}, {"count": 0}, {"sides": 1}, {"sides": 1001}):
-        assert (await draw("dice", **wrong)).key == "random.error.too_many"
+        assert (await draw("dice", **wrong)).key == "core.random.error.too_many"
     assert (await draw("dice", count="lots")).key == DECLINED
 
 
@@ -132,7 +132,7 @@ async def test_both_ends_of_a_range_are_drawn() -> None:
 async def test_ranges(lowest: str | None, highest: str | None, ends: tuple[str, str]) -> None:
     given = {k: v for k, v in (("lowest", lowest), ("highest", highest)) if v is not None}
     o = await draw("number", **given)
-    assert o.key == "random.number"
+    assert o.key == "core.random.number"
     assert o.facts["lowest"] == NumberFact(value=ends[0])
     assert o.facts["highest"] == o.facts["number"] == NumberFact(value=ends[1])
 
@@ -148,7 +148,7 @@ async def test_ranges(lowest: str | None, highest: str | None, ends: tuple[str, 
 )
 async def test_other_ranges_are_refused_in_words(given: dict[str, str]) -> None:
     o = await draw("number", **given)
-    assert o.key == "random.error.range"
+    assert o.key == "core.random.error.range"
     assert "whole numbers" in plain_reply(o)
 
 
@@ -255,7 +255,7 @@ def test_spoken_requests(
     recognizer: TemplateIntents, said: str, tool: str, arguments: dict[str, object]
 ) -> None:
     match, *_ = recognizer.recognize(said, CTX)
-    assert (match.tool_id, match.arguments) == (f"random.{tool}", arguments)
+    assert (match.tool_id, match.arguments) == (f"core.random.{tool}", arguments)
 
 
 @pytest.mark.parametrize("said", ["pick a song", "roll the blinds down", "pick up the phone"])

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from importlib.metadata import entry_points
 
 from whenever import Instant
 
@@ -20,6 +21,8 @@ from seneschal.api import (
     RequestContext,
     TextFact,
 )
+from seneschal.core.characters import shipped_cast
+from seneschal.core.modules import ENTRY_POINT_GROUP
 from seneschal.core.packs import (
     SAMPLE_ROOM,
     CatalogueEntry,
@@ -28,6 +31,7 @@ from seneschal.core.packs import (
     sample_fact,
     sample_facts,
 )
+from seneschal.core.responder import BARE_LINES, PLAIN_LINES
 from seneschal.modules.responder_templates import ResponderTemplatesSettings, TemplateResponder
 from tests.fakes.host import FakeHost
 
@@ -54,7 +58,11 @@ def test_catalogue_joins_modules_and_the_core() -> None:
     )
     by_key = {e.key: e for e in entries}
     assert [e.key for e in entries] == sorted(by_key)
-    assert {"error.internal", "voice.unavailable", "stt.unavailable"} <= by_key.keys()
+    assert {
+        "core.error.internal",
+        "core.voice.unavailable",
+        "core.stt.unavailable",
+    } <= by_key.keys()
     assert by_key["one.done"].source == "skill.one"  # the first declaration wins
     assert by_key["one.done"].facts["n"].type == "count"
     assert by_key["one.error"].family
@@ -117,17 +125,17 @@ def test_sample_facts_by_type_and_example() -> None:
 
 
 def test_fallback_of() -> None:
-    keys = ["ha.error", "ha.done", "_default"]
-    assert fallback_of("ha.done", keys) == "ha.done"
-    assert fallback_of("ha.error.timeout", keys) == "ha.error"
-    assert fallback_of("clock.time", keys) == "_default"
-    assert fallback_of("clock.time", ["ha.done"]) is None
+    keys = ["core.ha.error", "core.ha.done", "_default"]
+    assert fallback_of("core.ha.done", keys) == "core.ha.done"
+    assert fallback_of("core.ha.error.timeout", keys) == "core.ha.error"
+    assert fallback_of("core.clock.time", keys) == "_default"
+    assert fallback_of("core.clock.time", ["core.ha.done"]) is None
     assert fallback_of("_default", keys) == "_default"
 
 
 PACK = json.dumps(
     {
-        "timer.started": [
+        "core.timer.started": [
             {"when": "facts.room == context.room", "say": "[nod] {duration}, here."},
             {"say": ["{duration} in the {room}.", "Started {missing}."]},
             {"say": "Set.", "when": "facts.room != context.room"},
@@ -148,10 +156,10 @@ def test_preview_lines() -> None:
     module = responder()
     assert isinstance(module, PackEditor)
     outcome = Outcome(
-        key="pack.preview",
+        key="core.pack.preview",
         facts={"duration": DurationFact(ms=330_000), "room": SAMPLE_ROOM},
     )
-    lines = module.preview_lines(PACK, "timer.started", outcome, CTX)
+    lines = module.preview_lines(PACK, "core.timer.started", outcome, CTX)
     got = [(p.group, p.line, p.text, p.reason) for p in lines]
     assert got[0] == (0, 0, "[nod] Five and a half minutes, here.", None)
     assert got[1] == (1, 0, "Five and a half minutes in the Kitchen.", None)
@@ -188,21 +196,21 @@ def test_sources_are_read_only_tools_that_return_the_outcome() -> None:
             [ClockSkill.manifest(), HomeAssistantSkill.manifest(), MathsSkill.manifest()]
         )
     }
-    assert [s.tool for s in by_key["clock.time"].sources] == ["clock.time"]
-    assert by_key["maths.result"].sources[0].arguments == {"expression": "string"}
-    assert by_key["maths.converted"].sources[0].arguments["ingredient"] == "string?"
-    assert [s.tool for s in by_key["ha.state"].sources] == ["ha.state"]
-    assert [s.tool for s in by_key["ha.error"].sources] == ["ha.state"]  # a family
+    assert [s.tool for s in by_key["core.clock.time"].sources] == ["core.clock.time"]
+    assert by_key["core.maths.result"].sources[0].arguments == {"expression": "string"}
+    assert by_key["core.maths.converted"].sources[0].arguments["ingredient"] == "string?"
+    assert [s.tool for s in by_key["core.ha.state"].sources] == ["core.ha.state"]
+    assert [s.tool for s in by_key["core.ha.error"].sources] == ["core.ha.state"]  # a family
     # Only a request that changes something gives Home Assistant's own reply.
-    assert by_key["ha.done"].sources == ()
-    assert by_key["ha.no_match"].sources == ()
-    assert by_key["error.internal"].sources == ()
+    assert by_key["core.ha.done"].sources == ()
+    assert by_key["core.ha.no_match"].sources == ()
+    assert by_key["core.error.internal"].sources == ()
 
 
 def test_references_name_every_way_to_use_the_facts() -> None:
     module = responder()
     outcome = Outcome(
-        key="pack.preview",
+        key="core.pack.preview",
         facts={
             "now": InstantFact.of(NOW),
             "room": SAMPLE_ROOM,
@@ -232,10 +240,10 @@ def test_references_name_every_way_to_use_the_facts() -> None:
 
 def test_preview_points_at_likely_typos() -> None:
     module = responder()
-    outcome = Outcome(key="pack.preview", facts={"ha_speech": TextFact(value="Done.")})
+    outcome = Outcome(key="core.pack.preview", facts={"ha_speech": TextFact(value="Done.")})
     pack = json.dumps(
         {
-            "ha.done": [
+            "core.ha.done": [
                 {"say": "{ha_speach}"},
                 {
                     "when": "facts.ha_speach != none and facts.ha_speech.valu == 'x'",
@@ -246,7 +254,7 @@ def test_preview_points_at_likely_typos() -> None:
             ]
         }
     )
-    first, second, third, fourth = module.preview_lines(pack, "ha.done", outcome, CTX)
+    first, second, third, fourth = module.preview_lines(pack, "core.ha.done", outcome, CTX)
     assert first.reason == "needs ha_speach (did you mean ha_speech?)"
     assert second.warnings == (
         "facts.ha_speach: no fact ha_speach (did you mean ha_speech?) here, so none",
@@ -259,3 +267,15 @@ def test_preview_points_at_likely_typos() -> None:
         "facts.ha_speech.value.x: too many parts",
         "facts.zzz: no fact zzz here, so none",
     )
+
+
+def test_every_id_of_seneschals_own_begins_with_core() -> None:
+    manifests = [p.load().manifest() for p in entry_points(group=ENTRY_POINT_GROUP)]
+    keys = {e.key for e in catalogue(manifests)}
+    keys |= {o for m in manifests for t in m.tools for o in t.outcomes}
+    keys |= {m.id for m in manifests} | {t.id for m in manifests for t in m.tools}
+    keys |= PLAIN_LINES.keys() | BARE_LINES.keys()
+    for character in shipped_cast().values():
+        for text in character.packs.values():
+            keys |= json.loads(text).keys() - {"_default"}
+    assert not {k for k in keys if not k.startswith("core.")}

@@ -23,7 +23,7 @@ carry little of a voice, and a browser's microphone sounds different from a sate
    on its way to the upstream server, to the `speaker_id` companion service, a separate service on
    the core's host or beside the upstream STT on another host ([ADR-003](ADR-003-module-system.md)),
    which returns an embedding and keeps nothing. Across hosts, audio and embeddings travel over TLS.
-   The default, `speaker_id.sherpa_onnx`, trims silence with sherpa-onnx's voice activity detector
+   The default, `core.speaker_id.sherpa_onnx`, trims silence with sherpa-onnx's voice activity detector
    and embeds with a CAM++ model.
 2. **Matching is the core's.** The core's identity service keeps a voice profile (a centroid) per
    enrolled person, encrypted at rest, and matches by cosine similarity with both a score

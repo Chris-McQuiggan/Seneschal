@@ -1,4 +1,4 @@
-"""`stt.wyoming`: speech-to-text through upstream Wyoming servers, in order
+"""`core.stt.wyoming`: speech-to-text through upstream Wyoming servers, in order
 (design 7.1, docs/modules/stt-wyoming.md).
 
 Audio is passed on as it arrives and kept in memory for the utterance, so that a server that
@@ -181,7 +181,7 @@ class WyomingStt(Module[WyomingSttSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="stt.wyoming",
+            id="core.stt.wyoming",
             version=__version__,
             api=MODULE_API_VERSION,
             kinds=("stt",),

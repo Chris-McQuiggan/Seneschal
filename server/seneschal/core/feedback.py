@@ -1,4 +1,4 @@
-"""Feedback: what someone says was wrong with a reply, for the administrator (skill.feedback).
+"""Feedback: what someone says was wrong with a reply, for the administrator (core.skill.feedback).
 
 Requests are otherwise not kept in words. The last exchange on each satellite or chat is held in
 memory for five minutes, so that it can be reported. A report is kept only because someone asked
@@ -101,7 +101,9 @@ class Feedback:
         self.forget_old()
         if key is None or not exchange.request:
             return
-        if exchange.outcome == "ask.cancelled" or exchange.outcome.startswith("feedback."):
+        if exchange.outcome == "core.ask.cancelled" or exchange.outcome.startswith(
+            "core.feedback."
+        ):
             return
         self._recent[key] = exchange, self._clock()
 

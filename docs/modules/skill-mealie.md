@@ -20,7 +20,7 @@ Approved
 
 | Field             | Value                                                                                                                                                                                                                                             |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.mealie`                                                                                                                                                                                                                                    |
+| ID                | `core.skill.mealie`                                                                                                                                                                                                                               |
 | Kinds             | `skill`                                                                                                                                                                                                                                           |
 | Module API        | 0 (internal)                                                                                                                                                                                                                                      |
 | Isolation         | `in_process`                                                                                                                                                                                                                                      |
@@ -53,7 +53,7 @@ Approved
 - Recipe names are free speech, so they need a free-speech upstream STT (design 7.1).
 
 **On a display.** Opening a recipe on a screen is the display client's own command (ADR-009,
-[`skill.display`](skill-display.md)), so it works only where a client offers one. This module has no
+[`core.skill.display`](skill-display.md)), so it works only where a client offers one. This module has no
 sentence for it and never tells a display what to show.
 
 ## Configuration
@@ -85,7 +85,7 @@ Home Assistant's development source on 25 December 2026, not tried:
   list, so a long recipe takes a while. If the calls are not finished after 10 seconds, the module
   stops and gives `recipes.partly_on_list` with how many were added.
 - **Quantities** are those of the recipe as written. Nothing is scaled.
-- **Limits on control** are those of `skill.homeassistant` (ADR-012): a list that its patterns deny is
+- **Limits on control** are those of `core.skill.homeassistant` (ADR-012): a list that its patterns deny is
   not used, and is not named.
 
 ### Why not Mealie's own API
@@ -104,7 +104,7 @@ writes no recipe or meal names to its logs.
 | Health     | Examples                                                | Behaviour and fallback                                                        |
 | ---------- | ------------------------------------------------------- | ----------------------------------------------------------------------------- |
 | `degraded` | Home Assistant has no Mealie, or Mealie does not answer | Requests give `recipes.failed`; Home Assistant's own list commands still work |
-| `down`     | Home Assistant unreachable                              | `ha.unavailable`                                                              |
+| `down`     | Home Assistant unreachable                              | `core.ha.unavailable`                                                         |
 
 ## Future work
 
