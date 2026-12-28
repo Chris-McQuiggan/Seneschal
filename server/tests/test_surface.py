@@ -42,6 +42,7 @@ def client(api: Api, code: str, **hello: object) -> SurfaceClient:
         "name": "Kitchen display",
         "capabilities": ["display", "avatar"],
         "software": "reference",
+        "namespace": "testhub",
     }
     fields.update(hello)
     pairing = surface.Pairing.read(code)

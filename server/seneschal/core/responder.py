@@ -92,7 +92,9 @@ PLAIN_LINES: dict[str, str] = {
     "display.refused": "Sorry, {display} won't: {reason}",
     "display.not_here": "Sorry, not now: {reason}",
     "display.no_client": "Sorry, there's no display here that can do that.",
-    "display.ambiguous": "Which display: {displays}?",
+    "display.ambiguous": "Which display: {displays:or}?",
+    "display.which": "Which one: {choices:or}?",
+    "display.said": "{display_speech}",
     "display.no_offer": "Sorry, nothing like that is on offer.",
     "display.unavailable": "Sorry, {display} isn't answering.",
 }
@@ -103,6 +105,7 @@ BARE_LINES: dict[str, str] = {
     "display.refused": "Sorry, the display won't do that.",
     "display.not_here": "Sorry, that doesn't apply to what's on screen.",
     "display.unavailable": "Sorry, the display isn't answering.",
+    "display.which": "Which one? They're on the screen.",
 }
 
 #: Facts carrying the words of whatever did the work (Home Assistant, a display client), for

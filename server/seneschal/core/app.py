@@ -769,7 +769,7 @@ class Core:
         ending = self._ending(text) if person is None else None
         if ending == "always":
             return TriedSentence(None, meaning, (), None, silent=False, ends=ending)
-        matches = module.matches(text, context) if isinstance(module, SentenceEditor) else ()
+        matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
         found, silent = None, False
         if not matches and text.strip():
             found = await understand(self.ha, [text], locale)
@@ -785,7 +785,7 @@ class Core:
             return None
         for name in ["", *(c.name for c in self.known.values())]:
             if found := module.recognize_last(without_name(text, name), context):
-                return found.tool_id
+                return found[0].tool_id
         return None
 
     def _ending(self, text: str) -> Literal["always", "listening"] | None:
@@ -818,9 +818,9 @@ class Core:
         context = RequestContext(
             character_id="panel", language=language, text="", timezone=self.conversation.timezone
         )
-        if isinstance(module, SentenceEditor):
+        if isinstance(module, IntentRecognizer):
             for way in ways:
-                if matches := module.matches(way, context):
+                if matches := module.recognize(way, context):
                     return TriedSentence(None, None, matches, None, silent=False, ends=ending)
         last = self._last_resort(ways[0], context)
         heard = await understand(self.ha, ways, language)

@@ -156,7 +156,7 @@
 			"try": "Try",
 			"runs": "This runs {tool}.",
 			"with": "{name}: {value}",
-			"also": "These match too, but less well: {tools}.",
+			"also": "If that does not apply at the time, these are tried next: {tools}.",
 			"speaker": "{person} is taken to be speaking.",
 			"meaning": "It is one of your phrases, treated as “{meaning}”.",
 			"ends": {

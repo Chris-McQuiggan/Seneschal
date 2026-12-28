@@ -103,10 +103,9 @@ def recognizer() -> TemplateIntents:
 @pytest.mark.parametrize(("kind", "said"), SAID)
 def test_each_kind_is_heard(recognizer: TemplateIntents, kind: str, said: list[str]) -> None:
     for text in said:
-        match = recognizer.recognize_last(text, CTX)
-        assert match is not None, text
+        match, *_ = recognizer.recognize_last(text, CTX)
         assert match.tool_id == f"chat.{kind}", text
-        assert recognizer.recognize(text, CTX) is None  # only ever a last resort
+        assert not recognizer.recognize(text, CTX)  # only ever a last resort
 
 
 def test_every_kind_has_an_example() -> None:
@@ -115,7 +114,7 @@ def test_every_kind_has_an_example() -> None:
 
 @pytest.mark.parametrize("said", ["turn on the lights", "play some music", "open the door"])
 def test_requests_are_not_small_talk(recognizer: TemplateIntents, said: str) -> None:
-    assert recognizer.recognize_last(said, CTX) is None
+    assert not recognizer.recognize_last(said, CTX)
 
 
 @pytest.mark.parametrize(

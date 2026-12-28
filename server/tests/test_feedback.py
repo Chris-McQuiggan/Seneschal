@@ -85,8 +85,7 @@ def recognizer() -> TemplateIntents:
     ],
 )
 def test_complaints_are_heard(recognizer: TemplateIntents, said: str, expected: str | None) -> None:
-    match = recognizer.recognize(said, CTX)
-    assert match is not None
+    match, *_ = recognizer.recognize(said, CTX)
     assert match.arguments.get("expected") == expected
 
 
@@ -94,7 +93,7 @@ def test_complaints_are_heard(recognizer: TemplateIntents, said: str, expected: 
     "said", ["you're useless", "I wanted the kitchen lamp", "what's wrong", "I don't like you"]
 )
 def test_other_grumbles_are_not_reports(recognizer: TemplateIntents, said: str) -> None:
-    assert recognizer.recognize(said, CTX) is None
+    assert not recognizer.recognize(said, CTX)
 
 
 # The skill.

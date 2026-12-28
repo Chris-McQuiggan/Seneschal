@@ -38,6 +38,9 @@ class ToolSpec(BaseModel):
     #: True for a tool whose sentences are tried only when neither the other tools nor Home
     #: Assistant understood a request, so that they never take over what someone set up there.
     last_resort: bool = False
+    #: True for a tool that passes on what is not for it (`Outcome.yields`), so that others may
+    #: have the same sentences: two displays' "go home".
+    shared: bool = False
 
 
 FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]
