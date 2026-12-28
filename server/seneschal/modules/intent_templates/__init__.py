@@ -10,6 +10,9 @@ with an error is left out and named in the problems.
 A match becomes a tool call only when its arguments fit the tool's argument schema: each
 argument's type (`string`, `integer`, `number`, `boolean`), with a trailing `?` for one that may
 be left out. Anything else is not matched, so the request goes to Home Assistant's agent.
+
+No sentence needs to allow for politeness: a request is matched without its "could you" and "please"
+first, and then as it was said.
 """
 
 from __future__ import annotations
@@ -40,6 +43,7 @@ from seneschal.api import (
     SentenceState,
     SlotList,
     ToolSpec,
+    without_politeness,
 )
 
 SECTIONS = ("intents", "lists", "expansion_rules")
@@ -315,18 +319,27 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         return intents.get(tag) or intents.get(tag.split("-")[0])
 
     def recognize(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
-        return self._recognize(self._locale(context.language), text)
+        return self._recognize(self._locale(context.language), text, context.language)
 
     def recognize_last(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
-        return self._recognize(self._locale(context.language, last=True), text)
+        intents = self._locale(context.language, last=True)
+        return self._recognize(intents, text, context.language)
 
-    def _recognize(self, intents: Intents | None, text: str) -> tuple[IntentMatch, ...]:
-        """Each tool's best sentence whose arguments fit, the best tool first."""
+    def _recognize(
+        self, intents: Intents | None, text: str, language: str
+    ) -> tuple[IntentMatch, ...]:
+        """Each tool's best sentence whose arguments fit, the best tool first. The bare request
+        comes before the polite one, so that no wildcard takes in the "please" after it."""
         if intents is None or not text.strip():
             return ()
-        ranked = recognize_ranked(text, intents, slot_lists={**self._missing, **self._lists})
+        lists = {**self._missing, **self._lists}
         found: dict[str, IntentMatch] = {}
         unfit: set[str] = set()
+        ranked = (
+            result
+            for said in dict.fromkeys((without_politeness(text, language), text))
+            for result in recognize_ranked(said, intents, slot_lists=lists)
+        )
         for result in ranked:
             tool = result.intent.name
             if tool in found:

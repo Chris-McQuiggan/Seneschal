@@ -64,6 +64,10 @@ sentences as `sentences/<locale>.json` in its package.
   alias), characters, people's names, and lists a module or client declares. A client's lists can change while it is connected (design 12);
   an update recompiles only the sentences that use them, with ordinals ("the second one") resolved
   against the list's current order.
+- **Politeness:** no sentence needs to allow for "could you", "please" or "for me". A request is matched
+  without such words around it first, and then as it was said, so that a wildcard takes in no "please" and a
+  sentence that has such words of its own is still heard. The same is so for the administrator's phrases. The
+  words are listed per locale.
 - **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after
   any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
   or the name alone, answer "who's asking?".
@@ -82,8 +86,10 @@ sentences as `sentences/<locale>.json` in its package.
   Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
   the request then goes to the next tool it matches, or to Home Assistant.
 - **Last resort:** sentences of a tool whose manifest says `last_resort` are compiled apart and
-  tried only when Home Assistant did not understand the request or cannot be reached. The
-  character's name before or after them is left out ("thanks, Isabeau").
+  tried only when Home Assistant did not understand the request or cannot be reached.
+- **The character's name** is left out by the core, before a request at once ("Isabeau, open the blinds"),
+  for Home Assistant too. After one it is left out only when nothing followed the request with it, since "play
+  Isabeau" may be a song.
 
 ## Privacy
 
@@ -110,4 +116,5 @@ Sees transcripts, in memory only.
 - [x] A wildcard template passes free text to the tool, validated like any argument.
 - [x] A claim before or after a sentence sets the claimed person without changing the match; an
       unenrolled name is not a claim.
+- [x] A request with words of politeness around it, or the character's name, does what it does without them.
 - [x] With a question pending, an answer fills it, and anything else is routed as a new request.

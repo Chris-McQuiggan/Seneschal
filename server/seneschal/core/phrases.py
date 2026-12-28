@@ -17,6 +17,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from seneschal.api import without_politeness
+
 #: The settings section the phrases are kept in.
 PHRASE_SETTINGS = "phrases"
 MAX_PHRASES = 200
@@ -30,9 +32,7 @@ MAX_REQUEST = 500
 _PLACEHOLDER = re.compile(r"\{([A-Za-z][A-Za-z0-9_]*)\}")
 _TOKEN = re.compile(r"\{[A-Za-z][A-Za-z0-9_]*\}|[^\s{},.;:!?\-]+")
 _GAP = r"[\s,.;:!?\-]+"
-#: People say please to a butler. English, like v1.
-_BEFORE = rf"^\s*(?:please{_GAP})?"
-_AFTER = rf"(?:{_GAP}please)?[\s,.;:!?\-]*$"
+_END = r"[\s,.;:!?\-]*$"
 
 type Words = Annotated[str, Field(min_length=1, max_length=MAX_LENGTH)]
 
@@ -126,7 +126,7 @@ def _compile(says: str, means: str) -> _Compiled:
             letters += len(word)
             # Speech-to-text may write either apostrophe, or leave it out.
             parts.append(re.sub(r"['\u2019]", "['\u2019]?", re.escape(word)))
-    pattern = re.compile(_BEFORE + "".join(parts) + _AFTER, re.IGNORECASE)
+    pattern = re.compile(r"^\s*" + "".join(parts) + _END, re.IGNORECASE)
     return _Compiled(pattern, means, (len(placeholders(says)), -letters))
 
 
@@ -141,10 +141,11 @@ class Phrases:
         )
 
     def meaning(self, text: str) -> str | None:
-        """What the request is treated as, or None when it is no phrase."""
+        """What the request is treated as, politeness aside, or None when it is no phrase."""
         if len(text) > MAX_REQUEST:
             return None
-        for phrase in self._compiled:
-            if found := phrase.pattern.match(text):
-                return fill(phrase.means, {k: v.strip() for k, v in found.groupdict().items()})
+        for said in dict.fromkeys((without_politeness(text, "en"), text)):  # English, like v1
+            for phrase in self._compiled:
+                if found := phrase.pattern.match(said):
+                    return fill(phrase.means, {k: v.strip() for k, v in found.groupdict().items()})
         return None

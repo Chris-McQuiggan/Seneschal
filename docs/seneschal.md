@@ -232,6 +232,8 @@ over to the core.
    name the request says, section 7.3), surfaces (the satellite and any display client paired to it,
    section 10.2), conversation, locale and the world's state for the day (section 5.5).
 5. The **router** asks the `intent` modules for matches. A match names a tool and its arguments.
+   Words of politeness around the request ("could you … for me, please") and the character's name do not
+   count, so no sentence has to allow for them.
    They are tried in turn, best first, until one answers: a tool passes on a request it has nothing to
    do with, so "stop" silences a ringing timer or pauses the video on the display, whichever there is.
    When none matches or all pass it on, the text goes to Home Assistant's built-in agent with the same
