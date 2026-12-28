@@ -150,8 +150,16 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   runs it (`scripts/satellite_test.sh`, the `satellite` job) for a kiosk-like user with a virtual
   microphone and speaker: its encrypted API answers, and it records from the right microphone,
   after restarts too. Debian 13's packages are checked in a container. Not verified: a real
-  microphone, how well echo cancellation works, and the whole setup on Debian 13 (CI's machine is
-  Ubuntu).
+  microphone, how well echo cancellation works, and the setup with Docker on Debian 13 (CI's machine
+  is Ubuntu).
+- The satellite without Docker (`setup --without-docker`,
+  [ADR-030](adr/ADR-030-satellite-without-docker.md), proposed): the release its makers published,
+  run by a user of its own that systemd confines. CI (`scripts/satellite_direct_test.sh`, the
+  `satellite-direct` job) sets it up in a Debian 13 with virtual sound. It answers over its encrypted
+  API and records; it cannot reach the user's other files or change its own program; it moves to
+  another version and back; it keeps running when an update cannot be fetched or does not start; it
+  works with only a speaker and microphone that the host offers; and it is removed without a trace.
+  Not verified: a real microphone, and a 64-bit Arm computer.
 - Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
   switched off and given an address (for the Home Assistant app, which announces nothing).
 - `responder.templates`: response packs with conditions, weights, repeat avoidance, English fact

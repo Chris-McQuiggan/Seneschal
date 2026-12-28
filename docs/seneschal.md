@@ -185,8 +185,8 @@ These decide disagreements. In priority order when they conflict:
   hub that is also a satellite (Skyhold can be one) is an ordinary Home Assistant satellite plus
   a display client that names its satellite device when it pairs.
 - **Satellite deployment.** For a Linux host with a microphone and speaker, such as a display hub,
-  Seneschal ships a compose file that runs Linux Voice Assistant's own image, configured for that
-  use (section 3.6). Any other Home Assistant satellite works as well.
+  Seneschal ships a setup for Linux Voice Assistant, in its makers' own image or without Docker,
+  configured for that use (section 3.6). Any other Home Assistant satellite works as well.
 - **Trainer (v2).** An on-demand process on any machine, fastest with a GPU, that pulls
   wake-word training jobs from the core and uploads the models it trains. It needs no inbound
   port.
@@ -331,7 +331,10 @@ the host's PipeWire or PulseAudio socket, and WebRTC noise suppression. A setup 
 part on Debian: it shares the sound of the user signed in at the screen (a kiosk's user, on a
 display hub), turns on PipeWire's echo cancellation against whichever speaker is in use, for
 microphones without their own audio processor, and ties the satellite to that user's session with a
-systemd service, since the audio socket is replaced when the session restarts. The satellite
+systemd service, since the audio socket is replaced when the session restarts. The same script can
+set it up without Docker on Debian, fetching the release from its makers and running it as a user of
+its own, with an update, a way back, and the choice of a speaker and microphone that the host offers
+([ADR-030](adr/ADR-030-satellite-without-docker.md)). The satellite
 joins Home Assistant like any other and is then assigned characters on the **Devices** page. A
 display client on the same host lowers its own media while the satellite listens or speaks
 (section 12). Spike S13 measures it on a hub.

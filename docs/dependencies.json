@@ -273,7 +273,7 @@
 		{
 			"name": "linux-voice-assistant",
 			"licence": "Apache-2.0",
-			"purpose": "The satellite deployment: an ordinary Home Assistant satellite on a Linux host such as a display hub, run from its upstream image pinned by digest (design 3.6)",
+			"purpose": "The satellite deployment: an ordinary Home Assistant satellite on a Linux host such as a display hub, run from its upstream image pinned by digest, or from its makers' release without Docker (design 3.6)",
 			"replacement": "Any other Home Assistant satellite, such as an ESPHome device",
 			"optional": true,
 			"status": "approved"

@@ -120,3 +120,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Set up, restart, change and remove the satellite
         run: sudo --preserve-env=CI scripts/satellite_test.sh
+
+  # The same without Docker, as on a display hub: in a throwaway Debian 13 with systemd.
+  satellite-direct:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up, update, offer sound to and remove the satellite
+        run: scripts/satellite_direct_test.sh

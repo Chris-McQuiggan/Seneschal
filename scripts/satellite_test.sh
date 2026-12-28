@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the satellite's setup (packaging/satellite/setup) as an administrator would, for a system
+# Runs the satellite's setup (packaging/satellite/setup) with Docker, as an administrator would, for a system
 # user with no login shell, as a display's kiosk user is. The microphone and speaker are virtual,
 # so this shows that the parts fit together, not that it hears well.
 #
@@ -9,12 +9,9 @@ if [ "${CI:-}" != true ] || [ "$(id -u)" != 0 ]; then
 	echo "satellite_test.sh changes the machine it runs on: only for CI, as root" >&2
 	exit 2
 fi
-root=$(cd "$(dirname "$0")/.." && pwd)
-setup=$root/packaging/satellite/setup
-etc=/etc/seneschal-satellite
-export DEBIAN_FRONTEND=noninteractive
+# shellcheck source=scripts/satellite_lib.sh
+. "$(dirname "$0")/satellite_lib.sh"
 
-step() { printf '\n#### %s\n' "$*"; }
 compose() { docker compose --project-directory "$etc" "$@"; }
 finish() {
 	local status=$?
@@ -47,62 +44,15 @@ debian_check=$!
 
 step "A kiosk user with a virtual microphone and speaker"
 bash -n "$setup"
-shellcheck "$setup" "$0"
+shellcheck --external-sources "$setup" "$root"/scripts/satellite*.sh
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
 	pipewire pipewire-pulse pipewire-bin wireplumber libspa-0.2-modules pulseaudio-utils >/dev/null
 # GitHub's machines give every user's session the runner's own runtime directory.
 sed -i '/^XDG_RUNTIME_DIR=/d;/^DBUS_SESSION_BUS_ADDRESS=/d' /etc/environment
-useradd --system --create-home --home-dir /var/lib/kiosk --shell /usr/sbin/nologin kiosk
-usermod -aG audio kiosk
-uid=$(id -u kiosk)
-conf=/var/lib/kiosk/.config/pipewire/pipewire.conf.d
-runuser -u kiosk -- mkdir -p "$conf"
-runuser -u kiosk -- tee "$conf/10-virtual.conf" >/dev/null <<'EOF'
-context.objects = [
-  { factory = adapter args = { factory.name = support.null-audio-sink node.name = test_speaker
-      node.description = "Test speaker" media.class = Audio/Sink audio.position = [ FL FR ] } }
-  { factory = adapter args = { factory.name = support.null-audio-sink node.name = test_mic
-      node.description = "Test microphone" media.class = Audio/Source/Virtual audio.position = [ MONO ] } }
-]
-EOF
-
-as_kiosk() { runuser -u kiosk -- env XDG_RUNTIME_DIR="/run/user/$uid" HOME=/var/lib/kiosk "$@"; }
-# Asks the satellite its name over its encrypted API, with the client Home Assistant uses.
-asks() {
-	compose exec -T satellite /app/.venv/bin/python - "$1" <<'EOF'
-import asyncio, socket, sys
-from aioesphomeapi import APIClient
-
-async def main() -> None:
-    key = open("/app/configuration/encryption.key").read().strip()
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-        probe.connect(("192.0.2.1", 9))
-        host = probe.getsockname()[0]
-    client = APIClient(host, 6053, None, noise_psk=key)
-    await asyncio.wait_for(client.connect(login=True), 20)
-    info = await client.device_info()
-    await client.disconnect()
-    print(info.name, info.mac_address)
-    assert sys.argv[1] in (info.name, info.friendly_name), info
-
-asyncio.run(main())
-EOF
-}
-# The satellite's process records from NAME, as the sound server sees it.
-records_from() {
-	local source
-	for _ in $(seq 60); do
-		source=$(as_kiosk pactl list short sources | awk -v n="$1" '$2 == n { print $1 }')
-		if [ -n "$source" ] &&
-			[ -n "$(as_kiosk pactl list short source-outputs | awk -v s="$source" '$2 == s')" ]; then
-			return 0
-		fi
-		sleep 1
-	done
-	as_kiosk pactl list source-outputs
-	return 1
-}
+make_kiosk
+satellite_python() { compose exec -T satellite /app/.venv/bin/python "$@"; }
+key_file=/app/configuration/encryption.key
 
 step "Set up"
 "$setup" --user kiosk --name test-hub | tee /tmp/setup.log
@@ -113,7 +63,7 @@ if grep -Fq "$key" /tmp/setup.log; then exit 1; fi
 "$setup" --list | tee /tmp/list.log
 grep -q "test_mic  (Test microphone)" /tmp/list.log
 grep -q "test_speaker  (Test speaker)" /tmp/list.log
-asks test-hub
+asks test-hub $key_file
 records_from aec_mic
 # The canceller hears what the default speaker plays, and has not replaced it.
 [ "$(as_kiosk pactl get-default-sink)" = test_speaker ]
@@ -134,7 +84,7 @@ step "The user's whole session restarts"
 systemctl restart "user@$uid.service"
 for _ in $(seq 60); do systemctl is-active --quiet seneschal-satellite.service && break; sleep 1; done
 records_from aec_mic
-asks test-hub
+asks test-hub $key_file
 
 step "Docker stops and starts, as at a reboot"
 systemctl stop docker.service docker.socket

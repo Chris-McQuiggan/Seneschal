@@ -111,6 +111,14 @@ manifest's `network` and `memory` declarations become enforced limits. The media
 
 ## P5. The hub as a satellite
 
+**Decided (Skyhold's ADR-048).** An administrator can make the hub a satellite from Skyhold's admin
+remote. Skyhold ships a reviewed copy of [Seneschal's setup](../../packaging/satellite/README.md) and runs
+it [without Docker](../../packaging/satellite/README.md#without-docker)
+([ADR-030](../adr/ADR-030-satellite-without-docker.md), proposed). The hub owns the sound: it offers the
+satellite one speaker and one microphone (`--sound-from`), sets its volume, lowers media and alarms while
+it listens or speaks, and cancels echo. `--status`, `--check`, `--update`, `--back` and `--key` serve its
+page. The proposal was:
+
 - The hub acts as an ordinary Home Assistant satellite, so that any assistant built on Home
   Assistant Assist (Seneschal or another) can use it: Linux Voice Assistant as its own service
   beside Skyhold (Skyhold's plugins may not start processes), with its own Home Assistant device.

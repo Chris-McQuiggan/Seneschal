@@ -11,6 +11,8 @@ once for each kind of satellite.
       finishes, and Home Assistant discovers the device and accepts its key.
 - [ ] The display's own sound still plays, and changing its speaker keeps both it and the satellite
       heard.
+- [ ] The same without Docker (`--without-docker`), on a computer that never had Docker.
+- [ ] Without Docker, `--update` to another version and `--back` both leave it answering.
 - [ ] After the kiosk restarts, and after the computer restarts, the satellite answers within two
       minutes with nobody touching it.
 
