@@ -1,37 +1,48 @@
-"""`core.skill.display`: the voice commands display clients declare, as tools (design 12, ADR-009).
+"""`core.skill.display`: what people may ask of displays, as tools (design 12, ADR-009, ADR-032).
 
-Seneschal knows nothing of any client: each declares its commands, their sentences and the
-outcomes a result may carry over the Surface API, and this module offers them. A command `id` on
-client `instance` is the tool `core.display.<instance>.<id>`, with the client's sentences and,
-before or after each, "on the <display>" to name a client elsewhere. A client's lists (`{recipe}`)
-are matched at run time, so a list update needs no recompiling. A match gives the words said, and
-the client's list what they mean (`choosing`). The list `item` is what is on the client's screen,
-which can also be said by its place there ("the second one") or by a part of its name ("the Halfords
-one"). For words that fit several things the character asks which.
+Seneschal has the words for what any display may do (`ACTIONS`): "open the calendar", "next step",
+"turn it down". Their sentences are this module's. A client only says which of them it can do, and
+each is one tool for all clients, under the action's own ID, offered while at least one declares
+it. Those about what is playing and how loud are always there: a speaker can do them too, so what
+no display takes goes to Home Assistant, in its own words if need be (`Rewording`).
 
-Targeting: the client named in the request; else the one paired with the requesting satellite;
-else the one in the request's room; with no room known, the only one that can do it: that has the
-command and, in its lists, what the request names. Several give `core.display.ambiguous`, which asks
-which. A tool runs only for its own client, so two displays may share their sentences. In a room
-with no display that can do it, the request is passed on, since "turn it up" may be for a speaker
-there; `core.display.no_client` is said only when nothing else understands it. The client checks
-each command against its own rules, may pass a request on itself, and may ask which of several
-things was meant.
+What is peculiar to a client it declares over the Surface API, with sentences and the outcomes a
+result may carry, and Seneschal knows nothing of it. Such a command `id` on client `instance` is
+the tool `core.display.<instance>.<id>`. Around either kind of sentence people may say which
+display they mean: "on the <display>".
+
+A client's lists (`{recipe}`) are matched at run time, so a list update needs no recompiling. A
+match gives the words said, and the client's list what they mean (`choosing`); an action's lists
+are matched by what all clients have in theirs together. The list `item` is what is on the client's
+screen, which can also be said by its place there ("the second one") or by a part of its name ("the
+Halfords one"). For words that fit several things the character asks which.
+
+Targeting: the client named in the request; else the one paired with the requesting satellite; else
+the one in the request's room; with no room known, the only one that can do it: that has the
+command and, in its lists, what the request names. Of several, those that can do it now are meant:
+"pause" is for the one that plays. If that leaves several, `core.display.ambiguous` asks which. In
+a room with no display that can do it, the request is passed on, since "turn it up" may be for a
+speaker there; `core.display.no_client` is said only when nothing else understands it. The client
+checks each command against its own rules, may pass a request on itself, and may ask which of
+several things was meant.
+
+"Stop" ends every sound in earshot (`ToolSpec.silences`): it goes to all the displays in the room,
+rather than ask which of them.
 
 A client is told who asked only for a command that declares it needs that (`Command.person`), and
 only where the administrator allows it for that client (`tell_who`).
 
-Words: a client's outcome keys are response-pack keys. A client may name one the characters
-already word (`core.timer.started`, or one of `COMMON`, which are what any display may do), or its
-own, which begins with its namespace (`skyhold.failed`). No character needs a line for one of
-those: it says its general line (`core.display.said`, `core.display.refused` or
-`core.display.not_here`) with the client's words in it. The pack editor offers the client's own
-keys, for an administrator who wants more; a key that is neither is not offered, so one product
-never words another's.
+Words: a client's outcome keys are response-pack keys. A result may name one every character has
+words for (`REPLIES`), without declaring it, or one of the client's own, which begins with its
+namespace (`skyhold.failed`). No character needs a line for one of those: it says its general line
+(`core.display.said`, `core.display.refused` or `core.display.not_here`) with the client's words in
+it. The pack editor offers the client's own keys, for an administrator who wants more; a key that
+is neither is not offered, so one product never words another's.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -41,8 +52,10 @@ from importlib import resources
 from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal.api import (
+    ACTIONS,
     ITEMS,
     MODULE_API_VERSION,
+    REPLIES,
     AreaRef,
     Ask,
     ClientList,
@@ -91,11 +104,19 @@ ACCEPT_OFFER = "core.display.accept_offer"
 #: The list of display clients by spoken name, and the argument it fills.
 CLIENTS_LIST = "display_client"
 DISPLAY_ARG = "display"
+#: Those names that can only be a display's, for "turn off the kitchen display": not the room's own
+#: name, since "turn off the kitchen" is Home Assistant's.
+SCREENS_LIST = "display_screen"
 #: The offers open now by spoken name, and the argument they fill.
 OFFERS_LIST = "display_offer"
 OFFER_ARG = "offer"
-#: What is on the screens now: by name, by a part of one, and the places it may be in.
-ITEM_LIST, PART_LIST, PLACE_LIST = "display_item", "display_item_part", "display_item_place"
+#: What is on the screens now: by name, by a part of one, and by the places it may be in, of which
+#: some say so only with a word for what is there: "the top one", since "go to the top" scrolls.
+ITEM_LIST, PART_LIST = "display_item", "display_item_part"
+PLACE_LIST, EDGE_LIST = "display_item_place", "display_item_edge"
+EDGES = frozenset({"top", "bottom"})
+#: The last place, which is said of anything but a song (`LAST_SONG`).
+LAST_LIST, LAST = "display_item_last", "last"
 #: The fact holding a client's neutral line for its outcome, which the plain responder says when
 #: the character's pack has no line for it.
 SPEECH_FACT = "display_speech"
@@ -115,10 +136,24 @@ WORDED = frozenset(
 )
 _LIST_REF = re.compile(r"\{\s*([a-z][a-z0-9_]*)\s*(?::\s*([a-z][a-z0-9_]*))?\s*\}")
 _NOTHING = ClientList()
-
-
-def _text(example: str, description: str) -> FactSpec:
-    return FactSpec(type="text", example=TextFact(value=example), description=description)
+#: Those of `ACTIONS` that a speaker can do as well.
+_SPEAKERS = tuple(a for a in ACTIONS if a.startswith(("core.media.", "core.volume.")))
+#: The lists `ACTIONS` take, all displays' together, by the name a client gives them: what they hold
+#: by its names (`display_recipe`), and any words, where a client's own list takes any.
+_SHARED = sorted({name for a in ACTIONS.values() for name in a.lists if name != ITEMS})
+#: The general outcomes any display's tool may have.
+_GENERAL = (
+    "core.display.done",
+    "core.display.said",
+    "core.display.shown",
+    "core.display.refused",
+    "core.display.not_here",
+    "core.display.no_client",
+    "core.display.ambiguous",
+    "core.display.which",
+    "core.display.no_such_item",
+    "core.display.unavailable",
+)
 
 
 def _count(example: int, description: str, *, optional: bool = False) -> FactSpec:
@@ -130,78 +165,43 @@ def _count(example: int, description: str, *, optional: bool = False) -> FactSpe
     )
 
 
-_RECIPE = _text("Lasagne", "The recipe's name")
-_APP = _text("Calendar", "The app's name")
-_QUERY = _text("bike repairs", "What was searched for")
+def _fact(kind: str, value: FactValue | None) -> Fact | None:
+    """A client's fact value as the type its outcome declared; None when it does not fit."""
+    if value is None or isinstance(value, bool):
+        return None
+    if kind == "list":
+        return ListFact(items=value) if isinstance(value, tuple) else None
+    if isinstance(value, tuple):
+        return None
+    if kind == "count":
+        return CountFact(value=value) if isinstance(value, int) else None
+    if kind == "number":
+        return NumberFact(value=str(value)) if isinstance(value, int | float) else None
+    if kind == "duration":
+        if not isinstance(value, int | float) or not 0 < value <= 31 * 86400:
+            return None
+        return DurationFact(ms=round(value * 1000))
+    return TextFact(value=str(value))
 
-#: What any display may do or refuse, whose words the shipped characters have. Clients declare
-#: these keys, with these facts, like any other.
-COMMON = (
-    OutcomeSpec(key="core.app.opened", facts={"app": _APP}, description="A display opened an app"),
-    OutcomeSpec(key="core.app.closed", facts={"app": _APP}, description="A display closed an app"),
+
+#: The replies any display may give (`REPLIES`), for the pack editor. A started timer's is the
+#: timers skill's.
+COMMON = tuple(
     OutcomeSpec(
-        key="core.app.unknown",
-        facts={"app": _text("Crossword", "What was asked for")},
-        description="A display has no such app",
-    ),
-    OutcomeSpec(
-        key="core.list.opened",
-        facts={"list": _text("Shopping", "The list's name")},
-        description="A display opened a list",
-    ),
-    OutcomeSpec(
-        key="core.media.stopped", description="A display stopped the music or video it was playing"
-    ),
-    OutcomeSpec(
-        key="core.recipe.opened", facts={"recipe": _RECIPE}, description="A display opened a recipe"
-    ),
-    OutcomeSpec(
-        key="core.recipe.step",
+        key=reply.key,
         facts={
-            "recipe": _RECIPE,
-            "step": _count(3, "The step's number"),
-            "steps": _count(8, "How many steps there are"),
-            "text": _text("Simmer for 20 minutes, stirring now and then.", "What to do"),
+            name: FactSpec(
+                type=fact.type,
+                optional=fact.optional,
+                example=_fact(fact.type, fact.example),
+                description=fact.description,
+            )
+            for name, fact in reply.facts.items()
         },
-        description="Reads a step of the recipe on a display",
-    ),
-    OutcomeSpec(
-        key="core.recipe.first_step",
-        facts={"recipe": _RECIPE},
-        description="Asked for the step before the first",
-    ),
-    OutcomeSpec(
-        key="core.recipe.last_step",
-        facts={"recipe": _RECIPE},
-        description="Asked for the step after the last",
-    ),
-    OutcomeSpec(
-        key="core.recipe.none_open",
-        description="Asked about a recipe with none open on the display",
-    ),
-    OutcomeSpec(
-        key="core.search.shown",
-        facts={
-            "app": _text("YouTube", "Where it searched"),
-            "query": _QUERY,
-            "count": _count(12, "How many were found, when known", optional=True),
-        },
-        description="A display shows what a search found",
-    ),
-    OutcomeSpec(
-        key="core.search.nothing",
-        facts={"app": _text("YouTube", "Where it searched"), "query": _QUERY},
-        description="A display's search found nothing",
-    ),
-    OutcomeSpec(
-        key="core.sound.silenced",
-        description="A display silenced an alert, such as the doorbell; it stays on the screen",
-    ),
-    OutcomeSpec(
-        key="core.video.playing",
-        facts={"title": _text("How to fix a puncture", "The video's title")},
-        description="A display started a video",
-    ),
+        description=reply.description,
+    )
+    for reply in REPLIES.values()
+    if reply.key != "core.timer.started"
 )
 
 
@@ -217,7 +217,8 @@ class DisplaySettings(BaseModel):
 
 
 def tool_name(instance: str, command_id: str) -> str:
-    return f"{PREFIX}{instance}.{command_id}"
+    """The tool a client's command is: one of `ACTIONS` is the same tool for every client."""
+    return command_id if command_id in ACTIONS else f"{PREFIX}{instance}.{command_id}"
 
 
 def list_name(instance: str, name: str) -> str:
@@ -296,13 +297,29 @@ def in_locale(texts: Mapping[str, str], language: str) -> str | None:
     return next(iter(texts.values()), None)
 
 
+#: The tools `ACTIONS` are. Each is offered while a display declares its command, or always when a
+#: speaker can do it too.
+_ACTION_SPECS = {
+    action.id: ToolSpec(
+        id=action.id,
+        arguments={**action.arguments, DISPLAY_ARG: "string?"},
+        outcomes=(*REPLIES, *_GENERAL),
+        description=action.description,
+        shared=True,
+        silences=action.silences,
+    )
+    for action in ACTIONS.values()
+}
+
+
 class DisplaySkill(Module[DisplaySettings]):
     settings_model = DisplaySettings
 
     def __init__(self, host: ModuleHost, settings: DisplaySettings) -> None:
         super().__init__(host, settings)
         self._cache_key: tuple[tuple[str, int], ...] | None = None
-        self._tools: dict[str, tuple[str, str, ToolSpec]] = {}
+        #: By tool: the client whose own it is, if only one's; its command's ID; and its spec.
+        self._tools: dict[str, tuple[str | None, str, ToolSpec]] = {}
         self._sentences: dict[str, dict[str, str]] = {}
         #: By tool, the client's lists each of its arguments may come from.
         self._slots: dict[str, dict[str, tuple[str, ...]]] = {}
@@ -435,7 +452,9 @@ class DisplaySkill(Module[DisplaySettings]):
         key = tuple(sorted((c.instance, c.revision) for c in clients))
         if key == self._cache_key:
             return
-        tools: dict[str, tuple[str, str, ToolSpec]] = {}
+        tools: dict[str, tuple[str | None, str, ToolSpec]] = {
+            action: (None, action, _ACTION_SPECS[action]) for action in _SPEAKERS
+        }
         sentences: dict[str, dict[str, str]] = {}
         slots: dict[str, dict[str, tuple[str, ...]]] = {}
         for client in clients:
@@ -445,6 +464,10 @@ class DisplaySkill(Module[DisplaySettings]):
                 if command.id in off:
                     continue
                 tool = tool_name(client.instance, command.id)
+                if command.id in ACTIONS:
+                    tools[tool] = (None, command.id, _ACTION_SPECS[tool])
+                    slots[tool] = {a: (name,) for name, a in ACTIONS[tool].lists.items()}
+                    continue
                 used: dict[str, list[str]] = {}
                 for locale, templates in command.sentences.items():
                     written: list[str] = []
@@ -477,19 +500,7 @@ class DisplaySkill(Module[DisplaySettings]):
         return ToolSpec(
             id=tool_name(client.instance, command.id),
             arguments={**command.arguments, **words, DISPLAY_ARG: "string?"},
-            outcomes=(
-                *keys,
-                "core.display.done",
-                "core.display.said",
-                "core.display.shown",
-                "core.display.refused",
-                "core.display.not_here",
-                "core.display.no_client",
-                "core.display.ambiguous",
-                "core.display.which",
-                "core.display.no_such_item",
-                "core.display.unavailable",
-            ),
+            outcomes=(*keys, *REPLIES, *_GENERAL),
             description=command.description or f"{client.name}: {command.id}",
             shared=True,
         )
@@ -544,6 +555,8 @@ class DisplaySkill(Module[DisplaySettings]):
         lists: dict[str, SlotList] = {}
         items: dict[str, None] = {}
         parts: dict[str, None] = {}
+        shared = {name: dict[str, None]() for name in _SHARED}
+        any_words = set[str]()
         for client in clients:
             names = set(client.lists)
             for command_id in client.commands:
@@ -557,14 +570,25 @@ class DisplaySkill(Module[DisplaySettings]):
                     continue
                 wildcard = name in client.lists and client.lists[name].wildcard
                 lists[list_name(client.instance, name)] = _sayable(things.names(), wildcard)
+                if name in shared:
+                    shared[name] |= dict.fromkeys(things.names())
+                    any_words |= {name} if wildcard else set()
+        for name, ways in shared.items():
+            lists[f"display_{name}"] = _sayable(ways)
+            lists[f"display_{name}_any"] = _sayable((), wildcard=name in any_words)
+        rooms = [area.name for area in self.host.places.areas()]
         called = [n for c in clients for n in (c.name, *self._room_names(c))]
+        screens = [n for n in called if tidy(n) not in {tidy(room) for room in rooms}]
         offered = [n for c in clients for o in c.offers for n in _offer_names(o)]
         return {
             **lists,
             ITEM_LIST: _sayable(items),
             PART_LIST: _sayable(parts),
-            PLACE_LIST: _sayable(PLACES),
-            CLIENTS_LIST: _sayable(form for name in called for form in forms(name)),
+            PLACE_LIST: _sayable(place for place in PLACES if place not in {*EDGES, LAST}),
+            LAST_LIST: _sayable((LAST,)),
+            EDGE_LIST: _sayable(sorted(EDGES)),
+            CLIENTS_LIST: _sayable(form for name in (*called, *rooms) for form in forms(name)),
+            SCREENS_LIST: _sayable(form for name in screens for form in forms(name)),
             OFFERS_LIST: _sayable(form for name in offered for form in forms(name)),
         }
 
@@ -600,7 +624,8 @@ class DisplaySkill(Module[DisplaySettings]):
     def not_for(
         self, tool_id: str, arguments: Mapping[str, Value], context: RequestContext
     ) -> Outcome | None:
-        """Another display's tool, when the request is for one of the others or for none."""
+        """Another display's tool, when the request is for one of the others or for none; or a
+        common one that no display it could be for has."""
         self._refresh()
         found = self._tools.get(tool_id)
         if found is None:  # an offer is accepted on whichever display has it
@@ -609,7 +634,7 @@ class DisplaySkill(Module[DisplaySettings]):
         target = self._command_target(command_id, arguments, context)
         if isinstance(target, Outcome):
             return None if target.key == "core.display.ambiguous" else target
-        if target.instance == instance:
+        if instance is None or target.instance == instance:
             return None
         return Outcome(key="core.display.no_client", severity="warning", yields=True)
 
@@ -623,10 +648,26 @@ class DisplaySkill(Module[DisplaySettings]):
         if found is None:
             return Outcome(key="core.display.unavailable", severity="warning")
         command_id = found[1]
+        if tool_id in ACTIONS and ACTIONS[tool_id].silences:
+            return await self._silence(command_id, arguments, context)
         target = self._command_target(command_id, arguments, context)
         if isinstance(target, Outcome):
             return target
         return await self._invoke(target, target.commands[command_id], arguments, context)
+
+    async def _silence(
+        self, command_id: str, arguments: Mapping[str, Value], context: RequestContext
+    ) -> Outcome:
+        """End every sound where the request was made, rather than ask on which display. The first
+        display to end one answers for all."""
+        clients = self._within_earshot(arguments.get(DISPLAY_ARG), context)
+        able = [c for c in clients if self._offers(c, command_id)]
+        if not able:
+            return Outcome(key="core.display.no_client", severity="warning", yields=True)
+        came = await asyncio.gather(
+            *(self._invoke(c, c.commands[command_id], arguments, context) for c in able)
+        )
+        return min(came, key=lambda outcome: (outcome.severity == "warning", outcome.yields))
 
     async def _invoke(
         self,
@@ -654,9 +695,10 @@ class DisplaySkill(Module[DisplaySettings]):
         args = self._values(client, command.id, arguments) or {}
         if isinstance(args, _Doubt):
             return self._doubtful(client, args)
-        for name in command.arguments:
-            if name not in args and name in client.context:
-                args[name] = client.context[name]
+        if command.id not in ACTIONS:  # a display knows itself what "close that" is about
+            for name in command.arguments:
+                if name not in args and name in client.context:
+                    args[name] = client.context[name]
         try:
             who = self._who(client, command, context)
             result = await client.invoke(command.id, args, who)
@@ -680,10 +722,11 @@ class DisplaySkill(Module[DisplaySettings]):
             value: Value | _Doubt | None = given
             if isinstance(given, str) and given.startswith(_CHOSEN):
                 value = _chosen(client, given)
-            elif isinstance(given, str):
+            elif isinstance(given, str) and name in slots:
+                value = self._meant(client, name, slots[name], given)
+            elif isinstance(given, str) and command_id not in ACTIONS:
                 # An administrator's own sentence may take any words for the argument.
-                value = self._meant(client, name, slots.get(name, (name,)), given)
-                value = given if value is None and name not in slots else value
+                value = self._meant(client, name, (name,), given) or given
             if isinstance(value, _Doubt):
                 doubt = doubt or value
                 continue
@@ -759,8 +802,7 @@ class DisplaySkill(Module[DisplaySettings]):
         one" is for one that shows as many; else for one that can say how many there are."""
 
         def can(client: DisplayClient, *, short: bool) -> bool:
-            off = self.settings.disabled_commands.get(client.instance, ())
-            if command_id not in client.commands or command_id in off:
+            if not self._offers(client, command_id):
                 return False
             values = self._values(client, command_id, arguments)
             if isinstance(values, _Doubt):
@@ -768,37 +810,64 @@ class DisplaySkill(Module[DisplaySettings]):
             return values is not None
 
         named = arguments.get(DISPLAY_ARG)
-        target = self._target(lambda c: can(c, short=False), named, context)
+        target = self._target(lambda c: can(c, short=False), named, context, command_id)
         if isinstance(target, Outcome) and target.key == "core.display.no_client":
-            nearest = self._target(lambda c: can(c, short=True), named, context)
-            return target if isinstance(nearest, Outcome) else nearest
+            nearest = self._target(lambda c: can(c, short=True), named, context, command_id)
+            if not isinstance(nearest, Outcome):
+                return nearest
+            if command_id in _SPEAKERS and "display" not in target.facts:
+                return _nothing_playing()
         return target
 
+    def _offers(self, client: DisplayClient, command_id: str) -> bool:
+        """Whether a client has a command that is open to voice."""
+        off = self.settings.disabled_commands.get(client.instance, ())
+        return command_id in client.commands and command_id not in off
+
     def _target(
-        self, has: Callable[[DisplayClient], bool], named: Value | None, context: RequestContext
+        self,
+        has: Callable[[DisplayClient], bool],
+        named: Value | None,
+        context: RequestContext,
+        command_id: str | None = None,
     ) -> DisplayClient | Outcome:
         """The client a request is for, or the outcome saying why there is none, which passes
-        the request on; or the question which of several."""
-        clients = self.host.displays.clients()
+        the request on; or the question which of several. For a command, those that can carry it out
+        now come first: "pause" is for the one display that plays."""
+
+        def one(found: list[DisplayClient]) -> DisplayClient | Outcome:
+            if command_id is not None and len(found) > 1:
+                now = [c for c in found if c.connected and command_id not in c.unavailable]
+                found = now or found[:1]
+            return self._one(found)
+
         if named is not None:
             called = self._called(str(named))
             able = [c for c in called if has(c)]
             if able:
-                return self._one(able)
+                return one(able)
             facts: dict[str, Fact] = {}
             if len(called) == 1:
                 facts["display"] = TextFact(value=called[0].name)
             return Outcome(
                 key="core.display.no_client", severity="warning", facts=facts, yields=True
             )
-        able = [c for c in clients if has(c)]
-        if context.device_id is not None:
-            own = [c for c in able if c.satellite_device_id == context.device_id]
-            if own:
-                return self._one(own)
+        able = [c for c in self.host.displays.clients() if has(c)]
+        if own := [c for c in able if _with(c, context)]:
+            return one(own)
         if context.area_id is not None:
-            return self._one([c for c in able if self._area(c) == context.area_id])
-        return self._one(able)
+            able = [c for c in able if self._area(c) == context.area_id]
+        return one(able)
+
+    def _within_earshot(self, named: Value | None, context: RequestContext) -> list[DisplayClient]:
+        """The clients whose sound a request can be about: the one it names, else all in the
+        room, or all there are when the room is not known."""
+        if named is not None:
+            return self._called(str(named))
+        clients = self.host.displays.clients()
+        if context.area_id is None:
+            return [c for c in clients if _with(c, context)] or list(clients)
+        return [c for c in clients if _with(c, context) or self._area(c) == context.area_id]
 
     def _called(self, words: str) -> list[DisplayClient]:
         """The clients the words may name: by their own name, else by their room's."""
@@ -856,6 +925,8 @@ class DisplaySkill(Module[DisplaySettings]):
                     client, command, result, reason, "core.display.refused", context
                 )
             case "passed":
+                if result.outcome is None and not reason and command and command.id in _SPEAKERS:
+                    return _nothing_playing(self._place(client))
                 outcome = self._declined(
                     client, command, result, reason, "core.display.not_here", context
                 )
@@ -972,25 +1043,30 @@ class DisplaySkill(Module[DisplaySettings]):
         reason: str | None,
         context: RequestContext,
     ) -> Outcome | None:
-        """The declared outcome a client named, with its facts and the client's own words for a
-        character that has none: its neutral line, else its reason. None when it declared no
-        such outcome."""
+        """The outcome a client named, one of `REPLIES` or one it declared, with its facts and
+        words for a character that has none: its neutral line, else the client's reason. None when
+        there is no such outcome."""
         if given is None or given.outcome is None:
             return None
-        # An offer belongs to no command: its result may name any of the client's outcomes.
-        commands = [command] if command is not None else list(client.commands.values())
-        outcomes = [o for c in commands for o in c.outcomes]
-        declared = next((o for o in outcomes if o.key == given.outcome), None)
-        if declared is None:
-            return None
+        if (reply := REPLIES.get(given.outcome)) is not None:
+            key, lines = reply.key, reply.lines
+            kinds = {name: fact.type for name, fact in reply.facts.items()}
+        else:
+            # An offer belongs to no command: its result may name any of the client's outcomes.
+            commands = [command] if command is not None else list(client.commands.values())
+            outcomes = [o for c in commands for o in c.outcomes]
+            declared = next((o for o in outcomes if o.key == given.outcome), None)
+            if declared is None:
+                return None
+            key, lines, kinds = declared.key, declared.lines, declared.facts
         values = given.facts
         facts = self._place(client)
         room = facts.get("room")
-        for name, kind in declared.facts.items():
+        for name, kind in kinds.items():
             fact = _fact(kind, values.get(name))
             if fact is not None:
                 facts[name] = fact
-        line = in_locale(declared.lines, context.language)
+        line = in_locale(lines, context.language)
         if line:
             named = {"display": client.name}
             if isinstance(room, RoomFact):
@@ -999,26 +1075,20 @@ class DisplaySkill(Module[DisplaySettings]):
         elif reason:
             facts[SPEECH_FACT] = TextFact(value=reason)
         like = "core.display.said" if SPEECH_FACT in facts else "core.display.done"
-        return Outcome(key=declared.key, facts=facts, like=like)
+        return Outcome(key=key, facts=facts, like=like)
 
 
-def _fact(kind: str, value: FactValue | None) -> Fact | None:
-    """A client's fact value as the type its outcome declared; None when it does not fit."""
-    if value is None or isinstance(value, bool):
-        return None
-    if kind == "list":
-        return ListFact(items=value) if isinstance(value, tuple) else None
-    if isinstance(value, tuple):
-        return None
-    if kind == "count":
-        return CountFact(value=value) if isinstance(value, int) else None
-    if kind == "number":
-        return NumberFact(value=str(value)) if isinstance(value, int | float) else None
-    if kind == "duration":
-        if not isinstance(value, int | float) or not 0 < value <= 31 * 86400:
-            return None
-        return DurationFact(ms=round(value * 1000))
-    return TextFact(value=str(value))
+def _nothing_playing(facts: Mapping[str, Fact] | None = None) -> Outcome:
+    """What is said of a request about what is playing that no display and no speaker takes."""
+    return Outcome(
+        key="core.media.nothing_playing", severity="warning", facts=dict(facts or {}), yields=True
+    )
+
+
+def _with(client: DisplayClient, context: RequestContext) -> bool:
+    """Whether a client is with the satellite a request came from."""
+    device = context.device_id
+    return device is not None and client.satellite_device_id == device
 
 
 def _sayable(ways: Iterable[str], wildcard: bool = False) -> SlotList:

@@ -2,7 +2,9 @@
 
 from seneschal.api.context import PersonRef, RequestContext, WorldState
 from seneschal.api.display import (
+    ACTIONS,
     ITEMS,
+    REPLIES,
     AssistantState,
     Capability,
     CharacterInfo,
@@ -62,6 +64,7 @@ from seneschal.api.module import (
     ReadyVoice,
     Reference,
     Responder,
+    Rewording,
     SatellitePlace,
     SatelliteState,
     SelectiveTools,
@@ -103,9 +106,11 @@ from seneschal.api.outcome import (
 from seneschal.api.politeness import without_politeness
 
 __all__ = [
+    "ACTIONS",
     "DECLINED",
     "ITEMS",
     "MODULE_API_VERSION",
+    "REPLIES",
     "Activity",
     "ActivityFeed",
     "AreaRef",
@@ -166,6 +171,7 @@ __all__ = [
     "Reference",
     "RequestContext",
     "Responder",
+    "Rewording",
     "RoomFact",
     "RuntimeTools",
     "Said",

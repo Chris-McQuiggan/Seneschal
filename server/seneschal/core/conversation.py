@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Literal, Protocol
@@ -43,6 +43,7 @@ from seneschal.api import (
     PersonRef,
     RequestContext,
     Responder,
+    Rewording,
     SelectiveTools,
     Skill,
     TextFact,
@@ -147,8 +148,8 @@ _CHOICE_TAIL = re.compile(r"(?:\s+one)?(?:\s+please)?$")
 #: What people call what they choose: "the second video". Left out of a choice and an answer
 #: only when that does not make two choices the same.
 _CHOICE_THING = re.compile(
-    r"(?:\s+(?:one|video|clip|film|movie|song|track|album|playlist|recipe|result|book|episode|photo"
-    r"|picture|list|link|page|station|channel|show|app|option|item))?(?:\s+please)?$"
+    r"(?:\s+(?:one|video|clip|film|movie|song|track|tune|album|playlist|recipe|result|book|episode"
+    r"|photo|picture|list|link|page|station|channel|show|app|option|item))?(?:\s+please)?$"
 )
 #: The fewest letters that count as a part of a choice's name ("veg", for "Veg curry").
 _CHOICE_PART = 3
@@ -306,12 +307,13 @@ class Conversation:
         if pending is not None and ask is not None and (value := _chosen(ask, text)) is not None:
             return await self._fill(pending, ask.argument, value)
         # After the choices, one of which may be such a word; before what else could be an answer.
-        if any(
-            ends(said, character.name, listening=listening)
-            for said in (text, self._meaning(text))
-            if said is not None
-        ):
-            return self._reply(Outcome(key=ask.cancelled if ask else "core.ask.cancelled"), context)
+        meant = self._meaning(text) or text
+        if any(ends(said, character.name, listening=listening) for said in (text, meant)):
+            # Something may be sounding meanwhile: "stop" is for the timer that rings first.
+            said = context.model_copy(update={"text": meant})
+            quiet = await self._silence(_Request(character, said, turn, key))
+            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled")
+            return self._reply(quiet or cancelled, context)
         if pending is not None and ask is not None:
             value = text.strip() if ask.words else _chosen(ask, text, part=True)
             if value is not None:
@@ -542,14 +544,59 @@ class Conversation:
         a tool that passed it on says of it."""
         tried = await self._try(calls, request)
         if tried is None or tried[1].yields:
-            other = await self._delegate_or_last(request.character, request.context)
+            ways = (request.context.text,) if tried is None else await self._ways(calls, request)
+            other = await self._delegate_or_last(request.character, request.context, ways)
             if tried is None or other.key not in _NOT_UNDERSTOOD:
                 return other
         tool, outcome = tried
         _note_tool(tool)
         return outcome
 
+    async def _ways(self, calls: tuple[_ToolCall, ...], request: _Request) -> Sequence[str]:
+        """How to ask Home Assistant for what these calls passed on: it may not know the words
+        that a tool here does, or may take them for something else."""
+        skill = self._modules.instance(DELEGATE_MODULE)
+        said = (request.context.text,)
+        if not isinstance(skill, Rewording):
+            return said
+        try:
+            return await skill.reword([match for _, match in calls], request.context)
+        except Exception:
+            log.exception("could not put a request in Home Assistant's words")
+            return said
+
+    async def _silence(self, request: _Request) -> Outcome | None:
+        """End what is sounding, if the request can; None when it ended nothing."""
+        sounds = await self._sounds(self._matches(request.context), request)
+        if not sounds or not _did(sounds[0][1]):
+            return None
+        _note_tool(sounds[0][0])
+        return sounds[0][1]
+
+    async def _sounds(
+        self, calls: tuple[_ToolCall, ...], request: _Request
+    ) -> list[tuple[str, Outcome]]:
+        """What came of every call that can end a sound: one "stop" ends them all. One that did
+        comes first."""
+        tried = [await self._first((c,), request) for c in calls if self._silences(c)]
+        return sorted((t for t in tried if t is not None), key=lambda t: not _did(t[1]))
+
+    def _silences(self, call: _ToolCall) -> bool:
+        spec = self._spec(call[1].tool_id)
+        return spec is not None and spec.silences
+
     async def _try(
+        self, calls: tuple[_ToolCall, ...], request: _Request
+    ) -> tuple[str, Outcome] | None:
+        """The answer to a request, as its tool and outcome: that of a sound it ended, else the
+        first of the other calls'."""
+        sounds = await self._sounds(calls, request)
+        if sounds and _did(sounds[0][1]):
+            return sounds[0]
+        others = tuple(c for c in calls if not self._silences(c))
+        return await self._first(others, request) or (sounds[0] if sounds else None)
+
+    async def _first(
         self, calls: tuple[_ToolCall, ...], request: _Request
     ) -> tuple[str, Outcome] | None:
         """The first of the calls to answer the request, as its tool and outcome. When none does,
@@ -668,10 +715,17 @@ class Conversation:
         log.info("character %s may not use %s", character.id, tool)
         return Outcome(key=NOT_PERMITTED, severity="warning", facts=facts)
 
-    async def _delegate_or_last(self, character: Character, context: RequestContext) -> Outcome:
-        """Home Assistant's outcome; or, when it did not understand the request or could not be
-        asked, that of a last-resort tool whose sentence matches, such as small talk."""
-        outcome = await self._delegate(character, context)
+    async def _delegate_or_last(
+        self, character: Character, context: RequestContext, ways: Sequence[str]
+    ) -> Outcome:
+        """Home Assistant's outcome for the first of these ways to ask that it understands; or,
+        when it understood none or could not be asked, that of a last-resort tool whose sentence
+        matches, such as small talk."""
+        outcome = Outcome(key="core.ha.no_match", severity="warning")
+        for words in ways:
+            outcome = await self._delegate(character, context.model_copy(update={"text": words}))
+            if outcome.key not in _NOT_FOLLOWED:
+                break
         if outcome.key not in _NOT_HANDLED:
             return outcome
         said = context.model_copy(update={"text": without_name(context.text, character.name)})
@@ -752,6 +806,11 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
         return None
     fits = {value for spoken, value in ask.choices.items() if f" {said} " in f" {bare(spoken)} "}
     return fits.pop() if len(fits) == 1 else None
+
+
+def _did(outcome: Outcome) -> bool:
+    """Whether a tool did what was asked."""
+    return outcome.severity == "info" and not outcome.yields
 
 
 def _note_tool(tool_id: str) -> None:

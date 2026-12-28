@@ -91,6 +91,7 @@ def test_the_most_exact_way_to_say_something_comes_first() -> None:
     assert things.find("first") == (0,)
     assert things.find("second") == (1,)
     assert things.find("last") == things.find("number 4") == things.find("fourth") == (3,)
+    assert things.find("last song") == (3,)
     assert things.find("fifth") == ()
     assert things.find("lasagne") == (2, 3)
     assert things.find("vegetarian") == (3,)
@@ -101,6 +102,8 @@ def test_the_most_exact_way_to_say_something_comes_first() -> None:
     assert listed.find("vegetarian") is None
     assert listed.find("lasagne") == (2, 3)
     assert Things((), shown=True).find("last") == ()
+    # "The last song" is then the one before.
+    assert Things((), shown=True).find("last song") is None
 
 
 def test_a_long_name_is_said_by_its_start() -> None:
@@ -437,7 +440,9 @@ def test_what_is_on_the_screen_is_a_list_of_its_own() -> None:
 
 def test_the_words_for_a_thing_are_the_same_in_an_answer() -> None:
     """ "Play the second video" is the display's sentence, "the second video" may be an answer."""
-    things = SENTENCES["expansion_rules"]["display_thing"].strip("()").split("|")
+    rules = SENTENCES["expansion_rules"]
+    assert rules["display_thing"] == "(<display_shown>|<display_song>)"
+    things = [t for r in ("display_shown", "display_song") for t in rules[r].strip("()").split("|")]
     assert len(things) > 20
     for thing in things:
         assert _CHOICE_THING.sub("", f"second {thing}") == "second", thing

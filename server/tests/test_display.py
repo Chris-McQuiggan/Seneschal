@@ -222,8 +222,8 @@ async def test_availability_context_and_refusals(house: Api, kitchen: Screen) ->
 
 
 async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
-    """A client names any key the characters' packs word, or one of its own for an
-    administrator to word; Seneschal keeps no list of them."""
+    """A client names one of the replies any display may give, or one of its own, which an
+    administrator can word and Seneschal keeps no list of."""
     extra = (
         surface.Command(
             id="media.pause",
@@ -233,15 +233,7 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
                 surface.CommandOutcome(key="otherhub.resumed", lines={"en": "Playing again."}),
             ),
         ),
-        surface.Command(
-            id="core.timers.start",
-            sentences={"en": ("start the pasta",)},
-            outcomes=(
-                surface.CommandOutcome(
-                    key="core.timer.started", facts={"duration": "duration", "name": "text"}
-                ),
-            ),
-        ),
+        surface.Command(id="timers.start", sentences={"en": ("start the pasta",)}),
     )
     await kitchen.display.declare(COMMANDS + extra, replace=True)
     await wait_for(lambda: "core.display.kitchen.media.pause" in house.core.modules.tools())
@@ -276,14 +268,15 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
     reply = await say(house, "pause", "dev-ka")
     assert reply.text == "Paused, as you wish."
 
-    # A key the characters already word: their timer lines, in the display's room.
+    # A reply any display may give, without declaring it: the characters' timer lines, in the
+    # display's room.
     kitchen.answer = surface.CommandResult(
         status="done", outcome="core.timer.started", facts={"duration": 300, "name": "pasta"}
     )
     reply = await say(house, "start the pasta", "dev-ka")
     assert reply.outcome_key == "core.timer.started"
     assert reply.text == "The pasta timer is set: five minutes, in Kitchen."
-    # An accepted offer may name any of the client's outcomes.
+    # An accepted offer may name one too, or any the client declared.
     await kitchen.display.set_offers((surface.Offer(id="o-1", kind="timer"),))
     kitchen.offer_answer = kitchen.answer
     reply = await say(house, "start the timer", "dev-ka")
@@ -493,10 +486,7 @@ PLAY = surface.Command(
     id="play",
     arguments={"title": "string", "times": "integer?"},
     sentences={"en": ("play {title} [{times} times]",)},
-    outcomes=(
-        surface.CommandOutcome(key="testhub.which", facts={"kind": "text"}),
-        surface.CommandOutcome(key="core.video.playing", facts={"title": "text"}),
-    ),
+    outcomes=(surface.CommandOutcome(key="testhub.which", facts={"kind": "text"}),),
 )
 
 
@@ -630,12 +620,6 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
         sentences={"en": ("next step",)},
         outcomes=(
             surface.CommandOutcome(
-                key="core.recipe.step",
-                facts={"recipe": "text", "step": "count", "steps": "count", "text": "text"},
-            ),
-            surface.CommandOutcome(key="core.recipe.last_step", facts={"recipe": "text"}),
-            surface.CommandOutcome(key="core.recipe.none_open"),
-            surface.CommandOutcome(
                 key="testhub.oven_cold", facts={"things": "list"}, lines={"en": "First: {things}."}
             ),
             surface.CommandOutcome(key="testhub.oven_broken"),
@@ -677,7 +661,9 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
     asked = len(kitchen.invoked)
     reason = {"recipe.step": {"en": "No recipe is open here."}}
     why = {"recipe.step": surface.Said(outcome="core.recipe.none_open")}
-    await kitchen.display.set_availability(reason, why)
+    await kitchen.display.set_availability(
+        {}, why
+    )  # its reason is needed only without words for it
     reply = await say(house, "next step", "dev-ka")
     assert reply.outcome_key == "core.recipe.none_open"
     assert reply.text != "No recipe is open here."

@@ -111,6 +111,28 @@ def test_unfit_arguments_are_not_matched() -> None:
     assert not r.recognize("convert 200 grams", CTX)
 
 
+def test_a_wildcard_never_holds_the_words_its_sentences_leave_out() -> None:
+    data = [
+        {"sentences": ["how much {words}"], "metadata": {"without": {"words": ["is", "do"]}}},
+        {"sentences": ["how much {words} do i need"]},
+    ]
+    more = {"intents": {"test.say": {"data": data}}, "lists": {"words": {"wildcard": True}}}
+    r, problems = recognizer({"more": {"en": json.dumps(more)}})
+    assert problems == ()
+    heard = {
+        "How much flour?": "flour",
+        "how much flour do I need": "flour",
+        # A word only counts whole.
+        "how much isinglass": "isinglass",
+        "how much flour is it": None,
+        # Another group says nothing of it.
+        "how much is it do I need": "is it",
+    }
+    for text, words in heard.items():
+        found = r.recognize(text, CTX)
+        assert [m.arguments for m in found] == ([] if words is None else [{"words": words}]), text
+
+
 def test_disabled_or_missing_tools_are_not_matched() -> None:
     r, _ = recognizer(disabled_tools=("core.clock.time",))
     assert not r.recognize("what time is it", CTX)

@@ -4,9 +4,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import secrets
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from importlib import resources
+from string import Formatter
 from typing import cast
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,6 +23,7 @@ from seneschal.api import (
     Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
+    IntentMatch,
     ListFact,
     Manifest,
     Module,
@@ -38,9 +42,21 @@ from seneschal.modules.skill_homeassistant.understood import (
     answer,
     answer_outcomes,
     done_outcomes,
+    is_administrators,
     media_facts,
     understood,
 )
+
+#: How to ask Home Assistant for what some of Seneschal's own tools do, by language, in the order
+#: to try: what was said (`AS_SAID`), or a sentence that Home Assistant has. A sentence is for a
+#: call with just the arguments it names; `display` is the room said after "in the". Home Assistant
+#: does nothing like a tool that has none. Asked as it was said, it would take "volume five" for 5
+#: percent, and "next step" for the next track.
+WORDS: Mapping[str, Mapping[str, Sequence[str]]] = json.loads(
+    (resources.files(__name__) / "words.json").read_text("utf-8")
+)
+#: What was said, as it was; all there is for a tool that `WORDS` does not hold.
+AS_SAID = "{said}"
 
 #: How long Home Assistant keeps an idle conversation (its CONVERSATION_TIMEOUT, spike S2).
 CONVERSATION_IDLE_S = 300.0
@@ -166,6 +182,17 @@ def unavailable() -> Outcome:
     return Outcome(
         key="core.ha.unavailable", severity="error", facts={"ha_speech": TextFact(value="")}
     )
+
+
+def _ways(
+    known: Mapping[str, Sequence[str]], call: IntentMatch, context: RequestContext
+) -> Iterator[str]:
+    """How to ask for what a call does: what was said, and the sentences for just its arguments."""
+    for words in known.get(call.tool_id, (AS_SAID,)):
+        if words == AS_SAID:
+            yield context.text
+        elif {name for _, name, _, _ in Formatter().parse(words) if name} == call.arguments.keys():
+            yield words.format(**call.arguments)
 
 
 class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
@@ -307,6 +334,16 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             return Outcome(key=f"core.ha.error.{_key_part(err.code)}", severity="error")
         return Outcome(key="core.ha.error.unknown_tool", severity="error")
 
+    async def reword(self, calls: Sequence[IntentMatch], context: RequestContext) -> Sequence[str]:
+        """Home Assistant's own words for these calls (`WORDS`). A sentence that an administrator
+        wrote there, or as a trigger, goes to it as it was said."""
+        known = WORDS.get(context.language.replace("_", "-").split("-")[0], {})
+        ways = tuple(dict.fromkeys(way for call in calls for way in _ways(known, call, context)))
+        if ways[:1] == (context.text,):
+            return ways
+        theirs = is_administrators(await self._recognition(context.text, context))
+        return (context.text,) if theirs else ways
+
     async def _delegate(self, text: str, context: RequestContext) -> Outcome:
         cid = self.conversations.for_request(context.character_id, context.conversation_id)
         payload: dict[str, object] = {
@@ -337,9 +374,13 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         return outcome_from_response(result, found)
 
     async def _recognise(self, text: str, context: RequestContext) -> Understood | None:
-        """What Home Assistant understands of the text, without running it; None if it does not
-        say. The command is one of its panel's own tools, so it may change: the reply is then in
-        Home Assistant's words, as it is for anything not recognised."""
+        """What Home Assistant understands of the text; None if it does not say, and the reply is
+        then in its words, as it is for anything not recognised."""
+        return understood(await self._recognition(text, context))
+
+    async def _recognition(self, text: str, context: RequestContext) -> object:
+        """What Home Assistant's own sentences make of the text, without running it; None if it
+        does not say. The command is one of its panel's own tools, so it may change."""
         payload: dict[str, object] = {"sentences": [text], "language": context.language}
         if context.device_id:
             payload["device_id"] = context.device_id
@@ -359,7 +400,7 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                 )
             return None
         self._recognise_failed = False
-        return understood(result)
+        return result
 
     async def _call_service(self, arguments: Mapping[str, object]) -> Outcome:
         domain = str(arguments.get("domain", ""))

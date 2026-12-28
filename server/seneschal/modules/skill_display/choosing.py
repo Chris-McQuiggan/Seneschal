@@ -112,6 +112,9 @@ def _places() -> dict[str, int]:
 
 #: The words for a place on a screen, to the place.
 PLACES: Mapping[str, int] = _places()
+#: The last thing on a screen, or the song before this one. It is a place only on a screen that
+#: shows something, so that a request for the song before is never told that there is nothing there.
+LAST_SONG = ("last song", "last track", "last tune")
 _DIGITS = {_spaced(n): str(n) for n in range(1, 100)}
 _NUMBER = re.compile(rf"\b(?:{'|'.join(sorted(_DIGITS, key=len, reverse=True))})\b")
 
@@ -200,6 +203,8 @@ class Things:
                 if shown:
                     _add(self._shorter, _openings(name), at)
                     _add(self._parts, parts(name), at)
+        for way in LAST_SONG if shown and items else ():
+            self._shorter.setdefault(way, [len(items) - 1])
 
     def names(self) -> Iterable[str]:
         """Every way to say one by its name."""

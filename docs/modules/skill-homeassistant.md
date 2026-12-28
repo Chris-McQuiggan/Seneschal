@@ -69,6 +69,18 @@ Optional:
   `action_done` → `core.ha.done` with the targets; `query_answer` → `core.ha.query_answer`; `error` →
   `core.ha.error.<code>` (for example `no_intent_match` → `core.ha.no_match`). HA's speech is always kept as
   `ha_speech`, so a pack can reword it or say it as it is.
+- **In its own words.** A request that another skill understood but passed on is put in a sentence that
+  Home Assistant has, for the few that need it (`Rewording`). As they were said, it would not know "carry
+  on", would take "volume five" for 5 percent, and would skip a track for "next step", because where
+  none of its sentences fits it tries a looser matcher. `words.json` lists, for each language and tool,
+  the sentences to try in turn, each for a call with just the arguments it names. One that Home Assistant
+  has no word for is named without being said, as in `resume{kind:.0}`. For a tool listed with
+  none, such as a recipe's next step, Home Assistant is not asked; a tool that is not listed keeps what was
+  said. "Turn it off" is asked as it was said first, since it may be for the light that was just turned on.
+  Home Assistant can mute only the room it is asked in: another room's volume is set to 0 percent instead,
+  and to 30 to unmute it.
+  A sentence that an administrator wrote in Home Assistant, or gave an automation, is sent as it was
+  said instead.
 - **What was understood** ([ADR-026](../adr/ADR-026-wording-home-assistant-results.md)):
   `conversation/agent/homeassistant/debug` is asked about the same text. It runs nothing. A
   satellite's request is sent at the same time; a typed one just after, because Home Assistant can
@@ -119,6 +131,9 @@ Request text and the device go to Home Assistant, on the LAN. Nothing is stored 
       HA's sentence.
 - [ ] A later request that refers back ("turn it off") completes under Seneschal's own
       conversation ID, and a ULID is never used as that ID (spike S2).
+- [x] What is playing and how loud reaches a speaker however it was said, unless an administrator's own
+      sentence in Home Assistant takes it (tested against a Home Assistant container). Each sentence in
+      `words.json` is one that Home Assistant has.
 - [x] Direct tools control only what `control` allows, and what is denied is left out of a room,
       floor, label, device or `group.*` entity.
 - [x] The token never appears in logs or traces.

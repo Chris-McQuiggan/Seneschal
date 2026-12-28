@@ -1,0 +1,8 @@
+# A sentence of the administrator's own, for something Seneschal has these words for.
+language: en
+intents:
+  HassTurnOn:
+    data:
+      - sentences: ["crank it up"]
+        slots:
+          name: Bed Light
