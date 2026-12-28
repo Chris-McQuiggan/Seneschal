@@ -135,6 +135,7 @@ async function saveVoice(display: DisplayOut): Promise<void> {
 		const body: DisplayVoice = {
 			disabled_commands: edit.disabled_commands ?? [],
 			speaking_offset_ms: Number(edit.speaking_offset_ms) || 0,
+			tell_who: edit.tell_who ?? false,
 		};
 		await api<null>("PUT", `/displays/${display.pairing.id}/voice`, body);
 		savedFor.value = display.pairing.id;
@@ -216,6 +217,7 @@ function voiceOf(display: DisplayOut): DisplayVoice {
 	return {
 		disabled_commands: [...(display.voice.disabled_commands ?? [])],
 		speaking_offset_ms: display.voice.speaking_offset_ms ?? 0,
+		tell_who: display.voice.tell_who ?? false,
 	};
 }
 
@@ -223,9 +225,13 @@ function voiceOf(display: DisplayOut): DisplayVoice {
 function edited(display: DisplayOut): boolean {
 	const edit = voice.value[display.pairing.id];
 	if (!edit) return false;
-	const { disabled_commands: off, speaking_offset_ms: delay } =
-		voiceOf(display);
+	const {
+		disabled_commands: off,
+		speaking_offset_ms: delay,
+		tell_who: told,
+	} = voiceOf(display);
 	return (
+		(edit.tell_who ?? false) !== told ||
 		(Number(edit.speaking_offset_ms) || 0) !== delay ||
 		[...(edit.disabled_commands ?? [])].sort().join("\n") !==
 			[...(off ?? [])].sort().join("\n")
@@ -438,8 +444,25 @@ onMounted(async () => {
 								t("displays.notNow", { reason: command.unavailable })
 							}}</v-chip
 						>
+						<v-chip v-if="command.person" size="x-small" class="ml-1">{{
+							t("displays.usesPerson")
+						}}</v-chip>
 					</div>
 				</div>
+				<v-switch
+					v-if="
+						voice[display.pairing.id] &&
+						(display.voice.tell_who || display.commands.some((c) => c.person))
+					"
+					v-model="voice[display.pairing.id]!.tell_who"
+					:label="t('displays.tellWho')"
+					:hint="t('displays.tellWhoHint')"
+					persistent-hint
+					color="primary"
+					density="compact"
+					class="mt-4"
+					data-test="tell-who"
+				/>
 				<v-text-field
 					v-if="presence(display) && voice[display.pairing.id]"
 					v-model.number="voice[display.pairing.id]!.speaking_offset_ms"

@@ -48,6 +48,8 @@ VERSION_MISMATCH = -32001
 ALREADY_CONNECTED = -32002
 #: An update over the core's limits on size or rate; the client keeps its previous vocabulary.
 OVER_LIMIT = -32003
+#: The client asked for what the administrator has not allowed it.
+NOT_ALLOWED = -32004
 
 #: A client's own name for itself, such as `kitchen` or `hub-2`.
 INSTANCE = r"^[A-Za-z0-9_-]{1,64}$"
@@ -168,7 +170,8 @@ class Hello(Versions):
 
 
 class Named(Message):
-    """Something in Home Assistant: its ID there, and its name for people."""
+    """Something by its ID, which stays when it is renamed, and its name for people: a satellite
+    or an area as Home Assistant has them, or a person as Seneschal does."""
 
     id: str
     name: str
@@ -247,6 +250,9 @@ class Command(Message):
     #: command is not available or the client has gone, the request then goes on to whatever else
     #: could answer it, and why it is not available is said only if nothing does.
     passes: bool = False
+    #: The command needs to know who asked, such as to open that person's own app. The core then
+    #: says so in `Invoke.person`, if its administrator allows it for this client.
+    person: bool = False
 
     @field_validator("arguments")
     @classmethod
@@ -380,6 +386,18 @@ class Invoke(Message):
 
     command: str
     arguments: dict[str, Value] = {}
+    #: Who asked, for a command that declared `person`; None when nobody is known or the
+    #: administrator has not allowed it. It comes from a voice or from what someone said, so it
+    #: proves nothing: never a reason to allow what the client would otherwise refuse.
+    person: Named | None = None
+
+
+class People(Message):
+    """The core's answer to `people.list`: the people it knows, so that the client's own settings
+    can say which of its people each one is. `NOT_ALLOWED` unless the administrator lets this
+    client be told who asked."""
+
+    people: tuple[Named, ...] = ()
 
 
 class AcceptOffer(Message):
@@ -561,6 +579,7 @@ MESSAGES: tuple[type[Message], ...] = (
     ContextUpdate,
     OffersUpdate,
     Invoke,
+    People,
     AcceptOffer,
     CommandResult,
     CharacterInfo,

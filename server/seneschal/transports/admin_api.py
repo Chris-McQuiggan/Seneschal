@@ -419,6 +419,8 @@ class DisplayCommandOut(Model):
     voice: bool
     #: Why the client says it is not available on its screen now; None when it is.
     unavailable: str | None
+    #: Whether the client wants to know who asked.
+    person: bool = False
 
 
 class DisplayVoice(Model):
@@ -427,6 +429,8 @@ class DisplayVoice(Model):
     disabled_commands: list[str] = Field(default_factory=list[str], max_length=64)
     #: The delay from the satellite's reply starting to the display showing it speaking.
     speaking_offset_ms: int = Field(default=0, ge=0, le=5000)
+    #: Whether the display is told who asked, for the commands that want to know.
+    tell_who: bool = False
 
 
 class WorldDayOut(Model):
@@ -1620,6 +1624,7 @@ class AdminApi:
             voice = DisplayVoice(
                 disabled_commands=list(off),
                 speaking_offset_ms=presence.speaking_offset_ms.get(instance, 0),
+                tell_who=instance in commands_settings.tell_who,
             )
             out.append(
                 DisplayOut(
@@ -2261,7 +2266,8 @@ class AdminApi:
         return reply(self._backup_status())
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
-        """Which of a display's commands voice may use, and its speaking offset. The display
+        """Which of a display's commands voice may use, its speaking offset, and whether it is told
+        who asked. The display
         must be connected, or remembered, so that its instance name is known."""
         data = await body(request, DisplayVoice)
         pairing_id = int(request.match_info["id"])
@@ -2279,7 +2285,11 @@ class AdminApi:
         instance = hello.key
         actor = self._actor(request)
         await self.core.set_display_voice(
-            instance, data.disabled_commands, data.speaking_offset_ms, actor
+            instance,
+            data.disabled_commands,
+            data.speaking_offset_ms,
+            actor,
+            tell_who=data.tell_who,
         )
         await self.core.audit.record(
             actor,
@@ -2343,6 +2353,8 @@ class AdminApi:
         return web.Response(status=204)
 
     async def delete_display(self, request: web.Request) -> web.Response:
+        # With its voice settings, so that another display of that name does not inherit them.
+        await self.core.forget_display(int(request.match_info["id"]), self._actor(request))
         try:
             pairing = await self.core.display_pairings.revoke(int(request.match_info["id"]))
         except DisplayError as err:
@@ -3156,6 +3168,7 @@ def _commands(
                 description=command.description,
                 sentences=list(sentences),
                 voice=command.id not in off,
+                person=command.person,
                 unavailable=(
                     None
                     if reasons is None

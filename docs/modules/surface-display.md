@@ -69,7 +69,9 @@ declared `media`, so that they can duck):
 
 ## Privacy
 
-Clients receive reply text and the character's files; never the request's text, audio or person.
+Clients receive reply text and the character's files; never the request's text or audio. Presence
+never says who is speaking; a voice command may
+([the display skill](skill-display.md#integration)).
 
 ## Health and fallback
 

@@ -890,10 +890,14 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
     assert commands["recipes.open"]["description"] == "Open a recipe"
     assert commands["close"]["unavailable"] == "Nothing is open."
     assert all(c["voice"] for c in commands.values())
-    assert entry["voice"] == {"disabled_commands": [], "speaking_offset_ms": 0}
+    assert entry["voice"] == {
+        "disabled_commands": [],
+        "speaking_offset_ms": 0,
+        "tell_who": False,
+    }
 
     pairing = entry["pairing"]["id"]
-    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250}
+    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250, "tell_who": True}
     status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
     assert status == 204
     assert "display.kitchen.go_home" not in house.core.modules.tools()
@@ -918,6 +922,44 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
         "PUT", f"/api/admin/displays/{idle['pairing']['id']}/voice", back
     )
     assert (status, problem["error"]["code"]) == (409, "not_connected")
+
+
+async def test_a_display_is_told_who_asked_only_where_allowed(house: Api, kitchen: Screen) -> None:
+    mine = surface.Command(id="my_videos", sentences={"en": ("open my videos",)}, person=True)
+    await kitchen.display.declare((*COMMANDS, mine), replace=True)
+    await wait_for(lambda: "display.kitchen.my_videos" in house.core.modules.tools())
+    status, _ = await house.call("POST", "/api/admin/people", {"name": "Sam"})
+    assert status == 201
+    _, listed = await house.call("GET", "/api/admin/displays")
+    [entry] = listed["displays"]
+    assert {c["id"] for c in entry["commands"] if c["person"]} == {"my_videos"}
+    voice = f"/api/admin/displays/{entry['pairing']['id']}/voice"
+
+    [known] = (await house.call("GET", "/api/admin/people"))[1]["people"]
+    sam = surface.Named(id=known["person"]["id"], name="Sam")
+
+    async def told(text: str, conversation: str) -> surface.Named | None:
+        reply = await say(house, text, "dev-ka", conversation=conversation)
+        assert reply.outcome_key == "display.done"
+        return kitchen.invoked[-1].person
+
+    # Not until the administrator allows it, and never for a command that did not ask.
+    assert await told("it's Sam, open my videos", "c-1") is None
+    with pytest.raises(Refused) as refused:
+        await kitchen.display.people()
+    assert refused.value.code == surface.NOT_ALLOWED
+    status, _ = await house.call("PUT", voice, {"tell_who": True})
+    assert status == 204
+    assert await told("it's Sam, open my videos", "c-2") == sam
+    assert await kitchen.display.people() == (sam,)
+    assert await told("it's Sam, go home", "c-3") is None
+    # Nobody known: the command still runs, and nobody is asked who they are.
+    assert await told("open my videos", "c-4") is None
+    # Revoking the pairing takes the permission with it: another display of that name has none.
+    status, _ = await house.call("DELETE", voice.removesuffix("/voice"))
+    assert status == 204
+    commands, _ = await house.core.display_voice()
+    assert commands.tell_who == ()
 
 
 async def test_offline_displays_are_remembered_until_forgotten(house: Api, kitchen: Screen) -> None:

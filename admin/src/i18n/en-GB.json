@@ -241,7 +241,8 @@
 					"room_timer_satellite": "The satellite holding each room's timers"
 				},
 				"display": {
-					"disabled_commands": "Commands switched off for voice"
+					"disabled_commands": "Commands switched off for voice",
+					"tell_who": "Displays told who asked"
 				}
 			},
 			"surface": {
@@ -898,6 +899,9 @@
 		"voiceIntro": "The commands this display offers to voice, as it declared them. Switch one off to keep Seneschal from using it; the display's own rules still apply to the rest.",
 		"noCommands": "This display has declared no voice commands.",
 		"notNow": "Not now: {reason}",
+		"tellWho": "Tell this display who asked",
+		"tellWhoHint": "Gives the display the names of the people set up here, and says who is asking with the commands marked \"Uses who asked\", so that it can open that person's own app. It gives nothing else about them. Seneschal knows a person by their voice, or because they said their name, so it is not proof of who they are.",
+		"usesPerson": "Uses who asked",
 		"offset": "Speaking delay (ms)",
 		"offsetHint": "From the satellite starting its reply to this display showing the assistant speaking.",
 		"remembered": "Offline: these are the commands it declared when it was last connected, {when}. Changes apply when it connects again.",

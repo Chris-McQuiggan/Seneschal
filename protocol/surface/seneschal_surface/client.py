@@ -28,9 +28,11 @@ from seneschal_surface import (
     Hello,
     ListsUpdate,
     Message,
+    Named,
     Offer,
     OffersUpdate,
     Pairing,
+    People,
     Said,
     SurfaceError,
     Value,
@@ -108,6 +110,11 @@ class SurfaceClient:
                 return None
             response.raise_for_status()
             return await response.read()
+
+    async def people(self) -> tuple[Named, ...]:
+        """`people.list`: the people the core knows; raises Refused where the administrator does
+        not let this client be told who asked."""
+        return result_of(People, await self.call("people.list", Message())).people
 
     async def call(self, method: str, message: Message, timeout_s: float = 5.0) -> Envelope:
         """Send a request and wait for its answer; raises Refused on an error."""

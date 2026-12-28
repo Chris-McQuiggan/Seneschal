@@ -175,7 +175,7 @@ from seneschal.transports.announce import Announcer
 from seneschal.transports.character_endpoint import CharacterEndpoint, Network, parse_networks
 from seneschal.transports.companion import Companions
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
-from seneschal.transports.surface import Display, Displays
+from seneschal.transports.surface import Display, Displays, NotAllowed
 
 log = logging.getLogger(__name__)
 
@@ -287,6 +287,7 @@ class Core:
             portraits=self.characters_portrait,
             places=self._display_place,
         )
+        self.displays.handlers["people.list"] = self._display_people
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
@@ -635,8 +636,23 @@ class Core:
             await self.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
         )
 
+    async def _display_people(self, display: Display, _message: surface.Envelope) -> surface.People:
+        """The people Seneschal knows, for a display that may be told who asked, so that its own
+        settings can say which of its people each one is."""
+        commands, _presence = await self.display_voice()
+        if display.instance not in commands.tell_who:
+            raise NotAllowed("the administrator has not let this display be told who asked")
+        people = sorted((await self.identity.names()).items(), key=lambda p: p[1].casefold())
+        return surface.People(people=tuple(surface.Named(id=i, name=n) for i, n in people))
+
     async def set_display_voice(
-        self, instance: str, disabled: Iterable[str], offset_ms: int, actor: str
+        self,
+        instance: str,
+        disabled: Iterable[str],
+        offset_ms: int,
+        actor: str,
+        *,
+        tell_who: bool = False,
     ) -> None:
         """A client's voice settings; empty ones are removed rather than kept. Raises KeyError
         when a module is not installed."""
@@ -645,14 +661,14 @@ class Core:
         off[instance] = tuple(sorted(set(disabled)))
         if not off[instance]:
             del off[instance]
+        told = tuple(sorted({*commands.tell_who, instance} - (set() if tell_who else {instance})))
         offsets = dict(presence.speaking_offset_ms)
         offsets[instance] = offset_ms
         if not offsets[instance]:
             del offsets[instance]
-        if off != commands.disabled_commands:
-            await self.modules.configure(
-                DISPLAY_MODULE, commands.model_copy(update={"disabled_commands": off}), actor
-            )
+        changed = commands.model_copy(update={"disabled_commands": off, "tell_who": told})
+        if changed != commands:
+            await self.modules.configure(DISPLAY_MODULE, changed, actor)
         if offsets != presence.speaking_offset_ms:
             await self.modules.configure(
                 PRESENCE_MODULE,
@@ -668,7 +684,7 @@ class Core:
             return None
         instance = found.hello.key
         others = {r.hello.key for r in (await self.display_pairings.remembered()).values()}
-        others |= {d.hello.key for d in self.displays.clients()}
+        others |= {d.hello.key for d in self.displays.clients() if d.pairing.id != pairing_id}
         if instance not in others:
             installed = {DISPLAY_MODULE, PRESENCE_MODULE} <= self.modules.modules.keys()
             if installed:

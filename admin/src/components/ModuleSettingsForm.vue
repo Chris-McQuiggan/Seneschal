@@ -25,7 +25,7 @@ const ELSEWHERE: Record<
 	"skill.chat": { own: "phrases" },
 	"skill.feedback": { notify: "feedback" },
 	"skill.timers": { room_timer_satellite: "devices" },
-	"skill.display": { disabled_commands: "displays" },
+	"skill.display": { disabled_commands: "displays", tell_who: "displays" },
 	"surface.display": { speaking_offset_ms: "displays" },
 };
 
