@@ -89,6 +89,7 @@ const DEVICES: DevicesOut = {
 		{ id: "kitchen", name: "Kitchen" },
 	],
 	timer_satellites: {},
+	ringing: {},
 };
 
 type Wrapper = Awaited<ReturnType<typeof mountAt>>["wrapper"];
@@ -173,6 +174,30 @@ describe("the Devices page", () => {
 		const { wrapper } = await mountAt("/devices", DevicesView);
 		expect(card(wrapper, "dev-esp").exists()).toBe(true);
 		expect(wrapper.text()).toContain("Displays failed.");
+		wrapper.unmount();
+	});
+
+	it("says which satellites that are online cannot ring for another room", async () => {
+		const other = { ...KITCHEN, device_id: "dev-other" };
+		const rings = { ...KITCHEN, device_id: "dev-rings" };
+		const body: DevicesOut = {
+			...DEVICES,
+			satellites: [KITCHEN, other, rings, WYOMING],
+			ringing: {
+				"dev-esp": "speaks",
+				"dev-other": "no",
+				"dev-rings": "rings",
+				"dev-wy": "no",
+			},
+		};
+		fakeCore({ ...SIGNED_IN, "GET /satellites": { status: 200, body } });
+		const { wrapper } = await mountAt("/devices", DevicesView);
+		const note = (device: string) =>
+			card(wrapper, device).find('[data-test="ringing"]');
+		expect(note("dev-esp").text()).toContain("repeats the words");
+		expect(note("dev-other").text()).toContain("can't announce");
+		expect(note("dev-rings").exists()).toBe(false);
+		expect(note("dev-wy").exists()).toBe(false);
 		wrapper.unmount();
 	});
 

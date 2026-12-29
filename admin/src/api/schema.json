@@ -1423,6 +1423,13 @@
 					"title": "Areas",
 					"type": "array"
 				},
+				"ringing": {
+					"additionalProperties": {
+						"$ref": "#/$defs/Rings"
+					},
+					"title": "Ringing",
+					"type": "object"
+				},
 				"satellites": {
 					"items": {
 						"$ref": "#/$defs/SatelliteOut"
@@ -1441,7 +1448,8 @@
 			"required": [
 				"satellites",
 				"areas",
-				"timer_satellites"
+				"timer_satellites",
+				"ringing"
 			],
 			"title": "DevicesOut",
 			"type": "object"
@@ -4757,6 +4765,14 @@
 			},
 			"title": "RetentionSettings",
 			"type": "object"
+		},
+		"Rings": {
+			"enum": [
+				"rings",
+				"speaks",
+				"no"
+			],
+			"type": "string"
 		},
 		"RoomFact": {
 			"additionalProperties": false,

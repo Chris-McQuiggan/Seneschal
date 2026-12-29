@@ -637,7 +637,7 @@
 		"display_paused": "({display_kind:kind}|episode|show|programme|program)",
 		"display_playing": "[the|my|this|that] (music|song|track|tune|album|playlist|video|clip|film|movie|episode|show|programme|program|podcast|book|audiobook|radio|station)",
 		"display_sound": "[the|my|this|that] (volume|sound|audio|music|song|video|film|movie|show|podcast|book|audiobook|radio)",
-		"display_alarm": "[the|my|this|that] (alarm|alert|doorbell|door bell|bell|buzzer|siren|ringing|noise|beeping|buzzing|notification)",
+		"display_alarm": "[the|my|this|that] (alarm|timer|timers|alert|doorbell|door bell|bell|buzzer|siren|ringing|noise|beeping|buzzing|notification)",
 		"display_a_screen": "(screen|display|panel|hub|tablet)",
 		"display_little": "(a (bit|little|lot|notch|touch) [more]|some more|more|much|even)",
 		"display_again": "[again|out|aloud|out loud|to me|to us|once more]",

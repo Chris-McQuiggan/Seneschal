@@ -217,6 +217,10 @@ async def test_nobody_is_called_by_phone() -> None:
 async def test_what_is_not_a_message_is_left_to_home_assistant() -> None:
     house = House()
     assert (await house.run("tell", room="kitchen", message="lights to turn off")).key == DECLINED
+    for later in ("when the pasta is done", "as soon as it's ready", "once the washing finishes"):
+        assert (await house.run("tell", everyone="yes", message=later)).key == DECLINED
+    said = "when they're done they can come up"
+    assert (await house.run("tell", room="kitchen", message=said)).key == "core.calls.told"
     assert (await house.run("tell", message="hello")).key == DECLINED
     with pytest.raises(ValueError, match="unknown tool"):
         await house.run("other")

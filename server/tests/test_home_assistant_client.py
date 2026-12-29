@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 
 import pytest
@@ -97,4 +98,48 @@ async def test_no_answer_in_time_is_unavailable(
     with pytest.raises(HomeAssistantUnavailable, match="no answer to slow_events"):
         await client.subscribe(lambda _event: None, "slow_events")
     assert client.connected
+    await client.stop()
+
+
+async def test_a_followed_subscription_is_made_again(
+    fake_ha: FakeHomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ha_mod, "BACKOFF_FIRST_S", 0.01, raising=False)
+    fake_ha.handlers["things"] = lambda _m: None
+    fake_ha.handlers["unsubscribe_events"] = lambda _m: None
+    fake_ha.first_events["things"] = lambda m: {"first": m["of"]}
+    client = HomeAssistantClient(HomeAssistantConfig(url=fake_ha.url, token=TOKEN))
+    with pytest.raises(HomeAssistantUnavailable):
+        await client.follow(lambda _event: None, "things", of="a")
+    await client.start()
+    assert await client.wait_connected(5)
+    events: list[dict[str, object]] = []
+    stop = await client.follow(events.append, "things", of="a")
+
+    async def reach(count: int) -> None:
+        for _ in range(500):
+            if len(events) == count:
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError(events)
+
+    await reach(1)
+    await fake_ha.drop_connections()
+    await reach(2)
+    assert events == [{"first": "a"}] * 2
+    stop()
+    stop()
+    for _ in range(100):
+        if any(m["type"] == "unsubscribe_events" for m in fake_ha.received):
+            break
+        await asyncio.sleep(0.01)
+    asked = [m["id"] for m in fake_ha.received if m["type"] == "things"]
+    assert [m["subscription"] for m in fake_ha.received if m["type"] == "unsubscribe_events"] == [
+        asked[-1]
+    ]
+    await fake_ha.push_to("things", {"late": True})
+    await fake_ha.drop_connections()
+    assert await client.wait_connected(5)
+    await asyncio.sleep(0.05)
+    assert len(events) == 2
     await client.stop()

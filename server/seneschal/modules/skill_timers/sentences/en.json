@@ -5,10 +5,72 @@
 				{
 					"sentences": [
 						"<start> [a|an] timer for <length> [<where>]",
-						"<start> [a|an] timer <where> for <length>",
 						"<start> [a|an] <length> timer [<where>]",
+						"<start> [a|an] <length> {name} timer [<where>]",
+						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} [<where>]",
 						"<start> [a|an] {name} timer for <length> [<where>]",
-						"<start> [a|an] timer for <length> (called|named) {name} [<where>]"
+						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} [<where>]",
+						"<start> [a|an] timer <where> for <length>",
+						"<start> [a|an] timer for <length> [<where>] <timer_too>",
+						"<start> [a|an] <length> timer [<where>] <timer_too>",
+						"<start> [a|an] <length> {name} timer [<where>] <timer_too>",
+						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} [<where>] <timer_too>",
+						"<start> [a|an] {name} timer for <length> [<where>] <timer_too>",
+						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} [<where>] <timer_too>",
+						"<start> [a|an] timer <where> for <length> <timer_too>",
+						"<start> [a|an] timer for <length> <timer_all_over>",
+						"<start> [a|an] <length> timer <timer_all_over>",
+						"<start> [a|an] <length> {name} timer <timer_all_over>",
+						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} <timer_all_over>",
+						"<start> [a|an] {name} timer for <length> <timer_all_over>",
+						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} <timer_all_over>",
+						"<start> [a|an] timer <timer_all_over> for <length>",
+						"<start> [a|an] <length> timer <where> (called|named|for) [the|my] {name}",
+						"<start> [a|an] timer <where> for <length> (called|named|for) [the|my] {name}",
+						"<start> [a|an] <length> timer in [the|my] {timer_nowhere:nowhere}",
+						"<start> [a|an] timer for <length> in [the|my] {timer_nowhere:nowhere}",
+						"<start> [a|an] <length> timer [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}",
+						"<start> [a|an] timer for <length> [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}"
+					]
+				}
+			]
+		},
+		"core.timers.ring": {
+			"data": [
+				{
+					"sentences": [
+						"[also] ring <timer_which> <timer_there> [too|as well|also]",
+						"(make|have|let|get) <timer_which> [to] (ring|go off|sound) <timer_there> [too|as well|also]",
+						"(tell|warn|call|alert) (me|us) <timer_there> <timer_is_done>",
+						"let (me|us) know <timer_there> <timer_is_done>",
+						"(tell|warn|call|alert) <timer_whom> <timer_is_done>",
+						"let <timer_whom> know <timer_is_done>",
+						"<timer_is_done> (tell|warn|call|alert) (me|us) <timer_there>",
+						"<timer_is_done> let (me|us) know <timer_there>",
+						"<timer_is_done> (tell|warn|call|alert) <timer_whom>",
+						"<timer_is_done> let <timer_whom> know",
+						"{timer_not:change} ring <timer_which> <timer_there> [any more|anymore|too|as well]",
+						"{timer_not:change} ring <timer_which> anywhere else",
+						"{timer_only:change} ring <timer_which> {timer_here:ring}",
+						"ring <timer_which> {timer_only:change} {timer_here:ring}",
+						"[also] ring <timer_which> in [the|my] {timer_nowhere:nowhere}",
+						"(make|have|let|get) <timer_which> [to] (ring|go off|sound) in [the|my] {timer_nowhere:nowhere}"
+					]
+				}
+			]
+		},
+		"core.timers.silence": {
+			"data": [
+				{
+					"sentences": [
+						"(stop|quiet|be quiet|silence|mute|shush|hush|shut up|enough|that's enough)",
+						"(stop|silence|end|dismiss|cancel|mute|quiet) (it|that|this|<timer_sounding>)",
+						"(turn|switch|shut) off (it|that|<timer_sounding>)",
+						"(turn|switch|shut) (it|that|<timer_sounding>) off",
+						"stop (ringing|beeping|buzzing)",
+						"(stop|silence|end|dismiss|cancel) (the|my|that|this) {name} timer",
+						"(turn|switch|shut) off (the|my|that|this) {name} timer",
+						"(turn|switch|shut) (the|my|that|this) {name} timer off"
 					]
 				}
 			]
@@ -102,11 +164,188 @@
 					"out": 30
 				}
 			]
+		},
+		"timer_everywhere": {
+			"values": [
+				{
+					"in": "everywhere",
+					"out": "*"
+				},
+				{
+					"in": "everywhere else",
+					"out": "*"
+				},
+				{
+					"in": "in every room",
+					"out": "*"
+				},
+				{
+					"in": "in every other room",
+					"out": "*"
+				},
+				{
+					"in": "in all rooms",
+					"out": "*"
+				},
+				{
+					"in": "in all the rooms",
+					"out": "*"
+				},
+				{
+					"in": "in all of the rooms",
+					"out": "*"
+				},
+				{
+					"in": "in the whole house",
+					"out": "*"
+				},
+				{
+					"in": "all over the house",
+					"out": "*"
+				},
+				{
+					"in": "throughout the house",
+					"out": "*"
+				}
+			]
+		},
+		"timer_not": {
+			"values": [
+				{
+					"in": "don't",
+					"out": "remove"
+				},
+				{
+					"in": "do not",
+					"out": "remove"
+				},
+				{
+					"in": "never",
+					"out": "remove"
+				}
+			]
+		},
+		"timer_only": {
+			"values": [
+				{
+					"in": "only",
+					"out": "only"
+				},
+				{
+					"in": "just",
+					"out": "only"
+				}
+			]
+		},
+		"timer_everyone": {
+			"values": [
+				{
+					"in": "everyone",
+					"out": "*"
+				},
+				{
+					"in": "everybody",
+					"out": "*"
+				},
+				{
+					"in": "the whole house",
+					"out": "*"
+				},
+				{
+					"in": "the house",
+					"out": "*"
+				}
+			]
+		},
+		"timer_me": {
+			"values": [
+				{
+					"in": "me",
+					"out": "here"
+				},
+				{
+					"in": "us",
+					"out": "here"
+				}
+			]
+		},
+		"timer_here": {
+			"values": [
+				{
+					"in": "here",
+					"out": "here"
+				},
+				{
+					"in": "in here",
+					"out": "here"
+				},
+				{
+					"in": "in this room",
+					"out": "here"
+				}
+			]
+		},
+		"timer_it": {
+			"values": [
+				{
+					"in": "it",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_storey": {
+			"values": [
+				{
+					"in": "upstairs",
+					"out": "upstairs"
+				},
+				{
+					"in": "downstairs",
+					"out": "downstairs"
+				},
+				{
+					"in": "outside",
+					"out": "outside"
+				}
+			]
+		},
+		"timer_its": {
+			"values": [
+				{
+					"in": "it's",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_nowhere": {
+			"wildcard": true
+		},
+		"timer_the": {
+			"values": [
+				{
+					"in": "the",
+					"out": "yes"
+				},
+				{
+					"in": "my",
+					"out": "yes"
+				}
+			]
 		}
 	},
 	"expansion_rules": {
 		"start": "(set|start|make)",
 		"length": "({hours} hour[s] [and] [{minutes} minute[s]]|{hours} hour[s] and {fraction:minutes}|{hours} and {fraction:minutes} hour[s]|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes}|{minutes} minute[s])]|{half:minutes}|{minutes} minute[s] [and {seconds} second[s]]|{minutes} minute[s] and {fraction:seconds}|{minutes} and {fraction:seconds} minute[s]|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds}|{seconds} second[s])]|{half_minute:seconds}|{seconds} second[s])",
-		"where": "(in|for) [the] {area:room}"
+		"where": "(in|for) [the] {area:room}",
+		"timer_there": "((in|for) [the] {area:ring}|(in|for) [the] {area:ring} and [(in|for)] [the] {area:also}|{timer_here:ring}|{timer_here:ring} and [(in|for)] [the] {area:also}|{timer_everywhere:ring}|<timer_floor>)",
+		"timer_too": "(<timer_and_ring_it> <timer_there> [too|as well|also]|(that|which) (rings|goes off|sounds) <timer_there> [too|as well|also]|(and|then|and then) (tell|warn|call|alert) (me|us) <timer_there> [<timer_done>]|(and|then|and then) let (me|us) know <timer_there> [<timer_done>]|(and|then|and then) (tell|warn|call|alert) <timer_whom> [<timer_done>]|(and|then|and then) let <timer_whom> know [<timer_done>])",
+		"timer_which": "(it|(the|my|that|this) timer|(the|my|that|this) {name} timer)",
+		"timer_floor": "([on] [the] {floor:floor}|{timer_storey:storey})",
+		"timer_all_over": "((in|for) [the] {area:room} and [(in|for)] [the] {area:ring}|here and [(in|for)] [the] {area:ring}|{timer_everywhere:ring}|<timer_floor>)",
+		"timer_done": "(when|once|as soon as) ((it's|that's|the timer's|(it|that|the timer) (is|has)) (done|finished|up|ready|over|complete|ended)|(it|that|the timer) (finishes|ends|rings|goes off))",
+		"timer_is_done": "(when|once|as soon as) (({timer_it:it}|(the|my|that|this) timer|(the|my|that|this) {name} timer|{timer_the:it} {name}) ((is|has|are) (done|finished|up|ready|over|complete|ended)|(finishes|ends|rings|goes off))|({timer_its:it}|(the|my|that|this) timer's|(the|my|that|this) {name} timer's|{timer_the:it} {name}'s) (done|finished|up|ready|over|complete|ended))",
+		"timer_sounding": "[the|my|this|that] (timer|timers|alarm|ringing|noise|beeping|buzzing)",
+		"timer_and_ring_it": "(and|then|and then) (ring|ring it|(make|have|let) it (ring|go off))",
+		"timer_whom": "({timer_me:ring}|{timer_everyone:ring}|[the] {area:ring}|[the] {area:ring} and [the] {area:also}|<timer_floor>)"
 	}
 }

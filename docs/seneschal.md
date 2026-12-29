@@ -764,6 +764,9 @@ fills.
   the character's permissions nor what a tool needs of a person can keep them from running. Such a
   tool may decline, as "cancel" does with nothing to cancel, and the request goes on as usual. It may also
   ask something itself.
+- **Anyone can end a sound.** The character's permissions, and what a tool needs of a person, do not hold up a
+  tool that ends one (`silences`: `core.sound.silence`, `core.timers.silence`). Words that end one do so even
+  while a question waits for any words.
 - Text requests from HA's chat are asked the same way; HA keeps the conversation open.
 - **Ending a conversation.** "Never mind", "forget it" and the like end it at any time: nothing is
   done, the character says so in a word (`core.ask.cancelled`) and stops listening. While the character is
@@ -972,8 +975,9 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
   changing HA. An override applies to Seneschal's own tools only: requests delegated to Home Assistant
   use HA's area, so fixing the area in HA is better where possible.
 - **Quiet times.** The administrator can set, for each room, when nothing is said in it that nobody
-  there asked for, such as a message from another room. They are the core's, which any module asks before
-  it speaks somewhere unasked. An alert (section 9.2) is heard all the same.
+  there asked for, such as a message from another room or a timer that rings everywhere. They are the core's,
+  which any module asks before it speaks somewhere unasked. An alert (section 9.2) is heard all the same, and
+  so is a timer that was set to ring in that very room.
 - Seneschal never infers location from anything else ([ADR-007](adr/ADR-007-room-from-device.md)).
   A request may name a room ("in the kitchen"), which is an argument, not a location of the
   speaker.
@@ -1027,7 +1031,7 @@ of patterns the administrator can change (section 13).
 
 | Skill                      | Tools (examples)                                                                                                                                                                                                                                      |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core.skill.timers`        | `start` (in a named room, or asking for one), delegating every other timer request to HA (section 10.1)                                                                                                                                               |
+| `core.skill.timers`        | `start` (in a named room, or asking for one, and ringing in others), `ring` (where a running timer rings), `silence`; every other timer request is HA's (section 10.1)                                                                                |
 | `core.skill.display`       | The commands each display client declares, and `accept_offer` (section 12)                                                                                                                                                                            |
 | `core.skill.clock`         | `time`, `date`, `day_of_week`                                                                                                                                                                                                                         |
 | `core.skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)                                                                                                                                                     |
@@ -1073,8 +1077,10 @@ timers on its LED ring and rings them. Seneschal stores no timers.
   HA's own status intent already answers for every timer in the house, sorted by area.
 
 - **Ringing.** The satellite whose list holds a timer rings it. Ringing in other rooms too (v2):
-  Seneschal watches for finished timers and announces in the rooms asked for. The rooms to ring
-  are the only timer data Seneschal keeps, by timer ID, until the timer ends.
+  Seneschal watches the timer, says in each room asked for which one has finished, then rings the
+  satellite there until someone stops it in any room
+  ([the timers document](modules/skill-timers.md#ringing-in-several-rooms)). The rooms to ring are
+  the only timer data Seneschal keeps, by timer ID and in memory, until the timer ends.
 - **Clients.** Display clients and satellites read and control timer lists through Home
   Assistant, not through Seneschal, so that every satellite and display sees every timer. A
   client that keeps a copy for when Home Assistant is unreachable (a display hub such as Skyhold,
@@ -1190,7 +1196,8 @@ client says what it can do.
   when nothing understands it does the character say that no display here can do it. A display may
   pass a request on in the same way: "stop" with nothing playing on it.
 - **Ending a sound.** "Stop" and "be quiet" end an alarm on every display in the room at once, before
-  they are for anything that plays, and before they end a conversation (section 3.3).
+  they are for anything that plays, and before they end a conversation (section 3.3), whatever the character
+  may do.
 - **Questions.** A client may answer that several things fit, and name them. The character asks which
   (section 6.5), and the command is invoked again with the one chosen.
 - **Who asked.** A command may say that it needs to know who asked, such as to open that person's own
@@ -1422,7 +1429,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant, Mealie, Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms; the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.

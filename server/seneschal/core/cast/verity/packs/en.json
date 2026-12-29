@@ -1683,5 +1683,105 @@
 		{
 			"say": "I can't call the emergency services. Please ring them from a phone now."
 		}
+	],
+	"core.timer.started_ringing": [
+		{
+			"when": "facts.everywhere != none and facts.silent == none",
+			"say": [
+				"[nod] {duration}, in the {room}. It will ring in every room.",
+				"Timer set: {duration}, in the {room}. Ringing everywhere."
+			]
+		},
+		{
+			"when": "facts.everywhere != none and facts.silent != none",
+			"say": "Timer set: {duration}, in the {room}. It will ring everywhere except the {silent}."
+		},
+		{
+			"when": "facts.rings != none and facts.everywhere == none and facts.silent == none",
+			"say": [
+				"[nod] {duration}, in the {room}. It will also ring in the {rings}.",
+				"Timer set: {duration}, in the {room}. Also ringing in the {rings}."
+			]
+		},
+		{
+			"when": "facts.rings != none and facts.everywhere == none and facts.silent != none",
+			"say": "Timer set: {duration}, in the {room}. It will also ring in the {rings}, but not in the {silent}."
+		},
+		{
+			"when": "facts.rings == none",
+			"say": "Timer set: {duration}, in the {room}. I can't ring it in the {silent}, so it will ring only there."
+		}
+	],
+	"core.timer.ringing_changed": [
+		{
+			"when": "facts.everywhere != none and facts.silent == none",
+			"say": "Updated. It will ring in every room."
+		},
+		{
+			"when": "facts.everywhere != none and facts.silent != none",
+			"say": "Updated. It will ring everywhere except the {silent}."
+		},
+		{
+			"when": "facts.rings != none and facts.everywhere == none and facts.silent == none",
+			"say": "[nod] Updated. It will also ring in the {rings}."
+		},
+		{
+			"when": "facts.rings != none and facts.everywhere == none and facts.silent != none",
+			"say": "Updated. It will also ring in the {rings}, but not in the {silent}."
+		},
+		{
+			"when": "facts.rings == none and facts.silent == none",
+			"say": "Updated. It will ring only where it is."
+		},
+		{
+			"when": "facts.rings == none and facts.silent != none",
+			"say": "I can't ring it in the {silent}, so it will ring only where it is."
+		}
+	],
+	"core.timer.rings_here": [
+		{
+			"say": "It will ring here."
+		}
+	],
+	"core.timer.which": [
+		{
+			"say": "More than one match: {timers:or}. Which one?"
+		}
+	],
+	"core.timer.not_found": [
+		{
+			"when": "facts.name != none",
+			"say": "No {name} timer is running."
+		},
+		{
+			"when": "facts.name == none",
+			"say": "No timer is running."
+		}
+	],
+	"core.timer.finished": [
+		{
+			"when": "facts.name != none and facts.room != none",
+			"say": "The {name} timer in the {room} has finished."
+		},
+		{
+			"when": "facts.name == none and facts.room != none",
+			"say": "The timer in the {room} has finished. Duration: {duration}."
+		},
+		{
+			"when": "facts.name != none and facts.room == none",
+			"say": "The {name} timer has finished."
+		},
+		{
+			"when": "facts.name == none and facts.room == none",
+			"say": "A timer has finished. Duration: {duration}."
+		}
+	],
+	"core.timer.silenced": [
+		{
+			"say": [
+				"Silenced.",
+				"Alarm off, in every room."
+			]
+		}
 	]
 }

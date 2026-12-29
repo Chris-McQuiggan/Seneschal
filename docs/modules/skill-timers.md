@@ -12,24 +12,25 @@ Assistant's timer lists and Seneschal stores none (design 10.1,
 
 ## Status
 
-Approved. [Ringing in several rooms](#ringing-in-several-rooms) is approved for v2 and not built yet.
+Approved and built. [Ringing in several rooms](#ringing-in-several-rooms) has not been heard on a real
+satellite.
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `core.skill.timers`                                                                                                                    |
-| Kinds             | `skill`                                                                                                                                |
-| Module API        | 0 (internal)                                                                                                                           |
-| Isolation         | `in_process`                                                                                                                           |
-| Resources         | Negligible                                                                                                                             |
-| Tools             | `core.timers.start` (`hours`, `minutes`, `seconds`, optional `name`, optional `room`)                                                  |
-| Outcomes          | `core.timer.started` (duration, name, room), `core.timer.no_timer_list` (room), `core.timer.failed` (room); the core's `core.ask.room` |
-| Network           | None of its own (Home Assistant through the core)                                                                                      |
-| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `core.skill.homeassistant`                         |
-| Secrets           | None                                                                                                                                   |
-| Locales           | `en` in v1                                                                                                                             |
-| Runtime libraries | None beyond the core's                                                                                                                 |
+| Field             | Value                                                                                                                                                                                                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.timers`                                                                                                                                                                                                                                                    |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                           |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                           |
+| Resources         | Negligible                                                                                                                                                                                                                                                             |
+| Tools             | `core.timers.start` (`hours`, `minutes`, `seconds`, optional `name`, `room` and [where else it rings](#what-it-adds)); `core.timers.ring` (optional `name`, `it`, `change`, `timer` and where it rings); `core.timers.silence` (optional `name`), which anyone may use |
+| Outcomes          | `core.timer.started` (duration, name, room), `core.timer.no_timer_list` (room), `core.timer.failed` (room); the core's `core.ask.room`; those of [ringing in several rooms](#what-it-adds)                                                                             |
+| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                      |
+| Home Assistant    | `assist_satellite/get_configuration`; `timer_list.create_timer`; delegation through `core.skill.homeassistant`; those of [ringing in several rooms](#what-it-adds)                                                                                                     |
+| Secrets           | None                                                                                                                                                                                                                                                                   |
+| Locales           | `en` in v1                                                                                                                                                                                                                                                             |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                 |
 
 ## User experience
 
@@ -80,23 +81,32 @@ None beyond timer names, which stay in Home Assistant.
 
 ## Ringing in several rooms
 
-For v2 (design 10.1). Approved; nothing here is built yet.
+For v2 (design 10.1).
 
 ### What people can say
 
-| Said                                                                          | What happens                                                                         |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| "Set a ten minute timer and ring it in the study too"                         | The timer is on the list of the satellite that heard it, and also rings in the study |
-| "Set a pasta timer in the kitchen for ten minutes and ring it in the study"   | On the kitchen's list, and also rings in the study                                   |
-| "Set a ten minute timer and ring it everywhere"                               | Also rings in every other room that can                                              |
-| "Ring the pasta timer in the study too", "ring my timer everywhere"           | Adds rooms to a timer that is already running                                        |
-| "Don't ring it in the study", "only ring it here"                             | Takes rooms away again                                                               |
-| "Stop", "stop the timer", while it rings                                      | Silences it in every room                                                            |
+| Said                                                                                                                                          | What happens                                                                         |
+| --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| "Set a ten minute timer and ring it in the study too"                                                                                         | The timer is on the list of the satellite that heard it, and also rings in the study |
+| "Set a pasta timer in the kitchen for ten minutes and ring it in the study"                                                                   | On the kitchen's list, and also rings in the study                                   |
+| "... and ring it in the study and the hall", "... upstairs", "... everywhere"                                                                 | Also rings in both, in every room of that floor, or in every other room that can     |
+| "Set a ten minute timer in the kitchen and the study", "... here and in the study"                                                            | On the list of the first room, and also rings in the second                          |
+| "Set a ten minute timer in the kitchen and tell me when it's done", "... tell the study when it's done"                                       | On the kitchen's list, and also rings where that was said, or in the study           |
+| "Ring the pasta timer in the study too", "ring my timer everywhere", "tell me when the timer is done", "tell everyone when the pasta is done" | Adds rooms to a timer that is already running                                        |
+| "Don't ring it in the study", "don't ring it anywhere else", "only ring it here"                                                              | Takes rooms away again                                                               |
+| "Stop", "be quiet", "stop the pasta timer", while it rings                                                                                    | Silences it in every room                                                            |
 
 - The reply names the rooms, so that a mishearing is obvious. "Everywhere" is confirmed as such.
-- A running timer is found by its name, else it is the only one on the requesting satellite's list,
-  else the only one in the house. When several fit, the character asks which.
+- A running timer is found by its name, else by its length ("the ten minute timer"), else by its room
+  ("the kitchen timer"). One that is given none of these is the only one on the requesting
+  satellite's list, else the only one in the house. When several fit, the character asks which.
+- "When it's done" and "when the pasta is done" may be about something else. With no such timer
+  running, the request is left to the next skill, and then to Home Assistant.
 - Any running timer can be given rooms, including one started through Home Assistant's own commands.
+- For a room or a floor that the home does not have, the character says that it does not know it, and no
+  timer starts.
+- **Quiet times** (design 8). "Everywhere" and a floor leave out the rooms whose quiet time it is when
+  the timer finishes. The reply says which will not hear it. A room that was named rings all the same.
 
 ### How it rings
 
@@ -111,7 +121,8 @@ An announcement ends whatever the satellite is doing in Home Assistant. If the s
 or answering, Seneschal waits until it is idle, for up to 15 seconds, then announces anyway.
 
 **Stopping it anywhere stops it everywhere:** with the satellite's own "stop" word or button, or by
-asking any character.
+asking any character. Two timers that ring on one satellite are one sound there, so stopping one of
+them there stops both.
 
 #### The ringing switch
 
@@ -120,11 +131,11 @@ while a timer rings. Turning it on starts the ringing, and turning it off silenc
 it on in the other rooms, follows it on every satellite involved, and turns the rest off when one goes
 off. The satellite's own limit on how long it rings still applies.
 
-| Satellite                                                                                              | Has the switch                                             |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| [Linux Voice Assistant](https://github.com/OHF-Voice/linux-voice-assistant) 2.2.1                      | Yes                                                        |
-| [Home Assistant Voice PE](https://github.com/esphome/home-assistant-voice-pe)                          | In its development firmware; hidden in the 26.9.0 release  |
-| Others                                                                                                 | If their software provides it                              |
+| Satellite                                                                         | Has the switch                                            |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [Linux Voice Assistant](https://github.com/OHF-Voice/linux-voice-assistant) 2.2.1 | Yes                                                       |
+| [Home Assistant Voice PE](https://github.com/esphome/home-assistant-voice-pe)     | In its development firmware; hidden in the 26.9.0 release |
+| Others                                                                            | If their software provides it                             |
 
 A satellite without the switch still takes part, by speaking:
 
@@ -140,10 +151,15 @@ A satellite without the switch still takes part, by speaking:
 - With rooms to ring, `core.timers.start` creates the timer itself, also on the requesting satellite's
   own list, because it needs the timer's ID, which `timer_list.create_timer` returns. A request
   without them behaves as it does now.
-- `timers.ring` reads the satellites' lists (`timer_list/item/list`) to find a running timer, and
+- `core.timers.ring` reads the satellites' lists (`timer_list/item/list`) to find a running timer, and
   changes the rooms kept for its ID.
-- `timers.silence` acts only while a timer rings through Seneschal. At any other time "stop" is
-  declined, and goes where it did before.
+- `core.timers.silence` acts only while a timer rings through Seneschal. At any other time "stop" is
+  declined, and goes where it did before. It is a tool that ends a sound (`silences`, design 6.5): anyone
+  may use it, whatever the character may do, even while a question waits for its answer, and one "stop"
+  also ends what a display sounds.
+- The question which timer is meant takes its name, its length ("the five minute timer") or its
+  room for an answer, whichever only one of them has. When nothing tells them apart, they are
+  named and nothing changes.
 - It subscribes to a list with `timer_list/item/subscribe` while it has a timer to watch there, and
   subscribes again after a reconnection or when the list becomes available again. A timer that
   finished less than a minute before still rings in its rooms; an older one does not.
@@ -160,15 +176,15 @@ rooms go with them.
 
 ### What it adds
 
-| Part                | Addition                                                                                                                                                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home Assistant      | Actions `assist_satellite.announce`, and `switch.turn_on` and `switch.turn_off` on satellites' **Timer ringing** switches and no others; commands `timer_list/item/subscribe` and `timer_list/item/list`. No admin user    |
-| `core.timers.start` | An optional `ring` argument: a room, or everywhere                                                                                                                                                                         |
-| New tools           | `timers.ring` (timer, rooms, add or take away); `timers.silence`                                                                                                                                                           |
-| Outcomes            | `core.timer.started_ringing` (duration, name, room, ringing rooms); `core.timer.ringing_changed` (name, ringing rooms); `core.timer.not_found` (name); `core.timer.finished` (duration, name, room); `core.timer.silenced` |
-| Module API          | A subscription that a module can hold through its host, and a way to have an outcome worded for a room's character                                                                                                         |
-| Response packs      | Lines for each outcome, with the core's default lines as the fallback                                                                                                                                                      |
-| Health and fallback | A room that cannot announce is named in the reply when the timer starts; a failed announcement is logged                                                                                                                   |
+| Part                                       | Addition                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Home Assistant                             | Actions `assist_satellite.announce`, and `switch.turn_on` and `switch.turn_off` on satellites' **Timer ringing** switches and no others; commands `timer_list/item/subscribe`, `timer_list/item/list`, `subscribe_entities` on the switches, `get_states` and the entity registry. No admin user                                                                                     |
+| `core.timers.start` and `core.timers.ring` | Where it rings: `ring`, a room, `*` for everywhere or `here` for where it was said; `also`, a second room; `floor`, Home Assistant's, or `storey`, a word such as "upstairs" that a floor may go by; `nowhere`, a room that the home does not have                                                                                                                                   |
+| New tools                                  | `core.timers.ring` (timer, rooms, add or take away); `core.timers.silence` (name)                                                                                                                                                                                                                                                                                                    |
+| Outcomes                                   | `core.timer.started_ringing` (duration, name, room, ringing rooms, rooms that will not); `core.timer.ringing_changed` (name, ringing rooms, rooms that will not); `core.timer.rings_here` (name), for one that already rings where it was asked for; `core.timer.which` (timers); `core.timer.not_found` (name); `core.timer.finished` (duration, name, room); `core.timer.silenced` |
+| Module API                                 | A subscription that a module can hold through its host, and a way to have an outcome worded for a room's character                                                                                                                                                                                                                                                                   |
+| Response packs                             | Lines for each outcome, with the core's default lines as the fallback                                                                                                                                                                                                                                                                                                                |
+| Health and fallback                        | A room that cannot announce, or whose quiet time it will be, is named in the reply when the timer starts; a failed announcement is logged                                                                                                                                                                                                                                            |
 
 ### Limits
 
@@ -177,16 +193,19 @@ rooms go with them.
 
 ### Done when
 
-- [ ] A timer started with a room to ring is announced there and rings when it finishes, against a
-      Home Assistant container with two simulated satellites.
-- [ ] Stopping it on either satellite, or by asking a character, silences both.
-- [ ] A satellite without the switch repeats only while another rings, or three times when none can
+- [x] A timer started with a room to ring is announced there when it finishes, against a Home
+      Assistant container with two simulated satellites. Those have no switch, so ringing through
+      it is tested only against a fake.
+- [x] Stopping it on either satellite, or by asking a character, silences both.
+- [x] A satellite without the switch repeats only while another rings, or three times when none can
       tell.
-- [ ] Rooms can be added to a running timer and taken away again, and it is asked which timer when
+- [x] Rooms can be added to a running timer and taken away again, and it is asked which timer when
       several fit.
-- [ ] Cancelling it, or a restart of Seneschal, rings nothing elsewhere.
-- [ ] A reconnection to Home Assistant while the timer runs does not lose the ringing.
-- [ ] A satellite that is listening is not interrupted within the wait.
+- [x] A floor, two rooms, everywhere and "here" can be asked for, and a quiet time is kept in rooms
+      nobody named.
+- [x] Cancelling it, or a restart of Seneschal, rings nothing elsewhere.
+- [x] A reconnection to Home Assistant while the timer runs does not lose the ringing.
+- [x] A satellite that is listening is not interrupted within the wait.
 - [ ] Heard on a real satellite with the switch, and one without.
 
 ## Future work

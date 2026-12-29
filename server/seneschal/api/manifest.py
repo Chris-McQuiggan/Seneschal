@@ -44,11 +44,17 @@ class ToolSpec(BaseModel):
     #: True for a tool that ends a sound, such as an alarm's. One request reaches every one of these
     #: that it matches, before any other tool: one "stop" ends the timer and the doorbell, and only
     #: with neither sounding is it for the music. A tool with nothing to end passes the request on
-    #: (`Outcome.yields`).
+    #: (`Outcome.yields`), or declines it.
     silences: bool = False
     #: True for a tool for emergencies: a character's permissions, what tools need of a person,
     #: and a question waiting for its answer never keep it from running.
     always: bool = False
+
+    @property
+    def anyones(self) -> bool:
+        """Whether neither a character's permissions nor what tools need of a person keep it from
+        running: anyone may call for help, and end a sound."""
+        return self.always or self.silences
 
 
 FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]

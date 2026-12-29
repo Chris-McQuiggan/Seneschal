@@ -468,7 +468,9 @@ class Conversation:
             return self._reply(quiet or cancelled, request.context)
         if (again := asks_again(meant, name)) is not None:
             return await self._again(request, read=again == "read")
-        return None
+        # Where any words are the answer, those that end a sound still do.
+        quiet = await self._silence(request) if ask is not None and ask.words else None
+        return None if quiet is None else self._reply(quiet, request.context)
 
     def _keep(
         self, reply: Reply, exchange: Exchange, device_id: str | None, conversation_id: str | None
@@ -723,7 +725,7 @@ class Conversation:
 
     def _needs(self, spec: ToolSpec | None, request: _Request) -> Outcome | None:
         """What to say instead of running a tool that needs a person it lacks; None to run it."""
-        if spec is None or spec.always:
+        if spec is None or spec.anyones:
             return None
         need = self._need(spec)
         person, turn = request.context.person, request.turn
@@ -867,7 +869,9 @@ class Conversation:
                 elsewhere = elsewhere or (tool, instead)
                 continue
             owner = self._owner(tool)
-            if not self._always(tool) and not character.permissions.allows(owner, tool):
+            spec = self._spec(tool)
+            anyones = spec is not None and spec.anyones
+            if not anyones and not character.permissions.allows(owner, tool):
                 refused = refused or (tool, self._not_permitted(character, owner, tool))
                 continue
             outcome = await self._run(calls[n:], request)

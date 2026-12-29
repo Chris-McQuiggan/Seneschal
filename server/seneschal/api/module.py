@@ -56,6 +56,14 @@ class HomeAssistant(Protocol):
         there is no connection."""
         ...
 
+    async def follow(
+        self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
+    ) -> Callable[[], None]:
+        """Send a subscription command, and call `handler` with each event until the function
+        returned is called. It is subscribed again after every reconnection. Raises as `command`
+        does when it cannot be subscribed now, and is then not followed."""
+        ...
+
 
 class AreaRef(BaseModel):
     """A Home Assistant area: a room (design 8)."""
@@ -112,7 +120,8 @@ class Places(Protocol):
 
     def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
         """When the quiet time that is on in a room at a moment, now unless given, ends; None when
-        none is. Nothing is said in it then that nobody there asked for, except in an emergency."""
+        none is. Nothing is said in it then that nobody there asked for, except in an emergency
+        and what somebody asked for in that very room, such as a timer to ring there."""
         ...
 
     def satellite_state(self, entity_id: str) -> str | None:
@@ -497,6 +506,20 @@ class Skill(Protocol):
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome: ...
+
+
+#: What a satellite can do when a timer kept elsewhere finishes: ring as for its own, only say so,
+#: or neither.
+type Rings = Literal["rings", "speaks", "no"]
+
+
+@runtime_checkable
+class RingChecker(Protocol):
+    """A skill that rings timers in other rooms, for the panel to say where it can. Optional."""
+
+    async def ringing(self) -> Mapping[str, Rings]:
+        """By satellite device ID. Raises `HomeAssistantError` or `HomeAssistantUnavailable`."""
+        ...
 
 
 class AlertDevice(BaseModel):
