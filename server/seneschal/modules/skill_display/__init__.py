@@ -2,10 +2,12 @@
 
 Seneschal knows nothing of any client: each declares its commands, their sentences and the
 outcomes a result may carry over the Surface API, and this module offers them. A command `id` on
-client `instance` is the tool `core.display.<instance>.<id>`, with the client's sentences and, after
-each, "on the <display>" to name a client elsewhere. A client's lists (`{recipe}`) are matched at
-run time, so a list update needs no recompiling; each value can also be said by its position on
-screen ("the second one"). A match gives the words said, and the client's list what they mean.
+client `instance` is the tool `core.display.<instance>.<id>`, with the client's sentences and,
+before or after each, "on the <display>" to name a client elsewhere. A client's lists (`{recipe}`)
+are matched at run time, so a list update needs no recompiling. A match gives the words said, and
+the client's list what they mean (`choosing`). The list `item` is what is on the client's screen,
+which can also be said by its place there ("the second one") or by a part of its name ("the Halfords
+one"). For words that fit several things the character asks which.
 
 Targeting: the client named in the request; else the one paired with the requesting satellite;
 else the one in the request's room; with no room known, the only one that can do it: that has the
@@ -33,11 +35,15 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from importlib import resources
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal.api import (
+    ITEMS,
     MODULE_API_VERSION,
+    AreaRef,
     Ask,
     ClientList,
     Command,
@@ -51,12 +57,12 @@ from seneschal.api import (
     FactValue,
     Health,
     ListFact,
-    ListValue,
     Manifest,
     Module,
     ModuleHost,
     Named,
     NumberFact,
+    Offer,
     Outcome,
     OutcomeSpec,
     RequestContext,
@@ -67,38 +73,48 @@ from seneschal.api import (
     ToolSpec,
     Value,
 )
+from seneschal.modules.skill_display.choosing import (
+    ALOUD_WORDS,
+    PLACES,
+    SCREENS,
+    Things,
+    aloud,
+    choices,
+    forms,
+    lengths,
+    plain,
+    tidy,
+)
 
 PREFIX = "core.display."
 ACCEPT_OFFER = "core.display.accept_offer"
 #: The list of display clients by spoken name, and the argument it fills.
 CLIENTS_LIST = "display_client"
 DISPLAY_ARG = "display"
+#: The offers open now by spoken name, and the argument they fill.
+OFFERS_LIST = "display_offer"
+OFFER_ARG = "offer"
+#: What is on the screens now: by name, by a part of one, and the places it may be in.
+ITEM_LIST, PART_LIST, PLACE_LIST = "display_item", "display_item_part", "display_item_place"
 #: The fact holding a client's neutral line for its outcome, which the plain responder says when
 #: the character's pack has no line for it.
 SPEECH_FACT = "display_speech"
-#: What a client gave as a choice when it asked, rather than words to look up in its lists: this,
-#: the client's instance and this again come before it. Nobody can say it.
+#: What was chosen when the character asked which, rather than words to look up: this comes before
+#: a display's instance name, or before it and again before a thing of that display's. Nobody can
+#: say it.
 _CHOSEN = "\x1f"
 #: The most choices the character says aloud; more of them are on the screen.
 SPOKEN_CHOICES = 3
-#: Positions on screen people may say, by locale: "the second one".
-ORDINALS: dict[str, tuple[str, ...]] = {
-    "en": (
-        "first",
-        "second",
-        "third",
-        "fourth",
-        "fifth",
-        "sixth",
-        "seventh",
-        "eighth",
-        "ninth",
-        "tenth",
-        "eleventh",
-        "twelfth",
-    ),
-}
+#: The most things a question can be about.
+ASKED_ABOUT = 50
+#: The locales with words of the module's own, such as "on the kitchen display" around a client's
+#: sentence: those with a sentence file.
+WORDED = frozenset(
+    file.name.removesuffix(".json")
+    for file in (resources.files("seneschal.modules.skill_display") / "sentences").iterdir()
+)
 _LIST_REF = re.compile(r"\{\s*([a-z][a-z0-9_]*)\s*(?::\s*([a-z][a-z0-9_]*))?\s*\}")
+_NOTHING = ClientList()
 
 
 def _text(example: str, description: str) -> FactSpec:
@@ -209,34 +225,40 @@ def list_name(instance: str, name: str) -> str:
     return f"display_{instance}_{name}"
 
 
-def rewrite(instance: str, template: str) -> tuple[str, list[tuple[str, str]]]:
-    """A client's sentence with its list references made its own; returns the lists used, each
-    with the argument it gives."""
+def rewrite(instance: str, template: str, locale: str) -> tuple[str, list[tuple[str, str]]]:
+    """A client's sentence with its list references made its own, and with "on the <display>"
+    before or after it; returns the lists used, each with the argument it gives."""
     used: list[tuple[str, str]] = []
+    worded = locale.split("-", maxsplit=1)[0] in WORDED
 
     def own(match: re.Match[str]) -> str:
         name, slot = match.group(1), match.group(2) or match.group(1)
         used.append((name, slot))
+        if name == ITEMS:
+            return "<display_item>" if worded else f"{{{ITEM_LIST}:{slot}}}"
         return f"{{{list_name(instance, name)}:{slot}}}"
 
-    return _LIST_REF.sub(own, template), used
+    text = _LIST_REF.sub(own, template)
+    return f"[<display_where>] {text} [<display_where>]" if worded else text, used
 
 
-def spoken(items: Sequence[ListValue]) -> dict[str, str]:
-    """The ways to say each of the things on a screen, in lower case, to its value: by its names,
-    then by its position. A way to say two of them is the first one's."""
-    ways: dict[str, str] = {}
-    for item in items:
-        for name in item.names:
-            ways.setdefault(_words(name), item.value)
-    for position, item in enumerate(items):
-        for name in _positions(position):
-            ways.setdefault(name, item.value)
-    return ways
+@dataclass(frozen=True)
+class _Doubt:
+    """A request that names no one thing of a client's."""
+
+    argument: str
+    things: Things
+    #: Which of them fit; none when it is a place on the screen with nothing there.
+    fits: tuple[int, ...]
 
 
-def _words(text: str) -> str:
-    return " ".join(text.casefold().split())
+@dataclass(frozen=True)
+class _Choice:
+    """One answer to "which one?": what the command receives, and the ways to say it, the first
+    of which the character says."""
+
+    value: str
+    names: tuple[str, ...]
 
 
 def _typed(kind: str, text: str) -> Value | None:
@@ -284,6 +306,8 @@ class DisplaySkill(Module[DisplaySettings]):
         self._sentences: dict[str, dict[str, str]] = {}
         #: By tool, the client's lists each of its arguments may come from.
         self._slots: dict[str, dict[str, tuple[str, ...]]] = {}
+        #: By client and list, what it holds by the ways to say it, worked out once per update.
+        self._things: dict[tuple[str, str], tuple[ClientList, Things]] = {}
 
     @classmethod
     def manifest(cls) -> Manifest:
@@ -298,13 +322,14 @@ class DisplaySkill(Module[DisplaySettings]):
             tools=(
                 ToolSpec(
                     id=ACCEPT_OFFER,
-                    arguments={"kind": "string?", DISPLAY_ARG: "string?"},
+                    arguments={"kind": "string?", OFFER_ARG: "string?", DISPLAY_ARG: "string?"},
                     outcomes=(
                         "core.display.done",
                         "core.display.shown",
                         "core.display.refused",
                         "core.display.no_offer",
                         "core.display.ambiguous",
+                        "core.display.which",
                         "core.display.unavailable",
                     ),
                     description="Accept what a display is offering, such as a recipe's timer",
@@ -366,12 +391,18 @@ class DisplaySkill(Module[DisplaySettings]):
                             type="list",
                             optional=True,
                             example=ListFact(items=("Beef lasagne", "Vegetable lasagne")),
-                            description=f"What fits, when it is {SPOKEN_CHOICES} things or fewer",
+                            description="What fits, unless the screen shows it better",
                         ),
                         "count": _count(5, "How many things fit"),
                     },
                     description="Several things on a display fit; asks which. More than "
                     f"{SPOKEN_CHOICES} are on the screen rather than said",
+                ),
+                OutcomeSpec(
+                    key="core.display.no_such_item",
+                    facts={"display": display, "count": _count(3, "How many things there are")},
+                    description="Asked for a place on the screen with nothing there, such as "
+                    "the fifth of three",
                 ),
                 OutcomeSpec(
                     key="core.display.no_offer",
@@ -418,10 +449,10 @@ class DisplaySkill(Module[DisplaySettings]):
                 for locale, templates in command.sentences.items():
                     written: list[str] = []
                     for template in templates:
-                        text, names = rewrite(client.instance, template)
+                        text, names = rewrite(client.instance, template, locale)
                         for name, argument in names:
                             used.setdefault(argument, []).append(name)
-                        written += [text, f"{text} on [the] {{{CLIENTS_LIST}:{DISPLAY_ARG}}}"]
+                        written.append(text)
                     by_locale.setdefault(locale, {})[tool] = {"data": [{"sentences": written}]}
                 slots[tool] = {a: tuple(dict.fromkeys(names)) for a, names in used.items()}
                 spec = self._spec(client, command, slots[tool])
@@ -456,6 +487,7 @@ class DisplaySkill(Module[DisplaySettings]):
                 "core.display.no_client",
                 "core.display.ambiguous",
                 "core.display.which",
+                "core.display.no_such_item",
                 "core.display.unavailable",
             ),
             description=command.description or f"{client.name}: {command.id}",
@@ -506,31 +538,53 @@ class DisplaySkill(Module[DisplaySettings]):
 
     def runtime_lists(self) -> dict[str, SlotList]:
         self._refresh()
-        lists: dict[str, SlotList] = {CLIENTS_LIST: self._client_names()}
-        for client in self.host.displays.clients():
+        clients = self.host.displays.clients()
+        known = {client.instance for client in clients}
+        self._things = {key: held for key, held in self._things.items() if key[0] in known}
+        lists: dict[str, SlotList] = {}
+        items: dict[str, None] = {}
+        parts: dict[str, None] = {}
+        for client in clients:
             names = set(client.lists)
             for command_id in client.commands:
                 for used in self._slots.get(tool_name(client.instance, command_id), {}).values():
                     names.update(used)
             for name in sorted(names):
-                given = client.lists.get(name, ClientList())
-                lists[list_name(client.instance, name)] = SlotList(
-                    values=tuple((way, way) for way in spoken(given.values)),
-                    wildcard=given.wildcard,
-                )
-        return lists
+                things = self._known(client, name)
+                if name == ITEMS:
+                    items |= dict.fromkeys(things.names())
+                    parts |= dict.fromkeys(things.parts())
+                    continue
+                wildcard = name in client.lists and client.lists[name].wildcard
+                lists[list_name(client.instance, name)] = _sayable(things.names(), wildcard)
+        called = [n for c in clients for n in (c.name, *self._room_names(c))]
+        offered = [n for c in clients for o in c.offers for n in _offer_names(o)]
+        return {
+            **lists,
+            ITEM_LIST: _sayable(items),
+            PART_LIST: _sayable(parts),
+            PLACE_LIST: _sayable(PLACES),
+            CLIENTS_LIST: _sayable(form for name in called for form in forms(name)),
+            OFFERS_LIST: _sayable(form for name in offered for form in forms(name)),
+        }
 
-    def _client_names(self) -> SlotList:
-        areas = {a.id: a.name for a in self.host.places.areas()}
-        values: set[tuple[str, str]] = set()
-        for client in self.host.displays.clients():
-            names = {client.name, client.name.casefold()}
-            area = areas.get(self._area(client) or "")
-            if area:
-                for word in ("screen", "display"):
-                    names |= {f"{area} {word}", f"{area.casefold()} {word}"}
-            values |= {(n, client.instance) for n in names}
-        return SlotList(values=tuple(sorted(values)))
+    def _known(self, client: DisplayClient, name: str) -> Things:
+        """A client's list, by the ways to say what is in it."""
+        given = client.lists.get(name, _NOTHING)
+        held = self._things.get((client.instance, name))
+        if held is None or held[0] is not given:
+            held = (given, Things(given.values, shown=name == ITEMS))
+            self._things[client.instance, name] = held
+        return held[1]
+
+    def _room(self, client: DisplayClient) -> AreaRef | None:
+        area = self._area(client)
+        return next((a for a in self.host.places.areas() if a.id == area), None)
+
+    def _room_names(self, client: DisplayClient) -> tuple[str, ...]:
+        """A client's room alone and with each word for a display: "kitchen", "kitchen screen"."""
+        room = self._room(client)
+        return (room.name, *(f"{room.name} {word}" for word in SCREENS)) if room else ()
 
     def _area(self, client: DisplayClient) -> str | None:
         if client.area_id:
@@ -598,6 +652,8 @@ class DisplaySkill(Module[DisplaySettings]):
             outcome = self._declined(client, command, why, reason, "core.display.not_here", context)
             return outcome.model_copy(update={"yields": command.passes})
         args = self._values(client, command.id, arguments) or {}
+        if isinstance(args, _Doubt):
+            return self._doubtful(client, args)
         for name in command.arguments:
             if name not in args and name in client.context:
                 args[name] = client.context[name]
@@ -611,32 +667,50 @@ class DisplaySkill(Module[DisplaySettings]):
 
     def _values(
         self, client: DisplayClient, command_id: str, arguments: Mapping[str, Value]
-    ) -> dict[str, Value] | None:
+    ) -> dict[str, Value] | _Doubt | None:
         """A command's arguments as the client knows them, the words of a request looked up in
-        its lists; None when they have nothing by one of those names."""
+        its lists; or the doubt about one of them. None when it has nothing by one of the names."""
         declared = client.commands[command_id].arguments
         slots = self._slots.get(tool_name(client.instance, command_id), {})
         values: dict[str, Value] = {}
+        doubt: _Doubt | None = None
         for name, given in arguments.items():
             if name == DISPLAY_ARG:
                 continue
-            value: Value | None = given
+            value: Value | _Doubt | None = given
             if isinstance(given, str) and given.startswith(_CHOSEN):
-                instance, _, chosen = given.removeprefix(_CHOSEN).partition(_CHOSEN)
-                value = chosen if instance == client.instance else None
+                value = _chosen(client, given)
             elif isinstance(given, str):
-                # An administrator's own sentence may use the list of the argument's name.
-                lists = [client.lists[n] for n in slots.get(name, (name,)) if n in client.lists]
-                known = (spoken(held.values).get(_words(given)) for held in lists)
-                value = next((v for v in known if v is not None), None)
-                if value is None and (name not in slots or any(held.wildcard for held in lists)):
-                    value = given
+                # An administrator's own sentence may take any words for the argument.
+                value = self._meant(client, name, slots.get(name, (name,)), given)
+                value = given if value is None and name not in slots else value
+            if isinstance(value, _Doubt):
+                doubt = doubt or value
+                continue
             if isinstance(value, str) and name in declared:
                 value = _typed(declared[name], value)
             if value is None or name not in declared:
                 return None
             values[name] = value
-        return values
+        return doubt or values
+
+    def _meant(
+        self, client: DisplayClient, argument: str, lists: Iterable[str], words: str
+    ) -> str | _Doubt | None:
+        """What the words mean in the first of a client's lists that has them; the words
+        themselves where one takes any. None when they mean nothing there."""
+        given = [name for name in lists if name in client.lists]
+        for name in given:
+            things = self._known(client, name)
+            fits = things.find(words)
+            if fits is None:
+                continue
+            if not things.shown:
+                # Two of one name cannot be told apart by asking, so only the first counts.
+                called = {plain(things.items[n].names[0]): n for n in reversed(fits)}
+                fits = tuple(sorted(called.values()))
+            return things.items[fits[0]].value if len(fits) == 1 else _Doubt(argument, things, fits)
+        return words if any(client.lists[name].wildcard for name in given) else None
 
     def _who(
         self, client: DisplayClient, command: Command, context: RequestContext
@@ -648,12 +722,18 @@ class DisplaySkill(Module[DisplaySettings]):
         return Named(id=person.id, name=person.name)
 
     async def _accept(self, arguments: Mapping[str, Value], context: RequestContext) -> Outcome:
-        kind = arguments.get("kind")
+        kind, words = arguments.get("kind"), arguments.get(OFFER_ARG)
 
-        def has(client: DisplayClient) -> bool:
-            return any(kind is None or o.kind == kind for o in client.offers)
+        def fitting(client: DisplayClient) -> list[Offer]:
+            offers = [o for o in client.offers if kind is None or o.kind == kind]
+            if not isinstance(words, str):
+                return offers
+            if words.startswith(_CHOSEN):
+                return [o for o in offers if o.id == _chosen(client, words)]
+            said = {tidy(words), plain(words)}
+            return [o for o in offers if any(said & forms(n).keys() for n in _offer_names(o))]
 
-        target = self._target(has, arguments.get(DISPLAY_ARG), context)
+        target = self._target(lambda c: bool(fitting(c)), arguments.get(DISPLAY_ARG), context)
         if isinstance(target, Outcome):
             return (
                 Outcome(key="core.display.no_offer", severity="warning", yields=True)
@@ -661,9 +741,12 @@ class DisplaySkill(Module[DisplaySettings]):
                 else target
             )
         facts: dict[str, Fact] = {"display": TextFact(value=target.name)}
-        offer = next(o for o in reversed(target.offers) if kind is None or o.kind == kind)
+        offers = fitting(target)
+        apart = _told_apart(offers)
+        if len(apart) > 1:
+            return self._ask_which(target, OFFER_ARG, apart, read=True)
         try:
-            result = await target.accept_offer(offer.id)
+            result = await target.accept_offer(offers[-1].id)
         except DisplayUnavailable as err:
             self.host.logger.warning("%s", err)
             return Outcome(key="core.display.unavailable", severity="warning", facts=facts)
@@ -672,17 +755,24 @@ class DisplaySkill(Module[DisplaySettings]):
     def _command_target(
         self, command_id: str, arguments: Mapping[str, Value], context: RequestContext
     ) -> DisplayClient | Outcome:
-        """The client a command is for: one that has it, and what the request names."""
+        """The client a command is for: one that has it, and what the request names. "The fifth
+        one" is for one that shows as many; else for one that can say how many there are."""
 
-        def can(client: DisplayClient) -> bool:
+        def can(client: DisplayClient, *, short: bool) -> bool:
             off = self.settings.disabled_commands.get(client.instance, ())
-            return (
-                command_id in client.commands
-                and command_id not in off
-                and self._values(client, command_id, arguments) is not None
-            )
+            if command_id not in client.commands or command_id in off:
+                return False
+            values = self._values(client, command_id, arguments)
+            if isinstance(values, _Doubt):
+                return short or bool(values.fits)
+            return values is not None
 
-        return self._target(can, arguments.get(DISPLAY_ARG), context)
+        named = arguments.get(DISPLAY_ARG)
+        target = self._target(lambda c: can(c, short=False), named, context)
+        if isinstance(target, Outcome) and target.key == "core.display.no_client":
+            nearest = self._target(lambda c: can(c, short=True), named, context)
+            return target if isinstance(nearest, Outcome) else nearest
+        return target
 
     def _target(
         self, has: Callable[[DisplayClient], bool], named: Value | None, context: RequestContext
@@ -691,15 +781,16 @@ class DisplaySkill(Module[DisplaySettings]):
         the request on; or the question which of several."""
         clients = self.host.displays.clients()
         if named is not None:
-            client = next((c for c in clients if c.instance == named), None)
-            if client is None or not has(client):
-                facts: dict[str, Fact] = {}
-                if client is not None:
-                    facts["display"] = TextFact(value=client.name)
-                return Outcome(
-                    key="core.display.no_client", severity="warning", facts=facts, yields=True
-                )
-            return client
+            called = self._called(str(named))
+            able = [c for c in called if has(c)]
+            if able:
+                return self._one(able)
+            facts: dict[str, Fact] = {}
+            if len(called) == 1:
+                facts["display"] = TextFact(value=called[0].name)
+            return Outcome(
+                key="core.display.no_client", severity="warning", facts=facts, yields=True
+            )
         able = [c for c in clients if has(c)]
         if context.device_id is not None:
             own = [c for c in able if c.satellite_device_id == context.device_id]
@@ -708,6 +799,17 @@ class DisplaySkill(Module[DisplaySettings]):
         if context.area_id is not None:
             return self._one([c for c in able if self._area(c) == context.area_id])
         return self._one(able)
+
+    def _called(self, words: str) -> list[DisplayClient]:
+        """The clients the words may name: by their own name, else by their room's."""
+        clients = self.host.displays.clients()
+        if words.startswith(_CHOSEN):
+            return [c for c in clients if _CHOSEN + c.instance == words]
+        said = {tidy(words), plain(words)}
+        by_name = [c for c in clients if said & forms(c.name).keys()]
+        return by_name or [
+            c for c in clients if any(said & forms(name).keys() for name in self._room_names(c))
+        ]
 
     def _one(self, candidates: Sequence[DisplayClient]) -> DisplayClient | Outcome:
         if not candidates:
@@ -722,24 +824,18 @@ class DisplaySkill(Module[DisplaySettings]):
             )
         return candidates[0]
 
-    def _which(self, candidates: Sequence[DisplayClient]) -> Ask | None:
-        """The question "which display?": each candidate by its name, its room's name, its
-        room's name with "screen" or "display", and its place among those named. A room with two
-        candidates names neither."""
-        areas = {a.id: a.name for a in self.host.places.areas()}
-        rooms = [areas.get(self._area(c) or "") for c in candidates]
-        choices: dict[str, str] = {}
-        for client, room in zip(candidates, rooms, strict=True):
-            choices[client.name] = client.instance
-            if room and rooms.count(room) == 1:
-                for way in (room, f"{room} screen", f"{room} display"):
-                    choices.setdefault(way, client.instance)
-        for position, client in enumerate(candidates):
-            for way in _positions(position):
-                choices.setdefault(way, client.instance)
-        if len(set(choices.values())) < 2:
-            return None
-        return Ask(argument=DISPLAY_ARG, choices=choices)
+    def _which(self, candidates: Sequence[DisplayClient]) -> Ask:
+        """The question "which display?": each candidate by its name, its room's, and its place
+        among those named. A room with two candidates names neither."""
+        rooms = [self._room(client) for client in candidates]
+        named = [
+            (
+                (client.name, *(self._room_names(client) if rooms.count(room) == 1 else ())),
+                _CHOSEN + client.instance,
+            )
+            for client, room in zip(candidates, rooms, strict=True)
+        ]
+        return Ask(argument=DISPLAY_ARG, choices=choices(named, range(len(named))))
 
     def _result(
         self,
@@ -809,28 +905,61 @@ class DisplaySkill(Module[DisplaySettings]):
             return Outcome(
                 key="core.display.refused", severity="warning", facts=self._place(client)
             )
+        found = [_Choice(c.value, c.names) for c in result.choices]
         said = self._said(client, command, result, None, context)
+        return self._ask_which(client, result.argument, found, said=said)
+
+    def _doubtful(self, client: DisplayClient, doubt: _Doubt) -> Outcome:
+        """The question which of the things that fit is meant; or how many there are, when the
+        request was for a place with nothing there."""
+        items = doubt.things.items
+        if not doubt.fits:
+            facts = {**self._place(client), "count": CountFact(value=len(items))}
+            return Outcome(key="core.display.no_such_item", severity="warning", facts=facts)
+        fits = doubt.fits[:ASKED_ABOUT]
+        found = [_Choice(items[n].value, items[n].names) for n in fits]
+        if doubt.things.shown:
+            return self._ask_which(client, doubt.argument, found, places=fits)
+        return self._ask_which(client, doubt.argument, found, read=True)
+
+    def _ask_which(
+        self,
+        client: DisplayClient,
+        argument: str,
+        found: Sequence[_Choice],
+        *,
+        places: Sequence[int] | None = None,
+        read: bool = False,
+        said: Outcome | None = None,
+    ) -> Outcome:
+        """The question which of the things found is meant. It names them when there are a few,
+        or always with `read`, for what is not on the screen. "The second one" is then the second
+        named; otherwise the one at that place on the screen, by `places`."""
         facts = dict(said.facts) if said is not None else self._place(client)
-        facts["count"] = CountFact(value=len(result.choices))
-        names = tuple(choice.names[0].strip() for choice in result.choices)
-        if len(names) <= SPOKEN_CHOICES and len(set(names)) == len(names):
+        facts["count"] = CountFact(value=len(found))
+        names = None
+        if read or len(found) <= SPOKEN_CHOICES:
+            most_words = 100 if read else ALOUD_WORDS
+            names = aloud([c.names[0] for c in found], most_words)
+        if names is not None:
             facts["choices"] = ListFact(items=names)
+        if names is not None or places is None:
+            places = range(len(found))
         mark = f"{_CHOSEN}{client.instance}{_CHOSEN}"
         return Outcome(
             key=said.key if said is not None else "core.display.which",
             like="core.display.which" if said is not None else None,
             facts=facts,
             ask=Ask(
-                argument=result.argument,
-                choices={way: mark + value for way, value in spoken(result.choices).items()},
+                argument=argument,
+                choices=choices([(c.names, mark + c.value) for c in found], places),
             ),
         )
 
     def _place(self, client: DisplayClient) -> dict[str, Fact]:
         """The facts every outcome from a client has: its name, and its room when known."""
         facts: dict[str, Fact] = {"display": TextFact(value=client.name)}
-        area = self._area(client)
-        room = next((a for a in self.host.places.areas() if a.id == area), None)
+        room = self._room(client)
         if room is not None:
             facts["room"] = RoomFact(area_id=room.id, name=room.name)
         return facts
@@ -892,14 +1021,30 @@ def _fact(kind: str, value: FactValue | None) -> Fact | None:
     return TextFact(value=str(value))
 
 
-def _positions(position: int) -> list[str]:
-    """How people say an item's position on screen, in every locale known."""
-    said: list[str] = []
-    for words in ORDINALS.values():
-        if position < len(words):
-            word = words[position]
-            said += [f"the {word} one", f"{word} one", f"the {word}", word]
-    return said
+def _sayable(ways: Iterable[str], wildcard: bool = False) -> SlotList:
+    """A list whose values are the words themselves."""
+    return SlotList(values=tuple((way, way) for way in dict.fromkeys(ways)), wildcard=wildcard)
+
+
+def _chosen(client: DisplayClient, given: str) -> str | None:
+    """The value a person chose when the character asked; None when another client's was."""
+    instance, _, value = given.removeprefix(_CHOSEN).partition(_CHOSEN)
+    return value if instance == client.instance else None
+
+
+def _offer_names(offer: Offer) -> tuple[str, ...]:
+    """What people may call an offer: its names, and how long it lasts."""
+    return (*offer.names, *(lengths(offer.duration) if offer.duration else ()))
+
+
+def _told_apart(offers: Sequence[Offer]) -> list[_Choice]:
+    """The offers that a name or a length of time tells apart, the newest of each."""
+    names = [offer.names[0].strip() if offer.names else None for offer in offers]
+    times = [lengths(offer.duration)[0] if offer.duration else None for offer in offers]
+    either = [name or time for name, time in zip(names, times, strict=True)]
+    said = times if len(set(times)) > len(set(either)) else either
+    apart = {name: offer for name, offer in zip(said, offers, strict=True) if name is not None}
+    return [_Choice(offer.id, (name, *_offer_names(offer))) for name, offer in apart.items()]
 
 
 __all__ = ["DisplaySettings", "DisplaySkill"]

@@ -28,10 +28,10 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is |
-| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Connecting
 
@@ -115,15 +115,16 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 | ----------------------- | ------ | ---------------------------------------------------------------- |
 | `commands.update`       | client | Commands added, changed or removed, or (`replace`) the whole set |
 | `commands.availability` | client | The commands not available now, and why                          |
-| `lists.update`          | client | A list's values in the order shown, or a wildcard list           |
+| `lists.update`          | client | The values of the lists its sentences use, or a wildcard list    |
 | `context.update`        | client | What is on screen, as argument values ("close that")             |
 | `offers.update`         | client | The actions ready now, such as a recipe step's timer             |
 | `people.list`           | client | Who the core knows, if this client may be told who asked         |
 | `command.invoke`        | core   | Run a command; the client answers as below                       |
 | `offer.accept`          | core   | Carry out an offer; the client answers as below                  |
 
-A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists. Leave
-politeness out of them: Seneschal understands "could you … for me, please" around any sentence.
+A command's sentences use hassil's template syntax, and `{name}` for one of [the client's
+lists](#names). Leave out of them what Seneschal understands around any sentence: politeness ("could
+you … for me, please") and the display it is for ("on the kitchen screen", "in the kitchen", "here").
 The client checks every `command.invoke` against its own rules: Seneschal only asks.
 
 A request made in a room whose display lacks the command, or that has no display, goes on to
@@ -142,6 +143,47 @@ The client answers `command.invoke` with one of these as `status`, within 5 s:
 | `ask`     | Several things fit                         | [Which one?](#asking-which-one)                                                    |
 
 A client that needs longer than that, such as to search, answers `shown` and goes on.
+
+### Names
+
+The sentence `open {recipe}` takes one of the values of the client's list `recipe`, and fills the
+argument of that name; `{recipe:first}` would fill `first`. The client sends each value with the names
+people say for it, the first of which the character says.
+
+Send names as the screen shows them. Seneschal understands them without their accents and punctuation,
+with numbers as words or digits, and by their main part: "Crème brûlée (easy)" when someone says "creme
+brulee", and "The 39 Steps: full film" for "thirty nine steps". When a request fits several values, the
+character asks which one before the command is invoked.
+
+A wildcard list takes any words, such as what to search for. The words then reach the client as they were
+heard.
+
+### What is on the screen
+
+The list `item` is what is on the screen to choose from, such as what a search found, in the order shown.
+A sentence with `{item}` takes one of these, and fills the argument `item`:
+
+| "Open …"                                           | Means                                  |
+| -------------------------------------------------- | -------------------------------------- |
+| "how to fix a puncture"                            | By name, or by the start of a long one |
+| "the second one", "number two", "the last video"   | By its place                           |
+| "the Halfords one", "the video about the puncture" | By a part of its name                  |
+
+Send `item` whenever what is on the screen changes, and send it empty when there is nothing to choose
+from. "Open the fifth one" is then answered with how many there are. Only this list has places: "the
+second one" is never the second of the client's apps. It cannot be a wildcard.
+
+### Offers
+
+An offer is something the client has ready to do, such as a recipe step's timer: "start the timer" accepts
+it. Give each one names and, for something that lasts, a duration in seconds:
+
+```json
+{"id": "step-2", "kind": "timer", "names": ["pasta"], "duration": 720}
+```
+
+"Start the pasta timer" and "start the twelve minute timer" then say which. For "start the timer" with
+several open, the character asks which one, or takes the newest when nothing tells them apart.
 
 ### Passing a request on
 
@@ -162,7 +204,8 @@ said at once.
 
 ### Asking which one
 
-When a request fits several things, the client asks:
+Seneschal asks by itself which of the client's [names](#names) was meant. When a request fits several
+things in another way, such as what a search found, the client asks:
 
 ```json
 {
@@ -178,7 +221,7 @@ When a request fits several things, the client asks:
 The character asks "Which would you like: Beef lasagne or Vegetable lasagne?", and Seneschal invokes
 the command again with the answer's `value` as the argument, and the others as they were. The person
 may answer with any of a choice's names, with a part that only one of them has ("the beef one"), or with its
-position ("the second one"). Anything else is a request of its own.
+place ("the second one"). Anything else is a request of its own.
 
 There may be 2 to 10 choices. The character reads out up to three; when there are more it says that they
 are on the screen, so the client shows them, in that order. `argument` is one of the command's `string`

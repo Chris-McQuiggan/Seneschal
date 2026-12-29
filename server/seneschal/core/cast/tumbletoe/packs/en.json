@@ -1212,6 +1212,20 @@
 			"say": "Ooh, there's lots of them, up on the screen! Which one?"
 		}
 	],
+	"core.display.no_such_item": [
+		{
+			"when": "facts.count == 0",
+			"say": "There's nothing on the screen to pick!"
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "There's only one!"
+		},
+		{
+			"when": "facts.count > 1",
+			"say": "There's only {count}!"
+		}
+	],
 	"core.display.no_offer": [
 		{
 			"say": "There's nothing like that on offer, sorry!"

@@ -11,6 +11,9 @@ A match becomes a tool call only when its arguments fit the tool's argument sche
 argument's type (`string`, `integer`, `number`, `boolean`), with a trailing `?` for one that may
 be left out. Anything else is not matched, so the request goes to Home Assistant's agent.
 
+A language's sentences are also those of its regions: `en` for a request in `en-GB`, beside any
+of `en-GB`'s own, whose lists and rules replace those of the same name.
+
 No sentence needs to allow for politeness: a request is matched without its "could you" and "please"
 first, and then as it was said.
 """
@@ -240,6 +243,8 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         #: Lists the sentences use that no sentence file defines: empty until set at run time.
         self._missing: dict[str, HassilSlotList] = {}
         self._lists: dict[str, HassilSlotList] = {}
+        #: What those were made from: one that has not changed is kept, with its index.
+        self._given: dict[str, SlotList] = {}
 
     @classmethod
     def manifest(cls) -> Manifest:
@@ -275,6 +280,10 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
                     continue
                 target = merged.setdefault(locale, {"language": locale, "intents": {}})
                 problems.extend(_merge(target, data, where))
+        for locale, data in merged.items():
+            language = merged.get(locale.split("-")[0], data)
+            if language is not data:
+                _merge(data, language, locale)
         compiled: dict[str, Intents] = {}
         last: dict[str, Intents] = {}
         usable = set(tools) - set(self.settings.disabled_tools)
@@ -395,13 +404,15 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         """Lists matched at run time, such as a display's names on screen (design 12)."""
         built: dict[str, HassilSlotList] = {}
         for name, given in lists.items():
-            if given.wildcard:
+            if given == self._given.get(name):
+                built[name] = self._lists[name]
+            elif given.wildcard:
                 built[name] = WildcardSlotList(name=name)
             else:
                 built[name] = TextSlotList.from_tuples(
                     given.values, allow_template=False, name=name
                 )
-        self._lists = built
+        self._lists, self._given = built, dict(lists)
 
     def claim(
         self,

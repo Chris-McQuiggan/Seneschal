@@ -94,6 +94,7 @@ PLAIN_LINES: dict[str, str] = {
     "core.display.no_client": "Sorry, there's no display here that can do that.",
     "core.display.ambiguous": "Which display: {displays:or}?",
     "core.display.which": "Which one: {choices:or}?",
+    "core.display.no_such_item": "Sorry, the screen doesn't show that many.",
     "core.display.said": "{display_speech}",
     "core.display.no_offer": "Sorry, nothing like that is on offer.",
     "core.display.unavailable": "Sorry, {display} isn't answering.",

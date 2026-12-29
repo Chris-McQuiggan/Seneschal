@@ -1213,6 +1213,20 @@
 			"say": "There are several, on the screen. Which would you prefer?"
 		}
 	],
+	"core.display.no_such_item": [
+		{
+			"when": "facts.count == 0",
+			"say": "I'm afraid the screen has nothing to choose from."
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "I'm afraid there is only one."
+		},
+		{
+			"when": "facts.count > 1",
+			"say": "I'm afraid there are only {count}."
+		}
+	],
 	"core.display.no_offer": [
 		{
 			"say": "I'm afraid there's nothing like that on offer."

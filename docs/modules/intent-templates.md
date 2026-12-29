@@ -62,8 +62,9 @@ sentences as `sentences/<locale>.json` in its package.
 - **Lists:** areas and floors from Home Assistant's registries (`{area}` and `{floor}`, each
   name and alias giving the area's or floor's ID; an area's own name wins over another area's
   alias), characters, people's names, and lists a module or client declares. A client's lists can change while it is connected (design 12);
-  an update recompiles only the sentences that use them, with ordinals ("the second one") resolved
-  against the list's current order.
+  an update recompiles no sentences, and a list that has not changed is not built again.
+- **Regions:** a language's sentences are also those of its regions: a request in `en-GB` matches the
+  sentences of `en` and any of `en-GB`'s own, whose lists and expansion rules replace those of the same name.
 - **Politeness:** no sentence needs to allow for "could you", "please" or "for me". A request is matched
   without such words around it first, and then as it was said, so that a wildcard takes in no "please" and a
   sentence that has such words of its own is still heard. The same is so for the administrator's phrases. The

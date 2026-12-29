@@ -34,8 +34,9 @@ CALL_TIMEOUT_S = 5.0
 #: that a reconnect does not send its sentences to Home Assistant meanwhile.
 GRACE_S = 60.0
 
-#: What changed: commands (and so tools and sentences), lists, anything else read at call time
-#: (availability, context, offers), or a client connecting or going.
+#: What changed: commands (and so tools and sentences), what the sentences' lists hold (lists,
+#: offers), anything else read at call time (availability, context), or a client connecting or
+#: going.
 type Change = Literal["commands", "lists", "state", "connection"]
 
 
@@ -548,4 +549,4 @@ class Displays:
         if update is not None:
             display.offers = update.offers
             display.seqs["offers.update"] = update.seq
-            self._changed("state")
+            self._changed("lists")

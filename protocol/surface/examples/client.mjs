@@ -240,7 +240,7 @@ async function main() {
 		lists: { recipe: { values: [{ value: "r1", names: ["pancake", "pancakes"] }] } },
 	});
 	await client.update("offers.update", {
-		offers: [{ id: "step-2", kind: "timer" }],
+		offers: [{ id: "step-2", kind: "timer", names: ["batter"], duration: 300 }],
 	});
 	console.log("ready");
 }
