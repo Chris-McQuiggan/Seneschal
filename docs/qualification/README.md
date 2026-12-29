@@ -4,12 +4,12 @@ Checks a person runs on real hardware, because neither a development machine nor
 ([ADR-021](../adr/ADR-021-testing.md) point 8). They follow the v1 acceptance criteria in
 [the design](../seneschal.md#18-v1-acceptance-criteria).
 
-| Checklist                                          | Hardware                                                    | Holds up a release |
-| -------------------------------------------------- | ----------------------------------------------------------- | ------------------ |
-| [Core on a Raspberry Pi 4](core-pi-4.md)           | A Pi 4, with speech on another host                         | If one is to hand  |
-| [All-local on one host](all-local.md)              | A small amd64 host, and a Pi 5 (8 GB)                       | amd64 only         |
-| [Speech on a GPU host](gpu-speech-host.md)         | A host with an NVIDIA GPU, and the core elsewhere           | If one is to hand  |
-| [Satellites](satellites.md)                        | A Voice PE, and a Linux Voice Assistant host or display hub | If one is to hand  |
+| Checklist                                  | Hardware                                              | Holds up a release |
+| ------------------------------------------ | ----------------------------------------------------- | ------------------ |
+| [Core on a Raspberry Pi 4](core-pi-4.md)   | A Pi 4, with speech on another host                   | If one is to hand  |
+| [All-local on one host](all-local.md)      | A small amd64 host, and a Pi 5 (8 GB)                 | amd64 only         |
+| [Speech on a GPU host](gpu-speech-host.md) | A host with an NVIDIA GPU, and the core elsewhere     | If one is to hand  |
+| [Satellites](satellites.md)                | A Voice PE, and a computer with Linux Voice Assistant | If one is to hand  |
 
 Hardware that is not to hand is recorded as **not yet run**, and holds up nothing.
 

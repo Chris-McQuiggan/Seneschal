@@ -122,3 +122,12 @@ jobs:
         run: |
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=""; fi
           scripts/image_test.sh ${BASE:+"$BASE"}
+
+  # The satellite's setup (design 3.6) for a kiosk-like user, with a virtual microphone and speaker.
+  # It changes the machine it runs on, so it only runs here.
+  satellite:
+    runs-on: ${{ vars.RUNNER_AMD64 || 'ubuntu-24.04' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up, restart, change and remove the satellite
+        run: sudo --preserve-env=CI scripts/satellite_test.sh

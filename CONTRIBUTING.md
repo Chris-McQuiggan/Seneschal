@@ -77,3 +77,6 @@ ruff, pyright (strict) and pytest with a 90% coverage gate.
 
 After changing how the core works with Home Assistant, run `scripts/ha_test.sh` as well. It needs
 Docker on Linux, starts a throwaway Home Assistant and tests the core against it, as CI does.
+
+The satellite's setup changes the machine it runs on, so its test, `scripts/satellite_test.sh`, runs only
+in CI.

@@ -325,14 +325,18 @@ the panel shows when a newer release is out. A Debian package and a Python packa
 until there is a need for them (section 15); developers run the core from a checkout with `uv`.
 
 **Satellite deployment (v1).** A second compose file runs Linux Voice Assistant's upstream image,
-pinned by digest, on any Linux host with a microphone and speaker; a display hub is the case it is
-tuned for. Seneschal writes no satellite code: the file only chooses settings. It uses host
-networking and a device name the administrator sets (so that Home Assistant keeps the same device),
-the host's PipeWire or PulseAudio socket, and WebRTC noise suppression; a short guide covers
-PipeWire's echo cancellation for microphones without their own audio processor. The satellite
-joins Home Assistant like any other and is then assigned characters on the **Devices** page. A
-display client on the same host lowers its own media while the satellite listens or speaks
-(section 12). Spike S13 measures it on a hub.
+pinned by digest, on any Linux host with a microphone and speaker, such as a computer that already
+shows a dashboard in a room. Seneschal writes no satellite code: the file only chooses settings. It
+uses host networking and a device name the administrator sets (so that Home Assistant keeps the same
+device), the host's PipeWire or PulseAudio socket, WebRTC noise suppression, and listening from the
+wake word on rather than after the sound that answers it, so that a request can follow in the same
+breath. A setup script does the host's part on Debian: it shares the sound of the user signed in at
+the screen (on a kiosk, the kiosk's user), turns on PipeWire's echo cancellation against whichever
+speaker is in use, for microphones without their own audio processor, and ties the satellite to that
+user's session with a systemd service, since the audio socket is replaced when the session restarts.
+The satellite joins Home Assistant like any other and is then assigned characters on the **Devices**
+page. A display client with it lowers its own media while the satellite listens or speaks
+(section 12). Spike S13 measures it on a computer that also plays media.
 
 ### 3.7 APIs and versioning
 
@@ -1017,11 +1021,14 @@ timers on its LED ring and rings them. Seneschal stores no timers.
   - A timer started while disconnected runs locally, and is created in Home Assistant with its
     remaining time on reconnection; local changes and dismissals are sent then too.
   - Timer lists are held in memory by Home Assistant, so after an HA restart the client creates
-    its running timers again.
+    its running timers again. It does not when its satellite keeps its own, as Linux Voice Assistant
+    does: that one still rings them, and one put back would be a second timer to it, so that
+    cancelling it would leave the first to ring.
   - It keeps a copy only of its own satellite's list, so that two clients never restore the same
     timer twice.
 - **Home Assistant restarts.** A timer on a satellite with no such client is lost when Home
-  Assistant restarts. This is accepted for v1, and the panel's **Devices** page says so.
+  Assistant restarts. Linux Voice Assistant still rings its own, but they can no longer be asked
+  about or changed by voice. This is accepted for v1, and the panel's **Devices** page says so.
 - **Offers.** A display client can offer a timer, such as a recipe step's duration (section 12).
   "Start the timer" accepts the offer; the client starts the timer on its own list.
 
@@ -1342,7 +1349,7 @@ It holds up no ADR and not the v1 release.
 | S10 | Dropped with Speech-to-Phrase support. It was: Speech-to-Phrase with Seneschal's sentence templates added as custom sentences: coverage and accuracy for the Pi 4 profile                                                                                                                                                                                                                                                                                                                  | Section 7.1                          |
 | S11 | Timer lists on Home Assistant 2027.1: delegated timer intents with device and satellite IDs; creating on another room's list; a simulated Wyoming satellite's list; behaviour across an HA restart and a satellite reconnect                                                                                                                                                                                                                                                               | ADR-008                              |
 | S12 | The Home Assistant app (v2) announcing one Wyoming service per character to HA                                                                                                                                                                                                                                                                                                                                                                                                             | ADR-020                              |
-| S13 | The satellite deployment on a display hub (a Pi 5 or an amd64 host) beside Skyhold while it plays media: wake-word reliability with and without PipeWire's echo cancellation; ducking; the timer list and the two wake-word selects; whether Home Assistant's Voice Support integration delays replies without wake-word verification                                                                                                                                                      | Section 3.6; non-blocking            |
+| S13 | The satellite deployment on a computer (a Pi 5 or an amd64 host) that also shows something and plays media: wake-word reliability with and without PipeWire's echo cancellation; ducking; the timer list and the two wake-word selects; whether Home Assistant's Voice Support integration delays replies without wake-word verification                                                                                                                                                   | Section 3.6; non-blocking            |
 | S14 | Request tokens in the text Home Assistant passes between stages: whether a short ID in zero-width characters survives unchanged from the speech-to-text result to the conversation request, and from the reply to the text-to-speech request (including streamed text-to-speech), and how it shows in the Assist dialog, the app's voice mode, the chat log and pipeline debug; whether a changed token makes HA's TTS cache miss; whether a non-admin user can read a pipeline's settings | Section 17                           |
 
 ## 17. Open questions

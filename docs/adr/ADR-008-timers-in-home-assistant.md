@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-13; accepted 2026-12-16
+Date: 2026-12-13; accepted 2026-12-16; point 5 amended on 2026-12-28: a satellite that keeps its own
+timers is given none back
 
 ## Context
 
@@ -58,7 +59,9 @@ document](../integrations/home-assistant.md#timers) gives the versions):
      unreachable;
    - a timer started while disconnected runs locally and is created in HA with its remaining
      time on reconnection, and local changes and dismissals are sent then;
-   - after an HA restart, it creates its running timers again;
+   - after an HA restart, it creates its running timers again, unless its satellite keeps its own, as
+     Linux Voice Assistant does: that one still rings them, and one put back would be a second timer
+     to it, so that cancelling it would leave the first to ring (amended 2026-12-28);
    - on reconnecting, it reads its list from HA, because HA does not send a reconnecting
      satellite its running timers again, nor timers created while it was away (spike S11);
    - it keeps a copy only of its own satellite's list, so that no timer is restored twice.
@@ -81,7 +84,9 @@ document](../integrations/home-assistant.md#timers) gives the versions):
 - Requires Home Assistant 2027.1 or later, so that every kind of satellite has a timer list,
   including the simulated Wyoming satellite the end-to-end tests use.
 - Timers on satellites whose list nobody keeps a copy of are lost when HA restarts or the
-  satellite's integration entry reloads (an open question in the design).
+  satellite's integration entry reloads (an open question in the design). Linux Voice Assistant
+  still rings its own, but they can no longer be asked about or changed by voice. (Amended
+  2026-12-28.)
 - A room with no timer-capable satellite cannot hold timers; requests from the phone ask for a
   room until HA's mobile app timer lists are released.
 - Delegated timer replies start from HA's wording; the character rewords them from HA's response

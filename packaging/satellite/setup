@@ -1,0 +1,322 @@
+#!/bin/bash
+# Sets this computer up as a voice satellite (design 3.6): Linux Voice Assistant's upstream image,
+# from compose.yaml beside this script, sharing the sound of the user who is signed in at its
+# screen, such as a display's kiosk user. Safe to run again; README.md explains each part.
+#
+#   sudo ./setup [options]   set up, or change an option
+#     --name NAME            the name Home Assistant shows (default: the host name)
+#     --user USER            whose sound to share (default: who is signed in at the screen)
+#     --mic NODE             the microphone, from --list ("default": the sound settings' choice)
+#     --echo-cancel yes|no   PipeWire's echo cancellation (default: yes)
+#   sudo ./setup --list      list the microphones and speakers
+#   sudo ./setup --key       show the key Home Assistant asks for
+#   sudo ./setup --remove    remove the satellite; its settings and key stay in Docker's volumes
+set -Eeuo pipefail
+trap 'printf "setup: stopped at line %s (%s)\n" "$LINENO" "$BASH_COMMAND" >&2' ERR
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+etc=/etc/seneschal-satellite
+unit=/etc/systemd/system/seneschal-satellite.service
+port=6053
+# Debian only recommends the docker command to the other two.
+docker_packages="docker.io docker-cli docker-compose ca-certificates"
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+fail() {
+	printf 'setup: %s\n' "$*" >&2
+	exit 1
+}
+usage() { sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"; }
+
+action=install name='' audio_user='' mic='' echo_cancel=''
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--name | --user | --mic | --echo-cancel)
+		[ $# -ge 2 ] || fail "$1 needs a value"
+		case "$1" in
+		--name) name=$2 ;;
+		--user) audio_user=$2 ;;
+		--mic) mic=$2 ;;
+		--echo-cancel) echo_cancel=$2 ;;
+		esac
+		shift 2
+		;;
+	--list | --key | --remove)
+		action=${1#--}
+		shift
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*) fail "unknown option $1 (see --help)" ;;
+	esac
+done
+[ "$(id -u)" = 0 ] || fail "run it as root: sudo $0"
+
+# The value of KEY in FILE, which is read and never run; nothing when there is no such file.
+value() { [ ! -f "$2" ] || sed -n "s/^$1=//p" "$2" | tail -n 1; }
+# Sets KEY to VALUE in .env, and leaves every other line as the administrator wrote it.
+put() {
+	local rest
+	rest=$(grep -v "^$1=" "$etc/.env" || true)
+	{
+		[ -z "$rest" ] || printf '%s\n' "$rest"
+		printf '%s=%s\n' "$1" "$2"
+	} >"$etc/.env.new"
+	mv "$etc/.env.new" "$etc/.env"
+}
+compose() { docker compose --project-directory "$etc" --file "$etc/compose.yaml" "$@"; }
+
+seat_user() {
+	local session
+	session=$(loginctl show-seat seat0 --property=ActiveSession --value 2>/dev/null) || return 0
+	[ -n "$session" ] || return 0
+	[ "$(loginctl show-session "$session" --property=Class --value)" = user ] || return 0
+	loginctl show-session "$session" --property=Name --value
+}
+
+# ---- Whose sound -----------------------------------------------------------------------------
+
+[ -n "$audio_user" ] || audio_user=$(value AUDIO_USER "$etc/setup.conf")
+[ -n "$audio_user" ] || audio_user=$(seat_user)
+[ -n "$audio_user" ] || fail "nobody is signed in at the screen: name the user who plays the sound with --user"
+entry=$(getent passwd "$audio_user") || fail "there is no user $audio_user"
+IFS=: read -r audio_user _ uid gid _ home _ <<<"$entry"
+[ "$uid" != 0 ] || fail "the sound must belong to an ordinary user, not root"
+runtime=/run/user/$uid
+socket=$runtime/pulse/native
+
+# Runs a command as that user, in their session. Their home is theirs, so root never writes there.
+as_user() {
+	runuser -u "$audio_user" -- env HOME="$home" XDG_RUNTIME_DIR="$runtime" \
+		DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus" "$@"
+}
+# Every audio node: its class, name and description, separated by tabs.
+nodes() {
+	as_user pw-cli ls Node | awk '
+		function put() { if (class != "") print class "\t" node "\t" text }
+		/^[ \t]*id [0-9]+,/ { put(); class = node = text = "" }
+		{ v = $0; sub(/^[^"]*"/, "", v); sub(/"[^"]*$/, "", v) }
+		/^[ \t*]*media\.class = / { class = v }
+		/^[ \t*]*node\.name = / { node = v }
+		/^[ \t*]*node\.description = / { text = v }
+		END { put() }'
+}
+microphones() { nodes | awk -F'\t' '$1 ~ /^Audio\/Source/ && $2 != "aec_mic"'; }
+has_node() { grep -Fxq -- "$1" <<<"$(nodes | cut -f2)"; }
+wait_for() { # SECONDS COMMAND...
+	local left=$1
+	shift
+	until "$@" 2>/dev/null; do
+		left=$((left - 1))
+		[ "$left" -gt 0 ] || return 1
+		sleep 1
+	done
+}
+aec_file=$home/.config/pipewire/pipewire.conf.d/60-seneschal-satellite.conf
+restart_sound() { as_user systemctl --user restart wireplumber pipewire pipewire-pulse; }
+
+case "$action" in
+list)
+	command -v pw-cli >/dev/null || fail "PipeWire is not installed"
+	say "Microphones (for --mic):"
+	microphones | awk -F'\t' '{ print "  " $2 "  (" $3 ")" }'
+	say "Speakers:"
+	nodes | awk -F'\t' '$1 ~ /^Audio\/Sink/ { print "  " $2 "  (" $3 ")" }'
+	exit 0
+	;;
+key)
+	[ -f "$etc/compose.yaml" ] || fail "the satellite is not set up"
+	compose exec -T satellite cat /app/configuration/encryption.key
+	echo
+	exit 0
+	;;
+remove)
+	systemctl disable --now seneschal-satellite.service 2>/dev/null || true
+	[ ! -f "$etc/compose.yaml" ] || compose down
+	rm -f "$unit"
+	systemctl daemon-reload
+	if as_user test -e "$aec_file"; then
+		as_user rm -f "$aec_file"
+		restart_sound || say "Restart the computer to finish turning echo cancellation off."
+	fi
+	if [ "$(value LINGER_ADDED "$etc/setup.conf")" = yes ]; then loginctl disable-linger "$audio_user"; fi
+	rm -rf "$etc"
+	say "Removed. The satellite's settings and key are still in Docker's volumes; to delete them too:"
+	say "  docker volume ls --quiet --filter name=seneschal-satellite_ | xargs docker volume rm"
+	say "Also delete the satellite's ESPHome device in Home Assistant."
+	exit 0
+	;;
+esac
+
+# ---- Options, kept from the last run unless given --------------------------------------------
+
+[ -n "$name" ] || name=$(value CLIENT_NAME "$etc/.env")
+[ -n "$name" ] || name=$(hostname -s)
+[[ $name =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || fail "the name can have letters, digits, - and _ only"
+[ -n "$mic" ] || mic=$(value MICROPHONE "$etc/setup.conf")
+mic=${mic:-default}
+[[ $mic =~ ^[A-Za-z0-9_.:+-]+$ ]] || fail "$mic is not a microphone's name (see --list)"
+[ -n "$echo_cancel" ] || echo_cancel=$(value ECHO_CANCEL "$etc/setup.conf")
+echo_cancel=${echo_cancel:-yes}
+case "$echo_cancel" in yes | no) ;; *) fail "--echo-cancel is yes or no" ;; esac
+
+# ---- What it needs ---------------------------------------------------------------------------
+
+step "Software"
+for command in pw-cli pipewire-pulse wireplumber; do
+	command -v "$command" >/dev/null ||
+		fail "PipeWire is not complete here: install pipewire, pipewire-pulse and wireplumber first"
+done
+if ! docker compose version >/dev/null 2>&1; then
+	# shellcheck source=/dev/null
+	. /etc/os-release
+	if command -v docker >/dev/null || [[ ${ID:-} != @(debian|raspbian) ]]; then
+		fail "install Docker with its compose plugin first: https://docs.docker.com/engine/install/"
+	fi
+	say "Installing Docker from Debian ($docker_packages)"
+	apt-get update -qq
+	# shellcheck disable=SC2086 # one argument each
+	DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends $docker_packages
+	docker compose version >/dev/null 2>&1 || fail "Docker's compose plugin did not install"
+fi
+systemctl enable --now docker.service >/dev/null 2>&1 || fail "Docker does not start: systemctl status docker"
+say "PipeWire and Docker are ready"
+
+# ---- Sound -----------------------------------------------------------------------------------
+
+step "Sound of $audio_user"
+install -d -m 0755 "$etc"
+linger_added=$(value LINGER_ADDED "$etc/setup.conf")
+# Without this, the user's sound and its socket go whenever their session restarts.
+if [ "$(loginctl show-user "$audio_user" --property=Linger --value 2>/dev/null)" != yes ]; then
+	loginctl enable-linger "$audio_user"
+	linger_added=yes
+	echo "LINGER_ADDED=yes" >>"$etc/setup.conf"
+fi
+wait_for 30 test -S "$socket" || fail "$audio_user has no sound server at $socket. Is pipewire-pulse on for them?"
+sound_answers() { [ -n "$(nodes)" ]; }
+wait_for 10 sound_answers || fail "PipeWire does not answer as $audio_user: journalctl _UID=$uid"
+found=$(microphones) || fail "PipeWire stopped answering as $audio_user: journalctl _UID=$uid"
+[ -n "$found" ] || say "No microphone is connected yet. The satellite starts, and hears once there is one."
+[ "$mic" = default ] || has_node "$mic" || fail "there is no microphone $mic now (see --list)"
+cat >"$etc/setup.conf" <<EOF
+# Written by Seneschal's satellite setup; change these by running it again.
+AUDIO_USER=$audio_user
+MICROPHONE=$mic
+ECHO_CANCEL=$echo_cancel
+LINGER_ADDED=${linger_added:-no}
+EOF
+
+aec_config() {
+	local target=''
+	[ "$mic" = default ] || target=" target.object = \"$mic\""
+	# monitor.mode takes what to cancel from whichever speaker is the default, so nothing has to
+	# play through a special one and a display's own choice of speaker still holds.
+	cat <<EOF
+# Written by Seneschal's satellite setup: a microphone without the sound of this computer's speaker.
+context.modules = [
+  { name = libpipewire-module-echo-cancel
+    args = {
+      library.name = aec/libspa-aec-webrtc
+      monitor.mode = true
+      capture.props = { node.name = aec_capture$target }
+      source.props = { node.name = aec_mic node.description = "Echo-cancelled microphone" }
+    }
+  }
+]
+EOF
+}
+before=$(as_user cat "$aec_file" 2>/dev/null || true)
+if [ "$echo_cancel" = yes ]; then
+	after=$(aec_config)
+	if [ "$before" != "$after" ]; then
+		as_user mkdir -p "$(dirname "$aec_file")"
+		printf '%s\n' "$after" | as_user tee "$aec_file" >/dev/null
+	fi
+	input=aec_mic
+else
+	after=''
+	as_user rm -f "$aec_file"
+	input=$mic
+fi
+if [ "$before" != "$after" ]; then
+	say "Restarting $audio_user's sound; anything playing stops"
+	restart_sound || fail "PipeWire did not restart: journalctl _UID=$uid"
+	wait_for 30 test -S "$socket" || fail "PipeWire did not come back"
+fi
+if [ "$echo_cancel" = yes ]; then
+	wait_for 20 has_node aec_mic ||
+		fail "PipeWire has no echo canceller (Debian: libspa-0.2-modules). Install it, or use --echo-cancel no"
+fi
+say "Microphone: $mic; echo cancellation: $echo_cancel"
+
+# ---- The satellite ---------------------------------------------------------------------------
+
+step "Satellite $name"
+install -m 0644 "$here/compose.yaml" "$etc/compose.yaml"
+[ -f "$etc/.env" ] || printf '# Settings of the satellite; the setup keeps lines it does not know.\n' >"$etc/.env"
+put CLIENT_NAME "$name"
+# Home Assistant knows the satellite by this address, so it is made once and kept.
+if [ -z "$(value MAC_ADDRESS "$etc/.env")" ]; then
+	put MAC_ADDRESS "$(printf 'seneschal-satellite %s' "$(cat /etc/machine-id)" | sha256sum |
+		sed -E 's/^(..)(..)(..)(..)(..).*/02:\1:\2:\3:\4:\5/')"
+fi
+put LVA_USER_ID "$uid"
+put LVA_USER_GROUP "$gid"
+put LVA_XDG_RUNTIME_DIR "$runtime"
+put LVA_PULSE_SERVER "$socket"
+put LVA_PULSE_COOKIE "$runtime/pulse/cookie"
+# The service below starts it at boot, after the sound; Docker alone would start it before.
+put LVA_RESTART on-failure
+if [ "$input" = default ]; then
+	sed -i '/^AUDIO_INPUT_DEVICE=/d' "$etc/.env"
+else
+	put AUDIO_INPUT_DEVICE "$input"
+fi
+chmod 0644 "$etc/.env"
+
+cat >"$unit" <<EOF
+# Written by Seneschal's satellite setup.
+[Unit]
+Description=Seneschal voice satellite (Linux Voice Assistant)
+Requires=docker.service
+Wants=user@$uid.service network-online.target
+After=docker.service user@$uid.service network-online.target
+# The sound's socket is new when the user's session or Docker restarts, so this restarts too.
+PartOf=docker.service user@$uid.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=$etc
+ExecStartPre=/bin/sh -c 'i=0; until [ -S $socket ]; do i=\$\$((i + 1)); [ \$\$i -lt 60 ] || exit 1; sleep 1; done'
+ExecStart=/usr/bin/env docker compose up --detach --remove-orphans
+ExecStop=/usr/bin/env docker compose stop
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target docker.service user@$uid.service
+EOF
+systemctl daemon-reload
+systemctl enable seneschal-satellite.service >/dev/null 2>&1
+say "Fetching Linux Voice Assistant (the first time takes a few minutes)"
+compose pull --quiet
+systemctl restart seneschal-satellite.service || fail "it did not start: journalctl -u seneschal-satellite"
+listening() { [ -n "$(ss -Hltn "sport = :$port")" ]; }
+wait_for 120 listening ||
+	fail "it started but does not answer. Its log: docker compose --project-directory $etc logs satellite"
+wait_for 30 compose exec -T satellite test -s /app/configuration/encryption.key || fail "it has made no key"
+
+step "Ready. In Home Assistant"
+say "1. Settings > Devices & services: add the discovered ESPHome device $name"
+say "   (or add ESPHome with one of: $(hostname -I), port $port)."
+# Not shown here: what this prints may end up in a log.
+say "2. Enter the satellite's key when asked. This shows it: sudo $0 --key"
+say "3. Give the device its room, and in the ESPHome entry's options allow it to perform"
+say "   Home Assistant actions, so that it gets its timers back after a restart."
+say "4. In Seneschal, choose its wake words and characters on the Devices page."
