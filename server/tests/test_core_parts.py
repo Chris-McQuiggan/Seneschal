@@ -82,19 +82,22 @@ def test_characters_default_invalid_and_port_clash(tmp_path: Path) -> None:
 
 
 def test_plain_reply() -> None:
-    assert plain_reply(Outcome(key="ha.done", facts={"ha_speech": TextFact(value="On.")})) == "On."
-    assert plain_reply(Outcome(key="ha.done")) == "Done."
-    assert plain_reply(Outcome(key="ha.unavailable", severity="error")).startswith("Sorry")
-    assert plain_reply(Outcome(key="ha.error.weird", severity="error")) == (
+    assert (
+        plain_reply(Outcome(key="core.ha.done", facts={"ha_speech": TextFact(value="On.")}))
+        == "On."
+    )
+    assert plain_reply(Outcome(key="core.ha.done")) == "Done."
+    assert plain_reply(Outcome(key="core.ha.unavailable", severity="error")).startswith("Sorry")
+    assert plain_reply(Outcome(key="core.ha.error.weird", severity="error")) == (
         "Sorry, something went wrong."
     )
     assert plain_reply(Outcome(key="other.thing")) == "Done."
     state = Outcome(
-        key="ha.state",
+        key="core.ha.state",
         facts={"entity": TextFact(value="Hall"), "state": TextFact(value="on")},
     )
     assert plain_reply(state) == "Hall is on."
-    assert plain_reply(Outcome(key="ha.state")) == "Done."
+    assert plain_reply(Outcome(key="core.ha.state")) == "Done."
 
 
 class Good(Module[NoSettings]):
@@ -206,6 +209,6 @@ async def test_builtin_entry_points_load(tmp_path: Path) -> None:
     await db.open()
     host = ModuleHost(SettingsStore(db), FakeHa())
     host.discover()
-    assert {"stt.wyoming", "tts.wyoming", "skill.homeassistant"} <= set(host.modules)
+    assert {"core.stt.wyoming", "core.tts.wyoming", "core.skill.homeassistant"} <= set(host.modules)
     assert all(m.manifest is not None for m in host.modules.values())
     await db.close()

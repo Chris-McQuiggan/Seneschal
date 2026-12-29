@@ -18,7 +18,7 @@ Approved
 
 | Field             | Value                                                                                                        |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| ID                | `speaker_id.sherpa_onnx`                                                                                     |
+| ID                | `core.speaker_id.sherpa_onnx`                                                                                |
 | Kinds             | `speaker_id`                                                                                                 |
 | Module API        | 0 (internal)                                                                                                 |
 | Isolation         | `companion`: the `seneschal-speaker-id` service, on the core's host or beside the upstream STT (design 4.3)  |

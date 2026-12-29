@@ -67,7 +67,9 @@ async function save(locale: string): Promise<void> {
 			type="info"
 			density="compact"
 			class="my-2"
-			:text="t('modules.sentences.unmatched', { module: 'intent.templates' })"
+			:text="
+				t('modules.sentences.unmatched', { module: 'core.intent.templates' })
+			"
 		/>
 		<template v-for="locale in locales" :key="locale">
 			<h4 v-if="locales.length > 1" class="text-subtitle-2 mt-2">

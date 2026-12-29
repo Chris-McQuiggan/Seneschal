@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"random.coin": {
+		"core.random.coin": {
 			"data": [
 				{
 					"sentences": [
@@ -12,7 +12,7 @@
 				}
 			]
 		},
-		"random.dice": {
+		"core.random.dice": {
 			"data": [
 				{
 					"sentences": [
@@ -26,7 +26,7 @@
 				}
 			]
 		},
-		"random.number": {
+		"core.random.number": {
 			"data": [
 				{
 					"sentences": [
@@ -40,7 +40,7 @@
 				}
 			]
 		},
-		"random.pick": {
+		"core.random.pick": {
 			"data": [
 				{
 					"sentences": [

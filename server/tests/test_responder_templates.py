@@ -1,4 +1,5 @@
-"""responder.templates: conditions, fact formatting, packs, choice and fallback (design 6.2)."""
+"""core.responder.templates: conditions, fact formatting, packs, choice and fallback (design
+6.2)."""
 
 from __future__ import annotations
 
@@ -290,7 +291,7 @@ def test_is_a_responder_with_a_manifest() -> None:
 def test_conditions_choose_the_line() -> None:
     r = responder(
         {
-            "timer.started": [
+            "core.timer.started": [
                 {"when": "facts.room == context.room", "say": "{duration} on the clock."},
                 {"when": "facts.room != context.room", "say": "{duration} in the {room}."},
             ]
@@ -299,8 +300,14 @@ def test_conditions_choose_the_line() -> None:
     here = RoomFact(area_id="kitchen", name="kitchen")
     there = RoomFact(area_id="hall", name="hall")
     d = DurationFact(ms=90_000)
-    assert say(r, "timer.started", duration=d, room=here) == "One and a half minutes on the clock."
-    assert say(r, "timer.started", duration=d, room=there) == "One and a half minutes in the hall."
+    assert (
+        say(r, "core.timer.started", duration=d, room=here)
+        == "One and a half minutes on the clock."
+    )
+    assert (
+        say(r, "core.timer.started", duration=d, room=there)
+        == "One and a half minutes in the hall."
+    )
 
 
 def test_lines_say_the_next_sunrise_and_sunset_when_known() -> None:
@@ -333,8 +340,8 @@ def test_placeholders_need_their_facts_and_braces_escape() -> None:
 
 
 def test_fallback_to_parent_then_default_then_none() -> None:
-    r = responder({"ha.error": [{"say": "Parent."}], "_default": [{"say": "Default."}]})
-    assert say(r, "ha.error.timeout") == "Parent."
+    r = responder({"core.ha.error": [{"say": "Parent."}], "_default": [{"say": "Default."}]})
+    assert say(r, "core.ha.error.timeout") == "Parent."
     assert say(r, "other.key") == "Default."
     assert responder({}).respond(Outcome(key="x.y"), CTX) is None
 
@@ -410,15 +417,21 @@ def test_shipped_default_pack_is_clean(tmp_path: Path) -> None:
     speech = TextFact(value="Turned on the light")
     empty = TextFact(value="")
     for _ in range(10):
-        answer = r.respond(Outcome(key="ha.query_answer", facts={"ha_speech": speech}), ctx)
+        answer = r.respond(Outcome(key="core.ha.query_answer", facts={"ha_speech": speech}), ctx)
         assert answer == "Turned on the light"
         # HA's action speech may be an answer ("10:51 PM"), so it is said as it is.
-        done = r.respond(Outcome(key="ha.done", facts={"ha_speech": speech}), ctx)
+        done = r.respond(Outcome(key="core.ha.done", facts={"ha_speech": speech}), ctx)
         assert done == "Turned on the light"
-        bare = r.respond(Outcome(key="ha.done", facts={"ha_speech": empty}), ctx)
+        bare = r.respond(Outcome(key="core.ha.done", facts={"ha_speech": empty}), ctx)
         assert bare is not None
         assert "{" not in bare
-    for key in ("ha.no_match", "ha.unavailable", "stt.unavailable", "error.internal", "x.y"):
+    for key in (
+        "core.ha.no_match",
+        "core.ha.unavailable",
+        "core.stt.unavailable",
+        "core.error.internal",
+        "x.y",
+    ):
         line = r.respond(Outcome(key=key), ctx)
         assert line
         assert markup.plain(line) == markup.plain(line).strip()
@@ -442,7 +455,7 @@ def test_the_shipped_cast_packs(character_id: str) -> None:
         update={"world": WorldState(date="2027-12-25", events=("christmas_feast",))}
     )
     ordinary = ctx.model_copy(update={"world": WorldState(date="2027-12-24")})
-    date = Outcome(key="clock.date", facts={"date": DateFact(iso="2027-12-25")})
+    date = Outcome(key="core.clock.date", facts={"date": DateFact(iso="2027-12-25")})
     for _ in range(8):
         assert "great hall" in markup.plain(r.respond(date, christmas) or "")
         assert "great hall" not in markup.plain(r.respond(date, ordinary) or "")

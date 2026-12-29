@@ -1,4 +1,4 @@
-"""`skill.display`: display clients' declared commands as tools, targeted and refused by the
+"""`core.skill.display`: display clients' declared commands as tools, targeted and refused by the
 client's own rules (design 12, ADR-009), driven through the reference client."""
 
 from __future__ import annotations
@@ -109,7 +109,7 @@ async def screen(
     await display.connect()
     found = Screen(display, token)
     await display.declare(COMMANDS, replace=True)
-    await wait_for(lambda: f"display.{instance}.go_home" in api.core.modules.tools())
+    await wait_for(lambda: f"core.display.{instance}.go_home" in api.core.modules.tools())
     return found
 
 
@@ -137,13 +137,13 @@ async def test_declared_commands_are_tools_with_their_sentences(
     house: Api, kitchen: Screen
 ) -> None:
     tools = house.core.modules.tools()
-    assert tools["display.kitchen.recipes.open"][0] == "skill.display"
-    assert tools["display.kitchen.close"][1].arguments == {
+    assert tools["core.display.kitchen.recipes.open"][0] == "core.skill.display"
+    assert tools["core.display.kitchen.close"][1].arguments == {
         "widget": "string?",
         "display": "string?",
     }
     reply = await say(house, "go home", "dev-ka")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert kitchen.invoked == [surface.Invoke(command="go_home")]
 
 
@@ -173,7 +173,7 @@ async def test_lists_and_positions_on_screen(house: Api, kitchen: Screen) -> Non
 async def test_using_the_screen_recompiles_no_sentences(
     house: Api, kitchen: Screen, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    recognizer: Any = house.core.modules.instance("intent.templates")
+    recognizer: Any = house.core.modules.instance("core.intent.templates")
     compiles: list[int] = []
     load = recognizer.load_sentences
 
@@ -204,7 +204,7 @@ async def test_using_the_screen_recompiles_no_sentences(
 async def test_availability_context_and_refusals(house: Api, kitchen: Screen) -> None:
     await kitchen.display.set_availability({"close": {"en": "Nothing is open."}})
     reply = await say(house, "close that", "dev-ka")
-    assert reply.outcome_key == "display.not_here"
+    assert reply.outcome_key == "core.display.not_here"
     assert "Nothing is open." in reply.text
     assert kitchen.invoked == []
 
@@ -213,12 +213,12 @@ async def test_availability_context_and_refusals(house: Api, kitchen: Screen) ->
     kitchen.answer = surface.CommandResult(status="shown")
     reply = await say(house, "close it", "dev-ka")
     assert kitchen.invoked == [surface.Invoke(command="close", arguments={"widget": "w-7"})]
-    assert reply.outcome_key == "display.shown"
+    assert reply.outcome_key == "core.display.shown"
     assert reply.text  # shown, but the satellite does not fall silent
 
     kitchen.answer = surface.CommandResult(status="refused", reason={"en": "Not on this screen."})
     reply = await say(house, "go home", "dev-ka")
-    assert reply.outcome_key == "display.refused"
+    assert reply.outcome_key == "core.display.refused"
     assert "Not on this screen." in reply.text
 
 
@@ -235,23 +235,23 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
             ),
         ),
         surface.Command(
-            id="timers.start",
+            id="core.timers.start",
             sentences={"en": ("start the pasta",)},
             outcomes=(
                 surface.CommandOutcome(
-                    key="timer.started", facts={"duration": "duration", "name": "text"}
+                    key="core.timer.started", facts={"duration": "duration", "name": "text"}
                 ),
             ),
         ),
     )
     await kitchen.display.declare(COMMANDS + extra, replace=True)
-    await wait_for(lambda: "display.kitchen.media.pause" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.media.pause" in house.core.modules.tools())
     # The pack editor offers the client's own key, so that an administrator can word it.
     entries = {e.key: e for e in house.core.outcome_catalogue()}
-    assert entries["testhub.paused"].source == "skill.display"
+    assert entries["testhub.paused"].source == "core.skill.display"
     assert {"display", "room", "display_speech"} <= entries["testhub.paused"].facts.keys()
     assert entries["testhub.book_opened"].facts["title"].type == "text"
-    assert entries["timer.started"].source == "skill.timers"
+    assert entries["core.timer.started"].source == "core.skill.timers"
     # One that is neither its own nor Seneschal's may be another product's: not offered.
     assert "otherhub.resumed" not in entries
 
@@ -279,19 +279,19 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
 
     # A key the characters already word: their timer lines, in the display's room.
     kitchen.answer = surface.CommandResult(
-        status="done", outcome="timer.started", facts={"duration": 300, "name": "pasta"}
+        status="done", outcome="core.timer.started", facts={"duration": 300, "name": "pasta"}
     )
     reply = await say(house, "start the pasta", "dev-ka")
-    assert reply.outcome_key == "timer.started"
+    assert reply.outcome_key == "core.timer.started"
     assert reply.text == "The pasta timer is set: five minutes, in Kitchen."
     # An accepted offer may name any of the client's outcomes.
     await kitchen.display.set_offers((surface.Offer(id="o-1", kind="timer"),))
     kitchen.offer_answer = kitchen.answer
     reply = await say(house, "start the timer", "dev-ka")
-    assert reply.outcome_key == "timer.started"
+    assert reply.outcome_key == "core.timer.started"
     # A fact of another type is left out.
     kitchen.answer = surface.CommandResult(
-        status="done", outcome="timer.started", facts={"duration": "soon"}
+        status="done", outcome="core.timer.started", facts={"duration": "soon"}
     )
     reply = await say(house, "start the pasta", "dev-ka")
     assert "soon" not in reply.text
@@ -310,15 +310,15 @@ async def test_targeting(house: Api, kitchen: Screen) -> None:
     assert len(hall.invoked) == 2
     # No client in the room: the request is passed on. Several with no room known.
     reply = await say(house, "go home", "dev-attic")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     reply = await say(house, "go home", conversation="c-typed")
-    assert reply.outcome_key == "display.ambiguous"
+    assert reply.outcome_key == "core.display.ambiguous"
     assert "Hall display" in reply.text
     assert "Kitchen display" in reply.text
     assert reply.continue_conversation
     # The answer names one, and the command goes there.
     reply = await say(house, "the kitchen one", conversation="c-typed")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert len(kitchen.invoked) == 3
     reply = await say(house, "go home", conversation="c-typed")
     reply = await say(house, "on the Hall display", conversation="c-typed")
@@ -326,16 +326,16 @@ async def test_targeting(house: Api, kitchen: Screen) -> None:
     # Anything else is a new request.
     await say(house, "go home", conversation="c-typed")
     reply = await say(house, "what's the weather", conversation="c-typed")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     # A command a named client lacks.
     await hall.display.declare((), ["go_home"])
-    await wait_for(lambda: "display.hall.go_home" not in house.core.modules.tools())
+    await wait_for(lambda: "core.display.hall.go_home" not in house.core.modules.tools())
     nobody_else_understands(house)
     reply = await say(house, "go home on the hall display", "dev-ka")
-    assert reply.outcome_key == "display.no_client"
+    assert reply.outcome_key == "core.display.no_client"
     assert (len(kitchen.invoked), len(hall.invoked)) == (3, 3)
     reply = await say(house, "go home")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert len(kitchen.invoked) == 4
 
 
@@ -345,13 +345,13 @@ async def test_a_room_without_the_display_leaves_the_request_to_home_assistant(
     """ "Turn it up" in a room with no display is for the speaker there."""
     # Home Assistant understands it.
     reply = await say(house, "go home", "dev-attic")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     # It does not, or it finds nothing the request is about: the reply says why nothing happened,
     # not that nobody understood.
     for code in ("no_intent_match", "no_valid_targets"):
         nobody_else_understands(house, code)
         reply = await say(house, "go home", "dev-attic")
-        assert reply.outcome_key == "display.no_client"
+        assert reply.outcome_key == "core.display.no_client"
     # A display named is meant, wherever the person is.
     await say(house, "go home on the kitchen screen", "dev-attic")
     assert len(kitchen.invoked) == 1
@@ -363,21 +363,21 @@ async def test_a_tool_of_another_rooms_display_is_left_out(house: Api, kitchen: 
     others = [
         await screen(house, f"{name} display", name, area_id="hall") for name in ("attic", "yard")
     ]
-    assert not house.core.modules.health()["intent.templates"].reason
-    denied = Permissions(denied_tools=("display.attic.go_home", "display.yard.close"))
+    assert not house.core.modules.health()["core.intent.templates"].reason
+    denied = Permissions(denied_tools=("core.display.attic.go_home", "core.display.yard.close"))
     character = house.core.known["isabeau"]
     house.core.known["isabeau"] = character.model_copy(update={"permissions": denied})
     house.core.person_needs = PersonNeeds(
-        tools={"display.attic.close": "any", "display.yard.go_home": "voice"}
+        tools={"core.display.attic.close": "any", "core.display.yard.go_home": "voice"}
     )
     for words in ("go home", "close that"):
         reply = await say(house, words, "dev-ka")
-        assert reply.outcome_key == "display.done", words
+        assert reply.outcome_key == "core.display.done", words
     assert [i.command for i in kitchen.invoked] == ["go_home", "close"]
     assert [other.invoked for other in others] == [[], []]
     # Its own tool still has its own rules.
     reply = await say(house, "go home on the attic display", "dev-ka")
-    assert reply.outcome_key == "character.not_permitted"
+    assert reply.outcome_key == "core.character.not_permitted"
 
 
 async def test_a_request_goes_to_a_display_that_has_what_it_names(
@@ -390,14 +390,14 @@ async def test_a_request_goes_to_a_display_that_has_what_it_names(
     await hall.display.set_lists({"recipe": surface.ClientList(values=(soup, waffles))})
     # Typed, with no room known: only the hall's has it.
     reply = await say(house, "open leek soup")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert hall.invoked[-1].arguments == {"recipe": "hall-soup"}
     # Both have it, each under a value of its own.
     reply = await say(house, "open waffles")
-    assert reply.outcome_key == "display.ambiguous"
+    assert reply.outcome_key == "core.display.ambiguous"
     assert "Hall display or Kitchen display" in reply.text
     reply = await say(house, "the second one")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert kitchen.invoked[-1].arguments == {"recipe": "r-waffles"}
     await say(house, "open waffles")
     await say(house, "hall")
@@ -405,7 +405,7 @@ async def test_a_request_goes_to_a_display_that_has_what_it_names(
     # It is on a display, but not on the one here.
     nobody_else_understands(house)
     reply = await say(house, "open leek soup", "dev-ka")
-    assert reply.outcome_key == "display.no_client"
+    assert reply.outcome_key == "core.display.no_client"
 
 
 async def test_words_for_something_else_are_passed_on(
@@ -421,7 +421,7 @@ async def test_words_for_something_else_are_passed_on(
         passes=True,
     )
     await kitchen.display.declare((*COMMANDS, stop), replace=True)
-    await wait_for(lambda: "display.kitchen.stop" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.stop" in house.core.modules.tools())
     answers = (
         surface.CommandResult(status="passed", outcome="testhub.quiet"),
         surface.CommandResult(status="passed", reason={"en": "Nothing is playing."}),
@@ -430,12 +430,12 @@ async def test_words_for_something_else_are_passed_on(
 
     async def flipped() -> bool:
         reply = await say(house, "flip a coin", "dev-ka")
-        return reply.outcome_key.startswith("random.coin.")
+        return reply.outcome_key.startswith("core.random.coin.")
 
     # Another tool with the same words is next, then Home Assistant.
     for kitchen.answer in answers:
         assert await flipped()
-        assert (await say(house, "stop the video", "dev-ka")).outcome_key == "ha.done"
+        assert (await say(house, "stop the video", "dev-ka")).outcome_key == "core.ha.done"
     assert len(kitchen.invoked) == 2 * len(answers)
     # A refusal goes no further: the request was for the display, which says no.
     kitchen.answer = surface.CommandResult(status="refused", outcome="testhub.quiet")
@@ -453,23 +453,23 @@ async def test_words_for_something_else_are_passed_on(
         reply = await say(house, "stop the video", "dev-ka")
         said.append((reply.outcome_key, reply.text.partition(": ")[2]))
         # The reply is the display's, should someone report it as wrong.
-        assert kept[-1].tool == "display.kitchen.stop"
+        assert kept[-1].tool == "core.display.kitchen.stop"
     assert said == [
         ("testhub.quiet", "Nothing is playing."),
-        ("display.not_here", "Nothing is playing."),
-        ("display.not_here", ""),
+        ("core.display.not_here", "Nothing is playing."),
+        ("core.display.not_here", ""),
     ]
     # The same while the command is not available, and while the display is gone.
     asked = len(kitchen.invoked)
     await kitchen.display.set_availability({"stop": {"en": "Nothing is playing."}})
     assert await flipped()
     reply = await say(house, "stop the video", "dev-ka")
-    assert reply.outcome_key == "display.not_here"
+    assert reply.outcome_key == "core.display.not_here"
     assert len(kitchen.invoked) == asked
     await kitchen.display.close()
     await wait_for(lambda: house.core.displays.gone)
     assert await flipped()
-    assert (await say(house, "stop the video", "dev-ka")).outcome_key == "display.unavailable"
+    assert (await say(house, "stop the video", "dev-ka")).outcome_key == "core.display.unavailable"
 
 
 async def test_a_tool_a_character_may_not_use_leaves_the_others(
@@ -477,12 +477,12 @@ async def test_a_tool_a_character_may_not_use_leaves_the_others(
 ) -> None:
     now = surface.Command(id="now", sentences={"en": ("what time is it",)})
     await kitchen.display.declare((*COMMANDS, now), replace=True)
-    await wait_for(lambda: "display.kitchen.now" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.now" in house.core.modules.tools())
     character = house.core.known["isabeau"]
     for denied, outcome in (
-        (("clock.time",), "display.done"),
-        (("display.kitchen.now",), "clock.time"),
-        (("clock.time", "display.kitchen.now"), "character.not_permitted"),
+        (("core.clock.time",), "core.display.done"),
+        (("core.display.kitchen.now",), "core.clock.time"),
+        (("core.clock.time", "core.display.kitchen.now"), "core.character.not_permitted"),
     ):
         house.core.known["isabeau"] = character.model_copy(
             update={"permissions": Permissions(denied_tools=denied)}
@@ -496,7 +496,7 @@ PLAY = surface.Command(
     sentences={"en": ("play {title} [{times} times]",)},
     outcomes=(
         surface.CommandOutcome(key="testhub.which", facts={"kind": "text"}),
-        surface.CommandOutcome(key="video.playing", facts={"title": "text"}),
+        surface.CommandOutcome(key="core.video.playing", facts={"title": "text"}),
     ),
 )
 
@@ -509,7 +509,7 @@ async def test_a_display_asks_which_of_several_things_was_meant(
     house: Api, kitchen: Screen
 ) -> None:
     await kitchen.display.declare((*COMMANDS, PLAY), replace=True)
-    await wait_for(lambda: "display.kitchen.play" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.play" in house.core.modules.tools())
     twice = surface.ListValue(value="2", names=("two",))
     await kitchen.display.set_lists(
         {
@@ -525,7 +525,7 @@ async def test_a_display_asks_which_of_several_things_was_meant(
         kitchen.invoked.clear()
         kitchen.answer = which
         reply = await say(house, "play lasagne two times", "dev-ka")
-        assert reply.outcome_key == "display.which"
+        assert reply.outcome_key == "core.display.which"
         assert reply.text == "Which would you like: Beef lasagne or Vegetable lasagne?"
         assert reply.continue_conversation
         kitchen.answer = done
@@ -554,7 +554,7 @@ async def test_a_display_asks_which_of_several_things_was_meant(
     many = choices("one", "two", "three", "four")
     kitchen.answer = surface.CommandResult(status="ask", argument="title", choices=many)
     reply = await say(house, "the first one", "dev-ka")
-    assert reply.outcome_key == "display.which"
+    assert reply.outcome_key == "core.display.which"
     assert reply.text == "There are a few of those, on the screen. Which would you like?"
     # The client may put it in an outcome of its own.
     kitchen.answer = surface.CommandResult(
@@ -568,11 +568,11 @@ async def test_a_display_asks_which_of_several_things_was_meant(
     for argument in ("times", "colour"):
         kitchen.answer = surface.CommandResult(status="ask", argument=argument, choices=lasagnes)
         reply = await say(house, "play lasagne", "dev-ka", conversation="c2")
-        assert (reply.outcome_key, reply.continue_conversation) == ("display.refused", False)
+        assert (reply.outcome_key, reply.continue_conversation) == ("core.display.refused", False)
     kitchen.offer_answer = which
     await kitchen.display.set_offers((surface.Offer(id="o-1", kind="timer"),))
     reply = await say(house, "start the timer", "dev-ka", conversation="c2")
-    assert reply.outcome_key == "display.refused"
+    assert reply.outcome_key == "core.display.refused"
 
 
 async def test_which_display_then_which_of_its_things(house: Api, kitchen: Screen) -> None:
@@ -580,18 +580,18 @@ async def test_which_display_then_which_of_its_things(house: Api, kitchen: Scree
     for each in (kitchen, hall):
         await each.display.declare((*COMMANDS, PLAY), replace=True)
         await each.display.set_lists({"title": surface.ClientList(wildcard=True)})
-    await wait_for(lambda: "display.hall.play" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.hall.play" in house.core.modules.tools())
     reply = await say(house, "play lasagne")
-    assert reply.outcome_key == "display.ambiguous"
+    assert reply.outcome_key == "core.display.ambiguous"
     hall.answer = surface.CommandResult(
         status="ask", argument="title", choices=choices("Beef", "Vegetable")
     )
     reply = await say(house, "the hall one")
-    assert reply.outcome_key == "display.which"
+    assert reply.outcome_key == "core.display.which"
     hall.answer = surface.CommandResult(status="done")
     # The answer is for the display that asked, though the kitchen's could play anything too.
     reply = await say(house, "beef")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert [i.arguments for i in hall.invoked] == [{"title": "lasagne"}, {"title": "v-Beef"}]
     assert kitchen.invoked == []
 
@@ -603,7 +603,7 @@ async def test_list_values_have_the_arguments_type(house: Api, kitchen: Screen) 
         sentences={"en": ("tune to {channel} [{loud}] [{gain}]",)},
     )
     await kitchen.display.declare((*COMMANDS, channel), replace=True)
-    await wait_for(lambda: "display.kitchen.tune" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.tune" in house.core.modules.tools())
 
     def named(**values: str) -> surface.ClientList:
         return surface.ClientList(
@@ -621,7 +621,7 @@ async def test_list_values_have_the_arguments_type(house: Api, kitchen: Screen) 
     assert kitchen.invoked[-1].arguments == {"channel": 7, "loud": True, "gain": 0.5}
     # One that does not fit is not something the display has.
     reply = await say(house, "tune to film", "dev-ka")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     assert len(kitchen.invoked) == 1
 
 
@@ -631,11 +631,11 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
         sentences={"en": ("next step",)},
         outcomes=(
             surface.CommandOutcome(
-                key="recipe.step",
+                key="core.recipe.step",
                 facts={"recipe": "text", "step": "count", "steps": "count", "text": "text"},
             ),
-            surface.CommandOutcome(key="recipe.last_step", facts={"recipe": "text"}),
-            surface.CommandOutcome(key="recipe.none_open"),
+            surface.CommandOutcome(key="core.recipe.last_step", facts={"recipe": "text"}),
+            surface.CommandOutcome(key="core.recipe.none_open"),
             surface.CommandOutcome(
                 key="testhub.oven_cold", facts={"things": "list"}, lines={"en": "First: {things}."}
             ),
@@ -643,7 +643,7 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
         ),
     )
     await kitchen.display.declare((*COMMANDS, steps), replace=True)
-    await wait_for(lambda: "display.kitchen.recipe.step" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.recipe.step" in house.core.modules.tools())
 
     async def next_step(**answer: Any) -> Any:
         kitchen.answer = surface.CommandResult.model_validate(answer)
@@ -651,12 +651,12 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
 
     # In the character's words, with the facts in place.
     facts = {"recipe": "Lasagne", "step": 2, "steps": 8, "text": "Chop 2 onions."}
-    reply = await next_step(status="done", outcome="recipe.step", facts=facts)
+    reply = await next_step(status="done", outcome="core.recipe.step", facts=facts)
     assert reply.text == "Step 2 of 8: Chop 2 onions."
     reply = await next_step(
-        status="refused", outcome="recipe.last_step", facts={"recipe": "Lasagne"}
+        status="refused", outcome="core.recipe.last_step", facts={"recipe": "Lasagne"}
     )
-    assert reply.outcome_key == "recipe.last_step"
+    assert reply.outcome_key == "core.recipe.last_step"
     assert "Lasagne" in reply.text
     # Where the character has none: its general refusal, with the client's line, else its reason.
     things = {"things": ["heat it", "grease the tin"]}
@@ -671,16 +671,16 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
     )
     # One it never declared is a plain refusal with its reason.
     reply = await next_step(status="refused", outcome="testhub.oven_lost", reason=broken)
-    assert reply.outcome_key == "display.refused"
+    assert reply.outcome_key == "core.display.refused"
     assert "The oven is broken." in reply.text
 
     # A command not available now says why in the same way, and is not invoked.
     asked = len(kitchen.invoked)
     reason = {"recipe.step": {"en": "No recipe is open here."}}
-    why = {"recipe.step": surface.Said(outcome="recipe.none_open")}
+    why = {"recipe.step": surface.Said(outcome="core.recipe.none_open")}
     await kitchen.display.set_availability(reason, why)
     reply = await say(house, "next step", "dev-ka")
-    assert reply.outcome_key == "recipe.none_open"
+    assert reply.outcome_key == "core.recipe.none_open"
     assert reply.text != "No recipe is open here."
     why = {"recipe.step": surface.Said(outcome="testhub.oven_broken")}
     await kitchen.display.set_availability(reason, why)
@@ -691,7 +691,7 @@ async def test_refusals_have_a_type_and_facts(house: Api, kitchen: Screen) -> No
         reason, {"recipe.step": surface.Said(outcome="testhub.oven_lost")}
     )
     reply = await say(house, "next step", "dev-ka")
-    assert reply.outcome_key == "display.not_here"
+    assert reply.outcome_key == "core.display.not_here"
     assert "No recipe is open here." in reply.text
     assert len(kitchen.invoked) == asked
 
@@ -726,13 +726,15 @@ def test_each_character_words_what_any_display_does(character_id: str) -> None:
                 assert "plain words" not in line, spec.key
                 assert not line.split("] ")[-1][0].islower(), line
     # A step is read as the client gave it.
-    step = sample_facts(entries["recipe.step"], NOW, "UTC")
-    line = responder.respond(Outcome(key="recipe.step", facts=step), context)
+    step = sample_facts(entries["core.recipe.step"], NOW, "UTC")
+    line = responder.respond(Outcome(key="core.recipe.step", facts=step), context)
     assert line == "Step 3 of 8: Simmer for 20 minutes, stirring now and then."
 
 
 @pytest.mark.parametrize("character_id", sorted(shipped_cast()))
-@pytest.mark.parametrize("like", ["display.said", "display.refused", "display.not_here"])
+@pytest.mark.parametrize(
+    "like", ["core.display.said", "core.display.refused", "core.display.not_here"]
+)
 def test_no_character_needs_a_line_for_one_product(character_id: str, like: str) -> None:
     responder = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
     responder.load_packs(character_id, shipped_cast()[character_id].packs)
@@ -754,15 +756,15 @@ async def test_offers_are_accepted_on_the_targeted_client(house: Api, kitchen: S
     await hall.display.set_offers((surface.Offer(id="o-hall", kind="timer"),))
     # With none here, "start the timer" may be for something else.
     reply = await say(house, "start the timer", "dev-ka")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     nobody_else_understands(house)
     reply = await say(house, "start the timer", "dev-ka")
-    assert reply.outcome_key == "display.no_offer"
+    assert reply.outcome_key == "core.display.no_offer"
     await kitchen.display.set_offers(
         (surface.Offer(id="o-1", kind="timer"), surface.Offer(id="o-2", kind="timer"))
     )
     reply = await say(house, "start the timer", "dev-ka")
-    assert reply.outcome_key == "display.done"
+    assert reply.outcome_key == "core.display.done"
     assert kitchen.accepted == ["o-2"]
     assert hall.accepted == []
 
@@ -774,16 +776,16 @@ async def test_a_client_that_goes_answers_unavailable_until_forgotten(
     [pairing_id] = displays.connected
     await kitchen.display.close()
     await wait_for(lambda: pairing_id in displays.gone)
-    health = house.core.modules.health()["skill.display"]
+    health = house.core.modules.health()["core.skill.display"]
     assert health.state == "degraded"
     reply = await say(house, "go home", "dev-ka")
-    assert reply.outcome_key == "display.unavailable"
+    assert reply.outcome_key == "core.display.unavailable"
     assert "Kitchen display" in reply.text
     displays.forget(pairing_id, displays.gone[pairing_id])  # as the grace period ends
-    assert "display.kitchen.go_home" not in house.core.modules.tools()
-    assert house.core.modules.health()["skill.display"].reason == "no display client connected"
+    assert "core.display.kitchen.go_home" not in house.core.modules.tools()
+    assert house.core.modules.health()["core.skill.display"].reason == "no display client connected"
     reply = await say(house, "go home", "dev-ka")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
 
 
 async def test_a_reconnecting_client_keeps_its_commands(house: Api, kitchen: Screen) -> None:
@@ -798,7 +800,7 @@ async def test_a_reconnecting_client_keeps_its_commands(house: Api, kitchen: Scr
     await wait_for(lambda: pairing_id in displays.connected)
     assert not displays.gone
     back = Screen(again)
-    assert (await say(house, "go home", "dev-ka")).outcome_key == "display.done"
+    assert (await say(house, "go home", "dev-ka")).outcome_key == "core.display.done"
     assert len(back.invoked) == 1
     # Its sequence numbers start again.
     await again.set_lists({"recipe": RECIPES})
@@ -828,11 +830,11 @@ async def test_a_client_over_the_rate_is_told(house: Api, kitchen: Screen) -> No
 
 async def test_disabled_commands_are_not_offered(house: Api, kitchen: Screen) -> None:
     await house.core.modules.configure(
-        "skill.display", DisplaySettings(disabled_commands={"kitchen": ("go_home",)}), "test"
+        "core.skill.display", DisplaySettings(disabled_commands={"kitchen": ("go_home",)}), "test"
     )
-    assert "display.kitchen.go_home" not in house.core.modules.tools()
+    assert "core.display.kitchen.go_home" not in house.core.modules.tools()
     reply = await say(house, "go home", "dev-ka")
-    assert reply.outcome_key == "ha.done"
+    assert reply.outcome_key == "core.ha.done"
     assert kitchen.invoked == []
 
 
@@ -900,8 +902,8 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
     voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250, "tell_who": True}
     status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
     assert status == 204
-    assert "display.kitchen.go_home" not in house.core.modules.tools()
-    assert (await say(house, "go home", "dev-ka")).outcome_key == "ha.done"
+    assert "core.display.kitchen.go_home" not in house.core.modules.tools()
+    assert (await say(house, "go home", "dev-ka")).outcome_key == "core.ha.done"
     _, listed = await house.call("GET", "/api/admin/displays")
     [entry] = listed["displays"]
     assert entry["voice"] == voice
@@ -910,7 +912,7 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
     # Switching everything back on leaves no settings behind.
     back: dict[str, object] = {"disabled_commands": [], "speaking_offset_ms": 0}
     await house.call("PUT", f"/api/admin/displays/{pairing}/voice", back)
-    assert "display.kitchen.go_home" in house.core.modules.tools()
+    assert "core.display.kitchen.go_home" in house.core.modules.tools()
 
     status, _ = await house.call("PUT", "/api/admin/displays/999/voice", back)
     assert status == 404
@@ -927,7 +929,7 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
 async def test_a_display_is_told_who_asked_only_where_allowed(house: Api, kitchen: Screen) -> None:
     mine = surface.Command(id="my_videos", sentences={"en": ("open my videos",)}, person=True)
     await kitchen.display.declare((*COMMANDS, mine), replace=True)
-    await wait_for(lambda: "display.kitchen.my_videos" in house.core.modules.tools())
+    await wait_for(lambda: "core.display.kitchen.my_videos" in house.core.modules.tools())
     status, _ = await house.call("POST", "/api/admin/people", {"name": "Sam"})
     assert status == 201
     _, listed = await house.call("GET", "/api/admin/displays")
@@ -940,7 +942,7 @@ async def test_a_display_is_told_who_asked_only_where_allowed(house: Api, kitche
 
     async def told(text: str, conversation: str) -> surface.Named | None:
         reply = await say(house, text, "dev-ka", conversation=conversation)
-        assert reply.outcome_key == "display.done"
+        assert reply.outcome_key == "core.display.done"
         return kitchen.invoked[-1].person
 
     # Not until the administrator allows it, and never for a command that did not ask.

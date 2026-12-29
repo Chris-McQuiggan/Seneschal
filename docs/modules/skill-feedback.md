@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                           |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.feedback`                                                                                                                                |
-| Kinds             | `skill`                                                                                                                                         |
-| Module API        | 0 (internal)                                                                                                                                    |
-| Isolation         | `in_process`                                                                                                                                    |
-| Resources         | Negligible                                                                                                                                      |
-| Tools             | `feedback.report` (what was expected, if said)                                                                                                  |
-| Outcomes          | `feedback.ask` (what was heard); `feedback.sent`; `feedback.cancelled`; `feedback.error.nothing` (no recent request); `feedback.error.not_kept` |
-| Network           | None                                                                                                                                            |
-| Home Assistant    | A notification to one device the administrator chooses, if any                                                                                  |
-| Secrets           | None                                                                                                                                            |
-| Locales           | `en` in v1                                                                                                                                      |
-| Runtime libraries | None beyond the core's                                                                                                                          |
+| Field             | Value                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ID                | `core.skill.feedback`                                                                                                                                                    |
+| Kinds             | `skill`                                                                                                                                                                  |
+| Module API        | 0 (internal)                                                                                                                                                             |
+| Isolation         | `in_process`                                                                                                                                                             |
+| Resources         | Negligible                                                                                                                                                               |
+| Tools             | `core.feedback.report` (what was expected, if said)                                                                                                                      |
+| Outcomes          | `core.feedback.ask` (what was heard); `core.feedback.sent`; `core.feedback.cancelled`; `core.feedback.error.nothing` (no recent request); `core.feedback.error.not_kept` |
+| Network           | None                                                                                                                                                                     |
+| Home Assistant    | A notification to one device the administrator chooses, if any                                                                                                           |
+| Secrets           | None                                                                                                                                                                     |
+| Locales           | `en` in v1                                                                                                                                                               |
+| Runtime libraries | None beyond the core's                                                                                                                                                   |
 
 ## User experience
 

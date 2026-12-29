@@ -21,20 +21,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.music_assistant`                                                                                                                                                                                                                                                 |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                 |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                            |
-| Isolation         | `in_process`                                                                                                                                                                                                                                                            |
-| Resources         | Negligible                                                                                                                                                                                                                                                              |
-| Tools             | `music.play`, `music.carry_on`, `music.queue`, `music.move`, `music.stop_later`, `music.keep_playing`, `music.favourite`, `music.now_playing`                                                                                                                           |
-| Outcomes          | `music.playing`, `music.queued`, `music.moved`, `music.stopping_later`, `music.kept_playing`, `music.favourite`, `music.nothing_to_carry_on`, `music.now_playing`, `music.nothing_playing`, `music.not_found`, `music.no_player`, `music.failed`; the core's `ask.room` |
-| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                       |
-| Home Assistant    | Actions `music_assistant.play_media`, `transfer_queue`, `get_queue`, `get_library`, `set_sleep_timer` and `clear_sleep_timer`, and `button.press` on a player's favourite button; the entity registry's display list; states of `media_player` entities                 |
-| Secrets           | None                                                                                                                                                                                                                                                                    |
-| Locales           | `en` at first                                                                                                                                                                                                                                                           |
-| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                  |
+| Field             | Value                                                                                                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.music_assistant`                                                                                                                                                                                                                                                 |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                      |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                 |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                 |
+| Resources         | Negligible                                                                                                                                                                                                                                                                   |
+| Tools             | `music.play`, `music.carry_on`, `music.queue`, `music.move`, `music.stop_later`, `music.keep_playing`, `music.favourite`, `music.now_playing`                                                                                                                                |
+| Outcomes          | `music.playing`, `music.queued`, `music.moved`, `music.stopping_later`, `music.kept_playing`, `music.favourite`, `music.nothing_to_carry_on`, `music.now_playing`, `music.nothing_playing`, `music.not_found`, `music.no_player`, `music.failed`; the core's `core.ask.room` |
+| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                            |
+| Home Assistant    | Actions `music_assistant.play_media`, `transfer_queue`, `get_queue`, `get_library`, `set_sleep_timer` and `clear_sleep_timer`, and `button.press` on a player's favourite button; the entity registry's display list; states of `media_player` entities                      |
+| Secrets           | None                                                                                                                                                                                                                                                                         |
+| Locales           | `en` at first                                                                                                                                                                                                                                                                |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                       |
 
 ## User experience
 
@@ -116,7 +116,7 @@ source on 25 December 2026, not tried:
 - **A favourite** is saved by pressing the favourite button that Home Assistant has for each Music
   Assistant player (`favorite_now_playing`). The button cannot say whose favourite it is, so whoever
   asks, it is saved for the one Music Assistant user that Home Assistant is connected as.
-- **Limits on control** are those of `skill.homeassistant` (ADR-012): a player that its list of
+- **Limits on control** are those of `core.skill.homeassistant` (ADR-012): a player that its list of
   patterns denies is not used, and is not named.
 
 A request takes as long as Music Assistant's search. After 10 seconds it gives `music.failed`, though
@@ -136,7 +136,7 @@ Home Assistant's own commands. The module keeps nothing.
 | ---------- | ----------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `degraded` | Home Assistant has no Music Assistant, or no players of its | Requests give `music.no_player`; Home Assistant's own commands still work |
 | `degraded` | A person's Music Assistant user does not exist              | Their music plays as Seneschal's user                                     |
-| `down`     | Home Assistant unreachable                                  | `ha.unavailable`                                                          |
+| `down`     | Home Assistant unreachable                                  | `core.ha.unavailable`                                                     |
 
 ## Future work
 

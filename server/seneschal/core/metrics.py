@@ -155,7 +155,9 @@ class MetricsProcessor(SpanProcessor):
         character = character if isinstance(character, str) else ""
         if span.name == "conversation" and span.parent is None:
             outcome = attributes.get("seneschal.outcome")
-            kind = outcome.split(".", 1)[0] if isinstance(outcome, str) else "none"
+            kind = "none"
+            if isinstance(outcome, str):  # by what it is about: `ha` for `core.ha.done`
+                kind = outcome.removeprefix("core.").split(".", 1)[0]
             self._metrics.requests.add(1, {"character": character, "outcome": kind})
         if span.name == "speaker_id":
             outcome = attributes.get("seneschal.outcome")

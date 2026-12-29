@@ -1,6 +1,6 @@
 """The pre-rendered fallback line (design 6.4).
 
-While a character's voice can speak, the core renders its `voice.unavailable` line, written by
+While a character's voice can speak, the core renders its `core.voice.unavailable` line, written by
 its responder like any other line, and keeps the audio with the character as `fallback.wav`.
 When no upstream TTS server can speak, the endpoint plays that audio instead of the chime, so the
 satellite still says something in the character's voice. The line is rendered again when the

@@ -595,11 +595,11 @@ describe("the People page", () => {
 				status: 200,
 				body: [
 					{
-						id: "skill.clock",
+						id: "core.skill.clock",
 						running: true,
 						tools: [
 							{
-								id: "clock.time",
+								id: "core.clock.time",
 								description: "Say the time",
 								read_only: true,
 								person: "none",
@@ -610,11 +610,11 @@ describe("the People page", () => {
 					{ id: "skill.off", running: false, tools: [] },
 				],
 			},
-			"PUT /tools/clock.time/person": { status: 204 },
+			"PUT /tools/core.clock.time/person": { status: 204 },
 		});
 		const { wrapper } = await mountAt("/people", PeopleView);
 		expect(wrapper.text()).toContain("What tools need");
-		expect(wrapper.find('[data-tool="clock.time"]').text()).toContain(
+		expect(wrapper.find('[data-tool="core.clock.time"]').text()).toContain(
 			"Say the time",
 		);
 		const select = wrapper.findComponent(VSelect);

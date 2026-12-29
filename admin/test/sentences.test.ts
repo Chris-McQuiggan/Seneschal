@@ -6,7 +6,7 @@ import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
 
 const CLOCK: ModuleOut = {
-	id: "skill.clock",
+	id: "core.skill.clock",
 	version: "0.0.0",
 	kinds: ["skill"],
 	enabled: true,
@@ -21,7 +21,7 @@ const CLOCK: ModuleOut = {
 	ha_actions: [],
 	ha_commands: [],
 	secrets: [],
-	tools: [{ id: "clock.time", description: "The time" }],
+	tools: [{ id: "core.clock.time", description: "The time" }],
 	runtime_tools: false,
 };
 
@@ -29,15 +29,15 @@ function sentences(over: Partial<SentencesOut> = {}): SentencesOut {
 	return {
 		tools: [
 			{
-				tool: "clock.time",
-				module: "skill.clock",
+				tool: "core.clock.time",
+				module: "core.skill.clock",
 				description: "The time",
 				matched: true,
 				groups: [
 					{
 						locale: "en",
 						origin: "module",
-						source: "skill.clock",
+						source: "core.skill.clock",
 						sentences: ["what time is it [now]"],
 					},
 					{
@@ -79,7 +79,7 @@ describe("sentences on the Modules page", () => {
 		const changed = sentences();
 		changed.tools[0]!.groups[1]!.sentences = ["how late is it", "got the time"];
 		const calls = core({
-			"PUT /sentences/clock.time/en": { status: 200, body: changed },
+			"PUT /sentences/core.clock.time/en": { status: 200, body: changed },
 		});
 		const { wrapper } = await mountAt("/modules", ModulesView);
 		await wrapper.get('[data-test="toggle-sentences"]').trigger("click");
@@ -102,7 +102,7 @@ describe("sentences on the Modules page", () => {
 
 	it("keeps what was typed when it is refused, and says why", async () => {
 		core({
-			"PUT /sentences/clock.time/en": {
+			"PUT /sentences/core.clock.time/en": {
 				status: 422,
 				body: {
 					error: { code: "invalid_sentence", message: "There is no <x>." },
@@ -125,7 +125,7 @@ describe("sentences on the Modules page", () => {
 		orphan.tools[0]!.groups = orphan.tools[0]!.groups.slice(1);
 		const calls = core({
 			"GET /sentences": { status: 200, body: orphan },
-			"PUT /sentences/clock.time/en": {
+			"PUT /sentences/core.clock.time/en": {
 				status: 200,
 				body: sentences({ tools: [] }),
 			},

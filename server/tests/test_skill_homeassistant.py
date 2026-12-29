@@ -47,27 +47,27 @@ def response(kind: str, speech: str, **data: object) -> dict[str, object]:
 
 def test_manifest_is_valid() -> None:
     m = HomeAssistantSkill.manifest()
-    assert m.id == "skill.homeassistant"
-    assert "ha.delegate" in {t.id for t in m.tools}
+    assert m.id == "core.skill.homeassistant"
+    assert "core.ha.delegate" in {t.id for t in m.tools}
 
 
 def test_response_mapping() -> None:
     done = outcome_from_response(
         response("action_done", "Turned on the light", success=[{"name": "Kitchen", "id": "l"}])
     )
-    assert done.key == "ha.done"
+    assert done.key == "core.ha.done"
     assert done.facts["ha_speech"].model_dump()["value"] == "Turned on the light"
     assert done.facts["targets"].model_dump()["items"] == ("Kitchen",)
     assert outcome_from_response(response("query_answer", "It is 20 degrees")).key == (
-        "ha.query_answer"
+        "core.ha.query_answer"
     )
     assert outcome_from_response(response("error", "Sorry", code="no_intent_match")).key == (
-        "ha.no_match"
+        "core.ha.no_match"
     )
     assert outcome_from_response(response("error", "Sorry", code="no_valid_targets")).key == (
-        "ha.error.no_valid_targets"
+        "core.ha.error.no_valid_targets"
     )
-    assert outcome_from_response({}).key == "ha.error.unknown"
+    assert outcome_from_response({}).key == "core.ha.error.unknown"
 
 
 async def test_delegate_sends_device_satellite_and_own_conversation_id(
@@ -76,8 +76,8 @@ async def test_delegate_sends_device_satellite_and_own_conversation_id(
     s, ha = skill
     ha.result = response("action_done", "Done")
     c = ctx(device_id="dev1", satellite_id="assist_satellite.k", conversation_id="01ULIDXYZ")
-    out = await s.run("ha.delegate", {"text": "turn on the light"}, c)
-    assert out.key == "ha.done"
+    out = await s.run("core.ha.delegate", {"text": "turn on the light"}, c)
+    assert out.key == "core.ha.done"
     kind, payload = ha.sent[0]
     assert kind == "conversation/process"
     assert payload["device_id"] == "dev1"
@@ -86,7 +86,7 @@ async def test_delegate_sends_device_satellite_and_own_conversation_id(
     cid = str(payload["conversation_id"])
     assert cid.startswith("seneschal-alpha-")
     assert cid != "01ULIDXYZ"
-    await s.run("ha.delegate", {"text": "turn it off"}, c)
+    await s.run("core.ha.delegate", {"text": "turn it off"}, c)
     [_first, second] = [p for kind, p in ha.sent if kind == "conversation/process"]
     assert second["conversation_id"] == cid
 
@@ -96,11 +96,11 @@ async def test_unavailable_and_errors_become_outcomes(
 ) -> None:
     s, ha = skill
     ha.error = HomeAssistantUnavailable("down")
-    assert (await s.run("ha.delegate", {}, ctx())).key == "ha.unavailable"
+    assert (await s.run("core.ha.delegate", {}, ctx())).key == "core.ha.unavailable"
     ha.error = HomeAssistantError("unauthorized", "no")
-    assert (await s.run("ha.delegate", {}, ctx())).key == "ha.error.unauthorized"
+    assert (await s.run("core.ha.delegate", {}, ctx())).key == "core.ha.error.unauthorized"
     ha.connected = False
-    assert (await s.run("ha.delegate", {}, ctx())).key == "ha.unavailable"
+    assert (await s.run("core.ha.delegate", {}, ctx())).key == "core.ha.unavailable"
     assert s.health().state == "down"
 
 
@@ -166,21 +166,21 @@ async def act(
     if entities is not None:
         host.ha.result = {"referenced_entities": entities}
     skill = HomeAssistantSkill(host, HomeAssistantSkillSettings(control=control))
-    out = await skill.run("ha.call_service", arguments, ctx())
+    out = await skill.run("core.ha.call_service", arguments, ctx())
     return out.key, host.ha.sent
 
 
 async def test_an_entity_named_on_its_own_is_allowed_or_refused() -> None:
     target = {"entity_id": "switch.freezer"}
     call: dict[str, Any] = {"domain": "switch", "action": "turn_off"}
-    assert await act(("*", "!switch.freezer"), **call, target=target) == ("ha.denied", [])
-    assert await act((), **call, target=target) == ("ha.denied", [])
+    assert await act(("*", "!switch.freezer"), **call, target=target) == ("core.ha.denied", [])
+    assert await act((), **call, target=target) == ("core.ha.denied", [])
     # Home Assistant takes a target from the data too.
-    assert await act(("*", "!switch.freezer"), **call, data=target) == ("ha.denied", [])
+    assert await act(("*", "!switch.freezer"), **call, data=target) == ("core.ha.denied", [])
     both = {"entity_id": "switch.fan, switch.freezer"}
-    assert await act(("*", "!switch.freezer"), **call, target=both) == ("ha.denied", [])
+    assert await act(("*", "!switch.freezer"), **call, target=both) == ("core.ha.denied", [])
     key, sent = await act(("switch.*",), **call, target=target, data={"transition": 2})
-    assert key == "ha.done"
+    assert key == "core.ha.done"
     assert sent == [
         (
             "call_service",
@@ -208,7 +208,7 @@ async def test_what_is_denied_is_left_out_of_a_room_or_group(target: dict[str, o
     key, sent = await act(
         ("*", "!switch.freezer"), KITCHEN, domain="switch", action="turn_off", target=target
     )
-    assert key == "ha.done"
+    assert key == "core.ha.done"
     assert [s[0] for s in sent] == ["extract_from_target", "call_service"]
     assert sent[0][1]["expand_group"] is True
     # The switches by name, never the room.
@@ -220,10 +220,10 @@ async def test_a_room_where_everything_is_denied_is_refused() -> None:
     key, sent = await act(
         ("*", "!switch.*"), KITCHEN, domain="switch", action="turn_off", target=room
     )
-    assert (key, [s[0] for s in sent]) == ("ha.denied", ["extract_from_target"])
+    assert (key, [s[0] for s in sent]) == ("core.ha.denied", ["extract_from_target"])
     # Home Assistant said nothing Seneschal understands.
     key, _ = await act(("*",), domain="switch", action="turn_off", target=room)
-    assert key == "ha.denied"
+    assert key == "core.ha.denied"
     assert (
         await act(
             ("*", "!group.*"),
@@ -232,7 +232,7 @@ async def test_a_room_where_everything_is_denied_is_refused() -> None:
             action="turn_off",
             target={"entity_id": "group.kitchen"},
         )
-    ) == ("ha.denied", [])
+    ) == ("core.ha.denied", [])
 
 
 async def test_homeassistant_actions_reach_every_domain_allowed() -> None:
@@ -249,16 +249,16 @@ async def test_homeassistant_actions_reach_every_domain_allowed() -> None:
 async def test_actions_without_entities_of_their_own_are_matched_by_name() -> None:
     # A script is an action of its own name, too.
     denied = await act(DEFAULT_CONTROL, domain="script", action="open_up")
-    assert denied == ("ha.denied", [])
-    assert (await act(("notify.*",), domain="notify", action="send"))[0] == "ha.done"
-    assert (await act(("light.*",), domain="notify", action="send")) == ("ha.denied", [])
+    assert denied == ("core.ha.denied", [])
+    assert (await act(("notify.*",), domain="notify", action="send"))[0] == "core.ha.done"
+    assert (await act(("light.*",), domain="notify", action="send")) == ("core.ha.denied", [])
     vendor: dict[str, Any] = {
         "domain": "vendor",
         "action": "blink",
         "target": {"entity_id": "light.kitchen"},
     }
-    assert (await act(("light.*",), **vendor)) == ("ha.denied", [])
-    assert (await act(("light.*", "vendor.blink"), **vendor))[0] == "ha.done"
+    assert (await act(("light.*",), **vendor)) == ("core.ha.denied", [])
+    assert (await act(("light.*", "vendor.blink"), **vendor))[0] == "core.ha.done"
 
 
 async def test_all_means_every_entity_allowed() -> None:
@@ -266,7 +266,7 @@ async def test_all_means_every_entity_allowed() -> None:
     host.ha.result = [{"entity_id": e} for e in KITCHEN]
     skill = HomeAssistantSkill(host, HomeAssistantSkillSettings(control=("*", "!switch.freezer")))
     call = {"domain": "switch", "action": "turn_off", "target": {"entity_id": "all"}}
-    assert (await skill.run("ha.call_service", call, ctx())).key == "ha.done"
+    assert (await skill.run("core.ha.call_service", call, ctx())).key == "core.ha.done"
     assert host.ha.sent[-1][1]["target"] == {"entity_id": ["switch.fan"]}
 
 
@@ -280,11 +280,11 @@ async def test_state_lookup() -> None:
             "attributes": {"friendly_name": "Hall temperature"},
         }
     ]
-    out = await s.run("ha.state", {"entity_id": "sensor.t"}, ctx())
-    assert out.key == "ha.state"
+    out = await s.run("core.ha.state", {"entity_id": "sensor.t"}, ctx())
+    assert out.key == "core.ha.state"
     assert (
-        await s.run("ha.state", {"entity_id": "sensor.x"}, ctx())
-    ).key == "ha.error.no_such_entity"
+        await s.run("core.ha.state", {"entity_id": "sensor.x"}, ctx())
+    ).key == "core.ha.error.no_such_entity"
 
 
 def recognised(
@@ -336,7 +336,7 @@ async def delegate(ha: SplitHa, **context: object) -> Any:
     host = FakeHost()
     host.ha = ha
     return await HomeAssistantSkill(host, HomeAssistantSkillSettings()).run(
-        "ha.delegate", {"text": "turn on the kitchen lights"}, ctx(**context)
+        "core.ha.delegate", {"text": "turn on the kitchen lights"}, ctx(**context)
     )
 
 
@@ -344,10 +344,10 @@ async def test_a_typed_request_waits_for_the_recognition() -> None:
     """Home Assistant can mix up the two when they come at once with no satellite to tell them
     apart. A satellite's request is not held up."""
     typed, spoken = SplitHa(SAID, KITCHEN_ON, 0.02), SplitHa(SAID, KITCHEN_ON, 0.02)
-    assert (await delegate(typed, device_id="dev1")).key == "ha.done.turned_on"
+    assert (await delegate(typed, device_id="dev1")).key == "core.ha.done.turned_on"
     assert typed.recognised_first
     out = await delegate(spoken, device_id="dev1", satellite_id="assist_satellite.kitchen")
-    assert out.key == "ha.done.turned_on"
+    assert out.key == "core.ha.done.turned_on"
     assert not spoken.recognised_first
 
 
@@ -366,7 +366,7 @@ SAID = response(
 async def test_the_outcome_names_the_action_home_assistant_understood() -> None:
     ha = SplitHa(SAID, KITCHEN_ON)
     out = await delegate(ha, device_id="dev1")
-    assert out.key == "ha.done.turned_on"
+    assert out.key == "core.ha.done.turned_on"
     assert out.facts["room"].value == "kitchen"
     assert out.facts["domain"].value == "light"
     assert out.facts["ha_speech"].value == "Turned on the lights"
@@ -393,7 +393,7 @@ async def test_the_outcome_names_the_action_home_assistant_understood() -> None:
 )
 async def test_what_is_not_recognised_keeps_home_assistant_s_words(found: object) -> None:
     out = await delegate(SplitHa(SAID, found))
-    assert (out.key, out.facts["ha_speech"].value) == ("ha.done", "Turned on the lights")
+    assert (out.key, out.facts["ha_speech"].value) == ("core.ha.done", "Turned on the lights")
 
 
 @pytest.mark.parametrize(
@@ -413,9 +413,9 @@ async def test_an_action_home_assistant_does_not_name_is_given_as_it_says_it(
     lit = [{"type": "entity", "name": "Ceiling", "id": "light.k"}]
     said = response("action_done", "Brightness set.", success=lit)
     out = await delegate(SplitHa(said, found))
-    assert (out.key, out.facts["result"].value) == ("ha.done.other", "Brightness set")
+    assert (out.key, out.facts["result"].value) == ("core.ha.done.other", "Brightness set")
     silent = response("action_done", "", success=lit)
-    assert (await delegate(SplitHa(silent, found))).key == "ha.done"
+    assert (await delegate(SplitHa(silent, found))).key == "core.ha.done"
 
 
 async def test_a_slow_recognition_does_not_hold_up_the_reply(
@@ -423,13 +423,13 @@ async def test_a_slow_recognition_does_not_hold_up_the_reply(
 ) -> None:
     monkeypatch.setattr("seneschal.modules.skill_homeassistant.RECOGNISE_GRACE_S", 0.01)
     out = await asyncio.wait_for(delegate(SplitHa(SAID, KITCHEN_ON, slow=30)), 5)
-    assert out.key == "ha.done"
+    assert out.key == "core.ha.done"
 
 
 async def test_a_partial_failure_keeps_home_assistant_s_words() -> None:
     partly = response("action_done", "Some failed", success=[], failed=[{"name": "Porch"}])
     out = await delegate(SplitHa(partly, KITCHEN_ON))
-    assert out.key == "ha.done"
+    assert out.key == "core.ha.done"
     assert out.facts["failed"].items == ("Porch",)
 
 
@@ -438,8 +438,8 @@ async def test_a_refused_recognition_is_logged_once(caplog: pytest.LogCaptureFix
     host.ha = SplitHa(SAID, HomeAssistantError("unauthorized", "no"))
     skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
     with caplog.at_level(logging.WARNING):
-        await skill.run("ha.delegate", {}, ctx())
-        await skill.run("ha.delegate", {}, ctx())
+        await skill.run("core.ha.delegate", {}, ctx())
+        await skill.run("core.ha.delegate", {}, ctx())
     [record] = [r for r in caplog.records if "understood" in r.getMessage()]
     assert "unauthorized" in record.getMessage()
 
@@ -447,7 +447,7 @@ async def test_a_refused_recognition_is_logged_once(caplog: pytest.LogCaptureFix
 async def test_a_request_home_assistant_is_slow_to_answer() -> None:
     """A search for music can take longer than a command may."""
     out = await delegate(SplitHa(TimeoutError(), KITCHEN_ON))
-    assert (out.key, out.severity) == ("ha.error.timeout", "error")
+    assert (out.key, out.severity) == ("core.ha.error.timeout", "error")
 
 
 async def test_music_is_named_by_the_title_that_was_found() -> None:
@@ -460,7 +460,7 @@ async def test_music_is_named_by_the_title_that_was_found() -> None:
         {"search_query": "claire de loon", "area": "kitchen", "media_class": "track"},
     )
     out = await delegate(SplitHa(playing, found))
-    assert out.key == "ha.done.playing"
+    assert out.key == "core.ha.done.playing"
     assert out.facts["media"].value == "Clair de Lune"
     assert out.facts["search"].value == "claire de loon"
     assert out.facts["room"].value == "kitchen"
@@ -488,7 +488,7 @@ async def test_actions(
 ) -> None:
     done = response("action_done", "x", success=[], failed=[])
     out = await delegate(SplitHa(done, recognised(intent, slots, targets)))
-    assert out.key == f"ha.done.{key}"
+    assert out.key == f"core.ha.done.{key}"
     assert key in ACTIONS
 
 
@@ -509,8 +509,8 @@ def test_numbers_come_from_the_value_where_words_were_said() -> None:
 
 def test_every_action_is_declared() -> None:
     declared = {o.key for o in HomeAssistantSkill.manifest().outcomes}
-    assert {f"ha.done.{a}" for a in ACTIONS} <= declared
-    assert {f"ha.query_answer.{q}" for q in QUESTIONS} <= declared
+    assert {f"core.ha.done.{a}" for a in ACTIONS} <= declared
+    assert {f"core.ha.query_answer.{q}" for q in QUESTIONS} <= declared
 
 
 def states(intent: str, slots: dict[str, Any], **targets: bool) -> dict[str, Any]:
@@ -573,7 +573,7 @@ def states(intent: str, slots: dict[str, Any], **targets: bool) -> dict[str, Any
 )
 async def test_questions(found: object, speech: str, key: str, facts: dict[str, object]) -> None:
     out = await delegate(SplitHa(response("query_answer", speech), found))
-    assert out.key == f"ha.query_answer.{key}"
+    assert out.key == f"core.ha.query_answer.{key}"
     assert key in QUESTIONS
     assert out.facts["ha_speech"].value == speech
     assert {name: out.facts[name].value for name in facts} == facts
@@ -589,7 +589,7 @@ async def test_questions(found: object, speech: str, key: str, facts: dict[str, 
 )
 async def test_other_answers_keep_home_assistant_s_words(found: object, speech: str) -> None:
     out = await delegate(SplitHa(response("query_answer", speech), found))
-    assert (out.key, out.facts["ha_speech"].value) == ("ha.query_answer", speech)
+    assert (out.key, out.facts["ha_speech"].value) == ("core.ha.query_answer", speech)
 
 
 @pytest.mark.parametrize(
@@ -605,7 +605,7 @@ async def test_other_answers_keep_home_assistant_s_words(found: object, speech: 
 async def test_an_answer_to_a_question_not_named_is_given_as_it_is(found: object) -> None:
     out = await delegate(SplitHa(response("query_answer", "Yes, Kitchen Lights."), found))
     assert (out.key, out.facts["answer"].value) == (
-        "ha.query_answer.other",
+        "core.ha.query_answer.other",
         "Yes, Kitchen Lights",
     )
 
@@ -613,16 +613,16 @@ async def test_an_answer_to_a_question_not_named_is_given_as_it_is(found: object
 async def test_a_timer_s_time_left_is_an_answer_though_reported_as_done() -> None:
     done = response("action_done", "10 minutes left.", success=[], failed=[])
     out = await delegate(SplitHa(done, recognised("HassTimerStatus")))
-    assert (out.key, out.facts["answer"].value) == ("ha.query_answer.timer", "10 minutes left")
+    assert (out.key, out.facts["answer"].value) == ("core.ha.query_answer.timer", "10 minutes left")
 
 
 async def test_what_home_assistant_does_not_know_is_named() -> None:
     sorry = response("error", "Sorry, I am not aware of any device", code="no_valid_targets")
     part = recognised("HassTurnOn", match=False, unmatched_slots={"name": " reeding  lamp "})
     out = await delegate(SplitHa(sorry, part))
-    assert out.key == "ha.error.no_valid_targets"
+    assert out.key == "core.ha.error.no_valid_targets"
     assert out.facts["unknown"].value == "reeding lamp"
     # It knows the words, but nothing it may use fits them.
     out = await delegate(SplitHa(sorry, KITCHEN_ON))
-    assert out.key == "ha.error.no_valid_targets"
+    assert out.key == "core.ha.error.no_valid_targets"
     assert "unknown" not in out.facts

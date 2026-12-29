@@ -31,47 +31,49 @@ async def try_out(api: Api, text: str) -> dict[str, Any]:
 async def test_an_administrators_sentence_is_matched_at_once_and_kept(api: Api) -> None:
     status, out = await api.call("GET", SENTENCES)
     assert (status, out["locales"], out["problems"]) == (200, ["en"], [])
-    [shipped] = groups(out, "clock.time")
-    assert (shipped["origin"], shipped["source"]) == ("module", "skill.clock")
+    [shipped] = groups(out, "core.clock.time")
+    assert (shipped["origin"], shipped["source"]) == ("module", "core.skill.clock")
     assert "what time is it [now|right now]" in shipped["sentences"]
     assert (await try_out(api, "how late is it"))["matches"] == []
 
     status, out = await api.call(
-        "PUT", f"{SENTENCES}/clock.time/en", {"sentences": ["how late  is it", " "]}
+        "PUT", f"{SENTENCES}/core.clock.time/en", {"sentences": ["how late  is it", " "]}
     )
     assert status == 200, out
-    own = next(g for g in groups(out, "clock.time") if g["origin"] == "own")
+    own = next(g for g in groups(out, "core.clock.time") if g["origin"] == "own")
     assert own["sentences"] == ["how late is it"]
     assert (await try_out(api, "How late is it?"))["matches"] == [
-        {"tool": "clock.time", "arguments": {}}
+        {"tool": "core.clock.time", "arguments": {}}
     ]
     saved = api.core.config.data_dir / "sentences" / "en" / "panel.json"
     assert "how late is it" in saved.read_text()
 
     # A sentence of a module that is switched off stays, and can be taken away.
-    await api.call("PUT", "/api/admin/modules/skill.clock/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.skill.clock/enabled", {"enabled": False})
     _, out = await api.call("GET", SENTENCES)
-    [clock] = [t for t in out["tools"] if t["tool"] == "clock.time"]
+    [clock] = [t for t in out["tools"] if t["tool"] == "core.clock.time"]
     assert (clock["module"], clock["matched"]) == (None, False)
-    status, out = await api.call("PUT", f"{SENTENCES}/clock.time/en", {"sentences": ["the time"]})
+    status, out = await api.call(
+        "PUT", f"{SENTENCES}/core.clock.time/en", {"sentences": ["the time"]}
+    )
     assert (status, out["error"]["code"]) == (404, "not_found")
-    status, out = await api.call("PUT", f"{SENTENCES}/clock.time/en", {"sentences": []})
-    assert (status, groups(out, "clock.time")) == (200, [])
+    status, out = await api.call("PUT", f"{SENTENCES}/core.clock.time/en", {"sentences": []})
+    assert (status, groups(out, "core.clock.time")) == (200, [])
     assert json.loads(saved.read_text()) == {"intents": {}}
 
     _, audit = await api.call("GET", "/api/admin/audit")
     changes = [e["detail"] for e in audit if e["action"] == "tool.sentences"]
-    assert changes == [{"tool": "clock.time", "locale": "en"}] * 2
+    assert changes == [{"tool": "core.clock.time", "locale": "en"}] * 2
 
 
 @pytest.mark.parametrize(
     ("tool", "sentence", "why"),
     [
-        ("clock.time", "how (late is it", "cannot be read"),
-        ("clock.time", "how late is it {area:room}", "takes no room"),
-        ("timers.start", "count down <length> <somewhere>", "no <somewhere>"),
-        ("maths.calculate", "sum {numbers}", "no list {numbers}"),
-        ("maths.calculate", "do a sum", "also needs expression"),
+        ("core.clock.time", "how (late is it", "cannot be read"),
+        ("core.clock.time", "how late is it {area:room}", "takes no room"),
+        ("core.timers.start", "count down <length> <somewhere>", "no <somewhere>"),
+        ("core.maths.calculate", "sum {numbers}", "no list {numbers}"),
+        ("core.maths.calculate", "do a sum", "also needs expression"),
     ],
 )
 async def test_a_sentence_that_cannot_work_is_not_saved(
@@ -85,42 +87,44 @@ async def test_a_sentence_that_cannot_work_is_not_saved(
 
 async def test_a_modules_own_rules_and_lists_can_be_used(api: Api) -> None:
     given = {"sentences": ["count down <length>"]}
-    status, out = await api.call("PUT", f"{SENTENCES}/timers.start/en", given)
+    status, out = await api.call("PUT", f"{SENTENCES}/core.timers.start/en", given)
     assert status == 200, out
     assert (await try_out(api, "count down ten minutes"))["matches"] == [
-        {"tool": "timers.start", "arguments": {"minutes": 10}}
+        {"tool": "core.timers.start", "arguments": {"minutes": 10}}
     ]
 
 
 async def test_files_edited_by_hand_are_shown_and_never_written_over(api: Api) -> None:
     folder = api.core.config.data_dir / "sentences" / "en"
     folder.mkdir(parents=True)
-    mine = {"intents": {"clock.date": {"data": [{"sentences": ["what's today called"]}]}}}
+    mine = {"intents": {"core.clock.date": {"data": [{"sentences": ["what's today called"]}]}}}
     (folder / "mine.json").write_text(json.dumps(mine))
     _, out = await api.call("GET", SENTENCES)
-    assert groups(out, "clock.date")[0] == {
+    assert groups(out, "core.clock.date")[0] == {
         "locale": "en",
         "origin": "file",
         "source": "mine.json",
         "sentences": ["what's today called"],
     }
     (folder / "panel.json").write_text("{ half a file")
-    status, out = await api.call("PUT", f"{SENTENCES}/clock.time/en", {"sentences": ["the time"]})
+    status, out = await api.call(
+        "PUT", f"{SENTENCES}/core.clock.time/en", {"sentences": ["the time"]}
+    )
     assert (status, out["error"]["code"]) == (409, "unreadable")
     assert (folder / "panel.json").read_text() == "{ half a file"
 
 
 async def test_a_sentence_two_tools_share_is_reported(api: Api) -> None:
     given = {"sentences": ["what time is it [now|right now]"]}
-    status, out = await api.call("PUT", f"{SENTENCES}/clock.date/en", given)
+    status, out = await api.call("PUT", f"{SENTENCES}/core.clock.date/en", given)
     assert status == 200
-    assert "is a sentence of clock.date and clock.time" in out["problems"][0]
+    assert "is a sentence of core.clock.date and core.clock.time" in out["problems"][0]
     tools = [m["tool"] for m in (await try_out(api, "what time is it"))["matches"]]
-    assert tools == ["clock.date", "clock.time"]
+    assert tools == ["core.clock.date", "core.clock.time"]
 
 
 async def test_nothing_is_shown_while_the_intent_module_is_off(api: Api) -> None:
-    await api.call("PUT", "/api/admin/modules/intent.templates/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.intent.templates/enabled", {"enabled": False})
     status, out = await api.call("GET", SENTENCES)
     assert (status, out["error"]["code"]) == (409, "intent_off")
 
@@ -130,7 +134,7 @@ async def test_trying_a_sentence_hears_who_is_speaking(world: World) -> None:
     assert await try_out(world.api, "it's Sam, what time is it") == {
         "person": "Sam",
         "meaning": None,
-        "matches": [{"tool": "clock.time", "arguments": {}}],
+        "matches": [{"tool": "core.clock.time", "arguments": {}}],
         "home_assistant": None,
         "ends": None,
         "last_resort": None,

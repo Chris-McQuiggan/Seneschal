@@ -180,8 +180,8 @@ from seneschal.transports.surface import Display, Displays, NotAllowed
 log = logging.getLogger(__name__)
 
 PANEL_DIR = Path(__file__).resolve().parent.parent / "panel"
-STT_MODULE = "stt.wyoming"
-TTS_MODULE = "tts.wyoming"
+STT_MODULE = "core.stt.wyoming"
+TTS_MODULE = "core.tts.wyoming"
 # A preview or a voice check may be the first use of a voice, which a server such as Piper
 # downloads or loads before it speaks; no one is waiting in a conversation, so it may take far
 # longer than a reply.
@@ -368,7 +368,7 @@ class Core:
         self.fallback = FallbackLines(
             config.data_dir / "characters",
             speech=self._speech,
-            line=lambda c: self.conversation.line(c, Outcome(key="voice.unavailable")),
+            line=lambda c: self.conversation.line(c, Outcome(key="core.voice.unavailable")),
             packs=self.characters.packs,
         )
         self.endpoints: list[CharacterEndpoint] = []
@@ -1444,7 +1444,7 @@ class Core:
             else:
                 sample[name] = fact
         context = self._sample_context(character_id, locale)
-        outcome = Outcome(key="pack.preview", facts=sample)
+        outcome = Outcome(key="core.pack.preview", facts=sample)
         lines = editor.preview_lines(text, key, outcome, context)
         return sample, lines, editor.references(outcome, context)
 

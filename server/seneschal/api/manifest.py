@@ -60,7 +60,9 @@ class FactSpec(BaseModel):
 
 class OutcomeSpec(BaseModel):
     """An outcome a module may produce, with its fact schema (design 4.2, 6.1). A key ending in
-    `.*` stands for a family, such as `ha.error.*`, whose lines go on the parent key."""
+    `.*` stands for a family, such as `core.ha.error.*`, whose lines go on the parent key.
+    IDs of Seneschal's own begin with `core.`; a module from anyone else begins its keys with its
+    own name."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

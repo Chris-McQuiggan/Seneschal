@@ -151,48 +151,48 @@ async def test_the_character_words_a_command_home_assistant_carries_out(home: Ho
     plain = await home.home_assistant_says("turn on the kitchen lights")
     said, outcome = await home.ask("turn off the kitchen lights")
     assert (await home.owner.state(LIGHT))["state"] == "off"
-    assert outcome == "ha.done.turned_off"
+    assert outcome == "core.ha.done.turned_off"
     assert said != await home.home_assistant_says("turn off the kitchen lights")
     said, outcome = await home.ask("turn on the kitchen lights")
     assert (await home.owner.state(LIGHT))["state"] == "on"
-    assert (outcome, said != plain) == ("ha.done.turned_on", True)
+    assert (outcome, said != plain) == ("core.ha.done.turned_on", True)
 
 
 async def test_what_home_assistant_did_without_naming_it_is_said_in_a_line(home: Home) -> None:
     said, outcome = await home.ask("dim the bed light to 20 percent")
-    assert outcome == "ha.done.other", said
+    assert outcome == "core.ha.done.other", said
     assert said.startswith("Brightness set")
     assert said != "Brightness set"
     # "It" is known only from the conversation.
     first = await home.owner.run(home.pipeline, "turn on the bed light")
     then = await home.owner.run(home.pipeline, "turn it off", conversation=first.conversation)
     assert (await home.owner.state("light.bed_light"))["state"] == "off"
-    assert await home.outcome() == "ha.done.other", then.said
+    assert await home.outcome() == "core.ha.done.other", then.said
 
 
 async def test_the_character_answers_questions_about_the_home(home: Home) -> None:
     await home.owner.act("light", "turn_on", LIGHT)
     said, outcome = await home.ask("is the kitchen light on")
-    assert outcome == "ha.query_answer.other", said  # its looser matching answers this one
+    assert outcome == "core.ha.query_answer.other", said  # its looser matching answers this one
     assert "Yes, Kitchen Lights" in said
     said, outcome = await home.ask("is the bed light on")
-    assert outcome in {"ha.query_answer.yes", "ha.query_answer.no"}, said
+    assert outcome in {"core.ha.query_answer.yes", "core.ha.query_answer.no"}, said
     said, outcome = await home.ask("how many lights are on")
-    assert outcome == "ha.query_answer.count", said
+    assert outcome == "core.ha.query_answer.count", said
 
 
 async def test_what_home_assistant_cannot_find_or_follow_is_said_in_character(home: Home) -> None:
     said, outcome = await home.ask("turn on the attic chandelier")
     assert outcome is not None
-    assert outcome.startswith("ha.error.no_valid_targets"), (outcome, said)
+    assert outcome.startswith("core.ha.error.no_valid_targets"), (outcome, said)
     said, outcome = await home.ask("colourless green ideas sleep furiously")
-    assert outcome == "ha.no_match", said
+    assert outcome == "core.ha.no_match", said
 
 
 async def test_music_is_found_played_and_paused_in_character(home: Home) -> None:
     """Through the intents that any player able to search answers, Music Assistant's included."""
     said, outcome = await home.ask("play clair de lune on the parlour speaker")
-    assert outcome == "ha.done.playing", said
+    assert outcome == "core.ha.done.playing", said
     state = await home.owner.state(PLAYER)
     assert (state["state"], state["attributes"]["media_title"]) == ("playing", "Clair de Lune")
     for text, key in (
@@ -202,7 +202,7 @@ async def test_music_is_found_played_and_paused_in_character(home: Home) -> None
         ("resume the parlour speaker", "resumed"),
     ):
         said, outcome = await home.ask(text)
-        assert outcome == f"ha.done.{key}", (text, said)
+        assert outcome == f"core.ha.done.{key}", (text, said)
 
 
 async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Home) -> None:
@@ -233,17 +233,17 @@ async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Hom
     assert status == 200, out
     await home.owner.act("light", "turn_on", LIGHT)
     said, outcome = await home.ask("time for bed")
-    assert outcome == "ha.done.turned_off", said
+    assert outcome == "core.ha.done.turned_off", said
     assert (await home.owner.state(LIGHT))["state"] == "off"
     said, outcome = await home.ask("engage the kitchen lights")
-    assert outcome == "ha.done.turned_on", said
+    assert outcome == "core.ha.done.turned_on", said
     assert (await home.owner.state(LIGHT))["state"] == "on"
     await home.api.call("PUT", "/api/admin/phrases", {"phrases": []})
 
 
 async def test_seneschals_own_skills_answer(home: Home) -> None:
     said, outcome = await home.ask("what is two plus two")
-    assert outcome == "maths.result", said
+    assert outcome == "core.maths.result", said
     assert "four" in said.lower() or "4" in said
 
 
@@ -262,12 +262,12 @@ async def test_a_satellite_hears_the_character(home: Home) -> None:
     await home.owner.act("light", "turn_off", LIGHT)
     assert await home.satellite.say(tone(600))
     assert (await home.owner.state(LIGHT))["state"] == "on"
-    assert await home.outcome() == "ha.done.turned_on"
+    assert await home.outcome() == "core.ha.done.turned_on"
 
 
 async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
     said, outcome = await home.ask("set a timer in the kitchen for ten minutes")
-    assert outcome == "timer.started", said
+    assert outcome == "core.timer.started", said
 
     async def told() -> bool:
         return bool(home.satellite.timers)
@@ -275,13 +275,13 @@ async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
     await until(told)
     assert home.satellite.timers[0].total_seconds == 600
     said, outcome = await home.ask("how long is left on my timer", device=True)
-    assert outcome == "ha.query_answer.timer", said
+    assert outcome == "core.ha.query_answer.timer", said
     # Another room's, by its name.
     said, outcome = await home.ask("how long is left on the kitchen timer")
-    assert outcome == "ha.query_answer.timer", said
+    assert outcome == "core.ha.query_answer.timer", said
     # Without a room or a device, the character asks which room, and the answer starts it.
     run = await home.owner.run(home.pipeline, "set a timer for five minutes")
-    assert (await home.outcome(), run.listening) == ("ask.room", True)
+    assert (await home.outcome(), run.listening) == ("core.ask.room", True)
 
 
 async def test_the_core_sees_its_pipeline_and_satellite(home: Home) -> None:

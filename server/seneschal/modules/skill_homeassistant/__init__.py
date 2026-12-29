@@ -1,4 +1,4 @@
-"""`skill.homeassistant`: delegation to Home Assistant's own agent and direct HA tools
+"""`core.skill.homeassistant`: delegation to Home Assistant's own agent and direct HA tools
 (design 9.1, docs/modules/skill-homeassistant.md)."""
 
 from __future__ import annotations
@@ -132,36 +132,40 @@ def outcome_from_response(result: object, found: Understood | None = None) -> Ou
         if failed:
             # Home Assistant's own sentence says what went wrong.
             facts["failed"] = ListFact(items=tuple(n for n in failed if n))
-            return Outcome(key="ha.done", facts=facts)
+            return Outcome(key="core.ha.done", facts=facts)
         changed = frozenset(
             str(t["id"]) for t in success if t.get("type") == "entity" and t.get("id")
         )
         name = action(found, changed) if found else None
         if found is None:
-            return Outcome(key="ha.done", facts=facts)
+            return Outcome(key="core.ha.done", facts=facts)
         if name is None:
             if said := speech.strip().rstrip(".!"):
-                return Outcome(key="ha.done.other", facts={**facts, "result": TextFact(value=said)})
-            return Outcome(key="ha.done", facts=facts)
+                return Outcome(
+                    key="core.ha.done.other", facts={**facts, "result": TextFact(value=said)}
+                )
+            return Outcome(key="core.ha.done", facts=facts)
         return Outcome(
-            key=f"ha.done.{name}", facts={**facts, **found.facts, **media_facts(response)}
+            key=f"core.ha.done.{name}", facts={**facts, **found.facts, **media_facts(response)}
         )
     if kind in {"action_done", "query_answer"}:
         answered = answer(found, speech) if found else None
         if answered is None:
-            return Outcome(key="ha.query_answer", facts=facts)
+            return Outcome(key="core.ha.query_answer", facts=facts)
         question, more = answered
-        return Outcome(key=f"ha.query_answer.{question}", facts={**facts, **more})
+        return Outcome(key=f"core.ha.query_answer.{question}", facts={**facts, **more})
     code = _str(data.get("code")) or "unknown"
     if code == "no_intent_match":
-        return Outcome(key="ha.no_match", facts=facts, severity="warning")
+        return Outcome(key="core.ha.no_match", facts=facts, severity="warning")
     if code == "no_valid_targets" and found is not None and found.unknown:
         facts["unknown"] = TextFact(value=found.unknown)
-    return Outcome(key=f"ha.error.{_key_part(code)}", facts=facts, severity="error")
+    return Outcome(key=f"core.ha.error.{_key_part(code)}", facts=facts, severity="error")
 
 
 def unavailable() -> Outcome:
-    return Outcome(key="ha.unavailable", severity="error", facts={"ha_speech": TextFact(value="")})
+    return Outcome(
+        key="core.ha.unavailable", severity="error", facts={"ha_speech": TextFact(value="")}
+    )
 
 
 class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
@@ -176,13 +180,13 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="skill.homeassistant",
+            id="core.skill.homeassistant",
             version=__version__,
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 ToolSpec(
-                    id="ha.delegate",
+                    id="core.ha.delegate",
                     arguments={"text": "string"},
                     description=(
                         "Pass a request Seneschal has no sentence for to Home Assistant, which "
@@ -190,27 +194,31 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                     ),
                 ),
                 ToolSpec(
-                    id="ha.call_service",
+                    id="core.ha.call_service",
                     arguments={"domain": "string", "action": "string", "target": "object"},
                     description="Run a Home Assistant action, such as turning on a light",
                 ),
                 ToolSpec(
-                    id="ha.state",
+                    id="core.ha.state",
                     arguments={"entity_id": "string"},
-                    outcomes=("ha.state", "ha.error.no_such_entity", "ha.unavailable"),
+                    outcomes=(
+                        "core.ha.state",
+                        "core.ha.error.no_such_entity",
+                        "core.ha.unavailable",
+                    ),
                     read_only=True,  # get_states only reads
                     description="Read a device's state",
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="ha.done",
+                    key="core.ha.done",
                     facts=_DONE,
                     description="Done, with no key of its own, or with part of it failed",
                 ),
                 *done_outcomes({k: v for k, v in _DONE.items() if k != "failed"}),
                 OutcomeSpec(
-                    key="ha.query_answer",
+                    key="core.ha.query_answer",
                     facts={
                         "ha_speech": _HA_SPEECH.model_copy(
                             update={"example": TextFact(value="The kitchen is 21 degrees.")}
@@ -218,9 +226,9 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                     },
                 ),
                 *answer_outcomes({"ha_speech": _HA_SPEECH}),
-                OutcomeSpec(key="ha.no_match", facts={"ha_speech": _HA_SPEECH}),
+                OutcomeSpec(key="core.ha.no_match", facts={"ha_speech": _HA_SPEECH}),
                 OutcomeSpec(
-                    key="ha.error.no_valid_targets",
+                    key="core.ha.error.no_valid_targets",
                     description="Home Assistant knows no such device, room or floor, or none it "
                     "may use",
                     facts={
@@ -240,21 +248,21 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="ha.error.*",
+                    key="core.ha.error.*",
                     facts={"ha_speech": _HA_SPEECH.model_copy(update={"optional": True})},
                     description="Any error Home Assistant reports, by its code",
                 ),
                 OutcomeSpec(
-                    key="ha.error.timeout",
+                    key="core.ha.error.timeout",
                     description="Home Assistant is slow to answer, as when it searches for music; "
                     "it may still do what was asked",
                 ),
-                OutcomeSpec(key="ha.error.unknown_tool"),
-                OutcomeSpec(key="ha.error.no_such_entity"),
-                OutcomeSpec(key="ha.denied"),
-                OutcomeSpec(key="ha.unavailable"),
+                OutcomeSpec(key="core.ha.error.unknown_tool"),
+                OutcomeSpec(key="core.ha.error.no_such_entity"),
+                OutcomeSpec(key="core.ha.denied"),
+                OutcomeSpec(key="core.ha.unavailable"),
                 OutcomeSpec(
-                    key="ha.state",
+                    key="core.ha.state",
                     facts={
                         "entity": FactSpec(type="text", example=TextFact(value="the front door")),
                         "state": FactSpec(type="text", example=TextFact(value="closed")),
@@ -285,19 +293,19 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         if not self.host.home_assistant.connected:
             return unavailable()
         try:
-            if tool_id == "ha.delegate":
+            if tool_id == "core.ha.delegate":
                 return await self._delegate(str(arguments.get("text", context.text)), context)
-            if tool_id == "ha.call_service":
+            if tool_id == "core.ha.call_service":
                 return await self._call_service(arguments)
-            if tool_id == "ha.state":
+            if tool_id == "core.ha.state":
                 return await self._state(str(arguments.get("entity_id", "")))
         except HomeAssistantUnavailable:
             return unavailable()
         except TimeoutError:
-            return Outcome(key="ha.error.timeout", severity="error")
+            return Outcome(key="core.ha.error.timeout", severity="error")
         except HomeAssistantError as err:
-            return Outcome(key=f"ha.error.{_key_part(err.code)}", severity="error")
-        return Outcome(key="ha.error.unknown_tool", severity="error")
+            return Outcome(key=f"core.ha.error.{_key_part(err.code)}", severity="error")
+        return Outcome(key="core.ha.error.unknown_tool", severity="error")
 
     async def _delegate(self, text: str, context: RequestContext) -> Outcome:
         cid = self.conversations.for_request(context.character_id, context.conversation_id)
@@ -365,11 +373,11 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         if target:
             found = await self._controllable(domain, f"{domain}.{action}", target)
             if found is None:
-                return Outcome(key="ha.denied", severity="warning")
+                return Outcome(key="core.ha.denied", severity="warning")
             entities = found
             target = {"entity_id": list(entities)}
         elif not self._control.allows(f"{domain}.{action}"):
-            return Outcome(key="ha.denied", severity="warning")
+            return Outcome(key="core.ha.denied", severity="warning")
         await self.host.home_assistant.command(
             "call_service",
             domain=domain,
@@ -377,7 +385,7 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             target=target,
             service_data=data,
         )
-        return Outcome(key="ha.done", facts={"targets": ListFact(items=entities)})
+        return Outcome(key="core.ha.done", facts={"targets": ListFact(items=entities)})
 
     async def _controllable(
         self, domain: str, action: str, target: dict[str, object]
@@ -421,13 +429,13 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
             if s.get("entity_id") == entity_id:
                 name = _str(_dict(s.get("attributes")).get("friendly_name")) or entity_id
                 return Outcome(
-                    key="ha.state",
+                    key="core.ha.state",
                     facts={
                         "entity": TextFact(value=name),
                         "state": TextFact(value=_str(s.get("state")) or ""),
                     },
                 )
-        return Outcome(key="ha.error.no_such_entity", severity="error")
+        return Outcome(key="core.ha.error.no_such_entity", severity="error")
 
 
 def _dict(value: object) -> dict[str, object]:

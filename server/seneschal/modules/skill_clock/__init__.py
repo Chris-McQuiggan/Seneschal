@@ -1,4 +1,4 @@
-"""`skill.clock`: the time, the date and the day of the week, as typed facts in the household's
+"""`core.skill.clock`: the time, the date and the day of the week, as typed facts in the household's
 time zone, for the character to say in its own words."""
 
 from __future__ import annotations
@@ -37,33 +37,33 @@ class ClockSkill(Module[NoSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="skill.clock",
+            id="core.skill.clock",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 ToolSpec(
-                    id="clock.time",
-                    outcomes=("clock.time",),
+                    id="core.clock.time",
+                    outcomes=("core.clock.time",),
                     read_only=True,
                     description="Say the time",
                 ),
                 ToolSpec(
-                    id="clock.date",
-                    outcomes=("clock.date",),
+                    id="core.clock.date",
+                    outcomes=("core.clock.date",),
                     read_only=True,
                     description="Say the date",
                 ),
                 ToolSpec(
-                    id="clock.day_of_week",
-                    outcomes=("clock.day",),
+                    id="core.clock.day_of_week",
+                    outcomes=("core.clock.day",),
                     read_only=True,
                     description="Say the day of the week",
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="clock.time",
+                    key="core.clock.time",
                     facts={
                         "now": FactSpec(type="instant", description="The time now"),
                         "zone": FactSpec(
@@ -73,9 +73,9 @@ class ClockSkill(Module[NoSettings]):
                         ),
                     },
                 ),
-                OutcomeSpec(key="clock.date", facts={"date": FactSpec(type="date")}),
-                OutcomeSpec(key="clock.day", facts={"date": FactSpec(type="date")}),
-                OutcomeSpec(key="clock.error.unknown_tool"),
+                OutcomeSpec(key="core.clock.date", facts={"date": FactSpec(type="date")}),
+                OutcomeSpec(key="core.clock.day", facts={"date": FactSpec(type="date")}),
+                OutcomeSpec(key="core.clock.error.unknown_tool"),
             ),
         )
 
@@ -93,10 +93,12 @@ class ClockSkill(Module[NoSettings]):
             zone = "UTC"
             local = now.to_tz(zone)  # pyright: ignore[reportUnknownMemberType]
         facts_zone = TextFact(value=zone)
-        if tool_id == "clock.time":
-            return Outcome(key="clock.time", facts={"now": InstantFact.of(now), "zone": facts_zone})
-        if tool_id == "clock.date":
-            return Outcome(key="clock.date", facts={"date": DateFact.of(local.date())})
-        if tool_id == "clock.day_of_week":
-            return Outcome(key="clock.day", facts={"date": DateFact.of(local.date())})
-        return Outcome(key="clock.error.unknown_tool", severity="error")
+        if tool_id == "core.clock.time":
+            return Outcome(
+                key="core.clock.time", facts={"now": InstantFact.of(now), "zone": facts_zone}
+            )
+        if tool_id == "core.clock.date":
+            return Outcome(key="core.clock.date", facts={"date": DateFact.of(local.date())})
+        if tool_id == "core.clock.day_of_week":
+            return Outcome(key="core.clock.day", facts={"date": DateFact.of(local.date())})
+        return Outcome(key="core.clock.error.unknown_tool", severity="error")

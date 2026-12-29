@@ -1,4 +1,4 @@
-"""`skill.feedback`: someone says a reply was wrong, and the administrator hears of it.
+"""`core.skill.feedback`: someone says a reply was wrong, and the administrator hears of it.
 
 The core holds the last request of each satellite or chat, and keeps the reports; this asks what
 should have happened, and may tell a device in Home Assistant that there is a report.
@@ -29,7 +29,7 @@ from seneschal.api import (
     ToolSpec,
 )
 
-TOOL = "feedback.report"
+TOOL = "core.feedback.report"
 #: What the notification says. Not in the character's words: it is for the administrator, and it
 #: holds nothing that was said, since it may pass through the phone maker's servers.
 NOTICE = "There is new feedback about a reply from {character}. Open Seneschal's panel to read it."
@@ -58,7 +58,7 @@ class FeedbackSkill(Module[FeedbackSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="skill.feedback",
+            id="core.skill.feedback",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
@@ -68,17 +68,17 @@ class FeedbackSkill(Module[FeedbackSettings]):
                     arguments={"expected": "string?"},
                     description="Tell the administrator that the last reply was wrong",
                     outcomes=(
-                        "feedback.ask",
-                        "feedback.sent",
-                        "feedback.cancelled",
-                        "feedback.error.nothing",
-                        "feedback.error.not_kept",
+                        "core.feedback.ask",
+                        "core.feedback.sent",
+                        "core.feedback.cancelled",
+                        "core.feedback.error.nothing",
+                        "core.feedback.error.not_kept",
                     ),
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="feedback.ask",
+                    key="core.feedback.ask",
                     description="Asks what should have happened, saying what was heard",
                     facts={
                         "heard": FactSpec(
@@ -88,16 +88,18 @@ class FeedbackSkill(Module[FeedbackSettings]):
                         )
                     },
                 ),
-                OutcomeSpec(key="feedback.sent", description="The administrator has the report"),
                 OutcomeSpec(
-                    key="feedback.cancelled", description="“Never mind”: nothing was reported"
+                    key="core.feedback.sent", description="The administrator has the report"
                 ),
                 OutcomeSpec(
-                    key="feedback.error.nothing",
+                    key="core.feedback.cancelled", description="“Never mind”: nothing was reported"
+                ),
+                OutcomeSpec(
+                    key="core.feedback.error.nothing",
                     description="Nothing was asked here in the last five minutes",
                 ),
                 OutcomeSpec(
-                    key="feedback.error.not_kept",
+                    key="core.feedback.error.not_kept",
                     description="The report could not be kept: secrets are locked, or the "
                     "database cannot be written",
                 ),
@@ -122,24 +124,24 @@ class FeedbackSkill(Module[FeedbackSettings]):
         box = self.host.feedback
         heard = box.last(context)
         if heard is None:
-            return Outcome(key="feedback.error.nothing", severity="warning")
+            return Outcome(key="core.feedback.error.nothing", severity="warning")
         if not box.ready:
-            return Outcome(key="feedback.error.not_kept", severity="error")
+            return Outcome(key="core.feedback.error.not_kept", severity="error")
         expected = str(arguments.get("expected") or "").strip()
         if not expected:
             return Outcome(
-                key="feedback.ask",
+                key="core.feedback.ask",
                 facts={"heard": TextFact(value=heard)},
-                ask=Ask(argument="expected", words=True, cancelled="feedback.cancelled"),
+                ask=Ask(argument="expected", words=True, cancelled="core.feedback.cancelled"),
             )
         if not await box.send(context, expected):
-            return Outcome(key="feedback.error.not_kept", severity="error")
+            return Outcome(key="core.feedback.error.not_kept", severity="error")
         if self.settings.notify:
             # The reply does not wait for a phone.
             task = asyncio.create_task(self._notify(context.character_name or "a character"))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
-        return Outcome(key="feedback.sent")
+        return Outcome(key="core.feedback.sent")
 
     async def _notify(self, character: str) -> None:
         try:

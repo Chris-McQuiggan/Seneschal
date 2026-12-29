@@ -1,7 +1,7 @@
-"""`skill.chat`: small talk. Each kind is a tool that only returns its outcome, for the character
-to answer in its own words; the administrator's own small talk is `chat.own`, with one outcome for
-each entry. All are last-resort tools: Home Assistant is asked first, since a household may have an
-automation on "good night"."""
+"""`core.skill.chat`: small talk. Each kind is a tool that only returns its outcome, for the
+character to answer in its own words; the administrator's own small talk is `core.chat.own`, with
+one outcome for each entry. All are last-resort tools: Home Assistant is asked first, since a
+household may have an automation on "good night"."""
 
 from __future__ import annotations
 
@@ -64,8 +64,8 @@ KINDS: dict[str, str] = {
 #: Kinds whose answer may give the character's name.
 _NAMED = ("who", "help")
 #: The outcome of "who am I?" when nobody knows.
-STRANGER = "chat.who_am_i.unknown"
-OWN = "chat.own"
+STRANGER = "core.chat.who_am_i.unknown"
+OWN = "core.chat.own"
 #: What a reply may use beyond its own words. Each may be missing from a request.
 _IN_REPLIES = ("person", "sunrise", "sunset")
 MAX_ENTRIES = 200
@@ -79,7 +79,7 @@ class SmallTalk(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    #: Names the entry in response packs (`chat.own.<id>`), so it never changes.
+    #: Names the entry in response packs (`core.chat.own.<id>`), so it never changes.
     id: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
     language: str = Field(default="en", pattern=r"^[a-z]{2,3}(-[A-Z]{2})?$")
     says: tuple[Words, ...] = Field(min_length=1, max_length=20)
@@ -171,15 +171,17 @@ class ChatSkill(Module[ChatSettings]):
         person = FactSpec(type="text", example=TextFact(value="Sam"), description="Who is speaking")
         known = {"who_am_i": {"person": person}}
         return Manifest(
-            id="skill.chat",
+            id="core.skill.chat",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 *(
                     ToolSpec(
-                        id=f"chat.{kind}",
-                        outcomes=(f"chat.{kind}", STRANGER) if kind in known else (f"chat.{kind}",),
+                        id=f"core.chat.{kind}",
+                        outcomes=(f"core.chat.{kind}", STRANGER)
+                        if kind in known
+                        else (f"core.chat.{kind}",),
                         read_only=True,
                         last_resort=True,
                         description=description,
@@ -197,7 +199,7 @@ class ChatSkill(Module[ChatSettings]):
             outcomes=(
                 *(
                     OutcomeSpec(
-                        key=f"chat.{kind}",
+                        key=f"core.chat.{kind}",
                         description=description,
                         facts={"name": name} if kind in _NAMED else known.get(kind, {}),
                     )
@@ -224,7 +226,7 @@ class ChatSkill(Module[ChatSettings]):
             entry = next((e.id for e in self.settings.own if e.id == arguments.get("entry")), None)
         if entry is not None:
             return Outcome(key=f"{OWN}.{entry}")
-        kind = tool_id.removeprefix("chat.")
+        kind = tool_id.removeprefix("core.chat.")
         if kind not in KINDS:
             return Outcome(key=DECLINED)
         facts: dict[str, Fact] = {}

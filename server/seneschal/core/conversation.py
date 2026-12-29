@@ -2,8 +2,8 @@
 
 The router asks the intent module which tools the request's words match, and tries them in turn,
 best first: a tool may find that the request is not for it and pass it on. What no tool answers
-goes to Home Assistant's own agent through `skill.homeassistant`. The character's response packs
-word the outcome, and the plain responder answers where they have no line. Cues are removed
+goes to Home Assistant's own agent through `core.skill.homeassistant`. The character's response
+packs word the outcome, and the plain responder answers where they have no line. Cues are removed
 before the text leaves.
 
 A request may say who is speaking ("it's Sam"): the claim is accepted unless the voice confidently
@@ -63,17 +63,17 @@ from seneschal.core.tracing import trace_id_of
 
 log = logging.getLogger(__name__)
 
-DELEGATE_MODULE = "skill.homeassistant"
-RESPONDER_MODULE = "responder.templates"
-INTENT_MODULE = "intent.templates"
-DELEGATE_TOOL = "ha.delegate"
+DELEGATE_MODULE = "core.skill.homeassistant"
+RESPONDER_MODULE = "core.responder.templates"
+INTENT_MODULE = "core.intent.templates"
+DELEGATE_TOOL = "core.ha.delegate"
 #: The outcome when a request needs a skill or tool the character may not use (design 5.1).
-NOT_PERMITTED = "character.not_permitted"
+NOT_PERMITTED = "core.character.not_permitted"
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
-_NOT_HANDLED = {"ha.no_match", "ha.unavailable", NOT_PERMITTED}
+_NOT_HANDLED = {"core.ha.no_match", "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
 #: understand it either, or has nothing it could be about.
-_NOT_UNDERSTOOD = {"ha.no_match", "ha.error.no_valid_targets", NOT_PERMITTED}
+_NOT_UNDERSTOOD = {"core.ha.no_match", "core.ha.error.no_valid_targets", NOT_PERMITTED}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
 #: The request being answered, filled in on the way: each request has a context of its own.
@@ -248,7 +248,7 @@ class Conversation:
                 if reply.continue_conversation and (key := conversation_id or device_id):
                     self._listening[key] = (character.id, self._clock())
                 span.set_attribute("seneschal.outcome", reply.outcome_key)
-                if reply.outcome_key.startswith("error."):
+                if reply.outcome_key.startswith("core.error."):
                     span.set_status(StatusCode.ERROR)
             exchange.reply, exchange.outcome = reply.text, reply.outcome_key
             self._remember(place(device_id, conversation_id), exchange)
@@ -302,7 +302,7 @@ class Conversation:
             for said in (text, self._meaning(text))
             if said is not None
         ):
-            return self._reply(Outcome(key=ask.cancelled if ask else "ask.cancelled"), context)
+            return self._reply(Outcome(key=ask.cancelled if ask else "core.ask.cancelled"), context)
         if pending is not None and ask is not None:
             value = text.strip() if ask.words else _chosen(ask, text, part=True)
             if value is not None:
@@ -322,7 +322,7 @@ class Conversation:
             context, refused = await self._apply_claim(claim, turn, context)
             if not claim.text:
                 outcome = refused or Outcome(
-                    key="person.claimed",
+                    key="core.person.claimed",
                     facts=_named(context.person),
                     continue_conversation=True,
                 )
@@ -394,7 +394,7 @@ class Conversation:
                 return context, None
             log.info("a claimed name was refused: the voice matched someone else")
             refusal = Outcome(
-                key="person.claim_refused",
+                key="core.person.claim_refused",
                 severity="warning",
                 facts={
                     "person": TextFact(value=voice.name),
@@ -431,7 +431,9 @@ class Conversation:
         request = pending.request
         _answered(pending)
         if claim.person_id is None:
-            return self._reply(Outcome(key="person.unknown", severity="warning"), request.context)
+            return self._reply(
+                Outcome(key="core.person.unknown", severity="warning"), request.context
+            )
         context, refused = await self._apply_claim(claim, request.turn, request.context)
         outcome = await self._route(pending.calls, replace(request, context=context))
         return self._reply(outcome, context, before=refused)
@@ -446,7 +448,7 @@ class Conversation:
                 return None
             _answered(pending)
             outcome = Outcome(
-                key="room.unknown", severity="warning", facts={"room": TextFact(value=said)}
+                key="core.room.unknown", severity="warning", facts={"room": TextFact(value=said)}
             )
             return self._reply(outcome, pending.request.context)
         return await self._fill(pending, "room", area_id)
@@ -463,7 +465,7 @@ class Conversation:
                 arguments = {**match.arguments, argument: value}
                 calls.append((skill, match.model_copy(update={"arguments": arguments})))
         tried = await self._try(tuple(calls), pending.request)
-        outcome = Outcome(key="error.internal", severity="error")
+        outcome = Outcome(key="core.error.internal", severity="error")
         if tried is not None:
             tool, outcome = tried
             _note_tool(tool)
@@ -481,19 +483,19 @@ class Conversation:
             if person is not None and person.source == "voice":
                 return None
             if self._speakers is None or not self._speakers.ready():
-                return Outcome(key="person.voice_unavailable", severity="warning")
-            return Outcome(key="person.unknown", severity="warning")
+                return Outcome(key="core.person.voice_unavailable", severity="warning")
+            return Outcome(key="core.person.unknown", severity="warning")
         if turn.between is not None:
             first, second = turn.between
             return Outcome(
-                key="ask.person_between",
+                key="core.ask.person_between",
                 facts={
                     "first": TextFact(value=first.name),
                     "second": TextFact(value=second.name),
                 },
                 continue_conversation=True,
             )
-        return Outcome(key="ask.person", continue_conversation=True)
+        return Outcome(key="core.ask.person", continue_conversation=True)
 
     def line(self, character: Character, outcome: Outcome) -> str:
         """Plain text for an outcome outside a request, such as the fallback line."""
@@ -577,9 +579,9 @@ class Conversation:
         skill, match = calls[0]
         key = request.key
         instead = self._needs(self._spec(match.tool_id), request)
-        if instead is not None and instead.key.startswith("ask."):
+        if instead is not None and instead.key.startswith("core.ask."):
             if key is None or self._speakers is None:
-                return Outcome(key="person.unknown", severity="warning")
+                return Outcome(key="core.person.unknown", severity="warning")
             self._pending[key] = _Pending(request, calls, self._clock(), said=_heard())
         if instead is not None:
             return instead
@@ -592,9 +594,9 @@ class Conversation:
         recipes there."""
         need: Literal["room", "choice"]
         key = request.key
-        if outcome.key == "ask.room":
+        if outcome.key == "core.ask.room":
             if key is None:
-                return Outcome(key="room.unknown", severity="warning")
+                return Outcome(key="core.room.unknown", severity="warning")
             need = "room"
         elif outcome.ask is not None and key is not None:
             need = "choice"
@@ -620,7 +622,7 @@ class Conversation:
                 log.exception("tool %s failed", match.tool_id)
                 span.set_status(StatusCode.ERROR)
                 span.set_attribute("error.type", type(err).__qualname__)
-                return Outcome(key="error.internal", severity="error")
+                return Outcome(key="core.error.internal", severity="error")
             span.set_attribute("seneschal.outcome", outcome.key)
             return outcome
 
@@ -694,7 +696,7 @@ class Conversation:
             return self._not_permitted(character, DELEGATE_MODULE, DELEGATE_TOOL)
         skill = self._modules.instance(DELEGATE_MODULE)
         if not isinstance(skill, Skill):
-            return Outcome(key="ha.unavailable", severity="error")
+            return Outcome(key="core.ha.unavailable", severity="error")
         _note_tool(DELEGATE_TOOL)
         with self._tracer.start_as_current_span(
             "delegate", attributes={"seneschal.module": DELEGATE_MODULE}
@@ -705,7 +707,7 @@ class Conversation:
                 log.exception("delegation failed")
                 span.set_status(StatusCode.ERROR)
                 span.set_attribute("error.type", type(err).__qualname__)
-                return Outcome(key="error.internal", severity="error")
+                return Outcome(key="core.error.internal", severity="error")
             span.set_attribute("seneschal.outcome", outcome.key)
             return outcome
 

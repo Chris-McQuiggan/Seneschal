@@ -19,7 +19,7 @@ from seneschal.core.settings_export import (
 from seneschal.modules.skill_maths import MathsSettings
 from tests.test_admin_api import Api
 
-MATHS = "module.skill.maths"
+MATHS = "module.core.skill.maths"
 
 
 async def export(api: Api) -> dict[str, Any]:
@@ -92,7 +92,7 @@ async def test_import_is_checked_then_applied(api: Api) -> None:
     assert api.core.retention.audit_days is None
     maths = await api.core.settings.get(MATHS, MathsSettings)
     assert maths.cup == "us"
-    assert api.core.modules.modules["skill.maths"].instance is not None
+    assert api.core.modules.modules["core.skill.maths"].instance is not None
     actions = [r[2] for r in await api.core.audit.recent()]
     assert "settings.import" in actions
 
@@ -126,7 +126,7 @@ async def test_dry_run_shows_every_problem_and_unknown_sections(api: Api) -> Non
     doc["settings"]["identity"]["threshold"] = 0.7
     doc["settings"]["rooms"]["overrides"] = "not a map"
     doc["settings"]["retention"] = {"audit_days": 0, "snapshots": "seven"}
-    doc["settings"]["module.skill.gone"] = {}
+    doc["settings"]["module.core.skill.gone"] = {}
     out = await dry_run(api, doc)
     by_section = {s["section"]: s for s in out["sections"]}
     assert by_section["rooms"]["status"] == "invalid"
@@ -136,9 +136,9 @@ async def test_dry_run_shows_every_problem_and_unknown_sections(api: Api) -> Non
         "audit_days",
         "snapshots",
     ]
-    assert by_section["module.skill.gone"]["status"] == "unknown"
+    assert by_section["module.core.skill.gone"]["status"] == "unknown"
     assert by_section["identity"]["status"] == "changed"
-    for broken in ("rooms", "module.skill.gone"):
+    for broken in ("rooms", "module.core.skill.gone"):
         status, refused = await apply(api, doc, out["base"], ["identity", broken])
         assert status == 422
         assert refused["error"]["code"] == "section_invalid"

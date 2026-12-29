@@ -37,8 +37,8 @@ household, and no third party writes modules yet.
      volume only the two share. Heartbeats and reconnection with backoff from 1 s to 60 s apply. The
      wire format is internal, released with the core, which refuses a companion service of another
      version.
-   - Speech-to-text and text-to-speech are clients of upstream Wyoming servers (`stt.wyoming`,
-     `tts.wyoming`), and the LLM a client of an OpenAI-compatible server. None is a companion
+   - Speech-to-text and text-to-speech are clients of upstream Wyoming servers (`core.stt.wyoming`,
+     `core.tts.wyoming`), and the LLM a client of an OpenAI-compatible server. None is a companion
      service, and each server may run on the core's host or any other. A model that should run on
      another host runs there as such a server.
 5. **Identity is core.** Speaker ID modules turn audio into embeddings; matching against voice

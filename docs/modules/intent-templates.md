@@ -18,7 +18,7 @@ Approved
 
 | Field             | Value                                                                       |
 | ----------------- | --------------------------------------------------------------------------- |
-| ID                | `intent.templates`                                                          |
+| ID                | `core.intent.templates`                                                     |
 | Kinds             | `intent`                                                                    |
 | Module API        | 0 (internal)                                                                |
 | Isolation         | `in_process`                                                                |

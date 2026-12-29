@@ -13,7 +13,7 @@ from aiohttp.test_utils import make_mocked_request
 from tests.test_admin_api import Api
 
 #: Values tried for each part of a path, until one makes the route match.
-SAMPLES = ("isabeau", "1", "en", "skill.maths", "0" * 32, "p" + "0" * 12)
+SAMPLES = ("isabeau", "1", "en", "core.skill.maths", "0" * 32, "p" + "0" * 12)
 #: Routes that answer without a session: the setup code's and signing in.
 OPEN = {
     ("GET", "/api/admin/setup"),

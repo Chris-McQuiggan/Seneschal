@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `skill.maths`                                                                                                                                                                                                                                                                                                        |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                                                              |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                         |
-| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                         |
-| Resources         | Negligible                                                                                                                                                                                                                                                                                                           |
-| Tools             | `maths.calculate` (a spoken expression), `maths.convert` (an amount, a unit, a target unit and an optional ingredient)                                                                                                                                                                                               |
-| Outcomes          | `maths.result` (expression, result, approximate); `maths.converted` (from quantity, to quantity, ingredient, approximate); `maths.error.not_understood`; `maths.error.divide_by_zero`; `maths.error.too_large`; `maths.error.incompatible_units` (from unit, to unit); `maths.error.unknown_ingredient` (ingredient) |
-| Network           | None                                                                                                                                                                                                                                                                                                                 |
-| Home Assistant    | None                                                                                                                                                                                                                                                                                                                 |
-| Secrets           | None                                                                                                                                                                                                                                                                                                                 |
-| Locales           | `en` in v1                                                                                                                                                                                                                                                                                                           |
-| Runtime libraries | None beyond the core's: the parser and the unit table are the module's own, using the standard library's `decimal` and `fractions`                                                                                                                                                                                   |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.maths`                                                                                                                                                                                                                                                                                                                                      |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                 |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                            |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                            |
+| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                              |
+| Tools             | `core.maths.calculate` (a spoken expression), `core.maths.convert` (an amount, a unit, a target unit and an optional ingredient)                                                                                                                                                                                                                        |
+| Outcomes          | `core.maths.result` (expression, result, approximate); `core.maths.converted` (from quantity, to quantity, ingredient, approximate); `core.maths.error.not_understood`; `core.maths.error.divide_by_zero`; `core.maths.error.too_large`; `core.maths.error.incompatible_units` (from unit, to unit); `core.maths.error.unknown_ingredient` (ingredient) |
+| Network           | None                                                                                                                                                                                                                                                                                                                                                    |
+| Home Assistant    | None                                                                                                                                                                                                                                                                                                                                                    |
+| Secrets           | None                                                                                                                                                                                                                                                                                                                                                    |
+| Locales           | `en` in v1                                                                                                                                                                                                                                                                                                                                              |
+| Runtime libraries | None beyond the core's: the parser and the unit table are the module's own, using the standard library's `decimal` and `fractions`                                                                                                                                                                                                                      |
 
 ## User experience
 
@@ -57,8 +57,8 @@ Approved
 - **Volume to weight and back** for a few ingredients: "how many grams in a cup of flour?",
   "300 grams of milk in millilitres". These answers are always approximate, so the character says
   "about". Without an ingredient a volume-to-weight request gives
-  `maths.error.incompatible_units`, and with one not in the table
-  `maths.error.unknown_ingredient`; the character says why.
+  `core.maths.error.incompatible_units`, and with one not in the table
+  `core.maths.error.unknown_ingredient`; the character says why.
 
 ## Configuration
 
@@ -70,7 +70,7 @@ Optional:
 
 ## Integration
 
-- **Sentences.** Template intents ([intent.templates](intent-templates.md)):
+- **Sentences.** Template intents ([core.intent.templates](intent-templates.md)):
   - conversion forms with number, unit and ingredient slots ("how many {unit} in {n} {unit}",
     "convert {n} {unit} to {unit}", "{n} {unit} of {ingredient} in {unit}");
   - free-text forms ("what is {expression}", "calculate {expression}", hassil wildcards), parsed
@@ -80,14 +80,14 @@ Optional:
   as transcripts give them ("kg", "°F").
 - **Declining.** A free-text form also catches questions that are not arithmetic ("what's the
   temperature in the kitchen", "what's 5 minutes from now"). When the words hold no number, or hold
-  a word that is not a number or an operator, `maths.calculate` returns `router.declined` and the
+  a word that is not a number or an operator, `core.maths.calculate` returns `router.declined` and the
   router passes the request to Home Assistant's agent. Only a request made wholly of maths words
-  that still does not parse ("12 plus") gets `maths.error.not_understood`.
+  that still does not parse ("12 plus") gets `core.maths.error.not_understood`.
 - **Parser.** A small recursive-descent parser over the transcript's words and digits, with the
   usual precedence; numbers as digits or words, decimals and spoken fractions. It never executes
   code. Arithmetic is exact (`Fraction`, `Decimal`) and rounded only when spoken.
 - **Limits.** Inputs of at most 15 significant digits; exponents limited so that a result has at
-  most 30 digits; otherwise `maths.error.too_large`. A request cannot make the module work for
+  most 30 digits; otherwise `core.maths.error.too_large`. A request cannot make the module work for
   long.
 - **Units.** A table of exact conversion factors to SI units, and offsets for temperatures, with
   the UK and US variants listed separately. Gas marks map to their usual oven temperatures.
@@ -122,7 +122,7 @@ None. Requests are computed in memory and not kept beyond the request trace.
 
 - More ingredients in the density table (icing sugar, brown sugar, rice, oats), each marked
   approximate.
-- Date arithmetic ("what's the date in three weeks?"), with `skill.clock`.
+- Date arithmetic ("what's the date in three weeks?"), with `core.skill.clock`.
 - More dimensions on request (pressure, energy, data sizes).
 
 ## Definition of done

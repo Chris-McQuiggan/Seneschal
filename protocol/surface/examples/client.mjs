@@ -189,11 +189,11 @@ async function main() {
 		handlers: {
 			"command.invoke": ({ command, arguments: args }) => {
 				console.log("invoke", command, JSON.stringify(args));
-				return { status: "done", outcome: "recipe.opened", facts: { recipe: "Pancakes" } };
+				return { status: "done", outcome: "core.recipe.opened", facts: { recipe: "Pancakes" } };
 			},
 			"offer.accept": ({ id }) => {
 				console.log("accept", id);
-				return { status: "done", outcome: "timer.started", facts: { duration: 300 } };
+				return { status: "done", outcome: "core.timer.started", facts: { duration: 300 } };
 			},
 			"assistant.state": ({ state }) => console.log("state", state),
 			"assistant.character": async ({ name, portrait }) => {
@@ -227,11 +227,11 @@ async function main() {
 				sentences: { en: ["open [the] {recipe} [recipe]"] },
 				outcomes: [
 					{
-						key: "recipe.opened",
+						key: "core.recipe.opened",
 						facts: { recipe: "text" },
 						lines: { en: "{recipe} is on the screen." },
 					},
-					{ key: "timer.started", facts: { duration: "duration" } },
+					{ key: "core.timer.started", facts: { duration: "duration" } },
 				],
 			},
 		],

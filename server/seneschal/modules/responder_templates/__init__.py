@@ -1,12 +1,12 @@
-"""`responder.templates`: words outcomes from each character's response packs (design 6.2).
+"""`core.responder.templates`: words outcomes from each character's response packs (design 6.2).
 
 A pack is `packs/<locale>.json` in the character's directory: for each outcome key, a list of
 variants with `say` (a line or a list of lines), an optional `when` and an optional `weight`.
 A list of lines expands at load into one variant per line. A line is chosen at random by
 weight from the variants whose condition holds and whose placeholders all have facts, avoiding
 the last few lines used for that outcome. An outcome with no line falls back to its parent key
-(`ha.error.timeout` to `ha.error`), then to `_default`; with none there either, the core's plain
-responder answers.
+(`core.ha.error.timeout` to `core.ha.error`), then to `_default`; with none there either, the
+core's plain responder answers.
 """
 
 from __future__ import annotations
@@ -240,7 +240,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="responder.templates",
+            id="core.responder.templates",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("responder",),

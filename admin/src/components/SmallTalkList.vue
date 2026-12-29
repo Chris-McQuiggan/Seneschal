@@ -23,7 +23,7 @@ interface Row {
 	replies: string;
 }
 
-const PATH = "/modules/skill.chat/settings";
+const PATH = "/modules/core.skill.chat/settings";
 
 const { t } = useI18n();
 const rows = ref<Row[]>([]);

@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"clock.time": {
+		"core.clock.time": {
 			"data": [
 				{
 					"sentences": [
@@ -13,7 +13,7 @@
 				}
 			]
 		},
-		"clock.date": {
+		"core.clock.date": {
 			"data": [
 				{
 					"sentences": [
@@ -26,7 +26,7 @@
 				}
 			]
 		},
-		"clock.day_of_week": {
+		"core.clock.day_of_week": {
 			"data": [
 				{
 					"sentences": [
