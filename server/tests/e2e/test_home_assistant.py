@@ -34,6 +34,7 @@ pytestmark = [
 ]
 LIGHT = "light.kitchen_lights"
 PLAYER = "media_player.parlour_speaker"
+BRAMBLEWICK_VOICE = "en_GB-vctk-medium"
 
 
 @dataclass
@@ -76,6 +77,20 @@ async def until[T](what: Callable[[], Awaitable[T]], seconds: float = 15) -> T:
     raise AssertionError(f"not in {seconds} s: {what}")
 
 
+async def set_up_in_home_assistant(api: Api, owner: Owner) -> dict[str, Any]:
+    """Run the panel's Set up in Home Assistant; its report."""
+    status, started = await api.call(
+        "POST", "/api/admin/ha-setup/start", {"ha_url": HA_URL, "wyoming_host": "127.0.0.1"}
+    )
+    assert status == 200, started
+    state, code = await owner.approve(started["authorize_url"])
+    status, report = await api.call(
+        "POST", "/api/admin/ha-setup/finish", {"state": state, "code": code}
+    )
+    assert status == 200, report
+    return report
+
+
 @pytest_asyncio.fixture(scope="module", loop_scope="module")
 async def home(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator[Home]:
     root: Path = tmp_path_factory.mktemp("e2e")
@@ -96,7 +111,7 @@ async def home(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator[Home]:
         await owner.command("config/device_registry/update", device_id=device, area_id=kitchen)
 
         stt = await FakeStt().start()
-        tts = await FakeTts(voices=("en_GB-cori-medium",)).start()
+        tts = await FakeTts(voices=("en_GB-cori-medium", BRAMBLEWICK_VOICE)).start()
         core = Core(
             CoreConfig(
                 data_dir=root / "data",
@@ -116,15 +131,7 @@ async def home(tmp_path_factory: pytest.TempPathFactory) -> AsyncIterator[Home]:
         assert await core.ha.wait_connected(30), core.ha.last_error
         api = Api(core, None, http)  # pyright: ignore[reportArgumentType]
         await api.set_up()
-        status, started = await api.call(
-            "POST", "/api/admin/ha-setup/start", {"ha_url": HA_URL, "wyoming_host": "127.0.0.1"}
-        )
-        assert status == 200, started
-        state, code = await owner.approve(started["authorize_url"])
-        status, report = await api.call(
-            "POST", "/api/admin/ha-setup/finish", {"state": state, "code": code}
-        )
-        assert status == 200, report
+        report = await set_up_in_home_assistant(api, owner)
         [character] = report["characters"]
         assert (character["entry"], character["pipeline"]) == ("added", "created"), report
         assert report["revoked"]
@@ -269,6 +276,9 @@ async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
     assert home.satellite.timers[0].total_seconds == 600
     said, outcome = await home.ask("how long is left on my timer", device=True)
     assert outcome == "ha.query_answer.timer", said
+    # Another room's, by its name.
+    said, outcome = await home.ask("how long is left on the kitchen timer")
+    assert outcome == "ha.query_answer.timer", said
     # Without a room or a device, the character asks which room, and the answer starts it.
     run = await home.owner.run(home.pipeline, "set a timer for five minutes")
     assert (await home.outcome(), run.listening) == ("ask.room", True)
@@ -283,3 +293,27 @@ async def test_the_core_sees_its_pipeline_and_satellite(home: Home) -> None:
     users = await home.owner.command("config/auth/list")
     mine = next(u for u in users if u["name"] == "Seneschal")
     assert mine["group_ids"] == ["system-users"]
+
+
+async def test_a_second_character_answers_in_its_own_words_and_voice(home: Home) -> None:
+    status, out = await home.api.call("POST", "/api/admin/shipped-characters/bramblewick")
+    assert status == 201, out
+    report = await set_up_in_home_assistant(home.api, home.owner)
+    results = {c["character_id"]: c for c in report["characters"]}
+    second = results["bramblewick"]
+    assert (second["entry"], second["pipeline"]) == ("added", "created"), report
+    pipelines = home.core.ha_setup.state.pipelines
+    assert pipelines["isabeau"] == home.pipeline  # the first one's is left as it was
+    said: dict[str, str] = {}
+    for character, voice in (
+        ("isabeau", "en_GB-cori-medium"),
+        ("bramblewick", BRAMBLEWICK_VOICE),
+    ):
+        before = len(home.tts.texts)
+        # No line of either answer to this is in the other's pack.
+        run = await home.owner.run(pipelines[character], "who are you")
+        assert await home.owner.speech(run)
+        said[character] = run.said
+        spoken = zip(home.tts.texts[before:], home.tts.asked[before:], strict=True)
+        assert {asked for text, asked in spoken if text in run.said} == {voice}
+    assert said["isabeau"] != said["bramblewick"]
