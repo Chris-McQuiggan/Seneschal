@@ -26,7 +26,10 @@ const ELSEWHERE: Record<
 	"core.skill.feedback": { notify: "feedback" },
 	"core.skill.timers": { room_timer_satellite: "devices" },
 	"core.skill.display": { disabled_commands: "displays", tell_who: "displays" },
-	"core.surface.display": { speaking_offset_ms: "displays" },
+	"core.surface.display": {
+		speaking_offset_ms: "displays",
+		captions_off: "displays",
+	},
 };
 
 const props = defineProps<{ moduleId: string }>();

@@ -85,6 +85,7 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
     Value,
+    area_of,
 )
 from seneschal.modules.skill_display.choosing import (
     ALOUD_WORDS,
@@ -602,22 +603,13 @@ class DisplaySkill(Module[DisplaySettings]):
         return held[1]
 
     def _room(self, client: DisplayClient) -> AreaRef | None:
-        area = self._area(client)
+        area = area_of(client, self.host.places)
         return next((a for a in self.host.places.areas() if a.id == area), None)
 
     def _room_names(self, client: DisplayClient) -> tuple[str, ...]:
         """A client's room alone and with each word for a display: "kitchen", "kitchen screen"."""
         room = self._room(client)
         return (room.name, *(f"{room.name} {word}" for word in SCREENS)) if room else ()
-
-    def _area(self, client: DisplayClient) -> str | None:
-        if client.area_id:
-            return client.area_id
-        if client.satellite_device_id:
-            for place in self.host.places.satellites():
-                if place.device_id == client.satellite_device_id:
-                    return place.area_id
-        return None
 
     # Running a tool.
 
@@ -856,7 +848,7 @@ class DisplaySkill(Module[DisplaySettings]):
         if own := [c for c in able if _with(c, context)]:
             return one(own)
         if context.area_id is not None:
-            able = [c for c in able if self._area(c) == context.area_id]
+            able = [c for c in able if area_of(c, self.host.places) == context.area_id]
         return one(able)
 
     def _within_earshot(self, named: Value | None, context: RequestContext) -> list[DisplayClient]:
@@ -867,7 +859,11 @@ class DisplaySkill(Module[DisplaySettings]):
         clients = self.host.displays.clients()
         if context.area_id is None:
             return [c for c in clients if _with(c, context)] or list(clients)
-        return [c for c in clients if _with(c, context) or self._area(c) == context.area_id]
+        return [
+            c
+            for c in clients
+            if _with(c, context) or area_of(c, self.host.places) == context.area_id
+        ]
 
     def _called(self, words: str) -> list[DisplayClient]:
         """The clients the words may name: by their own name, else by their room's."""

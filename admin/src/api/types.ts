@@ -721,6 +721,7 @@ export interface DisplayOut {
  * via the `definition` "DisplayVoice".
  */
 export interface DisplayVoice {
+	captions?: boolean;
 	/**
 	 * @maxItems 64
 	 */

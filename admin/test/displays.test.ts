@@ -309,8 +309,40 @@ describe("the Display clients page", () => {
 			disabled_commands: ["go_home"],
 			speaking_offset_ms: 250,
 			tell_who: true,
+			captions: true,
 		});
 		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
+	});
+
+	it("switches off what was heard and said, for a display that can show it", async () => {
+		const both = [1, 2].map((id) =>
+			entry({
+				pairing: { ...PAIRING, id },
+				instance: `d${id}`,
+				connected: true,
+				capabilities: id === 1 ? ["display", "captions"] : ["display"],
+			}),
+		);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": { status: 200, body: displays(both) },
+			"PUT /displays/1/voice": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const card = wrapper.find('[data-voice="1"]');
+		const shown = card.find<HTMLInputElement>('[data-test="captions"] input');
+		expect(shown.element.checked).toBe(true);
+		expect(
+			wrapper.find('[data-voice="2"] [data-test="captions"]').exists(),
+		).toBe(false);
+		await shown.setValue(false);
+		const save = card.findAll("button").find((b) => b.text() === "Save");
+		await save?.trigger("click");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+			captions: false,
+		});
 		wrapper.unmount();
 	});
 

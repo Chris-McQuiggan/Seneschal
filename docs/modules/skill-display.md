@@ -175,7 +175,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 
 ## Privacy
 
-Clients receive command arguments, never the request's text. A client learns who the household's people
+Clients receive command arguments, not the request's text, which only
+[the display surface](surface-display.md#privacy) may send. A client learns who the household's people
 are, and which of them asked, only as [above](#integration): IDs and names alone, who asked with that
 command alone, and only while the administrator allows it. Forgetting a client or revoking its pairing
 takes that back. Context and offers from clients are held in memory.

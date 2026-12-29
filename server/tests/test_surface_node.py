@@ -99,6 +99,8 @@ async def test_the_node_example_does_all_a_display_does(
     assert "Pancakes" in reply.text
     assert reply.text != surface.REPLIES["core.recipe.opened"].lines["en"].format(recipe="Pancakes")
     await node.until('invoke core.recipe.open {"recipe":"r1"}')
+    await node.until("heard how do I make pancakes")
+    await node.until(f"reply {reply.text}")
     # What it finds is on its screen, to choose from.
     reply = await say(home, "show me some pie recipes", "dev-ka")
     assert reply.outcome_key == "core.search.shown"

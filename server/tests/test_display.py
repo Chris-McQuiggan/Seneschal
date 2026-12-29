@@ -879,10 +879,16 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
         "disabled_commands": [],
         "speaking_offset_ms": 0,
         "tell_who": False,
+        "captions": True,
     }
 
     pairing = entry["pairing"]["id"]
-    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 250, "tell_who": True}
+    voice = {
+        "disabled_commands": ["go_home"],
+        "speaking_offset_ms": 250,
+        "tell_who": True,
+        "captions": False,
+    }
     status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
     assert status == 204
     assert "core.display.kitchen.go_home" not in house.core.modules.tools()
@@ -961,12 +967,13 @@ async def test_offline_displays_are_remembered_until_forgotten(house: Api, kitch
     assert entry["last_seen_ms"] is not None
     assert {c["id"] for c in entry["commands"]} == {"go_home", "recipes.open", "close"}
     assert listed["memory"] == {"forget_after_days": 30}
-    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 300}
+    voice = {"disabled_commands": ["go_home"], "speaking_offset_ms": 300, "captions": False}
     status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
     assert status == 204
     commands, presence = await core.display_voice()
     assert commands.disabled_commands == {"kitchen": ("go_home",)}
     assert presence.speaking_offset_ms == {"kitchen": 300}
+    assert presence.captions_off == ("kitchen",)
 
     # Never forgotten when the administrator says never; after the days given otherwise,
     # with its voice settings.
@@ -984,6 +991,7 @@ async def test_offline_displays_are_remembered_until_forgotten(house: Api, kitch
     assert pairing not in await core.display_pairings.remembered()
     commands, presence = await core.display_voice()
     assert (commands.disabled_commands, presence.speaking_offset_ms) == ({}, {})
+    assert presence.captions_off == ()
     _, audit = await house.call("GET", "/api/admin/audit")
     assert "display.forget" in str(audit)
     _, listed = await house.call("GET", "/api/admin/displays")

@@ -108,6 +108,7 @@ const voiced = computed(() =>
 function presence(display: DisplayOut): boolean {
 	return (
 		display.capabilities.includes("avatar") ||
+		display.capabilities.includes("captions") ||
 		display.capabilities.includes("media")
 	);
 }
@@ -136,6 +137,7 @@ async function saveVoice(display: DisplayOut): Promise<void> {
 			disabled_commands: edit.disabled_commands ?? [],
 			speaking_offset_ms: Number(edit.speaking_offset_ms) || 0,
 			tell_who: edit.tell_who ?? false,
+			captions: edit.captions ?? true,
 		};
 		await api<null>("PUT", `/displays/${display.pairing.id}/voice`, body);
 		savedFor.value = display.pairing.id;
@@ -218,6 +220,7 @@ function voiceOf(display: DisplayOut): DisplayVoice {
 		disabled_commands: [...(display.voice.disabled_commands ?? [])],
 		speaking_offset_ms: display.voice.speaking_offset_ms ?? 0,
 		tell_who: display.voice.tell_who ?? false,
+		captions: display.voice.captions ?? true,
 	};
 }
 
@@ -229,9 +232,11 @@ function edited(display: DisplayOut): boolean {
 		disabled_commands: off,
 		speaking_offset_ms: delay,
 		tell_who: told,
+		captions,
 	} = voiceOf(display);
 	return (
 		(edit.tell_who ?? false) !== told ||
+		(edit.captions ?? true) !== captions ||
 		(Number(edit.speaking_offset_ms) || 0) !== delay ||
 		[...(edit.disabled_commands ?? [])].sort().join("\n") !==
 			[...(off ?? [])].sort().join("\n")
@@ -462,6 +467,20 @@ onMounted(async () => {
 					density="compact"
 					class="mt-4"
 					data-test="tell-who"
+				/>
+				<v-switch
+					v-if="
+						voice[display.pairing.id] &&
+						display.capabilities.includes('captions')
+					"
+					v-model="voice[display.pairing.id]!.captions"
+					:label="t('displays.captions')"
+					:hint="t('displays.captionsHint')"
+					persistent-hint
+					color="primary"
+					density="compact"
+					class="mt-4"
+					data-test="captions"
 				/>
 				<v-text-field
 					v-if="presence(display) && voice[display.pairing.id]"

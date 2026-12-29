@@ -15,7 +15,7 @@ from typing import ClassVar, Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from seneschal.api.context import RequestContext
-from seneschal.api.display import DisplayClients
+from seneschal.api.display import DisplayClient, DisplayClients
 from seneschal.api.health import Health
 from seneschal.api.manifest import Manifest, ToolSpec
 from seneschal.api.outcome import Outcome
@@ -101,9 +101,17 @@ class Places(Protocol):
         ...
 
 
+def area_of(client: DisplayClient, places: Places) -> str | None:
+    """The room a display client is in: the one the administrator gave it, else its satellite's."""
+    if client.area_id:
+        return client.area_id
+    device = client.satellite_device_id
+    return next((p.area_id for p in places.satellites() if p.device_id == device), None)
+
+
 class Activity(BaseModel):
     """The core at work on a request: `thinking` when one arrives, `answered` with the reply's
-    words decided. Never the request's text or the person.
+    words decided. Never the person.
 
     Later, for the satellite where a character last answered: `changed` when its name, accent or
     portrait does, `removed` when it is deleted."""
@@ -117,6 +125,12 @@ class Activity(BaseModel):
     #: The character's portrait path for display clients, which changes with the portrait.
     portrait: str | None = None
     device_id: str | None = None
+    #: The request this is about: each has a higher number than the one before.
+    turn: int = 0
+    #: What was heard (`thinking`), or what is said, which may be nothing (`answered`).
+    text: str = ""
+    #: Whether the satellite listens again after the reply.
+    listening: bool = False
 
 
 class ActivityFeed(Protocol):

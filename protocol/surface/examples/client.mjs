@@ -230,6 +230,9 @@ async function main() {
 				return { status: "done", outcome: "core.timer.started", facts: { duration: 300 } };
 			},
 			"assistant.state": ({ state }) => console.log("state", state),
+			// What someone said, as it was understood, and then what the character says.
+			"assistant.heard": ({ text }) => console.log("heard", text),
+			"assistant.reply": ({ text }) => console.log("reply", text),
 			"assistant.character": async ({ name, portrait }) => {
 				const image = portrait && (await client.portrait(portrait));
 				console.log("character", name, image ? image.length : 0);
@@ -244,7 +247,7 @@ async function main() {
 			name: "Example display",
 			// The product's name: the keys of its own replies begin with `example.`.
 			namespace: "example",
-			capabilities: ["display", "avatar"],
+			capabilities: ["display", "avatar", "captions"],
 		},
 		// A real client connects again, waiting a little longer each time.
 		() => process.exit(),

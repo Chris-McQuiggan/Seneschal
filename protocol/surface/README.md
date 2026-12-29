@@ -29,10 +29,10 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is. Seneschal has the words for what any display may do, and its replies need no declaring. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
-| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is. Seneschal has the words for what any display may do, and its replies need no declaring. A client with `captions` is sent what was heard and said, and one in a room shows the satellites there. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Connecting
 
@@ -48,7 +48,7 @@ gains compatibility rules and a conformance kit built from the reference client
    HTTP 401 before the WebSocket opens.
 4. Text frames carry JSON-RPC 2.0. The client's first message is the `hello` request: the
    versions it speaks, its instance name, a name for people, and its capabilities (`display`,
-   `avatar`, `media`).
+   `avatar`, `captions`, `media`).
 5. The core answers with `welcome`: the version to use, its own version, and the client's
    `place`; or with an error, and closes: `-32001` when the client speaks none of the core's
    versions, which the error's `data` lists as `protocols`; `-32002` when the pairing or the
@@ -441,19 +441,25 @@ the reason is for a character that has no words for the outcome:
 
 ## The assistant's presence
 
-To clients paired with a satellite, from the core:
+From the core, to clients that say they can use it (`capabilities`):
 
-| Method                   | To                   | What                                                       |
-| ------------------------ | -------------------- | ---------------------------------------------------------- |
-| `assistant.character`    | `avatar` clients     | The character answering: ID, name, accent colour, portrait |
-| `assistant.no_character` | `avatar` clients     | That character is gone from here: show none until the next |
-| `assistant.state`        | `avatar` and `media` | `idle`, `listening`, `thinking` or `speaking`              |
+| Method                   | To                                | What                                                       |
+| ------------------------ | --------------------------------- | ---------------------------------------------------------- |
+| `assistant.character`    | `avatar` and `captions`           | The character answering: ID, name, accent colour, portrait |
+| `assistant.no_character` | `avatar` and `captions`           | That character is gone from here: show none until the next |
+| `assistant.state`        | `avatar`, `captions`, and `media` | `idle`, `listening`, `thinking` or `speaking`              |
+| `assistant.heard`        | `captions`                        | [What someone just said](#what-was-heard-and-said)         |
+| `assistant.reply`        | `captions`                        | [What the character says](#what-was-heard-and-said)        |
+
+A client is told what happens on its own satellite, and on those in its room that have no display of
+their own. So one in an area alone shows the assistant that answers on the satellite there, and lowers its
+sound for it. With several satellites busy, `assistant.state` is that of the last to change.
 
 `speaking` starts when the satellite starts its reply, plus the offset set for the client in
 Seneschal, so that a portrait speaks while the satellite plays the reply.
 
 `assistant.character` comes with each answer. It comes again when that character's name, accent
-colour or portrait changes, and when a client connects or is moved to another satellite, with the
+colour or portrait changes, and when a client connects or is moved, with the
 character that last answered there, so a client never needs to ask. It may repeat what the client
 already has. The core
 remembers who answered last in memory: after a core restart, a client is told at the next answer,
@@ -465,3 +471,27 @@ certificate, with `Authorization: Bearer <token>`; without a paired token the an
 404 when there is no portrait. It is a WebP image of at most 1 MiB. The path changes when the
 portrait does, so a client may keep an image by its path. How the portrait shows each state is
 the client's choice. The reference client's `portrait(path)` fetches one.
+
+### What was heard and said
+
+A client that can show these as text declares `captions`. When someone asks for something where it is:
+
+```json
+{"turn": 41, "text": "open the calendar"}
+```
+
+```json
+{"turn": 41, "text": "Calendar is open.", "listening": false}
+```
+
+- `assistant.heard` comes as soon as the words are known. Showing them at once tells people that they were
+  heard, and what was misheard.
+- `assistant.reply` comes as soon as the answer is known, before the satellite says it. There is one for each
+  `assistant.heard`, with the same `turn`. An empty `text` means that the character says nothing: take away
+  what was heard.
+- `listening` says that the satellite listens again afterwards, such as for the answer to a question. Keep both on
+  the screen until then. Otherwise take them away a few seconds after the state is `idle`.
+
+Only what was said aloud there is sent: nothing typed on a phone or in a browser, and never who said it. The
+administrator can switch it off for each display on the **Display clients** page, and the core then sends
+nothing of it. What people say can be private: show it, and do not keep it or write it to a log.
