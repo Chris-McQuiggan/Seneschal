@@ -46,7 +46,7 @@ function tried(over: Partial<SentenceTryOut> = {}): SentenceTryOut {
 		person: null,
 		meaning: null,
 		matches: [],
-		home_assistant: null,
+		home_assistant: [],
 		ends: null,
 		again: false,
 		last_resort: null,
@@ -76,7 +76,7 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 			status: 200,
 			body: {
 				tool: null,
-				home_assistant: says(),
+				home_assistant: [says()],
 				ends: null,
 				again: false,
 				last_resort: null,
@@ -111,14 +111,14 @@ describe("the Phrases page", () => {
 					(call.body as MeaningIn).means === tea.means
 						? {
 								tool: "core.timers.start",
-								home_assistant: null,
+								home_assistant: [],
 								ends: null,
 								again: false,
 								last_resort: null,
 							}
 						: {
 								tool: null,
-								home_assistant: says(),
+								home_assistant: [says()],
 								ends: null,
 								again: false,
 								last_resort: null,
@@ -183,6 +183,23 @@ describe("the Phrases page", () => {
 		],
 		[says({ status: "no_match", source: null, intent: "" }), "None of Home"],
 		[says({ status: "silent", source: null, intent: "" }), "did not say"],
+		[
+			says({ asks: "turn on the cosy lamp" }),
+			"asked: “turn on the cosy lamp”. Home Assistant understands: Turn on",
+		],
+		[
+			says({ status: "kept", instead: "core.ha.no_match.later" }),
+			"something for a time of day needs an automation",
+		],
+		[
+			says({
+				status: "kept",
+				instead: "core.ha.error.no_valid_targets",
+				unknown: { name: "disco ball" },
+			}),
+			"which has nothing called “disco ball”",
+		],
+		[says({ status: "kept", instead: "core.ha.no_match" }), "could misread it"],
 		[says({ intent: "HassNew", values: {} }), "understands: HassNew."],
 	])(
 		"says what Home Assistant makes of a request (%#)",
@@ -192,7 +209,7 @@ describe("the Phrases page", () => {
 					status: 200,
 					body: {
 						tool: null,
-						home_assistant: given,
+						home_assistant: [given],
 						ends: null,
 						again: false,
 						last_resort: null,
@@ -278,7 +295,7 @@ describe("the Phrases page", () => {
 				status: 200,
 				body: {
 					tool: null,
-					home_assistant: null,
+					home_assistant: [],
 					ends: "always",
 					again: false,
 					last_resort: null,
@@ -287,7 +304,7 @@ describe("the Phrases page", () => {
 			"POST /sentences/try": {
 				status: 200,
 				body: tried({
-					home_assistant: says(),
+					home_assistant: [says()],
 					ends: "listening",
 					last_resort: "core.chat.thanks",
 				}),
@@ -316,7 +333,7 @@ describe("the Phrases page", () => {
 				status: 200,
 				body: {
 					tool,
-					home_assistant: null,
+					home_assistant: [],
 					ends: null,
 					again: true,
 					last_resort: null,
@@ -367,7 +384,7 @@ describe("the Phrases page", () => {
 		expect(result).toContain("This runs core.timers.start.");
 		expect(result).toContain("minutes: 10");
 		expect(result).toContain("tried next: core.clock.time");
-		answer = tried({ meaning: COSY.means, home_assistant: says() });
+		answer = tried({ meaning: COSY.means, home_assistant: [says()] });
 		await wrapper.get('[data-test="example"]').trigger("click");
 		await flushPromises();
 		expect(calls.at(-1)?.body).toEqual({
@@ -378,6 +395,45 @@ describe("the Phrases page", () => {
 		expect(result).toContain("treated as “activate the cosy scene”");
 		expect(result).toContain("goes to Home Assistant");
 		expect(result).toContain("Turn on, open, lock or run (name: cosy)");
+	});
+
+	it("tries a request for several things, and one that nobody passes on", async () => {
+		let answer = tried({
+			home_assistant: [
+				says({ asks: "turn off the kitchen lights", intent: "HassTurnOff" }),
+				says({
+					status: "kept",
+					instead: "core.ha.error.no_valid_targets",
+					unknown: { name: "disco ball" },
+				}),
+			],
+		});
+		core({
+			"POST /sentences/try": () => ({ status: 200, body: answer }),
+		});
+		const wrapper = await page();
+		const card = wrapper.get('[data-test="try"]');
+		async function result(): Promise<string> {
+			await card.get("input").setValue("anything");
+			await card.get("form").trigger("submit");
+			await flushPromises();
+			const lines = card.get('[data-test="try-result"]').findAll("p");
+			return lines.map((p) => p.text()).join(" ");
+		}
+		expect(await result()).toMatch(
+			/goes to Home Assistant\..*asked: “turn off the kitchen lights”\..*has nothing called “disco ball”/,
+		);
+		answer = tried({
+			home_assistant: [
+				says({ status: "kept", instead: "core.ha.no_match.rule" }),
+			],
+		});
+		expect(await result()).toMatch(
+			/^No sentence of Seneschal's matches\. This is not passed on/,
+		);
+		// Small talk is sure to answer what Home Assistant is not asked.
+		answer = tried({ last_resort: "core.chat.who" });
+		expect(await result()).toBe("This runs core.chat.who.");
 	});
 
 	it("lists every sentence built into Home Assistant, and searches them", async () => {

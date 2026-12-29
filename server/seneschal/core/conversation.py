@@ -21,7 +21,7 @@ import itertools
 import logging
 import re
 import time
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from typing import Literal, NamedTuple, Protocol
@@ -91,13 +91,18 @@ NOT_PERMITTED = "core.character.not_permitted"
 OVERHEARD = "core.conversation.overheard"
 #: The last reply, said again.
 AGAIN = "core.conversation.again"
+#: Home Assistant did not understand a request, or could not be trusted to: each reason has a key
+#: below this one.
+NO_MATCH = "core.ha.no_match"
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
-_NOT_HANDLED = {"core.ha.no_match", "core.ha.unavailable", NOT_PERMITTED}
+_NOT_HANDLED = {NO_MATCH, "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
 #: understand it either, or has nothing it could be about.
-_NOT_UNDERSTOOD = {"core.ha.no_match", "core.ha.error.no_valid_targets", NOT_PERMITTED}
+_NOT_UNDERSTOOD = {NO_MATCH, "core.ha.error.no_valid_targets", NOT_PERMITTED}
 #: Those after which a request is tried again without the name of whom it is for.
-_NOT_FOLLOWED = {"core.ha.no_match", "core.ha.error.no_valid_targets"}
+_NOT_FOLLOWED = {NO_MATCH, "core.ha.error.no_valid_targets"}
+#: Those that people say to each other as well: "are you coming tomorrow?".
+_UNHEARD = {NO_MATCH, f"{NO_MATCH}.question", f"{NO_MATCH}.now_only"}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
 #: How long a reply can be said again (design 6.5).
@@ -329,7 +334,7 @@ class Conversation:
                     satellite_id=satellite_id,
                 )
                 if reply.continue_conversation and (key := conversation_id or device_id):
-                    unheard = reply.more and reply.outcome_key in _NOT_FOLLOWED
+                    unheard = reply.more and _among(reply.outcome_key, _NOT_FOLLOWED)
                     why: Why = "again" if unheard else "more" if reply.more else "asked"
                     self._listening.tell(key, character.id, device_id, why)
                 span.set_attribute("seneschal.outcome", reply.outcome_key)
@@ -443,7 +448,7 @@ class Conversation:
             log.info("nothing took what was said while listening for more; saying nothing")
             _exchange.get().request = False
             return Reply(text="", outcome_key=OVERHEARD)
-        if listening == "again" and outcome.key in _NOT_FOLLOWED:
+        if listening == "again" and not_followed(outcome):
             outcome = outcome.model_copy(update={"ends": True})  # it may be a television
         return self._reply(outcome, context, before=refused)
 
@@ -579,27 +584,36 @@ class Conversation:
 
     async def _answer_named(self, request: _Request) -> tuple[Outcome, RequestContext]:
         """The outcome of a request, and the request as it was understood: without the name of whom
-        it is for, when nobody understands it with that ("turn on the lights, Isabeau"), and then
+        it is for, when nobody understands it with that ("turn on the lights Isabeau"), and then
         without the politeness and the reason that it came with ("it's dark in here, turn on the
-        lights"). Not before: "play Isabeau" may be a song. A name alone is answered by asking what
-        is wanted."""
+        lights"). Not before: "play Isabeau" may be a song. Nor when the outcome says why it was not
+        followed: "can I open the door?" is no request to open it. A name alone is answered by
+        asking what is wanted."""
         context = request.context
         asked = self._plainly(request)
         if asked is not None and not self._matches(context) and self._matches(asked):
             # A tool here takes it so, which Home Assistant would otherwise guess at.
-            context, asked = asked, None
-            request = replace(request, context=context)
-        outcome = await self._answer_request(request)
-        shorter = self._nameless(context.text, request.character)
-        if outcome.key in _NOT_FOLLOWED and shorter != context.text:
-            context = context.model_copy(update={"text": shorter})
-            outcome = await self._answer_request(replace(request, context=context))
-        if outcome.key in _NOT_FOLLOWED and asked is not None:
-            context = asked
-            outcome = await self._answer_request(replace(request, context=context))
+            request, asked = replace(request, context=asked), None
+        outcome, context = await self._answer_called(request)
+        if asked is not None and not_followed(outcome) and not says_why(outcome):
+            outcome, context = await self._answer_called(replace(request, context=asked))
         names = self._names(request.character, context.device_id)
-        if outcome.key in _NOT_FOLLOWED and any(only_called(context.text, n) for n in names):
+        if not_followed(outcome) and any(only_called(context.text, n) for n in names):
             outcome = Outcome(key="core.ask.called", continue_conversation=True)
+        return outcome, context
+
+    async def _answer_called(self, request: _Request) -> tuple[Outcome, RequestContext]:
+        """The same with the name of whom it is for, and without it once that is not followed."""
+        context = request.context
+        bare = context.model_copy(update={"text": self._nameless(context.text, request.character)})
+        if bare != context and not self._matches(bare):
+            # No tool here takes it without the name either, so Home Assistant may be asked both.
+            both = context.model_copy(update={"nameless": bare.text})
+            request = replace(request, context=both)
+        outcome = await self._answer_request(request)
+        if not_followed(outcome) and bare != context:
+            context = bare
+            outcome = await self._answer_request(replace(request, context=context))
         return outcome, context
 
     def plainly(self, text: str) -> str | None:
@@ -627,7 +641,7 @@ class Conversation:
         return character.name, *(woken_by(word) for word in words)
 
     def _uncalled(self, text: str, character: Character, device_id: str | None) -> str:
-        """The text without what the character is called before it."""
+        """The text without what the character is called before it, or set apart after it."""
         for name in self._names(character, device_id):
             text = called(text, name)
         return text
@@ -678,7 +692,7 @@ class Conversation:
         conversation is over, nor after a failure: the next request would fail too."""
         if outcome.continue_conversation or outcome.ends:
             return False
-        failed = outcome.severity == "error" and outcome.key not in _NOT_FOLLOWED
+        failed = outcome.severity == "error" and not not_followed(outcome)
         return not failed and self._listening.keeps(context.device_id)
 
     # Saying who you are (design 7.3).
@@ -870,7 +884,7 @@ class Conversation:
         if tried is None or tried[1].yields:
             ways = (request.context.text,) if tried is None else await self._ways(calls, request)
             other = await self._delegate_or_last(request.character, request.context, ways)
-            if tried is None or other.key not in _NOT_UNDERSTOOD:
+            if tried is None or not _among(other.key, _NOT_UNDERSTOOD):
                 return other
         tool, outcome = tried
         _note_tool(tool)
@@ -1052,12 +1066,15 @@ class Conversation:
         """Home Assistant's outcome for the first of these ways to ask that it understands; or,
         when it understood none or could not be asked, that of a last-resort tool whose sentence
         matches, such as small talk."""
-        outcome = Outcome(key="core.ha.no_match", severity="warning")
+        outcome = Outcome(key=NO_MATCH, severity="warning")
         for words in ways:
-            outcome = await self._delegate(character, context.model_copy(update={"text": words}))
-            if outcome.key not in _NOT_FOLLOWED:
+            asked = context
+            if words != context.text:
+                asked = context.model_copy(update={"text": words, "nameless": None})
+            outcome = await self._delegate(character, asked)
+            if not not_followed(outcome):
                 break
-        if outcome.key not in _NOT_HANDLED:
+        if not left_to_last(outcome):
             return outcome
         said = context.model_copy(update={"text": without_name(context.text, character.name)})
         for skill, match in self._matches(said, last=True):
@@ -1142,10 +1159,32 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
     return fits.pop() if len(fits) == 1 else None
 
 
+def left_to_last(outcome: Outcome) -> bool:
+    """Whether a last-resort tool may answer a request that came to this at Home Assistant."""
+    return _among(outcome.key, _NOT_HANDLED)
+
+
+def not_followed(outcome: Outcome) -> bool:
+    """Whether Home Assistant did not understand a request, or has nothing that it could be about.
+    It is tried again without the name of whom it is for."""
+    return _among(outcome.key, _NOT_FOLLOWED)
+
+
+def says_why(outcome: Outcome) -> bool:
+    """Whether an outcome tells what of a request was not followed, such as that it is a question
+    or sets a condition, which without the words around it need not be so any more."""
+    return outcome.key.startswith(f"{NO_MATCH}.")
+
+
+def _among(key: str, keys: Collection[str]) -> bool:
+    """Whether an outcome's key is one of these, or a reason for a `NO_MATCH` that is."""
+    return key in keys or (NO_MATCH in keys and key.startswith(f"{NO_MATCH}."))
+
+
 def _unheard(outcome: Outcome) -> bool:
     """Whether nothing took a request: no tool, and not Home Assistant, or it is not this
     character's to ask."""
-    if outcome.yields or outcome.key == "core.ha.no_match":
+    if outcome.yields or outcome.key in _UNHEARD:
         return True
     tool = outcome.facts.get("tool")
     return (

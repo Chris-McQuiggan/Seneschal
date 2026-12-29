@@ -413,14 +413,37 @@ async def test_what_nobody_understands_was_not_for_the_character(talk: Talk) -> 
     panel = await beside(talk, "ends_listening", "captions")
     assert (await talk.says("what's two and two")).continue_conversation
     asked = len(talk.asked)
-    reply = await talk.says("did you feed the cat", woke=False)
+    reply = await talk.says("the cat looks hungry", woke=False)
     assert reply == Reply(text="", outcome_key=OVERHEARD)
-    assert talk.asked[asked:] == ["did you feed the cat"]
+    assert talk.asked[asked:] == ["the cat looks hungry"]
     # The display takes it away again, and it cannot be reported.
-    await wait_for(lambda: shown(panel)[-2:] == ["did you feed the cat", ""])
+    await wait_for(lambda: shown(panel)[-2:] == ["the cat looks hungry", ""])
     reply = await talk.says("that's not what I meant")
     assert "two and two" in reply.text
     assert "cat" not in reply.text
+
+
+@pytest.mark.parametrize(
+    ("said", "outcome"),
+    [
+        # People ask each other such things.
+        ("did you feed the cat", OVERHEARD),
+        ("what are you doing tomorrow", OVERHEARD),
+        # These are for whoever sees to the home.
+        ("turn off the lights at ten", "core.ha.no_match.later"),
+        ("turn off the lights when we leave", "core.ha.no_match.rule"),
+        ("remind me to feed the cat", "core.ha.no_match.reminder"),
+    ],
+)
+async def test_what_home_assistant_is_never_asked_may_have_been(
+    talk: Talk, said: str, outcome: str
+) -> None:
+    await set_more(talk, "on")
+    assert (await talk.says("what's two and two")).continue_conversation
+    asked = len(talk.asked)
+    reply = await talk.says(said, woke=False)
+    assert (reply.outcome_key, bool(reply.text)) == (outcome, outcome != OVERHEARD)
+    assert talk.asked[asked:] == []
 
 
 async def test_what_nothing_takes_was_not_for_the_character_either(talk: Talk) -> None:
@@ -452,7 +475,7 @@ async def test_after_the_wake_word_every_request_is_answered(talk: Talk) -> None
     # Nobody spoke, so the satellite went idle; then somebody woke it again.
     await talk.does(*SAYS_AND_LISTENS, "idle")
     reply = await talk.says("did you feed the cat")
-    assert reply.outcome_key == "core.ha.no_match"
+    assert reply.outcome_key == "core.ha.no_match.question"
     assert reply.text
     await talk.does(*SAYS_AND_LISTENS, "idle")
     # "Stop" is then a request like any other.
@@ -497,7 +520,7 @@ async def test_being_called_while_it_listens(talk: Talk) -> None:
     for said in ("Isabeau, did you feed the cat", "Okay Nabu, did you feed the cat"):
         await talk.says("what's two and two")
         reply = await talk.says(said, woke=False)
-        assert reply.outcome_key == "core.ha.no_match"
+        assert reply.outcome_key == "core.ha.no_match.question"
         assert reply.text
 
     # A name alone is answered, and waits for what is wanted.

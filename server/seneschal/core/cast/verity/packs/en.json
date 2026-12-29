@@ -324,6 +324,27 @@
 			]
 		}
 	],
+	"core.ha.done.later": [
+		{
+			"say": [
+				"Queued. It runs in {duration}.",
+				"[nod] In {duration}."
+			]
+		}
+	],
+	"core.ha.done.timer_started": [
+		{
+			"when": "facts.name != none",
+			"say": "{name} timer set: {duration}."
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] {duration}. Running.",
+				"Timer set: {duration}."
+			]
+		}
+	],
 	"core.ha.done.timer_cancelled": [
 		{
 			"say": "The {name} timer is cancelled."
@@ -385,6 +406,26 @@
 				"{result}. Working as intended.",
 				"[nod] {result}. Logged."
 			]
+		}
+	],
+	"core.ha.partly_done": [
+		{
+			"say": [
+				"{result}. No match for {unknown}, though.",
+				"[puzzled] {result}. I have no {unknown} registered."
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.name != none",
+			"say": "{result}. The {name} didn't go through, though."
+		},
+		{
+			"when": "facts.unknown == none and facts.name == none",
+			"say": "{result}. The rest didn't go through."
+		},
+		{
+			"when": "facts.result == none",
+			"say": "Partly done. Some of that didn't go through."
 		}
 	],
 	"core.ha.query_answer": [
@@ -464,9 +505,21 @@
 	],
 	"core.ha.query_answer.check": [
 		{
+			"when": "facts.answer != 'Not any'",
 			"say": [
 				"{answer}. Full sweep done.",
 				"{answer}."
+			]
+		},
+		{
+			"when": "facts.answer == 'Not any' and facts.domain == 'person'",
+			"say": "No one."
+		},
+		{
+			"when": "facts.answer == 'Not any' and facts.domain != 'person'",
+			"say": [
+				"None. Full sweep done.",
+				"None."
 			]
 		}
 	],
@@ -484,6 +537,60 @@
 				"[puzzled] Sorry, that didn't parse. Again?",
 				"[puzzled] I've lost the thread. Can you rephrase?",
 				"I'm not sure what you mean. Try it another way?"
+			]
+		}
+	],
+	"core.ha.no_match.later": [
+		{
+			"say": [
+				"I can't schedule that. I can do it now, or in ten minutes, for example.",
+				"[puzzled] No clock times for that, I'm afraid. Now, or in half an hour, will work."
+			]
+		}
+	],
+	"core.ha.no_match.rule": [
+		{
+			"say": "That needs an automation. Whoever runs the house system can set one up."
+		}
+	],
+	"core.ha.no_match.except": [
+		{
+			"say": "I can't handle exceptions there. Name the ones you do want."
+		}
+	],
+	"core.ha.no_match.amount": [
+		{
+			"say": "I need a value for that. 30 percent, for example."
+		}
+	],
+	"core.ha.no_match.several": [
+		{
+			"say": "One request at a time, please. I haven't done any of that."
+		}
+	],
+	"core.ha.no_match.reminder": [
+		{
+			"say": "I run timers. Alarms and reminders aren't in my feature set."
+		}
+	],
+	"core.ha.no_match.question": [
+		{
+			"say": [
+				"I have no data on that.",
+				"[puzzled] I can't answer that one."
+			]
+		}
+	],
+	"core.ha.no_match.now_only": [
+		{
+			"say": "I only have current readings. No history, no forecast."
+		}
+	],
+	"core.ha.left_alone": [
+		{
+			"say": [
+				"Understood. No change made.",
+				"[nod] Left as it is."
 			]
 		}
 	],
@@ -521,8 +628,49 @@
 			]
 		},
 		{
-			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"when": "facts.unknown == none and facts.kind == none and facts.ha_speech != none and facts.ha_speech != ''",
 			"say": "[puzzled] {ha_speech}"
+		},
+		{
+			"when": "facts.unknown == none and facts.kind != none and facts.room != none",
+			"say": "I have no {kind} registered in the {room}."
+		},
+		{
+			"when": "facts.unknown == none and facts.kind != none and facts.room == none",
+			"say": "I have no {kind} registered there."
+		}
+	],
+	"core.ha.error.not_exposed": [
+		{
+			"say": "I can see the {name}, but I have no access to it. Whoever runs the house system can grant it."
+		}
+	],
+	"core.ha.error.several": [
+		{
+			"say": "More than one match for {name}. Tell me the room as well."
+		}
+	],
+	"core.ha.error.nothing_found": [
+		{
+			"when": "facts.search != none",
+			"say": [
+				"No results for {search}.",
+				"[puzzled] I searched for {search}. Nothing came back."
+			]
+		},
+		{
+			"when": "facts.search == none",
+			"say": "No results for that."
+		}
+	],
+	"core.ha.error.no_list": [
+		{
+			"when": "facts.lists != none",
+			"say": "No shopping list is set up. I do have {lists}."
+		},
+		{
+			"when": "facts.lists == none",
+			"say": "No shopping list is set up. Whoever runs the house system can add one."
 		}
 	],
 	"core.ha.error.timeout": [

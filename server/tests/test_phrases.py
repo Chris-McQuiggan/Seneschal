@@ -157,20 +157,27 @@ async def check(api: Api, means: str) -> dict[str, Any]:
     return out
 
 
+def alone(said: dict[str, Any]) -> dict[str, Any]:
+    """What comes of the one thing that it wants of Home Assistant."""
+    [one] = said["home_assistant"]
+    return one
+
+
 async def test_checking_what_a_meaning_would_do(api: Api) -> None:
     # The fake Home Assistant refuses a command it has no handler for.
-    assert (await check(api, "activate cosy"))["home_assistant"]["status"] == "silent"
+    assert alone(await check(api, "activate cosy"))["status"] == "silent"
     assert await check(api, "what time is it") == {
         "tool": "core.clock.time",
-        "home_assistant": None,
+        "home_assistant": [],
         "ends": None,
         "again": False,
         "last_resort": None,
     }
-    asked: list[Any] = []
+    api.ha.handlers["get_states"] = lambda _m: [
+        {"entity_id": "light.hall", "attributes": {"friendly_name": "Hall lamp"}}
+    ]
 
     def answer(message: dict[str, Any]) -> object:
-        asked.append(message["sentences"])
         return {
             "results": [
                 None
@@ -187,16 +194,67 @@ async def test_checking_what_a_meaning_would_do(api: Api) -> None:
         }
 
     api.ha.handlers[ha_sentences.DEBUG] = answer
-    says = (await check(api, "turn on the {name}"))["home_assistant"]
-    assert (says["status"], says["intent"], says["unknown"]) == ("understood", "HassTurnOn", {})
-    assert asked == [["turn on the name", "turn on the 10"]]
-    says = (await check(api, "turn on the lampp"))["home_assistant"]
-    assert (says["status"], says["unknown"]) == ("unknown", {"name": "lampp"})
+    # What a placeholder stands for is no unknown name, on its own or in a longer one.
+    for means in ("turn on the {name}", "turn on the {name} lamp"):
+        says = alone(await check(api, means))
+        assert (says["status"], says["intent"]) == ("understood", "HassTurnOn"), means
+        assert (says["unknown"], says["asks"]) == ({}, "")
+    says = alone(await check(api, "switch the {name} on for me"))
+    assert (says["status"], says["asks"]) == ("understood", "switch the name on")
+    # A word much like a name is taken for it; any other is not asked for.
+    says = alone(await check(api, "turn on the hall lampp"))
+    assert (says["status"], says["unknown"]) == ("unknown", {"name": "hall lampp"})
+    says = alone(await check(api, "turn on the disco ball"))
+    assert (says["status"], says["unknown"]) == ("kept", {"name": "disco ball"})
+    assert says["instead"] == "core.ha.error.no_valid_targets"
+
     api.ha.handlers[ha_sentences.DEBUG] = debug(None)
-    assert (await check(api, "sing to me"))["home_assistant"]["status"] == "no_match"
+    assert alone(await check(api, "turn it all up"))["status"] == "no_match"
+    says = alone(await check(api, "turn on the hall lamp at ten"))
+    assert (says["status"], says["instead"]) == ("kept", "core.ha.no_match.later")
+    # Small talk answers what Home Assistant is not asked about.
+    out = await check(api, "sing me a song")
+    assert (out["home_assistant"], out["last_resort"]) == ([], "core.chat.song")
     api.ha.handlers[ha_sentences.DEBUG] = lambda _m: {"results": []}
-    assert (await check(api, "sing to me"))["home_assistant"]["status"] == "silent"
+    assert alone(await check(api, "turn on the hall lamp"))["status"] == "silent"
     assert "conversation/process" not in {m["type"] for m in api.ha.received}
+
+
+async def test_checking_a_request_for_several_things_and_one_nobody_can_take(api: Api) -> None:
+    """In the words that Home Assistant is asked in."""
+    names = {"kitchen lights": "light.kitchen", "hall lamp": "light.hall"}
+    api.ha.handlers["get_states"] = lambda _m: [
+        {"entity_id": entity, "attributes": {"friendly_name": name}}
+        for name, entity in names.items()
+    ]
+
+    def recognised(sentence: str) -> dict[str, Any] | None:
+        name = sentence.removeprefix("turn off the ")
+        if name == sentence or name not in {*names, "disco ball"}:
+            return None
+        return {
+            "intent": {"name": "HassTurnOff"},
+            "slots": {"name": name} if name in names else {},
+            "match": name in names,
+            "source": "builtin",
+            "unmatched_slots": {} if name in names else {"name": name},
+        }
+
+    def answer(message: dict[str, Any]) -> object:
+        return {"results": [recognised(s) for s in message["sentences"]]}
+
+    api.ha.handlers[ha_sentences.DEBUG] = answer
+    out = await check(api, "kill the kitchen lights, the hall lamp and the disco ball")
+    assert [(says["status"], says["asks"], says["instead"]) for says in out["home_assistant"]] == [
+        ("understood", "turn off the kitchen lights", ""),
+        ("understood", "turn off the hall lamp", ""),
+        ("kept", "", "core.ha.error.no_valid_targets"),
+    ]
+    # Without the module that asks it, nothing is.
+    module = "/api/admin/modules/core.skill.homeassistant/enabled"
+    await api.call("PUT", module, {"enabled": False})
+    says = alone(await check(api, "turn off the hall lamp"))
+    assert (says["status"], says["instead"]) == ("kept", "core.ha.unavailable")
 
 
 async def test_trying_a_request_follows_a_phrase_and_asks_home_assistant(api: Api) -> None:
@@ -218,17 +276,19 @@ async def test_trying_a_request_follows_a_phrase_and_asks_home_assistant(api: Ap
     api.ha.handlers[ha_sentences.DEBUG] = debug(result)
     out = await tried("make it cosy")
     assert (out["meaning"], out["matches"]) == ("activate the cosy scene", [])
-    assert out["home_assistant"] == {
+    assert alone(out) == {
         "status": "understood",
+        "asks": "",
+        "instead": "",
         "source": "custom",
         "intent": "HassTurnOn",
         "values": {"name": "Cosy"},
         "unknown": {},
     }
     api.ha.handlers[ha_sentences.DEBUG] = debug({"match": True, "source": "trigger"})
-    assert (await tried("film time"))["home_assistant"]["source"] == "trigger"
+    assert alone(await tried("film time"))["source"] == "trigger"
     out = await tried("what time is it")
-    assert (out["meaning"], out["home_assistant"]) == (None, None)
+    assert (out["meaning"], out["home_assistant"]) == (None, [])
     # Phrases do not need the module that matches Seneschal's own sentences.
     await api.call("PUT", "/api/admin/modules/core.intent.templates/enabled", {"enabled": False})
     assert (await tried("make it cosy"))["meaning"] == "activate the cosy scene"
@@ -245,14 +305,15 @@ async def test_trying_what_ends_a_conversation(api: Api) -> None:
         assert status == 200, out
         return out["ends"], out["home_assistant"]
 
-    assert await tried("never mind") == ("always", None)
-    assert await tried("as you were") == ("always", None)
-    assert await tried("stop") == ("listening", None)  # which may be for the music
-    ends, says = await tried("no thanks")
-    assert (ends, says["status"]) == ("listening", "no_match")
+    api.ha.handlers["get_states"] = lambda _m: []
+    assert await tried("never mind") == ("always", [])
+    assert await tried("as you were") == ("always", [])
+    assert await tried("stop") == ("listening", [])  # which may be for the music
+    ends, [says] = await tried("no thanks")
+    assert (ends, says["status"]) == ("listening", "kept")
     assert (await tried("make it cosy"))[0] is None
     found = await check(api, "forget it")
-    assert (found["ends"], found["home_assistant"]) == ("always", None)
+    assert (found["ends"], found["home_assistant"]) == ("always", [])
     assert (await check(api, "stop"))["ends"] == "listening"
 
 
@@ -268,9 +329,9 @@ async def test_trying_what_asks_for_the_last_reply(api: Api) -> None:
         given = {"text": text, "locale": "en"}
         status, out = await api.call("POST", "/api/admin/sentences/try", given)
         assert (status, out["again"], out["meaning"]) == (200, True, meaning)
-        assert (out["matches"], out["home_assistant"], out["ends"]) == ([], None, None)
+        assert (out["matches"], out["home_assistant"], out["ends"]) == ([], [], None)
     found = await check(api, "what did you say")
-    assert (found["again"], found["tool"], found["home_assistant"]) == (True, None, None)
+    assert (found["again"], found["tool"], found["home_assistant"]) == (True, None, [])
     assert asked == []
 
 

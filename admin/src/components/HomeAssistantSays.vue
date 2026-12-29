@@ -3,15 +3,15 @@ import { computed } from "vue";
 import { useI18n } from "vue-i18n";
 import type { HomeAssistantSaysOut } from "../api/types";
 
-/** What Home Assistant makes of a request, in words. */
-const props = defineProps<{ says: HomeAssistantSaysOut }>();
+/** What comes of each thing that a request wants of Home Assistant, in words. */
+const props = defineProps<{ says: HomeAssistantSaysOut[] }>();
 
 const { t, te } = useI18n();
 
-const action = computed(() => {
-	const key = `phrases.intents.${props.says.intent}`;
-	return te(key) ? t(key) : props.says.intent;
-});
+function action(intent = ""): string {
+	const key = `phrases.intents.${intent}`;
+	return te(key) ? t(key) : intent;
+}
 
 function listed(values: Record<string, string | undefined>): string {
 	return Object.entries(values)
@@ -21,25 +21,46 @@ function listed(values: Record<string, string | undefined>): string {
 		.join(", ");
 }
 
-const line = computed(() => {
-	const { status, source } = props.says;
-	if (status === "silent" || status === "no_match") {
-		return t(`phrases.says.${status}`);
+function unknown(says: HomeAssistantSaysOut): string {
+	return Object.values(says.unknown ?? {}).join(", ");
+}
+
+/** Why it is not asked, by the end of the outcome that is said instead. */
+function kept(says: HomeAssistantSaysOut): string {
+	const key = `phrases.says.kept.${says.instead?.split(".").at(-1)}`;
+	return t(te(key) ? key : "phrases.says.kept.other", {
+		unknown: unknown(says),
+	});
+}
+
+function understood(says: HomeAssistantSaysOut): string {
+	if (says.status === "silent" || says.status === "no_match") {
+		return t(`phrases.says.${says.status}`);
 	}
-	if (source === "trigger") return t("phrases.says.trigger");
-	const details = listed(props.says.values ?? {});
-	const does = details ? `${action.value} (${details})` : action.value;
-	if (status === "unknown") {
-		const unknown = Object.values(props.says.unknown ?? {}).join(", ");
-		return t("phrases.says.unknown", { does, unknown });
+	if (says.source === "trigger") return t("phrases.says.trigger");
+	const details = listed(says.values ?? {});
+	const name = action(says.intent);
+	const does = details ? `${name} (${details})` : name;
+	if (says.status === "unknown") {
+		return t("phrases.says.unknown", { does, unknown: unknown(says) });
 	}
 	return t(
-		source === "custom" ? "phrases.says.custom" : "phrases.says.understood",
+		says.source === "custom"
+			? "phrases.says.custom"
+			: "phrases.says.understood",
 		{ does },
 	);
-});
+}
+
+const lines = computed(() =>
+	props.says.flatMap((says) => {
+		if (says.status === "kept") return [kept(says)];
+		const asks = says.asks ? [t("phrases.says.asks", { asks: says.asks })] : [];
+		return [...asks, understood(says)];
+	}),
+);
 </script>
 
 <template>
-	<span>{{ line }}</span>
+	<span>{{ lines.join(" ") }}</span>
 </template>

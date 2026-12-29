@@ -94,15 +94,17 @@ sentences as `sentences/<locale>.json` in its package.
   the request then goes to the next tool it matches, or to Home Assistant.
 - **Last resort:** sentences of a tool whose manifest says `last_resort` are compiled apart and
   tried only when Home Assistant did not understand the request or cannot be reached.
-- **The character's name** is left out by the core, before a request at once ("Isabeau, open the blinds"),
-  for Home Assistant too. After one it is left out only when nothing followed the request with it, since "play
-  Isabeau" may be a song.
+- **The character's name** is left out by the core, for Home Assistant too: at once before a request
+  ("Isabeau, open the blinds") or set apart after it ("open the blinds, Isabeau"). After one with nothing
+  between, which is how some speech-to-text writes both, it is left out only when nothing followed the
+  request with it, since "play Isabeau" may be a song.
 - **The reason for a request** is left out by the core when no tool matches it as it was said: "it's dark in
   here, turn on the lights", "turn it down, the baby's asleep", or "it's Robin, open the blinds" from somebody
   not known here. A tool that matches it without comes first; else Home Assistant is asked as it was said,
-  and without politeness and reason once that is not followed. What a reason says of the request is kept: the
-  room ("it's dark in the kitchen, turn on the lights") and what "it" is ("we're out of milk, add it to the
-  shopping list"). A condition or a correction is no reason. English, like v1.
+  and without politeness and reason once that is not followed, unless the outcome says why: "can I open the
+  door?" is no request to open it. What a reason says of the request is kept: the room ("it's dark in the
+  kitchen, turn on the lights") and what "it" is ("we're out of milk, add it to the shopping list"). A
+  condition or a correction is no reason. English, like v1.
 
 ## Privacy
 

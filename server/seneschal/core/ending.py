@@ -191,15 +191,16 @@ def _ways(text: str, name: str) -> set[str]:
 
 def called(text: str, name: str) -> str:
     """The text without the character's name before it, as in "Isabeau, open the blinds" or "good
-    morning, Isabeau, open the blinds"; a text that is only the name, or greets it, is left as it
-    is."""
+    morning, Isabeau, open the blinds", or set apart after it, as in "open the blinds, Isabeau"; a
+    text that is only the name is left as it is."""
     for said in (text, without_politeness(text, "en")):
         rest = _without(
             said, name, r"^\s*(?:(?:hey|oh|ok|okay)[\s,]+)?{name}(?![\w'\u2019])[\s,.;:!?\-]*"
         )
         if rest != said:
-            return rest
-    return text
+            text = rest
+            break
+    return _without(text, name, r"\s*[,.;:!?\-]\s*{name}[\s,.;:!?\-]*$")
 
 
 def only_called(text: str, name: str) -> bool:

@@ -12,8 +12,16 @@ import socket
 import tempfile
 import wave
 from collections import Counter
-from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import (
+    AsyncIterator,
+    Callable,
+    Collection,
+    Coroutine,
+    Iterable,
+    Mapping,
+    Sequence,
+)
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import Literal, cast
@@ -41,6 +49,7 @@ from seneschal.api import (
     PackEditor,
     ReadyVoice,
     Reference,
+    Rehearsing,
     RequestContext,
     Responder,
     SatellitePlace,
@@ -88,7 +97,16 @@ from seneschal.core.characters import (
 )
 from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
-from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation, Line
+from seneschal.core.conversation import (
+    DELEGATE_MODULE,
+    INTENT_MODULE,
+    RESPONDER_MODULE,
+    Conversation,
+    Line,
+    left_to_last,
+    not_followed,
+    says_why,
+)
 from seneschal.core.displays import (
     DISPLAY_MEMORY,
     DISPLAY_MODULE,
@@ -111,7 +129,7 @@ from seneschal.core.entity_states import (
 )
 from seneschal.core.fallback import FallbackLines
 from seneschal.core.feedback import FEEDBACK_TABLE, Feedback
-from seneschal.core.ha_sentences import Understanding, understand
+from seneschal.core.ha_sentences import Asked, understand
 from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
@@ -236,9 +254,9 @@ class TriedSentence:
     meaning: str | None
     #: The tools it matches, best first.
     matches: tuple[IntentMatch, ...]
-    #: What Home Assistant makes of it, when no tool matches.
-    home: Understanding | None
-    #: Home Assistant was asked, and did not say.
+    #: What comes of each thing that it wants of Home Assistant, when no tool matches.
+    home: tuple[Asked, ...]
+    #: Home Assistant was asked what it makes of it, and did not say.
     silent: bool
     #: It ends the conversation, always or only while the character is listening for more.
     ends: Literal["always", "listening"] | None = None
@@ -246,6 +264,26 @@ class TriedSentence:
     last: str | None = None
     #: It asks for the last reply again; what it matches is tried only when there is none.
     again: bool = False
+
+
+def _tried(
+    home: tuple[Asked, ...] | None,
+    last: str | None,
+    *,
+    person: str | None = None,
+    meaning: str | None = None,
+    matches: tuple[IntentMatch, ...] = (),
+    ends: Literal["always", "listening"] | None = None,
+) -> TriedSentence:
+    """A request that may go to Home Assistant, and then to the `last` tool: which is sure to
+    answer one that Home Assistant is not asked for, or never gets it."""
+    instead = [asked.instead for asked in home or () if asked.instead is not None]
+    if last is not None and instead:
+        if all(left_to_last(outcome) for outcome in instead):
+            home = ()
+        else:
+            last = None
+    return TriedSentence(person, meaning, matches, home or (), home is None, ends, last)
 
 
 class Core:
@@ -879,7 +917,7 @@ class Core:
         text = text if meaning is None else meaning
         ending = self._ending(text) if person is None else None
         if ending == "always":
-            return TriedSentence(None, meaning, (), None, silent=False, ends=ending)
+            return TriedSentence(None, meaning, (), (), silent=False, ends=ending)
         matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
         if ending is not None:
             # A tool for emergencies takes such a word only while it has something to stop.
@@ -888,21 +926,53 @@ class Core:
                 m for m in matches if not (m.tool_id in tools and tools[m.tool_id][1].always)
             )
         if person is None and self._asks_again(text, matches):
-            return TriedSentence(None, meaning, matches, None, silent=False, again=True)
-        found, silent = None, False
-        asked = None if matches else self.conversation.plainly(text)
-        if asked and isinstance(module, IntentRecognizer) and module.recognize(asked, context):
-            return await self.try_sentence(asked, locale)
+            return TriedSentence(None, meaning, matches, (), silent=False, again=True)
+        plain = None if matches else self.conversation.plainly(text)
+        if plain and isinstance(module, IntentRecognizer) and module.recognize(plain, context):
+            return await self.try_sentence(plain, locale)
+        shorter = self._to_a_character(text, without_name)
+        home: tuple[Asked, ...] | None = ()
         if not matches and text.strip():
-            found = await understand(self.ha, [text], locale)
-            silent = found is None
+            asked = context.model_copy(update={"text": text})
+            taken = isinstance(module, IntentRecognizer) and module.recognize(shorter, context)
+            if shorter != text and not taken:
+                asked = asked.model_copy(update={"nameless": shorter})
+            home = await self._at_home([asked])
         last = None if matches else self._last_resort(text, context)
-        home = found[0] if found else None
-        if not matches and home is None and last is None:
-            shorter = self._to_a_character(text, without_name)
-            if shorter != text or asked:
-                return await self.try_sentence(asked or shorter, locale)
-        return TriedSentence(person, meaning, matches, home, silent, ending, last)
+        missed = [a.instead for a in home or () if a.instead and not_followed(a.instead)]
+        if last is None and (missed or home is None):
+            if shorter != text:
+                return await self.try_sentence(shorter, locale)
+            if plain and not any(map(says_why, missed)):
+                return await self.try_sentence(plain, locale)
+        return _tried(home, last, person=person, meaning=meaning, matches=matches, ends=ending)
+
+    async def _at_home(
+        self, ways: Sequence[RequestContext], stand_ins: Collection[str] = ()
+    ) -> tuple[Asked, ...] | None:
+        """What comes of a request that no tool here takes, for the first of these `ways` to put
+        it that is all for Home Assistant, or else the first; None when that does not say. The
+        `stand_ins` are words in them that stand for whatever is said in their place."""
+        skill = self.modules.instance(DELEGATE_MODULE)
+        if not isinstance(skill, Rehearsing):
+            return (Asked(instead=Outcome(key="core.ha.unavailable", severity="error")),)
+        said = {way.text for way in ways}
+        try:
+            tried = [await skill.rehearse(way.text, way, stand_ins) for way in ways]
+        except (HomeAssistantError, HomeAssistantUnavailable, TimeoutError):
+            return None
+        best = next((t for t in tried if all(isinstance(one, str) for one in t)), tried[0])
+        asks = [one for one in best if isinstance(one, str)]
+        heard = await understand(self.ha, asks, ways[0].language)
+        if heard is None:
+            return None
+        makes = {a: h and h.without(stand_ins) for a, h in zip(asks, heard, strict=True)}
+        return tuple(
+            Asked("" if one in said else one, makes[one])
+            if isinstance(one, str)
+            else Asked(instead=one)
+            for one in best
+        )
 
     def _to_a_character(self, text: str, without: Callable[[str, str], str]) -> str:
         """The text without the name of whichever character it is said to, if any."""
@@ -945,7 +1015,7 @@ class Core:
         itself no unknown name."""
         ending = self._ending(means)
         if ending == "always":
-            return TriedSentence(None, None, (), None, silent=False, ends=ending)
+            return TriedSentence(None, None, (), (), silent=False, ends=ending)
         language = self.languages()[0]
         names = placeholders(means)
         ways = [fill(means, {})]
@@ -960,26 +1030,16 @@ class Core:
                 if matches := module.recognize(way, context):
                     again = self._asks_again(means, matches)
                     return TriedSentence(
-                        None, None, matches, None, silent=False, ends=ending, again=again
+                        None, None, matches, (), silent=False, ends=ending, again=again
                     )
         if self._asks_again(means):
-            return TriedSentence(None, None, (), None, silent=False, again=True)
+            return TriedSentence(None, None, (), (), silent=False, again=True)
         last = self._last_resort(ways[0], context)
-        heard = await understand(self.ha, ways, language)
-        if heard is None:
-            return TriedSentence(None, None, (), None, silent=True, ends=ending, last=last)
         filled = {*(name.casefold() for name in names), "10"} if names else set[str]()
-        found = [
-            replace(
-                u,
-                values={k: v for k, v in u.values.items() if v.casefold() not in filled},
-                unknown={k: v for k, v in u.unknown.items() if v.casefold() not in filled},
-            )
-            for u in heard
-            if u is not None
-        ]
-        best = min(found, key=lambda u: len(u.unknown), default=None)
-        return TriedSentence(None, None, (), best, silent=False, ends=ending, last=last)
+        home = await self._at_home(
+            [context.model_copy(update={"text": way}) for way in ways], filled
+        )
+        return _tried(home, last, ends=ending)
 
     async def save_phrases(self, settings: PhraseSettings, actor: str) -> None:
         """Replace the phrases; the next request is matched with them."""

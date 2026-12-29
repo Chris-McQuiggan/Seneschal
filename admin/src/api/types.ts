@@ -964,15 +964,18 @@ export interface HealthSummary {
 	version: string;
 }
 /**
- * What Home Assistant makes of a request no tool matches, without running it.
+ * What comes of something that a request no tool matches wants of Home Assistant; nothing
+ * is run.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "HomeAssistantSaysOut".
  */
 export interface HomeAssistantSaysOut {
+	asks?: string;
+	instead?: string;
 	intent?: string;
 	source?: ("builtin" | "custom" | "trigger") | null;
-	status: "understood" | "unknown" | "no_match" | "silent";
+	status: "understood" | "unknown" | "no_match" | "kept" | "silent";
 	unknown?: {
 		[k: string]: string | undefined;
 	};
@@ -1020,7 +1023,7 @@ export interface MeaningIn {
 export interface MeaningOut {
 	again: boolean;
 	ends: ("always" | "listening") | null;
-	home_assistant: HomeAssistantSaysOut | null;
+	home_assistant: HomeAssistantSaysOut[];
 	last_resort: string | null;
 	tool: string | null;
 }
@@ -1614,7 +1617,7 @@ export interface SentenceTryIn {
 export interface SentenceTryOut {
 	again: boolean;
 	ends: ("always" | "listening") | null;
-	home_assistant: HomeAssistantSaysOut | null;
+	home_assistant: HomeAssistantSaysOut[];
 	last_resort: string | null;
 	matches: SentenceMatchOut[];
 	meaning: string | null;

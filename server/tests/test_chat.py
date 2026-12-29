@@ -265,7 +265,7 @@ async def test_small_talk_comes_after_home_assistant(home: Api) -> None:
     assert reply.outcome_key == "core.chat.thanks"
     assert reply.text
     asked = [m["text"] for m in home.ha.received if m["type"] == "conversation/process"]
-    assert asked == ["Thank you, Isabeau!"]
+    assert asked == ["Thank you"]
     assert (await say(home, "good night")).text == "Locked up."
     assert (await say(home, "gibberish")).outcome_key == "core.ha.no_match"
     # A sentence of the administrator's, and a phrase that means one.
@@ -279,6 +279,17 @@ async def test_small_talk_comes_after_home_assistant(home: Api) -> None:
     phrases = {"phrases": [{"says": ["nice one mate"], "means": "thank you"}]}
     await home.call("PUT", "/api/admin/phrases", phrases)
     assert (await say(home, "nice one mate")).outcome_key == "core.chat.thanks"
+
+
+async def test_small_talk_that_home_assistant_is_not_asked_about(home: Api) -> None:
+    """Its looser matching could make something of a question or a statement."""
+    for said, tool in (
+        ("who are you", "core.chat.who"),
+        ("do you ever sleep", "core.chat.sleep"),
+    ):
+        assert (await say(home, said)).outcome_key == tool, said
+    assert "conversation/process" not in {m["type"] for m in home.ha.received}
+    assert (await say(home, "do you know the king")).outcome_key == "core.ha.no_match.question"
 
 
 async def test_small_talk_without_home_assistant(home: Api) -> None:
@@ -316,7 +327,8 @@ async def test_own_small_talk_from_the_panel(home: Api) -> None:
         assert list(json.loads(z.read("packs/en.json"))) == ["core.ha.done"]
     status, out = await home.call("PUT", SETTINGS, {"value": {"own": []}})
     assert status == 200, out
-    assert (await say(home, "who's the fairest of them all")).outcome_key == "core.ha.no_match"
+    reply = await say(home, "who's the fairest of them all")
+    assert reply.outcome_key == "core.ha.no_match.question"
 
 
 async def test_a_reply_uses_the_speakers_name() -> None:

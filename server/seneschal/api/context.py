@@ -49,6 +49,9 @@ class RequestContext(BaseModel):
     character_name: str | None = None
     language: str
     text: str
+    #: The text without the name of whoever it is said to, when it may have one: "turn on the
+    #: lights Isabeau". The name may also be part of the request, as in "play Isabeau".
+    nameless: str | None = None
     conversation_id: str | None = None
     device_id: str | None = None
     satellite_id: str | None = None

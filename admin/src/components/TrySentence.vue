@@ -19,6 +19,9 @@ const error = ref("");
 
 const best = computed(() => result.value?.matches[0]);
 const others = computed(() => result.value?.matches.slice(1) ?? []);
+const passedOn = computed(() =>
+	result.value?.home_assistant.some((says) => says.status !== "kept"),
+);
 
 async function tryIt(): Promise<void> {
 	if (!text.value.trim()) return;
@@ -98,12 +101,17 @@ watch(asked, (say) => {
 						</li>
 					</ul>
 				</template>
-				<p v-else-if="result.home_assistant">
-					{{ t("modules.sentences.none") }}
+				<p v-else-if="result.home_assistant.length">
+					{{ t(`modules.sentences.${passedOn ? "none" : "nothing"}`) }}
 					<HomeAssistantSays :says="result.home_assistant" />
 				</p>
-				<p v-if="result.last_resort">
-					{{ t("modules.sentences.last", { tool: result.last_resort }) }}
+				<p v-if="result.last_resort" data-test="try-last">
+					{{
+						t(
+							`modules.sentences.${result.home_assistant.length ? "last" : "runs"}`,
+							{ tool: result.last_resort },
+						)
+					}}
 				</p>
 				<p v-if="others.length">
 					{{

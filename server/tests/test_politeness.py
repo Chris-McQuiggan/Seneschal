@@ -10,6 +10,7 @@ import pytest
 from seneschal.api import without_politeness
 from seneschal.core.ending import called
 from seneschal.core.reasons import without_reason
+from tests.fakes.assist import answered, recognised
 from tests.test_admin_api import Api
 from tests.test_intents_and_clock import CTX, recognizer
 from tests.test_timers import created, house, say
@@ -55,6 +56,10 @@ __all__ = ["house"]
         ("cool the bedroom", "cool the bedroom"),
         ("listen to jazz", "listen to jazz"),
         ("mind the gap", "mind the gap"),
+        # Not a word that belongs to the request.
+        ("turn it off an hour from now please", "turn it off an hour from now"),
+        ("leave it on until then", "leave it on until then"),
+        ("turn it off by then, and thank you", "turn it off by then, and"),
         # Never nothing.
         ("please", "please"),
         ("OK, thanks.", "OK, thanks."),
@@ -89,13 +94,18 @@ def test_no_sentence_needs_to_allow_for_it() -> None:
         ("hey isabeau open the blinds", "open the blinds"),
         ("Good morning, Isabeau, open the blinds", "open the blinds"),
         ("thank you Isabeau, now close them", "now close them"),
-        ("Good morning, Isabeau", "Good morning, Isabeau"),
+        ("Good morning, Isabeau", "Good morning"),
         ("play Isabeau", "play Isabeau"),
         ("Isabeau's lamp on", "Isabeau's lamp on"),
         ("Isabeau", "Isabeau"),
+        ("Open the blinds, Isabeau.", "Open the blinds"),
+        ("Is it raining? Isabeau?", "Is it raining"),
+        ("Isabeau, open the blinds, Isabeau!", "open the blinds"),
+        ("open the blinds isabeau", "open the blinds isabeau"),
+        ("hey, Isabeau", "hey"),
     ],
 )
-def test_the_name_before_a_request_is_left_out(said: str, rest: str) -> None:
+def test_the_name_apart_from_a_request_is_left_out(said: str, rest: str) -> None:
     assert called(said, "Isabeau") == rest
 
 
@@ -105,8 +115,8 @@ async def test_a_request_may_name_the_character(house: Api) -> None:
     [timer] = created(house)
     assert timer["service_data"]["duration"] == "00:05:00"
 
-    # Home Assistant hears the request without it: before the request at once, after it only
-    # when it was not followed, since "play Isabeau" may be a song.
+    # Home Assistant hears the request without it: where it is set apart at once, else only when
+    # the request was not followed, since "play Isabeau" may be a song.
     heard: list[str] = []
 
     def process(msg: dict[str, Any]) -> dict[str, Any]:
@@ -128,18 +138,65 @@ async def test_a_request_may_name_the_character(house: Api) -> None:
         }
 
     house.ha.handlers["conversation/process"] = process
-    for said in ("Isabeau, turn on the lamp", "Turn off the lamp, Isabeau", "play Isabeau"):
+    for said in (
+        "Isabeau, turn on the lamp",
+        "Turn off the lamp, Isabeau",
+        "Turn off the lamp Isabeau",
+        "play Isabeau",
+    ):
         assert (await say(house, said)).outcome_key.startswith("core.ha.done"), said
     assert heard == [
         "turn on the lamp",
-        "Turn off the lamp, Isabeau",
+        "Turn off the lamp",
+        "Turn off the lamp Isabeau",
         "Turn off the lamp",
         "play Isabeau",
     ]
 
 
+async def test_a_request_with_the_characters_name_is_carried_out_once(house: Api) -> None:
+    """Speech-to-text may set the name apart or not."""
+    heard: list[str] = []
+
+    def makes(msg: dict[str, Any]) -> dict[str, Any]:
+        return {"results": [recognised(sentence) for sentence in msg["sentences"]]}
+
+    def process(msg: dict[str, Any]) -> dict[str, Any]:
+        heard.append(msg["text"])
+        return answered()
+
+    house.ha.handlers |= {
+        "conversation/agent/homeassistant/debug": makes,
+        "conversation/process": process,
+        "get_states": lambda _m: [],
+    }
+    for request, asked in (
+        ("start the robovac", ["start the robovac"]),
+        (
+            "turn on the lights and the ceiling fan",
+            ["turn on the lights", "turn on the ceiling fan"],
+        ),
+        ("turn off the lights and the disco ball", ["turn off the lights"]),
+    ):
+        for said in (f"{request}, Isabeau", f"{request} Isabeau"):
+            heard.clear()
+            reply = await say(house, said)
+            assert heard == asked, said
+            assert ("disco ball" in reply.text) == ("disco ball" in said), reply.text
+    # What a tool here takes without the name is not for Home Assistant, which has timers as well.
+    heard.clear()
+    for said in ("what time is it Isabeau", "set a timer in the hall for five minutes Isabeau"):
+        reply = await say(house, said)
+        assert reply.outcome_key in {"core.clock.time", "core.timer.started"}, said
+    assert heard == []
+
+
 async def test_trying_a_request_leaves_the_same_words_out(house: Api) -> None:
-    for said in ("Isabeau, could you tell me the time?", "tell me the time, Isabeau"):
+    for said in (
+        "Isabeau, could you tell me the time?",
+        "tell me the time, Isabeau",
+        "tell me the time Isabeau",
+    ):
         status, out = await house.call(
             "POST", "/api/admin/sentences/try", {"text": said, "locale": "en"}
         )
@@ -241,8 +298,13 @@ async def test_a_request_may_come_with_a_reason(house: Api) -> None:
     assert reply.outcome_key == "core.timer.started"
     assert created(house)[0]["service_data"]["duration"] == "00:05:00"
 
-    # Home Assistant is asked first with it: an automation may have such a sentence.
+    # Home Assistant says first what it makes of the whole: an automation may have such a sentence.
+    looked: list[str] = []
     heard: list[str] = []
+
+    def makes(msg: dict[str, Any]) -> dict[str, Any]:
+        looked.extend(msg["sentences"])
+        return {"results": [recognised(sentence) for sentence in msg["sentences"]]}
 
     def process(msg: dict[str, Any]) -> dict[str, Any]:
         heard.append(msg["text"])
@@ -257,14 +319,45 @@ async def test_a_request_may_come_with_a_reason(house: Api) -> None:
             }
         }
 
-    house.ha.handlers["conversation/process"] = process
-    assert (await say(house, "it's dark, turn on the lights")).outcome_key == "core.ha.done"
-    assert heard == ["it's dark, turn on the lights", "turn on the lights"]
+    house.ha.handlers |= {
+        "conversation/agent/homeassistant/debug": makes,
+        "conversation/process": process,
+    }
+    reply = await say(house, "it's dark, turn on the lights")
+    assert reply.outcome_key.startswith("core.ha.done")
+    assert "it's dark, turn on the lights" in looked
+    assert heard == ["turn on the lights"]
     # One that is not followed without it either.
     heard.clear()
     assert (await say(house, "it's dark, paint the fence")).outcome_key == "core.ha.no_match"
-    assert heard == ["it's dark, paint the fence", "paint the fence"]
+    assert heard == []
     assert (await say(house, "it's dark, sing me a song")).outcome_key == "core.chat.song"
+
+
+@pytest.mark.parametrize(
+    ("said", "why"),
+    [
+        ("can I open the garage door", "question"),
+        ("it's Robin, can I open the garage door", "question"),
+        ("could you close the garage door at seven", "later"),
+        ("we're going out, open the blinds when it gets light", "rule"),
+    ],
+)
+async def test_what_is_held_back_for_a_reason_is_not_tried_without_the_words_around_it(
+    house: Api, said: str, why: str
+) -> None:
+    def makes(msg: dict[str, Any]) -> dict[str, Any]:
+        return {"results": [recognised(sentence) for sentence in msg["sentences"]]}
+
+    house.ha.handlers["conversation/agent/homeassistant/debug"] = makes
+    house.ha.handlers["conversation/process"] = lambda msg: pytest.fail(str(msg["text"]))
+    assert (await say(house, said)).outcome_key == f"core.ha.no_match.{why}"
+    # The panel's try shows the same.
+    status, out = await house.call(
+        "POST", "/api/admin/sentences/try", {"text": said, "locale": "en"}
+    )
+    assert status == 200, out
+    assert why in str(out["home_assistant"]), out
 
 
 async def test_trying_a_request_leaves_its_reason_out(house: Api) -> None:

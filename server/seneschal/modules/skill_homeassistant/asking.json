@@ -1,0 +1,361 @@
+{
+	"en": {
+		"known": {
+			"small": "the a an my our this that these those to by in into of from on off up down and then it them me us here there back again both all every each any some whole is are what what's whats which how many much where where's is there tell show give check please",
+			"doing": "turn switch flick flip power put set make change adjust bring activate deactivate start run open close shut raise lift lower lock unlock dim brighten pause resume stop skip mute unmute increase decrease reduce vacuum clean mow dock park send return go cancel",
+			"things": "light lights lamp lamps lighting fan fans blind blinds curtain curtains shade shades shutter shutters drape drapes cover covers window windows door doors garage gate gates lock locks valve valves switch switches plug plugs socket sockets outlet outlets heating heater heaters thermostat thermostats radiator radiators vacuum vacuums robot robots mower timer timers tv television speaker speakers stereo radio player players volume music song track temperature temp brightness color colour position speed weather time date day state status humidity battery scene script room rooms house home floor upstairs downstairs",
+			"values": "bright warm hot cold cool white red orange yellow green blue purple violet pink open opened closed locked unlocked running playing full half max maximum min minimum percent per cent % degree degrees celsius fahrenheit",
+			"numbers": "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred"
+		},
+		"starts": "on off up down",
+		"things": "light lights lamp lamps blind blinds curtain curtains shade shades shutter shutters window windows door doors gate gates lock locks valve valves switch switches plug plugs socket sockets fan fans heater heaters thermostat thermostats radiator radiators speaker speakers tv vacuum robot mower scene script sensor room",
+		"nameless": "a an and or in on off at to from for with by up down is are was were be been am it its it's this that these those here there i i'm i've me my you you're your he she we us they them who what what's when where why how which do does did have has had can could will would should may might must not no never all every each any some both either everything everyone everybody everywhere something someone anything anyone nothing nobody again now then just only please more less much many very too so as than if because while until till before after during around about today tonight tomorrow yesterday morning afternoon evening night day days week weekend month year hour hours minute minutes second seconds half quarter percent degrees turn switch set make put get give tell say show open close lock unlock start stop play keep leave dim brighten brighter darker warmer cooler hotter colder louder quieter softer higher lower faster slower better further bit little weather time date temperature volume brightness list lists calendar january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday",
+		"about": "weather temperature temp time date warm hot cold humidity battery on off open closed shut locked unlocked running playing where where's",
+		"leave_out": {
+			"before": "^(?:(?:no|nope)[ ,]+(?=(?:turn|switch|set|put|make|open|close|shut|lock|unlock|dim|play|stop|don't|do not|leave|keep|the)\\b)|(?:also|then|first|you can|you may)[ ,]+)",
+			"anywhere": [
+				"right now",
+				"just now",
+				"at the moment",
+				"right away",
+				"straight away",
+				"at once",
+				"immediately",
+				"quickly",
+				"currently",
+				"actually",
+				"please",
+				"still",
+				"just",
+				"only",
+				"(?<!from )now"
+			],
+			"after": [
+				"again",
+				"yet",
+				"too",
+				"also",
+				"as well",
+				"at all",
+				"first",
+				"quick",
+				"or not",
+				"if possible",
+				"if that's ok",
+				"if that's okay",
+				"when you can"
+			]
+		},
+		"instead": [
+			[
+				"\\bhalf an hour\\b",
+				"30 minutes"
+			],
+			[
+				"\\bthree quarters of an hour\\b",
+				"45 minutes"
+			],
+			[
+				"\\b(?:a )?quarter of an hour\\b",
+				"15 minutes"
+			],
+			[
+				"\\b(?:an|one) hour and a half\\b",
+				"1 hour and 30 minutes"
+			],
+			[
+				"\\bone and a half hours\\b",
+				"1 hour and 30 minutes"
+			],
+			[
+				"\\b(\\w+) and a half hours\\b",
+				"\\1 hours and 30 minutes"
+			],
+			[
+				"\\b(\\w+) and a half minutes\\b",
+				"\\1 minutes and 30 seconds"
+			],
+			[
+				"\\ba couple of (minutes|hours)\\b",
+				"2 \\1"
+			],
+			[
+				"\\ban (hour) from now\\b",
+				"in 1 \\1"
+			],
+			[
+				"\\b(\\w+) (minutes?|hours?|seconds?) from now\\b",
+				"in \\1 \\2"
+			],
+			[
+				"\\b(in|after) an? (hour|minute)\\b",
+				"\\1 1 \\2"
+			],
+			[
+				"\\b(?:telly|television)\\b",
+				"TV"
+			],
+			[
+				"^hoover\\b",
+				"vacuum"
+			],
+			[
+				"^(?:send|take|bring|get|return) (.+?) (?:back home|home|(?:back )?to (?:its |the )?(?:dock|base|charger|charging station)|back)$",
+				"return \\1 to base"
+			],
+			[
+				"^dock (.+)$",
+				"return \\1 to base"
+			],
+			[
+				"^who's\\b",
+				"who is"
+			],
+			[
+				"^(?:kill|cut) (.+)$",
+				"turn off \\1"
+			],
+			[
+				"^(?:put|stick|pop|get|have(?! i\\b| we\\b| you\\b| got\\b)) (.+?) (on|off)$",
+				"turn \\1 \\2"
+			],
+			[
+				"^(?:put|stick|pop) (on|off) (.+)$",
+				"turn \\1 \\2"
+			],
+			[
+				"^(turn|switch) (on|off) (?:a|some|one of the) lights?( .+)?$",
+				"\\1 \\2 the lights\\3"
+			],
+			[
+				"^(?:open|close|shut|raise|lower|put|set) (.+?) half ?way(?: up| down| open| closed| shut)?$",
+				"set \\1 to 50 percent"
+			],
+			[
+				"^(open|close|shut|raise|lower|turn on|turn off|switch on|switch off) (?:all )?(?:of )?(?:the |my |our )?(\\w+) everywhere$",
+				"\\1 all the \\2"
+			],
+			[
+				"^set (.+?) to (.+?) in (.+)$",
+				"set \\1 in \\3 to \\2"
+			],
+			[
+				"^set (.+?) at (\\S+)( percent| ?%| degrees)?$",
+				"set \\1 to \\2\\3"
+			],
+			[
+				"^(?:dim|brighten|turn|set|put|make|bring)(?: up| down)? (.+?)(?: up| down)? to (\\S+(?: \\S+)?) ?(?:percent|per cent|%)$",
+				"set \\1 to \\2 percent"
+			],
+			[
+				"^set (?:the |my |our )?(?:lights?|lamps?|lighting)(?: in here| here)? to (.+) percent$",
+				"set the brightness to \\1 percent"
+			],
+			[
+				"^(?:set|turn|put|make)(?: up| down)? (?:the |my |our )?(?:heating|heat|thermostat|radiators?|temperature)(?: up| down)? to (.+?)(?: degrees)?$",
+				"set the temperature to \\1 degrees"
+			],
+			[
+				"^set (?!.*\\btemp)(.+?) to (\\S+(?: \\S+)?) degrees$",
+				"set \\1 temperature to \\2 degrees"
+			],
+			[
+				"^(?:make sure|ensure|be sure)(?: that)? (.+?) (?:is|are)(?: all)? locked$",
+				"lock \\1"
+			],
+			[
+				"^(?:make sure|ensure|be sure)(?: that)? (.+?) (?:is|are)(?: all)? (?:closed|shut)$",
+				"close \\1"
+			],
+			[
+				"^(?:make sure|ensure|be sure)(?: that)? (.+?) (?:is|are)(?: all)? (on|off)$",
+				"turn \\2 \\1"
+			],
+			[
+				"^(?:do|have) (?:i|we) (?:have|got) any (.+?) (on|open|unlocked)$",
+				"are any \\1 \\2"
+			],
+			[
+				"^(?:did|have) (?:i|we|you) (?:leave|left) any (.+?) (on|open|unlocked)$",
+				"are any \\1 \\2"
+			],
+			[
+				"^(?:did|have) (?:i|we|you) (?:leave|left) (.+?) (on|off|open|unlocked|running|playing)$",
+				"is \\1 \\2"
+			],
+			[
+				"^(?:did|have) (?:i|we|you)(?: already)? (?:turn|turned|switch|switched) (on|off) (.+)$",
+				"is \\2 \\1"
+			],
+			[
+				"^(?:did|have) (?:i|we|you)(?: already)? (?:turn|turned|switch|switched) (.+?) (on|off)$",
+				"is \\1 \\2"
+			],
+			[
+				"^(?:did|have) (?:i|we|you)(?: already)? lock(?:ed)? (.+)$",
+				"is \\1 locked"
+			],
+			[
+				"^(?:did|have) (?:i|we|you)(?: already)? (?:closed?|shut) (.+)$",
+				"is \\1 closed"
+			],
+			[
+				"^(?:tell me|check|see|find out|do you know)(?: if| whether| that)? (.+?) (?:is|are) (on|off|open|closed|shut|locked|unlocked|home|running|playing)$",
+				"is \\1 \\2"
+			],
+			[
+				"^(?:is|are) (?:the |my |our )?(lights|lamps|doors|windows|blinds|curtains|shutters|locks|fans) (on|open|unlocked)( .+)?$",
+				"are any \\1 \\2\\3"
+			],
+			[
+				"^(?:is|are) (?:the |my |our )?(lights|lamps|doors|windows|blinds|curtains|shutters|locks|fans) (off|closed|shut|locked)( .+)?$",
+				"are all the \\1 \\2\\3"
+			],
+			[
+				"^is it (?:raining|snowing|hailing|sunny|windy|cloudy|foggy|stormy)(?: outside| out there| out| today)*$",
+				"what's the weather"
+			],
+			[
+				"^(?:is it|how) (?:hot|cold|warm|cool|chilly|freezing|wet|dry|nice)(?: is it)?(?: outside| outdoors| out there| out)(?: today)?$",
+				"what's the weather"
+			],
+			[
+				"^what(?:'s| is) (?:it like|the temperature|the temp)(?: outside| outdoors| out there| out)(?: today)?$",
+				"what's the weather"
+			],
+			[
+				"^what(?:'s| is) the (?:outside|outdoor) temp(?:erature)?$",
+				"what's the weather"
+			],
+			[
+				"^(?:what(?:'s| is)|how(?:'s| is)) the weather(?: like)?(?: today| outside| out there| here)*$",
+				"what's the weather"
+			],
+			[
+				"^(?:is it|how)(?: too)? (?:hot|cold|warm|cool|chilly|freezing)(?: is it)?(?: in here| here| inside| indoors)?$",
+				"what's the temperature"
+			],
+			[
+				"^(?:is it|how)(?: too)? (?:hot|cold|warm|cool|chilly|freezing)(?: is it)? (in .+)$",
+				"what's the temperature \\1"
+			]
+		],
+		"or": [
+			[
+				"^(?:start|run|begin|do|launch|it's time for) (?:the )?(\\S+(?: \\S+){0,3})$",
+				"activate \\1"
+			],
+			[
+				"\\blight\\b",
+				"lamp"
+			],
+			[
+				"\\blamp\\b",
+				"light"
+			],
+			[
+				"\\btv\\b",
+				"television"
+			]
+		],
+		"minutes": {
+			"said": "\\b(\\d{3}) minutes?\\b",
+			"instead": "{hours} hours and {minutes} minutes"
+		},
+		"doubts": [
+			[
+				"reminder",
+				"^(?:remind|wake) (?:me|us)\\b|^(?:(?:don't|do not) forget|remember)\\b|^(?:set|create|add|make|change) (?:an? |my |the )?(?:\\S+ )?(?:alarm|reminder)s?\\b|^(?:cancel|delete|remove|clear|snooze) (?:an? |all |my |the )*(?:\\S+ )?(?:alarm|reminder)s?\\b|^(?:what|which|when|when's|how many|are there|do i|have i)\\b.*\\b(?:alarm|reminder)s?\\b"
+			],
+			[
+				"rule",
+				"^(?:never|(?:don't|do not) ever) (?P<rest>.+)$"
+			],
+			[
+				"left_alone",
+				"^(?:don't|do not)(?: you dare)? (?P<rest>.+)$"
+			],
+			[
+				"statement",
+				"^(?:stop|quit) \\w+ing\\b"
+			],
+			[
+				"left_alone",
+				"^(?:leave|keep) (?!me\\b|us\\b)(?:.+ )?(?:on|off|open|closed|shut|locked|unlocked|alone|be|running|playing|as (?:it is|they are|is))$|^leave (?:it|that|them|this|everything)$"
+			],
+			[
+				"rule",
+				"^(?:when|whenever|if|once|as soon as|as long as|unless|while|(?:every|each|the next) time) (?!(?:is|are|was|were|will|does|do|did|has|have|had|can|could|should|would|shall|might|may)\\b)"
+			],
+			[
+				"now_only",
+				"\\bforecast\\b|^(?:will it|is it going to) |^do (?:i|we) need (?:an? |my |our )?(?:umbrella|coat|jacket|hat|gloves|scarf|boots|wellies|sun ?cream|sunscreen)\\b|^(?:what|what's|whats|how|how's|is|are|will|was|were|do|does|did|which|who|where|when)\\b.*\\b(?:tomorrow|yesterday|tonight|later|this (?:morning|afternoon|evening|week|weekend)|(?:for|at|over) the weekend|(?:next|last) (?:night|week|weekend|month|year|\\w+day)|in the (?:morning|afternoon|evening)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|ago)\\b"
+			],
+			[
+				"question",
+				"^(?:who|whose|why|when|when's|should|shall|would|could|can|may|might|must|did|does|do|has|have|had|was|were|will|won't|isn't|aren't|wasn't|didn't|doesn't|hasn't|what (?:happens|happened|would|will|did|if|was|were)|how (?:do|does|did|can|could|would|should|come|long|often|far|old|tall|big))\\b|^is it (?:safe|ok|okay|all right|alright|time|possible|worth|too (?:early|late))\\b"
+			],
+			[
+				"statement",
+				"^(?:i|i've|i'm|i'd|i'll|we|we've|we're|we'll|you|you've|you're|he|he's|she|she's|they|they've|they're|somebody|someone|nobody|no one|there's|it's|it is|that's)\\b|^(?!(?:what|which|how|where|who|whose|is|are|tell|check|see|find|make sure|ensure|be sure)\\b).*\\b(?:is|are|was|were|isn't|aren't|won't|wouldn't|doesn't|didn't)\\b"
+			],
+			[
+				"except",
+				"\\b(?:except(?: for)?|excluding|apart from|other than|but|without|instead of|rather than|besides)\\b"
+			],
+			[
+				"rule",
+				"\\b(?:every (?:single )?(?:day|night|morning|afternoon|evening|hour|week|weekday|weekend|month|time|(?:mon|tues|wednes|thurs|fri|satur|sun)day)|(?:mon|tues|wednes|thurs|fri|satur|sun)days|daily|nightly|weekly|always|never|whenever|when|once|as soon as|as long as|if|unless|in case|while|from now on|automatically)\\b"
+			],
+			[
+				"later",
+				"\\b(?:at (?:about |around )?(?:noon|midnight|midday|sunset|sunrise|dawn|dusk|bedtime|lunchtime|dinnertime|teatime|half past|(?:a )?quarter (?:past|to)|\\d{1,2}(?:[:.]\\d\\d)?(?! ?(?:percent|per cent|%|degrees))|(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\\b(?! (?:percent|per cent|degrees|hundred)))|tomorrow|tonight|yesterday|later|soon|this (?:morning|afternoon|evening|weekend)|next (?:week|weekend|month|\\w+day)|(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:in|during|over) the (?:morning|afternoon|evening|night|day|week|weekend)|at the weekend|until|till|til|before|after|o'clock|\\d ?(?:am|pm))\\b"
+			],
+			[
+				"later",
+				"^(?!.*\\btimers?\\b).*\\b(?:for|in|within) (?:\\S+ ){0,4}(?:seconds?|secs?|minutes?|mins?|hours?|days?|weeks?|while|moment|bit)\\b"
+			],
+			[
+				"amount",
+				"^(?=.*\\b(?:open|close|shut|raise|lower|lift|dim|brighten|blinds?|curtains?|shades?|shutters?|lights?|lamps?|fans?)\\b).*\\b(?:a (?:little|bit|touch|crack|tad|smidge|notch)|slightly|partly|partially|part ?way|partway|almost|nearly|mostly)\\b"
+			],
+			[
+				"statement",
+				"\\b(?:not|never|nor|neither|none|no longer|cannot|can't|\\w+n't)\\b"
+			]
+		],
+		"misread": "^who(?:'s| is) (?!(?:not |still |also )*(?:home|away|out|here|there|in|at|on|upstairs|downstairs|outside)\\b)",
+		"moves": "\\b(?:un)?lock(?:s|ed|ing)?\\b|\\b(?:open|close|shut)(?:s|d|ed|ing)?\\b(?!.*\\b(?:blind|curtain|shade|drape)s?\\b)",
+		"leave": "^(?:(?:so|and|well|ok|okay|hey|oh|um|er)[ ,]+)*(?:can|could|may|might|shall|should) (?:i|we)\\b",
+		"question": "^(?:what|what's|whats|who|who's|whose|which|when|when's|where|where's|why|how|how's|is|are|was|were|do|does|did|has|have|had|can|could|will|would|should|tell me (?:about|what|who|when|where|why|how|if|whether|the)|spell|define|translate)\\b",
+		"and": "\\s*(?:,\\s*)?\\b(?:and then|and also|and|then|also|plus)\\b\\s*|\\s*[,;]\\s*",
+		"lists": {
+			"HassShoppingListAddItem": "add {item} to the {list}",
+			"HassShoppingListCompleteItem": "check {item} off the {list}"
+		},
+		"shopping": "shopping shop grocery groceries supermarket",
+		"kinds": {
+			"light": "lights",
+			"fan": "fans",
+			"cover": "blinds",
+			"climate": "heating",
+			"lock": "locks",
+			"switch": "switches",
+			"media_player": "speakers",
+			"vacuum": "vacuum cleaners",
+			"valve": "valves",
+			"scene": "scenes",
+			"blind": "blinds",
+			"curtain": "curtains",
+			"shade": "shades",
+			"shutter": "shutters",
+			"window": "windows",
+			"door": "doors",
+			"garage door": "garage doors",
+			"gate": "gates"
+		},
+		"says_nothing": [
+			"An unexpected error occurred"
+		]
+	}
+}

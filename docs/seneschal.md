@@ -803,8 +803,8 @@ fills.
   - **When it does not.** Once a conversation is over; after thanks, praise, good wishes and goodbyes;
     after a request about what is playing or how loud, and once a sound was ended (`Outcome.ends`);
     and after a failure, since the next request would fail too.
-  - **What nothing takes** then was said to someone else: what nobody understands, and "carry on" or
-    "next" with nothing playing or open. The character says nothing
+  - **What nothing takes** then was said to someone else: what nobody understands, a question that nothing
+    here answers, and "carry on" or "next" with nothing playing or open. The character says nothing
     (`core.conversation.overheard`), a display takes the words away, and nobody can report them. It
     answers as usual when it was called by name. After "I didn't follow that" the satellite listens
     once more, and whatever is said then gets an answer.
@@ -812,7 +812,7 @@ fills.
     apart: once it has said a reply after which it was told to listen, it is listening again by itself;
     when nobody speaks it becomes idle, and from then on only its wake word makes it listen.
   - **Names.** The satellite's wake words, which people say again out of habit, are dropped from before a
-    request, as the character's name is. A name and nothing else is answered by asking what is wanted
+    request, or from after it when set apart, as the character's name is. A name and nothing else is answered by asking what is wanted
     (`core.ask.called`).
 
 ## 7. Voice
@@ -1008,6 +1008,12 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
    through its plain line. What another tool understood but passed on is put in words HA has, where
    it would not know those that were said, or would take them for something else: "volume five" for 5
    percent, "next step" for the next track. A sentence the administrator wrote in HA comes before that.
+   HA is never left to guess. Where none of its sentences fits a request in English, it passes over words
+   that it does not know and acts on the rest, so that "don't unlock the front door" unlocks it. A request
+   with such a word is recognised first, which runs nothing. It is sent only if one of HA's sentences covers
+   all of it, in HA's own words or one part at a time if need be, or if every word is known or in the name of
+   something in the home. Of any other, the character says why nothing was done: a time of day, "when",
+   "except" and the like are not HA's agent's to follow.
    Each delegated conversation gets a conversation ID of Seneschal's own,
    because Home Assistant lets only the user who started a conversation continue it. The core
    keeps it for each pair of character endpoint and pipeline conversation ID: a satellite keeps
@@ -1030,7 +1036,8 @@ work only for requests that reach a character, and an automation's sentence come
 also shows what HA's own agent understands: examples, and every sentence of the
 `home-assistant-intents` package HA uses. HA lets only an administrator list an automation's
 sentences, and has no command that lists those in `custom_sentences` files, so neither is listed;
-trying a request asks HA what it makes of it, whichever of them it matches, and runs nothing.
+trying a request shows what HA would be asked, and what it makes of that, whichever of them it matches, or
+why it would not be asked. It runs nothing.
 
 Home Assistant does not limit a non-admin user to some entities, so the limits are Seneschal's:
 delegated requests reach only entities exposed to Assist, and direct tools are limited by a list

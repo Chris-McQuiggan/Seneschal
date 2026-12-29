@@ -149,11 +149,15 @@ onMounted(async () => {
 						t("modules.sentences.runs", { tool: item.check.tool })
 					}}</template>
 					<HomeAssistantSays
-						v-else-if="item.check.home_assistant"
+						v-else-if="item.check.home_assistant.length"
 						:says="item.check.home_assistant"
 					/>
 					<template v-if="item.check.last_resort">{{
-						" " + t("modules.sentences.last", { tool: item.check.last_resort })
+						" " +
+						t(
+							`modules.sentences.${item.check.home_assistant.length ? "last" : "runs"}`,
+							{ tool: item.check.last_resort },
+						)
 					}}</template>
 				</p>
 			</div>

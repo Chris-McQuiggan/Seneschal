@@ -877,7 +877,7 @@ async def test_a_claimed_name_is_used_unless_the_voice_says_otherwise(world: Wor
         or {"response": {"response_type": "action_done", "speech": {"plain": {"speech": ""}}}}
     )
     await world.say(5, "it's Robin, open the garage", "c6")
-    assert delegated == ["it's Robin, open the garage"]
+    assert delegated == ["open the garage"]
     await world.say(5, "it's Alex, open the garage", "c7")
     assert delegated[-1] == "open the garage"
 
