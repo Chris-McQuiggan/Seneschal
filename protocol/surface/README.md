@@ -141,7 +141,7 @@ The client answers `command.invoke` with one of these as `status`, within 5 s:
 
 | `status`  | When                                       | What the character says                                                            |
 | --------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `done`    | It did it                                  | The outcome named, with its facts; otherwise a word or two                         |
+| `done`    | It did it                                  | The outcome named, with its facts; otherwise [that it is done](#replies)           |
 | `shown`   | It did it, and the screen shows the result | A short acknowledgement                                                            |
 | `refused` | It will not or cannot                      | [The outcome named, or the reason](#saying-no)                                     |
 | `passed`  | The request was not for it after all       | [What else understands the request](#passing-a-request-on); failing that, as above |
@@ -390,38 +390,49 @@ before it.
 
 An offer's result may name an outcome declared on any of the client's commands.
 
+A `done` that names no outcome is enough for what is playing and how loud. The character then says what
+it says of a speaker that did the same: "Paused.", "Volume at 40 percent." For `core.sound.silence` it is
+`core.sound.stopped`, so a client whose alert stays on the screen names `core.sound.silenced`. Anything
+else is only said to be done.
+
 Every character that comes with Seneschal has its own words for these. One that an administrator wrote and
 that has none says a neutral line.
 
-| Key                          | Facts                                                  | Said when                                                       |
-| ---------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
-| `core.app.opened`            | `app`                                                  | An app was opened                                               |
-| `core.app.closed`            | `app`                                                  | An app was closed                                               |
-| `core.app.none_open`         |                                                        | It was to close something, and nothing is open                  |
-| `core.app.unknown`           | `app`                                                  | There is no such app                                            |
-| `core.list.opened`           | `list`                                                 | A list was opened                                               |
-| `core.camera.shown`          | `camera`                                               | A camera is on the screen                                       |
-| `core.search.shown`          | `app`, `query`, `count` (a count, left out if unknown) | What was found is on the screen                                 |
-| `core.search.running`        | `app`, `query`                                         | The search takes a while; what it finds will be shown           |
-| `core.search.nothing`        | `app`, `query`                                         | Nothing was found                                               |
-| `core.video.playing`         | `title`                                                | A video started                                                 |
-| `core.media.stopped`         |                                                        | What was playing stopped                                        |
-| `core.media.nothing_playing` |                                                        | There is nothing playing to pause, stop or skip                 |
-| `core.sound.silenced`        |                                                        | An alert went quiet and is still shown                          |
-| `core.recipe.opened`         | `recipe`                                               | A recipe was opened                                             |
-| `core.recipe.unknown`        | `recipe`                                               | There is no such recipe                                         |
-| `core.recipe.none_open`      |                                                        | It was about a recipe, and none is open                         |
-| `core.recipe.step`           | `recipe`, `step` and `steps` (counts), `text`          | A step is read out, as `text` gives it                          |
-| `core.recipe.first_step`     | `recipe`                                               | There is no step before                                         |
-| `core.recipe.last_step`      | `recipe`                                               | There is no step after                                          |
-| `core.recipe.ingredients`    | `recipe`, `ingredients` (a list)                       | Ingredients are read out: all, a step's, or the one asked about |
-| `core.recipe.no_ingredient`  | `recipe`, `ingredient`                                 | The recipe does not use that                                    |
-| `core.meal.none`             | `meal`                                                 | No such meal is planned                                         |
-| `core.timer.started`         | `duration` (in seconds), `name` (left out if none)     | A timer was started                                             |
-| `core.screen.confirm`        |                                                        | It waits for someone to agree on the screen                     |
-| `core.screen.in_use`         |                                                        | Someone is using the screen, so nothing changed                 |
-| `core.screen.no_more`        |                                                        | There is no more to show or play, before or after               |
-| `core.service.unreachable`   | `service`                                              | Something the display needs for it is not answering             |
+| Key                           | Facts                                                  | Said when                                                       |
+| ----------------------------- | ------------------------------------------------------ | --------------------------------------------------------------- |
+| `core.app.opened`             | `app`                                                  | An app was opened                                               |
+| `core.app.closed`             | `app`                                                  | An app was closed                                               |
+| `core.app.none_open`          |                                                        | It was to close something, and nothing is open                  |
+| `core.app.not_open`           | `app`                                                  | The app it was to close is not open                             |
+| `core.app.unknown`            | `app`                                                  | There is no such app                                            |
+| `core.list.opened`            | `list`                                                 | A list was opened                                               |
+| `core.camera.shown`           | `camera`                                               | A camera is on the screen                                       |
+| `core.search.shown`           | `app`, `query`, `count` (a count, left out if unknown) | What was found is on the screen                                 |
+| `core.search.running`         | `app`, `query`                                         | The search takes a while; what it finds will be shown           |
+| `core.search.nothing`         | `app`, `query`                                         | Nothing was found                                               |
+| `core.video.playing`          | `title`                                                | A video started                                                 |
+| `core.media.stopped`          |                                                        | What was playing stopped                                        |
+| `core.media.nothing_playing`  |                                                        | There is nothing playing to pause, stop or skip                 |
+| `core.media.nothing_paused`   |                                                        | It was to go on with something, and nothing is paused           |
+| `core.media.cannot_skip`      |                                                        | What is playing cannot be skipped, such as a radio station      |
+| `core.volume.not_muted`       |                                                        | It was to bring the sound back, which is on                     |
+| `core.sound.stopped`          |                                                        | An alarm, alert or timer stopped, and is gone from the screen   |
+| `core.sound.silenced`         |                                                        | An alert went quiet and is still shown                          |
+| `core.sound.nothing_sounding` |                                                        | There is no alarm or alert to end                               |
+| `core.recipe.opened`          | `recipe`                                               | A recipe was opened                                             |
+| `core.recipe.unknown`         | `recipe`                                               | There is no such recipe                                         |
+| `core.recipe.none_open`       |                                                        | It was about a recipe, and none is open                         |
+| `core.recipe.step`            | `recipe`, `step` and `steps` (counts), `text`          | A step is read out, as `text` gives it                          |
+| `core.recipe.first_step`      | `recipe`                                               | There is no step before                                         |
+| `core.recipe.last_step`       | `recipe`                                               | There is no step after                                          |
+| `core.recipe.ingredients`     | `recipe`, `ingredients` (a list)                       | Ingredients are read out: all, a step's, or the one asked about |
+| `core.recipe.no_ingredient`   | `recipe`, `ingredient`                                 | The recipe does not use that                                    |
+| `core.meal.none`              | `meal`                                                 | No such meal is planned                                         |
+| `core.timer.started`          | `duration` (in seconds), `name` (left out if none)     | A timer was started                                             |
+| `core.screen.confirm`         |                                                        | It waits for someone to agree on the screen                     |
+| `core.screen.in_use`          |                                                        | Someone is using the screen, so nothing changed                 |
+| `core.screen.no_more`         |                                                        | There is no more to show or play, before or after               |
+| `core.service.unreachable`    | `service`                                              | Something the display needs for it is not answering             |
 
 Facts are `text` unless said otherwise. The core adds `display`, the client's name, and `room`, its
 room when known. In Python these are `REPLIES`.

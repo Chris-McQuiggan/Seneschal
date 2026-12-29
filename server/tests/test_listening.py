@@ -388,8 +388,8 @@ async def test_not_after_playing_silence_or_a_failure(talk: Talk) -> None:
         reply = await talk.says(said)
         return reply.outcome_key, reply.continue_conversation
 
-    assert await answers("pause", status="done") == ("core.display.done", False)
-    assert await answers("turn it up", status="done") == ("core.display.done", False)
+    assert await answers("pause", status="done") == ("core.ha.done.paused", False)
+    assert await answers("turn it up", status="done") == ("core.ha.done.volume_up", False)
     playing = {"outcome": "core.video.playing", "facts": {"title": "Bike repair"}}
     assert await answers("play the first one", status="done", **playing) == (
         "core.video.playing",

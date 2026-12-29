@@ -670,6 +670,68 @@ async def test_a_reply_any_display_may_give(house: Api) -> None:
     assert shown["unavailable"] == ""
 
 
+@pytest.mark.parametrize(
+    ("said", "outcome", "line"),
+    [
+        ("pause the video", "core.ha.done.paused", "Paused."),
+        ("carry on", "core.ha.done.resumed", "Where were we? Playing on."),
+        ("skip this one", "core.ha.done.next", "Next one."),
+        ("go back a track", "core.ha.done.previous", "Back one."),
+        ("stop the music", "core.media.stopped", "Silence. How civilised."),
+        ("turn it up", "core.ha.done.volume_up", "Louder."),
+        ("turn it down", "core.ha.done.volume_down", "Quieter."),
+        ("set the volume to 40 percent", "core.ha.done.volume_set", "Volume at 40 percent."),
+        ("mute the video", "core.ha.done.muted", "Hushed."),
+        ("turn the sound back on", "core.ha.done.unmuted", "Sound's back."),
+        ("turn off the alarm", "core.sound.stopped", "There. Peace and quiet."),
+        ("turn off the screen", "core.display.done", "There we are."),
+    ],
+)
+async def test_what_a_display_did_is_said_as_of_a_speaker(
+    house: Api, said: str, outcome: str, line: str
+) -> None:
+    kitchen = await offering(house, "kitchen", *ACTIONS, device="dev-ka")
+    kitchen.answer = surface.CommandResult(status="done")
+    reply = await say(house, said, "dev-ka")
+    assert reply.outcome_key == outcome
+    assert not reply.continue_conversation
+    # One of the lines Isabeau has for it.
+    lines = {(await say(house, said, "dev-ka")).text for _ in range(8)} | {reply.text}
+    assert line in lines
+
+
+async def test_an_actions_outcomes_can_all_be_worded(house: Api) -> None:
+    await offering(house, "kitchen", *ACTIONS, device="dev-ka")
+    known = {e.key for e in house.core.outcome_catalogue()}
+    for tool_id, (_module, spec) in house.core.modules.tools().items():
+        if tool_id in ACTIONS:
+            assert set(spec.outcomes) <= known, tool_id
+
+
+async def test_why_there_is_nothing_to_do_is_said_in_words_that_fit(house: Api) -> None:
+    kitchen = await offering(house, "kitchen", *ACTIONS, device="dev-ka")
+    await kitchen.display.set_lists({"app": named("Calendar")})
+    nobody_else_understands(house)
+    for said, outcome, line in (
+        ("be quiet", "core.sound.nothing_sounding", "It's quiet already."),
+        ("skip this one", "core.media.cannot_skip", "I'm afraid this one can't be skipped."),
+        ("unmute", "core.volume.not_muted", "The sound is on already."),
+        (
+            "carry on",
+            "core.media.nothing_paused",
+            "There's nothing paused to carry on with, I'm afraid.",
+        ),
+    ):
+        kitchen.answer = surface.CommandResult(status="passed", outcome=outcome)
+        reply = await say(house, said, "dev-ka")
+        assert (reply.outcome_key, reply.text) == (outcome, line)
+    kitchen.answer = surface.CommandResult(
+        status="passed", outcome="core.app.not_open", facts={"app": "Calendar"}
+    )
+    reply = await say(house, "close the calendar", "dev-ka")
+    assert reply.text == "Calendar isn't open, so there's nothing to put away."
+
+
 QUIET = surface.CommandResult(status="passed")
 SOUNDS = ("core.sound.silence", "core.media.stop")
 
@@ -681,7 +743,7 @@ async def test_one_stop_ends_every_sound_before_any_music(house: Api) -> None:
     everywhere = (beside, across, hall)
     # Alarms on both the kitchen's displays, whichever satellite heard it.
     reply = await say(house, "stop", "dev-ka")
-    assert reply.outcome_key == "core.display.done"
+    assert reply.outcome_key == "core.sound.stopped"
     assert not reply.continue_conversation
     silenced: list[tuple[str, dict[str, Value]]] = [("core.sound.silence", {})]
     assert [asked(each) for each in everywhere] == [silenced, silenced, []]
@@ -700,7 +762,7 @@ async def test_one_stop_ends_every_sound_before_any_music(house: Api) -> None:
     for each in (beside, across):
         each.answer = surface.CommandResult(status="done")
         await each.display.set_availability({}, silent)
-    assert (await say(house, "stop", "dev-ka")).outcome_key == "core.display.done"
+    assert (await say(house, "stop", "dev-ka")).outcome_key == "core.media.stopped"
     assert [asked(each) for each in everywhere] == [[("core.media.stop", {})], [], []]
     for each in (beside, across):
         await each.display.set_availability({}, {**silent, "core.media.stop": nothing})
@@ -769,7 +831,7 @@ async def test_of_two_displays_the_one_that_can_do_it_is_meant(house: Api) -> No
     right = await offering(house, "right", "core.media.pause", area_id="hall")
     nothing = {"core.media.pause": surface.Said(outcome="core.media.nothing_playing")}
     await left.display.set_availability({}, nothing)
-    assert (await say(house, "pause", "dev-hall")).outcome_key == "core.display.done"
+    assert (await say(house, "pause", "dev-hall")).outcome_key == "core.ha.done.paused"
     assert (len(asked(left)), len(asked(right))) == (0, 1)
     # Neither can: it is for something else, rather than a question which of them cannot.
     await right.display.set_availability({}, nothing)
@@ -859,7 +921,7 @@ async def test_a_speaker_plays_beside_a_display(house: Api) -> None:
     assert heard == ["volume up"]
     # What the display plays comes first.
     kitchen.answer = surface.CommandResult(status="done")
-    assert (await say(house, "turn it up", "dev-ka")).outcome_key == "core.display.done"
+    assert (await say(house, "turn it up", "dev-ka")).outcome_key == "core.ha.done.volume_up"
     assert heard == ["volume up"]
     # One that has gone away does not hold up the speaker.
     await kitchen.display.close()
@@ -933,7 +995,7 @@ async def test_mute_is_for_an_alarm_before_the_music(house: Api) -> None:
     kitchen.answer = surface.CommandResult(status="done")
     quiet = surface.Said(outcome="core.media.nothing_playing")
     await kitchen.display.set_availability({}, {"core.sound.silence": quiet})
-    assert (await say(house, "mute", "dev-ka")).outcome_key == "core.display.done"
+    assert (await say(house, "mute", "dev-ka")).outcome_key == "core.ha.done.muted"
     assert asked(kitchen) == [("core.volume.mute", {})]
 
 

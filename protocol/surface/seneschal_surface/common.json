@@ -445,6 +445,20 @@
 			}
 		},
 		{
+			"key": "core.app.not_open",
+			"description": "Asked to close an app that is not open",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "The app's name",
+					"example": "Calendar"
+				}
+			},
+			"lines": {
+				"en": "{app} is not open."
+			}
+		},
+		{
 			"key": "core.app.opened",
 			"description": "An app was opened",
 			"facts": {
@@ -512,6 +526,20 @@
 			},
 			"lines": {
 				"en": "Nothing is planned for {meal}."
+			}
+		},
+		{
+			"key": "core.media.cannot_skip",
+			"description": "What is playing cannot be skipped, such as a radio station",
+			"lines": {
+				"en": "What is playing cannot be skipped."
+			}
+		},
+		{
+			"key": "core.media.nothing_paused",
+			"description": "Asked to go on with something, and nothing is paused",
+			"lines": {
+				"en": "Nothing is paused."
 			}
 		},
 		{
@@ -762,10 +790,25 @@
 			}
 		},
 		{
+			"key": "core.sound.nothing_sounding",
+			"description": "Asked to end a sound, and there is no alarm or alert to end",
+			"lines": {
+				"en": "Nothing is making a sound."
+			}
+		},
+		{
 			"key": "core.sound.silenced",
 			"description": "An alarm or alert went quiet, and is still on the screen",
 			"lines": {
 				"en": "It is quiet now, and still on the screen."
+			},
+			"ends": true
+		},
+		{
+			"key": "core.sound.stopped",
+			"description": "An alarm, alert or timer stopped, and is gone from the screen",
+			"lines": {
+				"en": "It has stopped."
 			},
 			"ends": true
 		},
@@ -803,6 +846,13 @@
 				"en": "{title} is playing."
 			},
 			"ends": true
+		},
+		{
+			"key": "core.volume.not_muted",
+			"description": "Asked for the sound back, and it is on",
+			"lines": {
+				"en": "The sound is on already."
+			}
 		}
 	]
 }

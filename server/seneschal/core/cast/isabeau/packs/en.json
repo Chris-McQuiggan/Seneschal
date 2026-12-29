@@ -1281,6 +1281,11 @@
 			"say": "There's nothing open to close, I'm afraid."
 		}
 	],
+	"core.app.not_open": [
+		{
+			"say": "{app} isn't open, so there's nothing to put away."
+		}
+	],
 	"core.app.unknown": [
 		{
 			"say": "I'm afraid there's no {app} on that screen."
@@ -1312,6 +1317,21 @@
 	"core.media.nothing_playing": [
 		{
 			"say": "Nothing is playing just now."
+		}
+	],
+	"core.media.nothing_paused": [
+		{
+			"say": "There's nothing paused to carry on with, I'm afraid."
+		}
+	],
+	"core.media.cannot_skip": [
+		{
+			"say": "I'm afraid this one can't be skipped."
+		}
+	],
+	"core.volume.not_muted": [
+		{
+			"say": "The sound is on already."
 		}
 	],
 	"core.recipe.opened": [
@@ -1403,6 +1423,19 @@
 				"[nod] Hushed. It's still on the screen.",
 				"There, quiet. You'll find it on the screen."
 			]
+		}
+	],
+	"core.sound.stopped": [
+		{
+			"say": [
+				"[nod] Silenced.",
+				"There. Peace and quiet."
+			]
+		}
+	],
+	"core.sound.nothing_sounding": [
+		{
+			"say": "It's quiet already."
 		}
 	],
 	"core.video.playing": [

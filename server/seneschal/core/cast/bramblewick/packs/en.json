@@ -1280,6 +1280,11 @@
 			"say": "There's nowt open to close."
 		}
 	],
+	"core.app.not_open": [
+		{
+			"say": "{app}'s not open."
+		}
+	],
 	"core.app.unknown": [
 		{
 			"say": "There's no {app} on that screen, I'm afraid."
@@ -1311,6 +1316,21 @@
 	"core.media.nothing_playing": [
 		{
 			"say": "There's nothing playing."
+		}
+	],
+	"core.media.nothing_paused": [
+		{
+			"say": "There's nowt paused to carry on with."
+		}
+	],
+	"core.media.cannot_skip": [
+		{
+			"say": "There's no skipping this one, I'm afraid."
+		}
+	],
+	"core.volume.not_muted": [
+		{
+			"say": "The sound's on already."
 		}
 	],
 	"core.recipe.opened": [
@@ -1402,6 +1422,19 @@
 				"[nod] That's it quiet. It's still on the screen.",
 				"Quiet now. Have a look at the screen."
 			]
+		}
+	],
+	"core.sound.stopped": [
+		{
+			"say": [
+				"[nod] Hushed.",
+				"There. Quiet as a mole."
+			]
+		}
+	],
+	"core.sound.nothing_sounding": [
+		{
+			"say": "It's quiet as it is."
 		}
 	],
 	"core.video.playing": [

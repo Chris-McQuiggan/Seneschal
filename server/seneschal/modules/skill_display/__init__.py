@@ -139,6 +139,21 @@ _LIST_REF = re.compile(r"\{\s*([a-z][a-z0-9_]*)\s*(?::\s*([a-z][a-z0-9_]*))?\s*\
 _NOTHING = ClientList()
 #: Those of `ACTIONS` that a speaker can do as well.
 _SPEAKERS = tuple(a for a in ACTIONS if a.startswith(("core.media.", "core.volume.")))
+#: What is said when a display did one of these and named no outcome: one of `REPLIES`, or what is
+#: said when a speaker did the same, so that both have the same words.
+_DONE = {
+    "core.media.next": "core.ha.done.next",
+    "core.media.pause": "core.ha.done.paused",
+    "core.media.previous": "core.ha.done.previous",
+    "core.media.resume": "core.ha.done.resumed",
+    "core.media.stop": "core.media.stopped",
+    "core.sound.silence": "core.sound.stopped",
+    "core.volume.down": "core.ha.done.volume_down",
+    "core.volume.mute": "core.ha.done.muted",
+    "core.volume.set": "core.ha.done.volume_set",
+    "core.volume.unmute": "core.ha.done.unmuted",
+    "core.volume.up": "core.ha.done.volume_up",
+}
 #: The lists `ACTIONS` take, all displays' together, by the name a client gives them: what they hold
 #: by its names (`display_recipe`), and any words, where a client's own list takes any.
 _SHARED = sorted({name for a in ACTIONS.values() for name in a.lists if name != ITEMS})
@@ -304,7 +319,9 @@ _ACTION_SPECS = {
     action.id: ToolSpec(
         id=action.id,
         arguments={**action.arguments, DISPLAY_ARG: "string?"},
-        outcomes=(*REPLIES, *_GENERAL),
+        outcomes=tuple(
+            dict.fromkeys((*REPLIES, *_GENERAL, _DONE.get(action.id, "core.display.done")))
+        ),
         description=action.description,
         shared=True,
         silences=action.silences,
@@ -710,7 +727,7 @@ class DisplaySkill(Module[DisplaySettings]):
         except DisplayUnavailable as err:
             self.host.logger.warning("%s", err)
             return gone
-        return self._result(client, command, result, context)
+        return self._result(client, command, result, context, args)
 
     def _values(
         self, client: DisplayClient, command_id: str, arguments: Mapping[str, Value]
@@ -921,6 +938,7 @@ class DisplaySkill(Module[DisplaySettings]):
         command: Command | None,
         result: CommandResult,
         context: RequestContext,
+        args: Mapping[str, Value] | None = None,
     ) -> Outcome:
         reason = in_locale(result.reason, context.language)
         match result.status:
@@ -928,7 +946,7 @@ class DisplaySkill(Module[DisplaySettings]):
                 return Outcome(key="core.display.shown", facts=self._place(client), speakable=False)
             case "done":
                 said = self._said(client, command, result, reason, context)
-                return said or Outcome(key="core.display.done", facts=self._place(client))
+                return said or self._done(client, command, args or {}, context)
             case "refused":
                 return self._declined(
                     client, command, result, reason, "core.display.refused", context
@@ -942,6 +960,25 @@ class DisplaySkill(Module[DisplaySettings]):
                 return outcome.model_copy(update={"yields": True})
             case "ask":
                 return self._question(client, command, result, context)
+
+    def _done(
+        self,
+        client: DisplayClient,
+        command: Command | None,
+        args: Mapping[str, Value],
+        context: RequestContext,
+    ) -> Outcome:
+        """The outcome of something a client did and named none for."""
+        facts = self._place(client)
+        key = _DONE.get(command.id) if command is not None else None
+        if key is None:
+            return Outcome(key="core.display.done", facts=facts)
+        said = self._said(client, command, Said(outcome=key), None, context)
+        if said is not None:
+            return said
+        if key == "core.ha.done.volume_set" and "percent" in args:
+            facts["volume"] = NumberFact(value=str(args["percent"]))
+        return Outcome(key=key, facts=facts)
 
     def _declined(  # noqa: PLR0917 - one outcome's parts
         self,
