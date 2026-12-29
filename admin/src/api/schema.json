@@ -572,6 +572,11 @@
 					"title": "Key",
 					"type": "string"
 				},
+				"plain": {
+					"default": false,
+					"title": "Plain",
+					"type": "boolean"
+				},
 				"source": {
 					"title": "Source",
 					"type": "string"

@@ -27,7 +27,6 @@ from seneschal.core.packs import (
     SAMPLE_ROOM,
     CatalogueEntry,
     catalogue,
-    fallback_of,
     sample_fact,
     sample_facts,
 )
@@ -124,13 +123,14 @@ def test_sample_facts_by_type_and_example() -> None:
     assert sample_fact("x", FactSpec(type="count"), NOW, "UTC").type == "count"
 
 
-def test_fallback_of() -> None:
-    keys = ["core.ha.error", "core.ha.done", "_default"]
-    assert fallback_of("core.ha.done", keys) == "core.ha.done"
-    assert fallback_of("core.ha.error.timeout", keys) == "core.ha.error"
-    assert fallback_of("core.clock.time", keys) == "_default"
-    assert fallback_of("core.clock.time", ["core.ha.done"]) is None
-    assert fallback_of("_default", keys) == "_default"
+def test_the_catalogue_says_which_outcomes_have_plain_words() -> None:
+    """The others use a pack's `_default`."""
+    keys = ("core.clock.time", "core.ha.done", "own.done")
+    entries = catalogue([manifest("skill.one", *(OutcomeSpec(key=k) for k in keys))])
+    plain = {e.key: e.plain for e in entries}
+    assert plain["core.clock.time"]
+    assert not plain["core.ha.done"]  # "Done."
+    assert not plain["own.done"]
 
 
 PACK = json.dumps(

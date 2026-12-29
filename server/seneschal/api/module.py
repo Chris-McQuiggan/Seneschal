@@ -477,14 +477,18 @@ class Responder(Protocol):
 
     The core reads each character's packs and hands them over as text, keyed by locale, so that a
     responder never reads the data directory itself. `respond` returns reply markup, or None when
-    the character has no line for the outcome; the core then uses its plain responder.
+    the character has no line for the outcome; the core then uses its plain responder. Without
+    `catch_all`, the character's line for anything at all, such as "Done.", is not one: the core
+    has words that say more.
     """
 
     def load_packs(self, character_id: str, packs: Mapping[str, str]) -> tuple[str, ...]:
         """Replace the character's packs; returns the problems found, empty when all is well."""
         ...
 
-    def respond(self, outcome: Outcome, context: RequestContext) -> str | None: ...
+    def respond(
+        self, outcome: Outcome, context: RequestContext, *, catch_all: bool = True
+    ) -> str | None: ...
 
 
 @runtime_checkable

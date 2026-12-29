@@ -1,8 +1,8 @@
 """The plain responder: a neutral line for every core and built-in outcome (design 6, ADR-005).
 
-Used when a character's pack has no line, or when no responder module is running. Until
-response packs land (roadmap step 2), it is the only responder. Its lines contain no reply
-markup, so they are safe for Home Assistant, TTS and text surfaces as they are (design 6.3).
+Used when a character's pack has no line, or when no responder module is running. Its lines
+contain no reply markup, so they are safe for Home Assistant, TTS and text surfaces as they are
+(design 6.3).
 """
 
 from __future__ import annotations
@@ -119,26 +119,37 @@ GENERIC_ERROR = "Sorry, something went wrong."
 GENERIC_INFO = "Done."
 
 
+def says_more(key: str) -> bool:
+    """Whether the plain line for an outcome says more than that something was done."""
+    return _line(key) not in {None, GENERIC_INFO}
+
+
+def has_words(outcome: Outcome) -> bool:
+    """Whether the plain reply says more of an outcome than a pack's line for anything at all, which
+    would say "Done." of a failure, or to someone who asked for the time."""
+    return outcome.severity != "info" or _own_speech(outcome) != "" or says_more(outcome.key)
+
+
 def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
     """Words for an outcome: Home Assistant's own speech where it has some, else a neutral line."""
-    for name in _OWN_SPEECH:
-        speech = outcome.facts.get(name)
-        if (
-            isinstance(speech, TextFact)
-            and speech.value.strip()
-            and outcome.key != "core.ha.unavailable"
-        ):
-            return speech.value.strip()
-    line = PLAIN_LINES.get(outcome.key)
+    if speech := _own_speech(outcome):
+        return speech
+    line = _line(outcome.key)
+    generic = GENERIC_INFO if outcome.severity == "info" else GENERIC_ERROR
     if line is None:
-        prefix = outcome.key.rsplit(".", 1)[0]
-        line = PLAIN_LINES.get(prefix)
-    if line is None:
-        return GENERIC_ERROR if outcome.severity == "error" else GENERIC_INFO
+        return generic
     try:
         return formatting.render(line, outcome.facts, timezone)
     except KeyError:
-        bare = BARE_LINES.get(outcome.key)
-        if bare is not None:
-            return bare
-        return GENERIC_ERROR if outcome.severity == "error" else GENERIC_INFO
+        return BARE_LINES.get(outcome.key, generic)
+
+
+def _own_speech(outcome: Outcome) -> str:
+    if outcome.key == "core.ha.unavailable":
+        return ""
+    said = (outcome.facts.get(name) for name in _OWN_SPEECH)
+    return next((f.value.strip() for f in said if isinstance(f, TextFact) and f.value.strip()), "")
+
+
+def _line(key: str) -> str | None:
+    return PLAIN_LINES.get(key) or PLAIN_LINES.get(key.rsplit(".", 1)[0])

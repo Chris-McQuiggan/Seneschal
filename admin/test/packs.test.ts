@@ -65,5 +65,9 @@ describe("response packs", () => {
 		expect(fallbackOf("core.ha.error", keys)).toBe("core.ha.error");
 		expect(fallbackOf("core.ha.done", keys)).toBe("_default");
 		expect(fallbackOf("core.ha.done", ["ha"])).toBeNull();
+		expect(fallbackOf("core.clock.time", keys, true)).toBeNull();
+		expect(fallbackOf("core.ha.error.timeout", keys, true)).toBe(
+			"core.ha.error",
+		);
 	});
 });

@@ -69,7 +69,7 @@ from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
 from seneschal.core.listening import WAIT_S, Listening, Why
 from seneschal.core.modules import ModuleHost
-from seneschal.core.responder import plain_reply
+from seneschal.core.responder import has_words, plain_reply
 from seneschal.core.rooms import Area
 from seneschal.core.tracing import trace_id_of
 
@@ -712,7 +712,7 @@ class Conversation:
         responder = self._modules.instance(RESPONDER_MODULE)
         if isinstance(responder, Responder):
             try:
-                line = responder.respond(outcome, context)
+                line = responder.respond(outcome, context, catch_all=not has_words(outcome))
             except Exception:
                 log.exception("the responder failed; using the plain responder")
                 line = None

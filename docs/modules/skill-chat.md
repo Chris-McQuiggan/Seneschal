@@ -150,4 +150,4 @@ The request's text is matched and dropped, as for every tool.
 - [ ] A sentence trigger in Home Assistant on "good night" still runs, and its reply is given (tested
       with a fake Home Assistant only).
 - [x] Small talk is answered while Home Assistant is unreachable.
-- [x] A pack without the keys falls back to its `_default` line.
+- [x] A character without lines for the keys says the plain ones.

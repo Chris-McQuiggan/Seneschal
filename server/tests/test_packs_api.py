@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from seneschal.api import Outcome
+from seneschal.api import Outcome, TextFact
 from seneschal.core import app as core_app
-from seneschal.core.responder import plain_reply
+from seneschal.core.responder import GENERIC_ERROR, PLAIN_LINES, plain_reply
 from tests.test_admin_api import Api
 
 GOOD = json.dumps(
@@ -74,6 +74,37 @@ async def test_a_saved_pack_is_used_at_once(api: Api) -> None:
     )
     assert status == 200
     assert api.core.conversation.line(character, outcome) == "Saved and in use."
+
+
+@pytest.mark.parametrize(
+    ("outcome", "said"),
+    [
+        (Outcome(key="core.ha.done"), "As you wish."),
+        (Outcome(key="core.ha.done.turned_on"), "As you wish."),
+        (Outcome(key="nobody.declares_this"), "As you wish."),
+        (
+            Outcome(key="core.maths.result", facts={"result": TextFact(value="four")}),
+            "That's four.",
+        ),
+        (Outcome(key="core.ha.unavailable", severity="error"), PLAIN_LINES["core.ha.unavailable"]),
+        (Outcome(key="nobody.declares_this", severity="error"), GENERIC_ERROR),
+        (Outcome(key="nobody.declares_this", severity="warning"), GENERIC_ERROR),
+        (
+            Outcome(key="core.ha.done", facts={"ha_speech": TextFact(value="It is 3 pm")}),
+            "It is 3 pm",
+        ),
+    ],
+)
+async def test_the_line_for_anything_stands_only_for_done(
+    api: Api, outcome: Outcome, said: str
+) -> None:
+    """A character with few lines of its own, or none yet for what a new version brings, does not
+    answer "Done." when it was asked the time or could not do something."""
+    character = api.core.endpoints[0].character
+    text = json.dumps({"_default": [{"say": "As you wish."}]})
+    path = f"/api/admin/characters/{character.id}/packs/en"
+    assert (await api.call("PUT", path, {"text": text}))[0] == 200
+    assert api.core.conversation.line(character, outcome) == said
 
 
 async def test_preview(api: Api) -> None:

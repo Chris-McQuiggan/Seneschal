@@ -63,7 +63,8 @@ Optional:
   Assistant's Sun integration reports them. `{name:time}`, `{name:date}` and `{name:day}` say
   only the clock time, the date or the day of the week of an instant or a date, and `{name:or}` says a
   list as a choice ("the hall or the kitchen"). A key with no usable
-  line falls back to its parent key (`core.ha.error.timeout` to `core.ha.error`), then to `_default`. Pauses
+  line falls back to its parent key (`core.ha.error.timeout` to `core.ha.error`), then to `_default`
+  where the plain responder would only say "Done.". Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
   6.3).
 - **Conditions**: a small expression language over `facts`, `context`, `person` and `world`:
@@ -106,9 +107,9 @@ Optional:
   dropped and logged.
 - **Plain responder** (core): a neutral line for every core and built-in outcome key in each
   supported locale, and for a display client's declared outcomes, the neutral line the client
-  supplies. Used when a pack and its `_default` have no line, or when this module is down. An
-  outcome that carries the words of whatever did the work (`ha_speech`, `display_speech`) skips
-  the pack's `_default`, so those words are said until the pack has a line for its key.
+  supplies. Used when a pack has no line for the outcome or its parents, or when this module is down.
+  The pack's `_default` comes first only where the plain line would be "Done.": it never stands for
+  an answer, a failure, or the words of whatever did the work (`ha_speech`, `display_speech`).
 - **A line that starts with a fact** starts with a capital (`{room} lights, on.` gives "Kitchen lights,
   on."), unless the fact is written like "iPad".
 - **"The" before a name** is written in the line and said only where the name wants it. `in the {room}`
@@ -137,7 +138,7 @@ Sees outcome facts, which may include people's names, in memory only.
       chooses exactly as the same lines written as separate variants would.
 - [x] Conditions cannot execute code; malicious expressions are rejected at load.
 - [x] Every fact type formats correctly in en-GB, tested.
-- [x] Missing keys fall back to `_default`, then to the plain responder.
+- [x] Missing keys fall back to the plain responder, or to `_default` where that would say "Done.".
 - [x] The pack editor previews every line of an outcome with sample facts, and every built-in
       outcome key is declared with its facts, tested.
 - [ ] The shipped default character has a line for every v1 outcome key, including the question

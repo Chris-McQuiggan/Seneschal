@@ -301,6 +301,7 @@ export interface CatalogueEntry {
 	};
 	family?: boolean;
 	key: string;
+	plain?: boolean;
 	source: string;
 	sources?: SourceTool[];
 }
