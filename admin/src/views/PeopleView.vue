@@ -112,7 +112,11 @@ async function load(): Promise<void> {
 async function loadTools(): Promise<void> {
 	try {
 		const skills = await api<SkillOut[]>("GET", "/skills");
-		tools.value = skills.filter((s) => s.running).flatMap((s) => s.tools);
+		// A tool for emergencies works for anyone.
+		tools.value = skills
+			.filter((s) => s.running)
+			.flatMap((s) => s.tools)
+			.filter((tool) => !tool.always);
 	} catch {
 		tools.value = [];
 	}

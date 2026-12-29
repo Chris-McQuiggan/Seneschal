@@ -12,7 +12,7 @@ import math
 import secrets
 import sqlite3
 import struct
-from collections.abc import Sequence
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -171,6 +171,10 @@ _PERSON = (
 )
 
 
+async def _nothing() -> None:
+    return
+
+
 class People:
     def __init__(self, db: Database, vault: Secrets) -> None:
         self._db = db
@@ -179,6 +183,8 @@ class People:
         #: How long match scores are kept, from the retention settings (design 13); None
         #: keeps them.
         self.scores_kept_days: int | None = 30
+        #: Called after someone was added, renamed or deleted.
+        self.on_names_changed: Callable[[], Awaitable[None]] = _nothing
 
     async def all(self) -> list[Person]:
         rows = await self._db.query(f"{_PERSON} ORDER BY p.name COLLATE NOCASE")
@@ -204,6 +210,7 @@ class People:
                 raise PeopleError("name_taken", f"Someone is already called {name}.") from err
 
         await self._db.transaction(work)
+        await self.on_names_changed()
         return await self.get(person_id)
 
     async def rename(self, person_id: str, name: str, *, child: bool | None = None) -> Person:
@@ -223,6 +230,7 @@ class People:
         if not await self._db.transaction(work):
             raise PeopleError("not_found", "No such person.")
         self._profiles = None
+        await self.on_names_changed()
         return await self.get(person_id)
 
     async def delete(self, person_id: str) -> Person:
@@ -230,6 +238,7 @@ class People:
         person = await self.get(person_id)
         await self._db.execute("DELETE FROM people WHERE id = ?", (person_id,))
         self._profiles = None
+        await self.on_names_changed()
         return person
 
     async def set_profile(

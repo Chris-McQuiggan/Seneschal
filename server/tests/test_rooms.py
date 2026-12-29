@@ -7,8 +7,8 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 
-from seneschal.api import HomeAssistantError
-from seneschal.core.rooms import Area, Floor, Rooms
+from seneschal.api import AreaRef, FloorRef, HomeAssistantError
+from seneschal.core.rooms import Area, Floor, RoomPlaces, Rooms
 from seneschal.transports.home_assistant import HomeAssistantClient, HomeAssistantConfig
 from tests.fakes.home_assistant import TOKEN, FakeHomeAssistant
 
@@ -95,6 +95,17 @@ async def test_rooms_follow_the_registries(ha: FakeHomeAssistant) -> None:
     finally:
         await rooms.close()
         await c.stop()
+
+
+def test_modules_see_rooms_and_floors_with_their_other_names(ha: FakeHomeAssistant) -> None:
+    rooms = Rooms(HomeAssistantClient(HomeAssistantConfig(url=ha.url, token=TOKEN)))
+    rooms.areas = {"hall": Area("hall", "Hall", "ground", ("Lobby",))}
+    rooms.floors = {"ground": Floor("ground", "Ground floor", ("Downstairs",))}
+    places = RoomPlaces(rooms)
+    assert places.areas() == [
+        AreaRef(id="hall", name="Hall", aliases=("Lobby",), floor_id="ground")
+    ]
+    assert places.floors() == [FloorRef(id="ground", name="Ground floor", aliases=("Downstairs",))]
 
 
 async def test_registries_unavailable(ha: FakeHomeAssistant) -> None:

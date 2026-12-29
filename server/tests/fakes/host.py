@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import logging
 
-from seneschal.api import ActivityFeed, DisplayClients, FeedbackBox, Health
-from seneschal.core.modules import NoActivity, NoDisplays, NoFeedback, NoPlaces
+from seneschal.api import ActivityFeed, Announcements, DisplayClients, FeedbackBox, Health, Places
+from seneschal.core.modules import NoActivity, NoAnnouncements, NoDisplays, NoFeedback, NoPlaces
 
 
 class FakeHa:
@@ -39,6 +39,8 @@ class FakeHost:
         self.screens: DisplayClients = NoDisplays()
         self.feed: ActivityFeed = NoActivity()
         self.box: FeedbackBox = NoFeedback()
+        self.speaking: Announcements = NoAnnouncements()
+        self.where: Places = NoPlaces()
 
     @property
     def logger(self) -> logging.Logger:
@@ -49,8 +51,8 @@ class FakeHost:
         return self.ha
 
     @property
-    def places(self) -> NoPlaces:
-        return NoPlaces()
+    def places(self) -> Places:
+        return self.where
 
     @property
     def displays(self) -> DisplayClients:
@@ -63,6 +65,10 @@ class FakeHost:
     @property
     def feedback(self) -> FeedbackBox:
         return self.box
+
+    @property
+    def announcements(self) -> Announcements:
+        return self.speaking
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)

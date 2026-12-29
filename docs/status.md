@@ -182,6 +182,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   default; a report opens the request's trace, tries the sentence or starts a phrase from it. It may
   notify a device through Home Assistant's `notify.send_message`, which is tested with a fake only.
   English; not tried on a satellite.
+- `core.skill.calls`, stage 1: messages for a room, two rooms, a floor, a person (whose room is asked for)
+  or all; answers to them ("tell them I'm coming"); questions whose answer comes back; quiet times; and the
+  household alert, for help or a fire, which any character raises for anyone and which can be cancelled for
+  ten seconds. "Help me" is asked about first. "Call 999" and every other two or three digit number get only
+  the advice to ring from a phone, and nobody is phoned. Set up on the panel's **Messages and help** page, with
+  a test for each phone. A message on a simulated Wyoming satellite is tested in CI. Not tried on hardware: an
+  announcement and a question on a real satellite, and whether a phone sounds while it is silenced. English.
 - Rooms from Home Assistant's area, floor, device and entity registries, read as the non-admin
   user and followed through their update events: a request's room is its device's area, else its
   satellite entity's, unless the administrator set another room for the device in the panel.

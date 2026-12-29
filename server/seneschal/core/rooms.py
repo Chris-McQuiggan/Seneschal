@@ -23,9 +23,11 @@ from dataclasses import dataclass
 from typing import Protocol, cast
 
 from pydantic import BaseModel, ConfigDict
+from whenever import Instant
 
 from seneschal.api import (
     AreaRef,
+    FloorRef,
     Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
@@ -301,7 +303,10 @@ class Rooms:
 
     def area_refs(self) -> list[AreaRef]:
         """Every area, for modules (`seneschal.api.Places`)."""
-        return [AreaRef(id=a.id, name=a.name) for a in self.areas.values()]
+        return [
+            AreaRef(id=a.id, name=a.name, aliases=a.aliases, floor_id=a.floor_id)
+            for a in self.areas.values()
+        ]
 
     def satellite_places(self) -> list[SatellitePlace]:
         """Every satellite with the room Seneschal gives it, overrides included, by name."""
@@ -357,15 +362,28 @@ def _satellites(entities: list[dict[str, object]]) -> dict[str, SatelliteEntitie
 class RoomPlaces:
     """The rooms and satellites as modules see them (`seneschal.api.Places`)."""
 
-    def __init__(self, rooms: Rooms, states: DomainStates | None = None) -> None:
+    def __init__(
+        self,
+        rooms: Rooms,
+        states: DomainStates | None = None,
+        quiet: Callable[[str | None, Instant], Instant | None] = lambda _area, _at: None,
+    ) -> None:
         self._rooms = rooms
         self._states = states
+        self._quiet = quiet
 
     def areas(self) -> list[AreaRef]:
         return self._rooms.area_refs()
 
+    def floors(self) -> list[FloorRef]:
+        floors = self._rooms.floors.values()
+        return [FloorRef(id=f.id, name=f.name, aliases=f.aliases) for f in floors]
+
     def satellites(self) -> list[SatellitePlace]:
         return self._rooms.satellite_places()
+
+    def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
+        return self._quiet(area_id, at or Instant.now())
 
     def satellite_state(self, entity_id: str) -> str | None:
         return self._states.states.get(entity_id) if self._states else None

@@ -19,13 +19,15 @@ from pydantic import BaseModel, ConfigDict
 
 from seneschal.core.characters import Character
 from seneschal.core.listening import Listening, ListeningMode
+from seneschal.core.pipelines import PREFERRED
 from seneschal.core.rooms import NO_WAKE_WORD, Rooms
 
 log = logging.getLogger(__name__)
 
-PREFERRED = "preferred"  # the assistant select's option for HA's preferred pipeline
 SETTLE_S = 1.0
 ATTEMPTS = 3
+#: Home Assistant's `AssistSatelliteEntityFeature.START_CONVERSATION`.
+START_CONVERSATION = 2
 # (slot, translation key of its wake word select, of its assistant select)
 SLOTS = ((1, "wake_word", "pipeline"), (2, "wake_word_n", "pipeline_n"))
 
@@ -199,6 +201,27 @@ class Satellites:
         if device_id not in self._rooms.satellites:
             raise SatelliteError("not_found", "No such satellite.")
         return self._describe(device_id, await self._states())
+
+    async def answering(self, device_id: str) -> tuple[Character | None, ...]:
+        """Who answers each of a satellite's wake words, first one first; None for an assistant
+        that is no character's."""
+        satellite = self._rooms.satellites.get(device_id)
+        if satellite is None:
+            return ()
+        states = await self._states()
+        found: list[Character | None] = []
+        for _index, _wake, key in SLOTS:
+            if (select := satellite.selects.get(key)) is not None:
+                option = states.get(select, {}).get("state")
+                found.append(self._owners.owner(option) if isinstance(option, str) else None)
+        return tuple(found)
+
+    async def can_ask(self, entity_id: str) -> bool:
+        """Whether a satellite can speak and then listen: those of Home Assistant's Wyoming
+        integration only speak."""
+        state = (await self._states()).get(entity_id, {})
+        features = _dict(state.get("attributes")).get("supported_features")
+        return not isinstance(features, int) or bool(features & START_CONVERSATION)
 
     def areas(self) -> list[AreaOut]:
         return sorted(

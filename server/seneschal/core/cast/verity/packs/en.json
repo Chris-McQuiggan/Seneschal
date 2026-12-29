@@ -1411,5 +1411,277 @@
 				"{title}. Running."
 			]
 		}
+	],
+	"core.calls.message": [
+		{
+			"when": "facts.to != none and facts.person != none",
+			"say": "Message for {to}, from {person}: {message}"
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none",
+			"say": "Message for {to}, from the {room}: {message}"
+		},
+		{
+			"when": "facts.to == none and facts.person != none",
+			"say": [
+				"Message from {person}: {message}",
+				"{person} says: {message}"
+			]
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none",
+			"say": [
+				"Message from the {room}: {message}",
+				"Relayed from the {room}: {message}"
+			]
+		},
+		{
+			"when": "facts.person == none and facts.room == none",
+			"say": "Message: {message}"
+		}
+	],
+	"core.calls.question": [
+		{
+			"when": "facts.to != none and facts.person != none and facts.about != none",
+			"say": "{to}, {person} would like to know {about}."
+		},
+		{
+			"when": "facts.to != none and facts.person != none and facts.about == none",
+			"say": "{to}, {person} asks: {question}"
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none and facts.about != none",
+			"say": "{to}, someone in the {room} would like to know {about}."
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none and facts.about == none",
+			"say": "{to}, a query from the {room}: {question}"
+		},
+		{
+			"when": "facts.to == none and facts.person != none and facts.about != none",
+			"say": "{person} would like to know {about}."
+		},
+		{
+			"when": "facts.to == none and facts.person != none and facts.about == none",
+			"say": "{person} asks: {question}"
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none and facts.about != none",
+			"say": "Query from the {room}. They would like to know {about}."
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none and facts.about == none",
+			"say": "Query from the {room}: {question}"
+		},
+		{
+			"when": "facts.person == none and facts.room == none and facts.about != none",
+			"say": "Someone would like to know {about}."
+		},
+		{
+			"when": "facts.person == none and facts.room == none and facts.about == none",
+			"say": "Query: {question}"
+		}
+	],
+	"core.calls.told": [
+		{
+			"when": "facts.room != none and facts.quiet == none",
+			"say": [
+				"[nod] Relaying to the {room}.",
+				"Sending that to the {room}."
+			]
+		},
+		{
+			"when": "facts.rooms != none",
+			"say": "[nod] Relaying to the {rooms}."
+		},
+		{
+			"when": "facts.room == none and facts.rooms == none and facts.quiet == none",
+			"say": [
+				"[nod] Relaying to every room.",
+				"Broadcasting now."
+			]
+		},
+		{
+			"when": "facts.quiet != none",
+			"say": "Relaying, but not to the {quiet}. Quiet time is on there."
+		}
+	],
+	"core.calls.missed": [
+		{
+			"say": "Not delivered to the {rooms}."
+		}
+	],
+	"core.calls.what": [
+		{
+			"when": "facts.room != none",
+			"say": "What's the message for the {room}?"
+		},
+		{
+			"when": "facts.room == none",
+			"say": "What's the message?"
+		}
+	],
+	"core.calls.what.instead": [
+		{
+			"say": "I can't connect a call. I can relay a message. What should it say?"
+		}
+	],
+	"core.calls.where": [
+		{
+			"say": "Which room are they in? Or shall I relay it to every room?"
+		}
+	],
+	"core.calls.which_room": [
+		{
+			"say": "I can ask one room at a time. Which one?"
+		}
+	],
+	"core.calls.asking": [
+		{
+			"say": [
+				"Asking the {room}.",
+				"[nod] Query sent to the {room}."
+			]
+		}
+	],
+	"core.calls.asked": [
+		{
+			"say": [
+				"Reply from the {room}: {answer}",
+				"The {room} answered: {answer}"
+			]
+		}
+	],
+	"core.calls.no_answer": [
+		{
+			"say": "No response from the {room}."
+		}
+	],
+	"core.calls.quiet": [
+		{
+			"when": "facts.room != none and facts.until != none",
+			"say": "Quiet time is on in the {room} until {until:time}. Not sent."
+		},
+		{
+			"when": "facts.room != none and facts.until == none",
+			"say": "Quiet time is on in the {room}. Not sent."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "Quiet time is on in every other room. Not sent."
+		}
+	],
+	"core.calls.error.here": [
+		{
+			"say": "You're in the {room} now. No relay needed."
+		}
+	],
+	"core.calls.error.busy": [
+		{
+			"when": "facts.room != none",
+			"say": "The {room} was already playing another announcement. Try again shortly."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "Another announcement was playing. Try again shortly."
+		}
+	],
+	"core.calls.error.cannot_ask": [
+		{
+			"say": "The satellite in the {room} can speak but not listen for a reply. Send a message instead."
+		}
+	],
+	"core.calls.error.unavailable": [
+		{
+			"when": "facts.room != none",
+			"say": "I have no working satellite in the {room} right now."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "I have no other working satellite right now."
+		}
+	],
+	"core.calls.error.no_phone": [
+		{
+			"say": "I have no phone line. I can relay a message to another room."
+		}
+	],
+	"core.calls.need": [
+		{
+			"say": "Shall I fetch someone? I can tell everyone at home that you need help."
+		}
+	],
+	"core.calls.alerting": [
+		{
+			"say": "If anyone is in danger, ring the emergency services from a phone now. I'm alerting the household. Say cancel to stop."
+		}
+	],
+	"core.calls.alerting_fire": [
+		{
+			"say": "Get everyone out now, and ring the fire service from a phone outside. I'm warning the household. Say cancel to stop."
+		}
+	],
+	"core.calls.help": [
+		{
+			"when": "facts.person != none and facts.room != none",
+			"say": "Help is needed in the {room}. {person} needs you. Please go now."
+		},
+		{
+			"when": "facts.person == none and facts.room != none",
+			"say": "Help is needed in the {room}. Please go now."
+		},
+		{
+			"when": "facts.person != none and facts.room == none",
+			"say": "{person} needs help. Please find them now."
+		},
+		{
+			"when": "facts.person == none and facts.room == none",
+			"say": "Someone in the house needs help. Please check on everyone now."
+		}
+	],
+	"core.calls.fire": [
+		{
+			"when": "facts.room != none",
+			"say": "There is a fire in the {room}. Please leave the house now, and ring the fire service from outside."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "There is a fire at home. Please leave the house now, and ring the fire service from outside."
+		}
+	],
+	"core.calls.alerted": [
+		{
+			"when": "facts.failed == none",
+			"say": "The household has been told."
+		},
+		{
+			"when": "facts.failed != none",
+			"say": "The household has been told. I couldn't reach the {failed}."
+		}
+	],
+	"core.calls.alert_failed": [
+		{
+			"say": "I couldn't reach anyone. Please ring for help from a phone."
+		}
+	],
+	"core.calls.alert_cancelled": [
+		{
+			"say": "Cancelled. Nobody was told."
+		}
+	],
+	"core.calls.stood_down": [
+		{
+			"say": "Telling everyone it was a false alarm."
+		}
+	],
+	"core.calls.false_alarm": [
+		{
+			"say": "False alarm. Nobody needs help."
+		}
+	],
+	"core.calls.emergency_number": [
+		{
+			"say": "I can't call the emergency services. Please ring them from a phone now."
+		}
 	]
 }

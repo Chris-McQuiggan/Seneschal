@@ -315,6 +315,17 @@ async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
     assert (await home.outcome(), run.listening) == ("core.ask.room", True)
 
 
+async def test_a_message_is_said_on_the_rooms_satellite(home: Home) -> None:
+    await asyncio.wait_for(home.satellite.ready.wait(), 30)
+    home.satellite.audio.clear()
+    home.satellite.played.clear()
+    said, outcome = await home.ask("tell the kitchen dinner is ready")
+    assert outcome == "core.calls.told", said
+    await asyncio.wait_for(home.satellite.played.wait(), 30)
+    assert home.satellite.audio
+    assert any("dinner is ready" in text for text in home.tts.texts)
+
+
 async def test_the_core_sees_its_pipeline_and_satellite(home: Home) -> None:
     status, devices = await home.api.call("GET", "/api/admin/satellites")
     assert status == 200, devices

@@ -46,6 +46,9 @@ class ToolSpec(BaseModel):
     #: with neither sounding is it for the music. A tool with nothing to end passes the request on
     #: (`Outcome.yields`).
     silences: bool = False
+    #: True for a tool for emergencies: a character's permissions, what tools need of a person,
+    #: and a question waiting for its answer never keep it from running.
+    always: bool = False
 
 
 FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]

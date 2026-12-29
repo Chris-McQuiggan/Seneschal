@@ -14,19 +14,24 @@ from importlib.metadata import EntryPoint, entry_points
 from typing import Annotated, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from whenever import Instant
 
 from seneschal.api import (
     MODULE_API_VERSION,
     Activity,
     ActivityFeed,
+    Announced,
+    Announcements,
     AreaRef,
     DisplayClient,
     DisplayClients,
     FeedbackBox,
+    FloorRef,
     Health,
     HomeAssistant,
     Manifest,
     Module,
+    Outcome,
     OutcomeSpec,
     Places,
     RequestContext,
@@ -54,8 +59,14 @@ class NoPlaces:
     def areas(self) -> list[AreaRef]:
         return []
 
+    def floors(self) -> list[FloorRef]:
+        return []
+
     def satellites(self) -> list[SatellitePlace]:
         return []
+
+    def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
+        return None
 
     def satellite_state(self, entity_id: str) -> str | None:
         return None
@@ -84,6 +95,16 @@ class NoFeedback:
 
     async def send(self, context: RequestContext, expected: str) -> bool:
         return False
+
+
+class NoAnnouncements:
+    """No satellites to speak on."""
+
+    async def say(self, entity_id: str, outcome: Outcome, *, urgent: bool = False) -> Announced:
+        return Announced(result="failed")
+
+    async def ask(self, entity_id: str, outcome: Outcome) -> Announced:
+        return Announced(result="failed")
 
 
 class NoDisplays:
@@ -138,6 +159,7 @@ class _Host:
     screens: DisplayClients
     feed: ActivityFeed
     box: FeedbackBox
+    speaking: Announcements
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -163,6 +185,10 @@ class _Host:
     def feedback(self) -> FeedbackBox:
         return self.box
 
+    @property
+    def announcements(self) -> Announcements:
+        return self.speaking
+
     def report_health(self, health: Health) -> None:
         self.module.reported = health
 
@@ -183,6 +209,7 @@ class ModuleHost:
         activity: ActivityFeed | None = None,
         *,
         feedback: FeedbackBox | None = None,
+        announcements: Announcements | None = None,
     ) -> None:
         self._settings = settings
         self._ha = home_assistant
@@ -190,6 +217,7 @@ class ModuleHost:
         self._displays = NoDisplays() if displays is None else displays
         self._activity = NoActivity() if activity is None else activity
         self._feedback = NoFeedback() if feedback is None else feedback
+        self._announcements = NoAnnouncements() if announcements is None else announcements
         self.modules: dict[str, LoadedModule] = {}
         #: The modules switched off; read from settings by `start_all`.
         self.disabled: frozenset[str] = frozenset()
@@ -267,6 +295,7 @@ class ModuleHost:
                     self._displays,
                     self._activity,
                     self._feedback,
+                    self._announcements,
                 ),
                 settings,
             )

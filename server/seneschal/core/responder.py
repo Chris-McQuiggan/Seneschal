@@ -70,6 +70,40 @@ PLAIN_LINES: dict[str, str] = {
     "core.feedback.cancelled": "All right. I haven't passed anything on.",
     "core.feedback.error.nothing": "I haven't done anything lately to report.",
     "core.feedback.error.not_kept": "Sorry, I couldn't pass that on.",
+    "core.calls.message": "A message from the {room}: {message}",
+    "core.calls.question": "A question from the {room}: {question}",
+    "core.calls.told": "I'll tell them in the {room}.",
+    "core.calls.missed": "I couldn't say it in the {rooms}.",
+    "core.calls.what": "What should I say?",
+    "core.calls.what.instead": "I can't connect a call, but I can pass on a message. What should I "
+    "say?",
+    "core.calls.where": "Which room are they in? Or shall I say it everywhere?",
+    "core.calls.which_room": "I can ask in one room at a time. Which one?",
+    "core.calls.asking": "I'll ask in the {room}.",
+    "core.calls.asked": "The answer from the {room}: {answer}",
+    "core.calls.no_answer": "Nobody answered in the {room}.",
+    "core.calls.quiet": "It's quiet time in the {room}, so I haven't said anything.",
+    "core.calls.error.here": "You're already in the {room}.",
+    "core.calls.error.cannot_ask": "I can't listen for an answer in the {room}. I can say a "
+    "message there.",
+    "core.calls.error.busy": "Something else was being said in the {room}. Please try again.",
+    "core.calls.error.unavailable": "Sorry, I can't speak in the {room} right now.",
+    "core.calls.error.no_phone": "I can't phone anyone. I can pass a message to another room.",
+    "core.calls.need": "Shall I tell everyone at home that you need help?",
+    "core.calls.alerting": "If anyone is in danger, ring the emergency services from a phone. I'm "
+    "alerting the house. Say cancel to stop.",
+    "core.calls.alerting_fire": "Get everyone out, and ring the fire service from a phone outside. "
+    "I'm alerting the house. Say cancel to stop.",
+    "core.calls.help": "Help is needed in the {room}. Please go now.",
+    "core.calls.fire": "There is a fire in the {room}. Please leave the house now, and ring the "
+    "fire service from outside.",
+    "core.calls.alerted": "I've told everyone I can.",
+    "core.calls.alert_failed": "I couldn't tell anyone. Please ring for help from a phone.",
+    "core.calls.alert_cancelled": "Cancelled. I haven't told anyone.",
+    "core.calls.stood_down": "I'm telling everyone it was a false alarm.",
+    "core.calls.false_alarm": "It was a false alarm. Nobody needs help.",
+    "core.calls.emergency_number": "I can't call the emergency services. Please ring them from a "
+    "phone now.",
     "core.error.internal": "Sorry, something went wrong.",
     "core.character.not_permitted": "Sorry, I'm not able to do that.",
     "core.enrolment.next": "Thank you. Next, please say: {prompt}",
@@ -104,6 +138,15 @@ PLAIN_LINES: dict[str, str] = {
 
 #: Lines for outcomes whose usual line needs an optional fact the outcome lacks.
 BARE_LINES: dict[str, str] = {
+    "core.calls.message": "A message for you: {message}",
+    "core.calls.question": "A question for you: {question}",
+    "core.calls.told": "I'll pass it on.",
+    "core.calls.quiet": "It's quiet time everywhere else, so I haven't said anything.",
+    "core.calls.error.busy": "Something else was being said. Please try again.",
+    "core.calls.error.unavailable": "Sorry, I can't speak anywhere else right now.",
+    "core.calls.help": "Someone at home needs help. Please check on everyone now.",
+    "core.calls.fire": "There is a fire at home. Please leave the house now, and ring the fire "
+    "service from outside.",
     "core.chat.who": "I'm your assistant.",
     "core.display.refused": "Sorry, the display won't do that.",
     "core.display.not_here": "Sorry, that doesn't apply to what's on screen.",
@@ -134,14 +177,14 @@ def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
     """Words for an outcome: Home Assistant's own speech where it has some, else a neutral line."""
     if speech := _own_speech(outcome):
         return speech
-    line = _line(outcome.key)
     generic = GENERIC_INFO if outcome.severity == "info" else GENERIC_ERROR
-    if line is None:
-        return generic
-    try:
-        return formatting.render(line, outcome.facts, timezone)
-    except KeyError:
-        return BARE_LINES.get(outcome.key, generic)
+    for line in (_line(outcome.key), BARE_LINES.get(outcome.key)):
+        try:
+            if line is not None:
+                return formatting.render(line, outcome.facts, timezone)
+        except KeyError:
+            continue
+    return generic
 
 
 def _own_speech(outcome: Outcome) -> str:

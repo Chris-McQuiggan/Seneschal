@@ -25,6 +25,8 @@ from whenever import Instant
 import seneschal_wire as wire
 from seneschal import __version__
 from seneschal.api import (
+    AlertDevice,
+    Alerter,
     Fact,
     Health,
     HomeAssistantError,
@@ -102,6 +104,7 @@ from seneschal.core.people import (
     Score,
 )
 from seneschal.core.phrases import PhraseSettings
+from seneschal.core.quiet import QUIET_SETTINGS, QuietTimes
 from seneschal.core.rooms import ROOM_SETTINGS, RoomSettings
 from seneschal.core.satellites import (
     AreaOut,
@@ -167,6 +170,7 @@ _OPEN = {
 }
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
+CALLS_MODULE = "core.skill.calls"
 TIMERS_MODULE = "core.skill.timers"
 STT_MODULE = "core.stt.wyoming"
 TTS_MODULE = "core.tts.wyoming"
@@ -801,6 +805,8 @@ class ToolOut(Model):
     #: the tool declares (`person_default`).
     person: PersonNeed
     person_default: PersonNeed
+    #: A tool for emergencies, which neither permissions nor `person` keep from running.
+    always: bool = False
 
 
 class ModuleToolOut(Model):
@@ -1289,6 +1295,8 @@ class AdminApi:
         r.add_get(f"{PREFIX}/feedback", self.get_feedback)
         r.add_get(f"{PREFIX}/feedback/count", self.get_feedback_count)
         r.add_get(f"{PREFIX}/feedback/notifiers", self.get_notifiers)
+        r.add_get(f"{PREFIX}/calls/devices", self.get_alert_devices)
+        r.add_post(f"{PREFIX}/calls/test", self.post_alert_test)
         r.add_put(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.put_feedback)
         r.add_delete(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.delete_feedback)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
@@ -1330,6 +1338,8 @@ class AdminApi:
         r.add_delete(f"{person}/enrolment", self.delete_enrolment)
         r.add_get(f"{person}/scores", self.get_scores)
         r.add_put(f"{PREFIX}/settings/identity", self.put_identity_settings)
+        r.add_get(f"{PREFIX}/settings/quiet-times", self.get_quiet_times)
+        r.add_put(f"{PREFIX}/settings/quiet-times", self.put_quiet_times)
         r.add_get(f"{PREFIX}/settings/retention", self.get_retention_settings)
         r.add_put(f"{PREFIX}/settings/retention", self.put_retention_settings)
         r.add_put(f"{PREFIX}/tools/{{tool}}/person", self.put_person_need)
@@ -2472,6 +2482,41 @@ class AdminApi:
             ]
         )
 
+    def _alerter(self) -> Alerter:
+        module = self.core.modules.instance(CALLS_MODULE)
+        if not isinstance(module, Alerter):
+            raise ApiError(409, "calls_off", "The calls skill is off or did not start.")
+        return module
+
+    async def get_alert_devices(self, _request: web.Request) -> web.Response:
+        """What can be told of an emergency: phones, critically, and Home Assistant's other
+        notify entities."""
+        try:
+            found = list(await self._alerter().alert_devices())
+        except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            raise ApiError(502, "ha_unavailable", f"Home Assistant did not answer: {err}") from err
+        rooms = self.core.rooms
+        found += [
+            AlertDevice(id=e, name=name, critical=False)
+            for e, name in rooms.notifiers.items()
+            if rooms.platforms.get(e) != "mobile_app"
+        ]
+        return reply(
+            [
+                AlertDeviceOut(id=d.id, name=d.name, critical=d.critical)
+                for d in sorted(found, key=lambda d: (d.name.casefold(), d.id))
+            ]
+        )
+
+    async def post_alert_test(self, request: web.Request) -> web.Response:
+        data = await body(request, AlertTestIn)
+        try:
+            await self._alerter().test_alert(data.device)
+        except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            raise ApiError(502, "not_sent", f"The test could not be sent: {err}") from err
+        await self.core.audit.record(self._actor(request), "calls.test", {"device": data.device})
+        return web.Response(status=204)
+
     async def _report(self, request: web.Request) -> int:
         report_id = int(request.match_info["id"])
         if not await self.core.feedback.exists(report_id):
@@ -2732,6 +2777,16 @@ class AdminApi:
         self.core.identity_settings = data
         return reply(data)
 
+    async def get_quiet_times(self, _request: web.Request) -> web.Response:
+        return reply(self.core.quiet)
+
+    async def put_quiet_times(self, request: web.Request) -> web.Response:
+        """When rooms are not spoken in unasked (design 8)."""
+        data = await body(request, QuietTimes)
+        await self.core.settings.set(QUIET_SETTINGS, data, self._actor(request))
+        self.core.quiet = data
+        return reply(data)
+
     async def get_retention_settings(self, _request: web.Request) -> web.Response:
         return reply(self.core.retention)
 
@@ -2888,6 +2943,7 @@ class AdminApi:
                     read_only=t.read_only,
                     person=needs.get(t.id, t.person),
                     person_default=t.person,
+                    always=t.always,
                 )
                 for t in manifest.tools
             ]
@@ -3183,6 +3239,19 @@ class NotifierOut(Model):
     name: str
 
 
+class AlertDeviceOut(Model):
+    """Something in Home Assistant that can be told of an emergency (core.skill.calls)."""
+
+    id: str
+    name: str
+    #: Whether it can sound even while it is silenced.
+    critical: bool
+
+
+class AlertTestIn(Model):
+    device: str = Field(pattern=r"^notify\.[a-z0-9_]+$", max_length=255)
+
+
 class ErrorBody(Model):
     code: str
     message: str
@@ -3257,6 +3326,7 @@ def json_schemas() -> dict[str, Any]:
         PasskeySignIn,
         CoreSettingsOut,
         CoreSettingsIn,
+        QuietTimes,
         RetentionSettings,
         UpdatesOut,
         UpdateSettingsIn,
@@ -3333,6 +3403,8 @@ def json_schemas() -> dict[str, Any]:
         FeedbackIn,
         FeedbackReport,
         NotifierOut,
+        AlertDeviceOut,
+        AlertTestIn,
         MonitoringSettings,
         MonitoringOut,
         MonitoringIn,

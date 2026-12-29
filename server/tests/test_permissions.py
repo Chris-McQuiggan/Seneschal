@@ -85,6 +85,7 @@ async def test_permissions_are_checked_and_skills_listed(api: Api) -> None:
         "read_only": True,
         "person": "none",
         "person_default": "none",
+        "always": False,
     }
     assert not tools["core.ha.delegate"]["read_only"]
     assert "Home Assistant" in tools["core.ha.delegate"]["description"]

@@ -254,7 +254,10 @@ def test_fact_formatting() -> None:
         ("It's dark in the {room}.", ["Bedroom two"], "It's dark in Bedroom two."),
         ("It's dark in the {room}.", ["Studio B"], "It's dark in Studio B."),
         ("It's dark in the {room}.", ["Upstairs"], "It's dark upstairs."),
-        ("It's dark in the {room}.", ["Upstairs landing"], "It's dark in the Upstairs landing."),
+        ("It's dark in the {room}.", ["Upstairs landing"], "It's dark on the Upstairs landing."),
+        ("It's dark in the {room}.", ["First floor"], "It's dark on the First floor."),
+        ("It's dark in the {room}.", ["Floor 2"], "It's dark on Floor 2."),
+        ("I'm off to the {room}.", ["Landing"], "I'm off to the Landing."),
         ("A message from the {room}.", ["Outside"], "A message from outside."),
         ("Off to the {room} I go.", ["Outside"], "Off outside I go."),
         # What follows the name may want the article back.
@@ -275,6 +278,11 @@ def test_fact_formatting() -> None:
             "I'll ring it in the {room}.",
             ["Upstairs", "Hall"],
             "I'll ring it upstairs and in the Hall.",
+        ),
+        (
+            "I'll ring it in the {room}.",
+            ["Hall", "Landing"],
+            "I'll ring it in the Hall and on the Landing.",
         ),
         ("The {room:or}?", ["Hall", "Attic"], "The Hall or the Attic?"),
         # Without "the" before it, a name is said as it is.
