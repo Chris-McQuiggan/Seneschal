@@ -1412,6 +1412,11 @@
 					"title": "Id",
 					"type": "string"
 				},
+				"person": {
+					"default": false,
+					"title": "Person",
+					"type": "boolean"
+				},
 				"sentences": {
 					"items": {
 						"type": "string"
@@ -1717,6 +1722,11 @@
 					"minimum": 0,
 					"title": "Speaking Offset Ms",
 					"type": "integer"
+				},
+				"tell_who": {
+					"default": false,
+					"title": "Tell Who",
+					"type": "boolean"
 				}
 			},
 			"title": "DisplayVoice",

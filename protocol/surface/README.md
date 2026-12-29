@@ -28,10 +28,10 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`) |
-| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## Connecting
 
@@ -118,6 +118,7 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 | `lists.update`          | client | A list's values in the order shown, or a wildcard list           |
 | `context.update`        | client | What is on screen, as argument values ("close that")             |
 | `offers.update`         | client | The actions ready now, such as a recipe step's timer             |
+| `people.list`           | client | Who the core knows, if this client may be told who asked         |
 | `command.invoke`        | core   | Run a command; the client answers as below                       |
 | `offer.accept`          | core   | Carry out an offer; the client answers as below                  |
 
@@ -182,6 +183,20 @@ There may be 2 to 10 choices. The character reads out up to three; when there ar
 are on the screen, so the client shows them, in that order. `argument` is one of the command's `string`
 arguments. The client may name an outcome of its own for the question, and may ask again after an answer. An
 offer cannot ask.
+
+### Who asked
+
+A command that differs by person, such as "open my videos", declares `"person": true`. Its
+`command.invoke` then carries `person`, the `id` and `name` that the person has in Seneschal, or null. It
+is null when nobody is known, and when the administrator has not switched on **Tell this display who
+asked** for this client, which is off at first. So such a command must also work without it.
+
+While that is on, the client may ask `people.list`, which has no parameters, for everyone Seneschal
+knows. Its own settings can then say which of its people each one is. Keep that by `id`: a name may
+change. While it is off the answer is the error `-32004`.
+
+Who asked comes from a voice or from what someone said, and either can be wrong or false. Use it to
+choose between things voice may do anyway, never to allow one. Do not write it to a log.
 
 ## Replies
 

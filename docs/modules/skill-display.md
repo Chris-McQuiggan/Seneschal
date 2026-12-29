@@ -54,6 +54,7 @@ Approved
 Optional:
 
 - `disabled_commands`: per client, commands Seneschal will not offer to voice.
+- `tell_who`: the clients told who asked, for the commands that need it. None by default.
 
 ## Integration
 
@@ -91,6 +92,12 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   naming up to three and otherwise saying that they are on the screen, unless the client gives an outcome
   of its own for the question. The answer invokes the command again on the same client with the choice's
   value.
+- **Who asked.** A command may declare `person`: it needs to know who asked, such as to open that
+  person's own app. `command.invoke` then carries the person's ID and name, if the administrator turned
+  that on for this client and somebody is known, by voice or because they said so. Otherwise the command
+  runs without it: nobody is asked who they are. A client that may be told can also ask who there is, so that
+  its own settings can say which of its people each one is. It is context, never permission
+  ([ADR-006](../adr/ADR-006-speaker-identification.md)).
 - **Context.** The client's reported context fills arguments such as the target of "close that":
   an argument the request leaves out takes the context's value of the same name.
 - **Dynamic content.** While connected, a client may send updates as its screen changes:
@@ -131,8 +138,10 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 
 ## Privacy
 
-Clients receive command arguments, never the request's text or the person. Context and offers
-from clients are held in memory.
+Clients receive command arguments, never the request's text. A client learns who the household's people
+are, and which of them asked, only as [above](#integration): IDs and names alone, who asked with that
+command alone, and only while the administrator allows it. Forgetting a client or revoking its pairing
+takes that back. Context and offers from clients are held in memory.
 
 ## Health and fallback
 
@@ -140,11 +149,6 @@ from clients are held in memory.
 | ---------- | ------------------------------------------- | ---------------------------------------------------------------- |
 | `degraded` | A client reconnecting                       | Its commands return `display.unavailable` until it is back       |
 | `ok`       | No client connected                         | Display sentences are not loaded; nothing else changes           |
-
-## Future work
-
-- Commands that need a known person (for example personal media), with the person passed as an
-  argument only when the client declares it needs one.
 
 ## Definition of done
 
@@ -165,6 +169,8 @@ from clients are held in memory.
       key the characters already word is said with their lines.
 - [x] A character with no line for a client's own key says its general line, with the client's words.
 - [x] Offers are accepted only on the targeted client.
+- [x] Who asked reaches only a client the administrator allowed, and only with a command that declared
+      it needs it.
 - [x] Command, availability and list updates take effect before the next request, stale updates
       are dropped, and a list update recompiles no sentences.
 - [x] Ordinals resolve against a list's current order; an unavailable command returns

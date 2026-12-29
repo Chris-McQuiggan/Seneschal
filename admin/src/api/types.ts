@@ -655,6 +655,7 @@ export interface DevicesOut {
 export interface DisplayCommandOut {
 	description: string;
 	id: string;
+	person?: boolean;
 	sentences: string[];
 	unavailable: string | null;
 	voice: boolean;
@@ -725,6 +726,7 @@ export interface DisplayVoice {
 	 */
 	disabled_commands?: string[];
 	speaking_offset_ms?: number;
+	tell_who?: boolean;
 }
 /**
  * Where a display client is: with a satellite, or in an area, or not said.

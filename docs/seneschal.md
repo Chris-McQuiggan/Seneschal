@@ -1128,6 +1128,10 @@ client says what it can do.
   pass a request on in the same way: "stop" with nothing playing on it.
 - **Questions.** A client may answer that several things fit, and name them. The character asks which
   (section 6.5), and the command is invoked again with the one chosen.
+- **Who asked.** A command may say that it needs to know who asked, such as to open that person's own
+  app. The client is then given their name, only if the administrator turned that on for it, and only
+  with that command. While it is on, the client can also list the people Seneschal knows, for its own
+  settings. It is off by default, and proves nothing about who they are (section 7.3).
 - **Context.** The client reports what it is showing, so that "close that" resolves to its own
   close command with the right target.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without

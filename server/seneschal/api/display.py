@@ -21,6 +21,7 @@ from seneschal_surface import (
     FactValue,
     ListValue,
     Message,
+    Named,
     NoCharacter,
     Offer,
     Said,
@@ -87,8 +88,10 @@ class DisplayClient(Protocol):
     @property
     def offers(self) -> Sequence[Offer]: ...
 
-    async def invoke(self, command: str, arguments: Mapping[str, Value]) -> CommandResult:
-        """Run a command on the client; raises DisplayUnavailable."""
+    async def invoke(
+        self, command: str, arguments: Mapping[str, Value], person: Named | None = None
+    ) -> CommandResult:
+        """Run a command on the client, saying who asked; raises DisplayUnavailable."""
         ...
 
     async def accept_offer(self, offer_id: str) -> CommandResult:
@@ -158,6 +161,7 @@ __all__ = [
     "FactValue",
     "ListValue",
     "Message",
+    "Named",
     "NoCharacter",
     "Offer",
     "RuntimeTools",

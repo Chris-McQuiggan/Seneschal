@@ -16,6 +16,9 @@ there; `display.no_client` is said only when nothing else understands it. The cl
 command against its own rules, may pass a request on itself, and may ask which of several things
 was meant.
 
+A client is told who asked only for a command that declares it needs that (`Command.person`), and
+only where the administrator allows it for that client (`tell_who`).
+
 Words: a client's outcome keys are response-pack keys. A client may name one the characters
 already word (`timer.started`, or one of `COMMON`, which are what any display may do), or its
 own, which begins with its namespace (`skyhold.failed`). No character needs a line for one of
@@ -51,6 +54,7 @@ from seneschal.api import (
     Manifest,
     Module,
     ModuleHost,
+    Named,
     NumberFact,
     Outcome,
     OutcomeSpec,
@@ -190,6 +194,8 @@ class DisplaySettings(BaseModel):
     disabled_commands: dict[str, tuple[str, ...]] = Field(
         default_factory=dict[str, tuple[str, ...]]
     )
+    #: The client instances told who asked, for the commands that declare they need it.
+    tell_who: tuple[str, ...] = ()
 
 
 def tool_name(instance: str, command_id: str) -> str:
@@ -594,7 +600,8 @@ class DisplaySkill(Module[DisplaySettings]):
             if name not in args and name in client.context:
                 args[name] = client.context[name]
         try:
-            result = await client.invoke(command.id, args)
+            who = self._who(client, command, context)
+            result = await client.invoke(command.id, args, who)
         except DisplayUnavailable as err:
             self.host.logger.warning("%s", err)
             return gone
@@ -628,6 +635,15 @@ class DisplaySkill(Module[DisplaySettings]):
                 return None
             values[name] = value
         return values
+
+    def _who(
+        self, client: DisplayClient, command: Command, context: RequestContext
+    ) -> Named | None:
+        """Who asked, for a command that needs to know on a client that may be told."""
+        person = context.person
+        if person is None or not command.person or client.instance not in self.settings.tell_who:
+            return None
+        return Named(id=person.id, name=person.name)
 
     async def _accept(self, arguments: Mapping[str, Value], context: RequestContext) -> Outcome:
         kind = arguments.get("kind")
