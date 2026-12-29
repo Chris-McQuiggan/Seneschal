@@ -477,6 +477,31 @@ response packs in v1 (roadmap step 6); person notes, relationships and guardrail
 v2; memory in vx; none of it built yet. Prose such as lore is Markdown in files of its own: a
 character's lore is in `lore.md`, which is built.
 
+## v1 acceptance criteria
+
+Where each of [the design's criteria](seneschal.md#18-v1-acceptance-criteria) stands. "In CI" means
+in tests on every pull request; those against a real Home Assistant use a simulated satellite and
+simulated speech servers. What only hardware or people can show has a checklist under
+[qualification](qualification/README.md), and none of those has been run.
+
+| #   | Criterion                               | In CI                                                                                                            | Still to show                                                                 |
+| --- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| 1   | A character answers through a satellite | Against a real Home Assistant                                                                                    | [Real satellites](qualification/satellites.md)                                |
+| 2   | Two characters on one satellite         | Two characters' words and voices, against a real Home Assistant; assigning both to one satellite, against a fake | [Real satellites](qualification/satellites.md)                                |
+| 3   | People, known and unknown               | With a fake speaker ID service                                                                                   | [Real voices and rooms](qualification/satellites.md)                          |
+| 4   | Timers in Home Assistant's lists        | Starting one in a named room and asking about it, against a real Home Assistant                                  | [Real satellites](qualification/satellites.md)                                |
+| 5   | A display's commands and offers         | With the reference client                                                                                        | [A real satellite with any display](qualification/satellites.md)              |
+| 6   | The portrait speaks with the satellite  | With the reference client; no reply holds a cue                                                                  | [A real satellite with any display](qualification/satellites.md)              |
+| 7   | All-local, and a core on a Pi 4         | Nothing                                                                                                          | [All-local](qualification/all-local.md), [a Pi 4](qualification/core-pi-4.md) |
+| 8   | Whatever stops, the rest goes on        | Each server, the speaker ID service and a display stopped in turn, all fakes                                     | [All-local](qualification/all-local.md)                                       |
+| 9   | What the panel changes is audited       | Every change the criterion names                                                                                 | Nothing                                                                       |
+| 10  | Secrets, voice data and refusals        | Every route, and a whole run searched for secrets and audio                                                      | Nothing                                                                       |
+| 11  | Installing and upgrading                | The image and the compose file: the core installed, then upgraded in place                                       | The other services, in [all-local](qualification/all-local.md)                |
+| 12  | Christmas, days off and the world       | The Christmas lines, the 2027 days off, and exporting and importing the world                                    | Nothing                                                                       |
+
+Besides these, v1 waits for the panel's design, the documentation site (roadmap step 8) and a first
+tagged release, which is also the first run of the release pipeline.
+
 ## Next
 
 1. The maintainer finishes reviewing the design.
