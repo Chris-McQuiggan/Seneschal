@@ -13,6 +13,7 @@ import pytest
 
 from seneschal.core.characters import (
     ARCHIVE_MAX_FILE,
+    ARCHIVE_MAX_TOTAL,
     Character,
     CharacterError,
     CharacterStore,
@@ -234,7 +235,7 @@ def test_folders_without_meta_json_still_load_and_newer_ones_are_skipped(
 
 def test_too_large_in_all() -> None:
     files: dict[str, str | bytes] = {"meta.json": HEADER, "character.json": character_json()}
-    for i in range(6):
+    for i in range(ARCHIVE_MAX_TOTAL // ARCHIVE_MAX_FILE):
         files[f"packs/a{chr(97 + i)}.json"] = "x" * ARCHIVE_MAX_FILE
     with pytest.raises(CharacterError, match="too large"):
         read_archive(make_zip(files))

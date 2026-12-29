@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
+from itertools import groupby
 
 import aiohttp
 import pytest
@@ -67,6 +68,11 @@ def states(display: SurfaceClient) -> list[object]:
     return [p["state"] for p in sent(display, "assistant.state")]
 
 
+def shown(display: SurfaceClient) -> list[object]:
+    """The characters a display was told to show, one after another."""
+    return [who for who, _ in groupby(c["id"] for c in sent(display, "assistant.character"))]
+
+
 async def change(api: Api, state: str, entity: str = KITCHEN) -> None:
     await api.ha.push_to("subscribe_entities", {"c": {entity: {"+": {"s": state, "lc": 1.0}}}})
 
@@ -83,8 +89,10 @@ async def test_state_and_character_reach_the_satellites_clients(home: Api) -> No
     await change(home, "listening")
     await wait_for(lambda: states(avatar)[-1:] == ["listening"])
     await say(home, "go home", "dev-ka")
-    await wait_for(lambda: bool(sent(avatar, "assistant.character")))
-    [character] = sent(avatar, "assistant.character")
+    # As the request arrives, and with its answer.
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 2)
+    character, again = sent(avatar, "assistant.character")
+    assert character == again
     assert character["id"] == "isabeau"
     assert character["name"] == home.core.known["isabeau"].name
     await change(home, "processing")
@@ -189,13 +197,13 @@ async def test_avatar_clients_get_the_portrait_with_their_token(home: Api) -> No
     # A new portrait has a new path; no portrait, none.
     new = b"RIFF\x04\x00\x00\x00WEBPVP8 " + b"\x00" * 20
     await home.core.set_portrait("isabeau", new, "test")
-    changed = home.core.portrait_path("isabeau")
+    changed = home.core.pictures("isabeau").portrait
     assert changed is not None
     assert changed != path
-    assert home.core.portrait_path("isabeau") == changed
+    assert home.core.pictures("isabeau").portrait == changed
     assert await avatar.portrait(changed) == new
     await home.core.set_portrait("isabeau", None, "test")
-    assert home.core.portrait_path("isabeau") is None
+    assert home.core.pictures("isabeau").portrait is None
     assert await avatar.portrait(path) is None
 
 
@@ -208,15 +216,15 @@ async def test_displays_follow_changes_to_the_character_they_show(home: Api) -> 
         await wait_for(lambda display=display: states(display) == ["idle"])
     assert sent(avatar, "assistant.character") == []  # nobody has answered there yet
 
-    def shown(display: SurfaceClient) -> dict[str, object]:
+    def last(display: SurfaceClient) -> dict[str, object]:
         return sent(display, "assistant.character")[-1]
 
     await say(home, "go home", "dev-ka")
-    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 1)
-    before = shown(avatar)
-    await core.set_portrait("isabeau", None, "test")
     await wait_for(lambda: len(sent(avatar, "assistant.character")) == 2)
-    assert shown(avatar) == {**before, "portrait": None}
+    before = last(avatar)
+    await core.set_portrait("isabeau", None, "test")
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 3)
+    assert last(avatar) == {**before, "portrait": None}
 
     def draft(**changed: object) -> CharacterDraft:
         fields = {f: getattr(core.known["isabeau"], f) for f in CharacterDraft.model_fields}
@@ -224,14 +232,14 @@ async def test_displays_follow_changes_to_the_character_they_show(home: Api) -> 
 
     await core.update_character("isabeau", draft(lore="Unseen."), "test")  # shows no difference
     await core.update_character("isabeau", draft(name="Isa", accent="#112233"), "test")
-    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 3)
-    assert shown(avatar)["name"] == "Isa"
-    assert shown(avatar)["accent"] == "#112233"
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 4)
+    assert last(avatar)["name"] == "Isa"
+    assert last(avatar)["accent"] == "#112233"
 
     # A client that connects later gets the character that answered last.
     late = await connect(home, "late", "avatar")
     await wait_for(lambda: bool(sent(late, "assistant.character")))
-    assert shown(late) == shown(avatar)
+    assert last(late) == last(avatar)
 
     # Deleted: the displays showing it show none, and one that connects then is told so.
     await core.add_shipped("peregrine", "test")
@@ -287,7 +295,7 @@ async def test_a_display_moved_to_another_satellite_follows_that_one(home: Api) 
     seen = len(states(avatar))
     await change(home, "responding")
     await place(satellite_device_id="dev-ka")
-    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 2)
+    await wait_for(lambda: len(sent(avatar, "assistant.character")) == 3)
     await wait_for(lambda: states(avatar)[seen:] == ["speaking"])
     # In no satellite's place it shows no one.
     await place()
@@ -320,8 +328,7 @@ async def test_displays_show_what_was_heard_and_said(home: Api) -> None:
     assert heard["turn"] == said["turn"]
     assert said["listening"] is False
     # With who says it and what the assistant is doing, but not who asked.
-    [character] = sent(beside, "assistant.character")
-    assert character["name"] == home.core.known["isabeau"].name
+    assert shown(beside) == ["isabeau"]
     assert states(beside) == ["idle", "thinking", "idle"]
     # Not on one that does not show it, nor where it was not said.
     assert words(plain) == words(elsewhere) == []
@@ -376,13 +383,13 @@ async def test_the_administrator_keeps_what_was_said_off_a_display(home: Api) ->
     await wait_for(lambda: len(states(display)) == 3)  # told again at each change
     seen = len(only.notifications)
     await say(home, "go home", "dev-ka")
-    await wait_for(lambda: bool(sent(display, "assistant.character")))
+    await wait_for(lambda: len(sent(display, "assistant.character")) == 2)
     assert words(display) == words(only) == []
     # With nothing else to show, a display is told nothing.
     assert len(only.notifications) == seen
 
     await home.core.set_display_voice("kitchen", (), 0, "test")
-    await wait_for(lambda: len(sent(display, "assistant.character")) == 2)
+    await wait_for(lambda: len(sent(display, "assistant.character")) == 3)
     await say(home, "go home", "dev-ka")
     await wait_for(lambda: len(words(display)) == 2)
     assert words(only) == []
@@ -407,9 +414,8 @@ async def test_a_display_shows_the_satellites_in_its_room(home: Api) -> None:
 
     # The character is the last to have answered in the room.
     await home.core.add_shipped("peregrine", "test")
-    shown = lambda: [c["id"] for c in sent(wall, "assistant.character")]  # noqa: E731
     await say(home, "go home", "dev-kb")
-    await wait_for(lambda: shown() == ["isabeau"])
+    await wait_for(lambda: shown(wall) == ["isabeau"])
     await home.core.conversation.handle(
         home.core.known["peregrine"],
         "go home",
@@ -418,17 +424,17 @@ async def test_a_display_shows_the_satellites_in_its_room(home: Api) -> None:
         device_id="dev-ka",
         satellite_id=KITCHEN,
     )
-    await wait_for(lambda: shown() == ["isabeau", "peregrine"])
+    await wait_for(lambda: shown(wall) == ["isabeau", "peregrine"])
     # A change to the one before is not shown over it.
     await home.core.set_portrait("isabeau", None, "test")
     await home.core.set_portrait("peregrine", None, "test")
-    await wait_for(lambda: len(shown()) == 3)
-    assert shown() == ["isabeau", "peregrine", "peregrine"]
+    await wait_for(lambda: sent(wall, "assistant.character")[-1]["portrait"] is None)
+    assert shown(wall) == ["isabeau", "peregrine"]
 
     # A satellite that gets a display of its own is shown there instead.
     before = len(states(wall))
     own = await connect(home, "own", "avatar", device="dev-ka")
-    await wait_for(lambda: shown()[-1] == "isabeau")
+    await wait_for(lambda: shown(wall)[-1] == "isabeau")
     await wait_for(lambda: bool(sent(own, "assistant.character")))
     await change(home, "listening")
     await wait_for(lambda: states(own)[-1] == "listening")

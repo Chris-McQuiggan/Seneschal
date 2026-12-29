@@ -58,6 +58,7 @@ export interface ArchiveSummary {
 	copy_name: string;
 	packs: string[];
 	portrait?: boolean;
+	portraits?: string[];
 	problems: string[];
 	voice_offered: boolean | null;
 }
@@ -1420,6 +1421,28 @@ export interface PhrasesIn {
 export interface PhrasesOut {
 	languages: string[];
 	phrases: PhraseIn[];
+}
+/**
+ * A picture that a character can have besides its portrait (ADR-031).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PictureOut".
+ */
+export interface PictureOut {
+	lines: number;
+	name: string;
+	present: boolean;
+	state: boolean;
+}
+/**
+ * Each state, then the moods that the character's lines use or that it has pictures of.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "PicturesOut".
+ */
+export interface PicturesOut {
+	most: number;
+	pictures: PictureOut[];
 }
 export interface PreviewIn {
 	language?: string;

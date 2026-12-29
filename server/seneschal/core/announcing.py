@@ -20,7 +20,6 @@ from collections.abc import Awaitable, Callable
 from typing import Protocol, cast
 
 from seneschal.api import (
-    Activity,
     Announced,
     HomeAssistantError,
     HomeAssistantUnavailable,
@@ -30,6 +29,7 @@ from seneschal.api import (
     SatelliteState,
 )
 from seneschal.core.characters import Character
+from seneschal.core.conversation import Line
 from seneschal.core.ending import asks_again
 
 log = logging.getLogger(__name__)
@@ -62,7 +62,7 @@ class _Satellites(Protocol):
 
 
 class _Activity(Protocol):
-    def last(self, device_id: str) -> Activity | None: ...
+    def answered(self, device_id: str) -> str | None: ...
 
 
 class SatelliteAnnouncements:
@@ -73,7 +73,8 @@ class SatelliteAnnouncements:
         satellites: _Satellites,
         activity: _Activity,
         *,
-        words: Callable[[Character | None, Outcome, SatellitePlace], str],
+        words: Callable[[Character | None, Outcome, SatellitePlace], Line],
+        saying: Callable[[str, Character, Line], None],
         heard: Callable[[str, str], Awaitable[object]],
         said: Callable[[str, Outcome, str], None],
     ) -> None:
@@ -82,6 +83,8 @@ class SatelliteAnnouncements:
         self._satellites = satellites
         self._activity = activity
         self._words = words
+        #: Told the device, the character and its line just before it is said.
+        self._saying = saying
         #: Told the character and words of a reply to a question, which no request follows.
         self._heard = heard
         #: Told the device, the outcome and the words of what has been said.
@@ -130,9 +133,9 @@ class SatelliteAnnouncements:
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
             log.warning("cannot tell who answers on %s: %s", place.entity_id, err)
             return None
-        last = self._activity.last(place.device_id)
+        last = self._activity.answered(place.device_id)
         for character in assigned:
-            if last is not None and character is not None and character.id == last.character_id:
+            if character is not None and character.id == last:
                 return character
         return assigned[0] if assigned else None
 
@@ -145,10 +148,13 @@ class SatelliteAnnouncements:
         if self._places.satellite_state(entity_id) == "unavailable":
             return Announced(result="failed")
         character = await self._character(place)
-        text = self._words(character, outcome, place)
+        line = self._words(character, outcome, place)
+        text = line.text
         until = time.monotonic() + URGENT_WAIT_S
         asked = 0
         while True:
+            if character is not None:
+                self._saying(place.device_id, character, line)
             try:
                 if not question:
                     await self._ha.command_within(
@@ -191,6 +197,8 @@ class SatelliteAnnouncements:
                     return Announced(result="no_answer")
                 if not _busy(err):
                     log.warning("could not speak on %s: %s", entity_id, err)
+                    if character is not None:
+                        self._saying(place.device_id, character, Line(""))  # nothing after all
                     return Announced(result="failed")
                 if not urgent or time.monotonic() > until:
                     return Announced(result="busy")

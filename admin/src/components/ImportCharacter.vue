@@ -6,6 +6,7 @@ import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { apiUpload } from "../api/client";
 import type { ArchiveSummary, CharacterOut } from "../api/types";
+import { pictureName } from "../portrait";
 
 const emit = defineEmits<{ imported: [character: CharacterOut] }>();
 const { t } = useI18n();
@@ -27,6 +28,14 @@ const credits = computed(() => {
 			: "",
 	];
 	return parts.filter(Boolean).join(" · ");
+});
+
+const pictures = computed(() => {
+	if (!summary.value?.portrait) return t("characters.import.noPortrait");
+	const others = summary.value.portraits ?? [];
+	if (others.length === 0) return t("characters.import.portrait");
+	const names = others.map((name) => pictureName(t, name)).join(", ");
+	return t("characters.import.expressions", { names });
 });
 
 function message(err: unknown): string {
@@ -137,6 +146,7 @@ async function run(mode: "new" | "replace"): Promise<void> {
 								: t("characters.import.noPacks")
 						}}
 					</p>
+					<p class="text-body-2" data-test="import-pictures">{{ pictures }}</p>
 					<template v-if="summary.character.licence">
 						<p class="text-body-2 mt-2">{{ t("characters.import.licence") }}</p>
 						<pre class="licence" data-test="import-licence">{{

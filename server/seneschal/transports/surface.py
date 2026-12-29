@@ -220,12 +220,12 @@ class Displays:
         self,
         pairings: DisplayPairings,
         audit: Callable[[str, str, dict[str, object]], Awaitable[None]],
-        portraits: Callable[[str], bytes | None] = lambda _c: None,
+        portraits: Callable[[str, str | None], bytes | None] = lambda _c, _n: None,
         places: Callable[[DisplayPairing], surface.Place] = lambda _p: surface.Place(),
     ) -> None:
         self._pairings = pairings
         self._audit = audit
-        #: A character's portrait by its ID, or None.
+        #: A character's portrait by its ID, or its picture of a state or a mood by that name.
         self.portraits = portraits
         #: Where a pairing's client is, with Home Assistant's names.
         self.places = places
@@ -270,7 +270,8 @@ class Displays:
 
     def add_to(self, app: web.Application) -> None:
         app.router.add_get(surface.PATH, self.handle)
-        app.router.add_get(surface.PORTRAIT_PATH, self.portrait)
+        for path in (surface.PORTRAIT_PATH, surface.PORTRAITS_PATH):
+            app.router.add_get(path, self.portrait)
 
     async def _paired(self, request: web.Request) -> DisplayPairing | None:
         auth = request.headers.get("Authorization", "")
@@ -285,11 +286,12 @@ class Displays:
         )
 
     async def portrait(self, request: web.Request) -> web.Response:
-        """A character's portrait, for a paired client (design 11: files over HTTPS with the
-        client's token)."""
+        """A character's portrait, or its picture of a state or a mood, for a paired client
+        (design 11: files over HTTPS with the client's token)."""
         if await self._paired(request) is None:
             return self._not_paired()
-        data = await asyncio.to_thread(self.portraits, request.match_info["id"])
+        which = request.match_info
+        data = await asyncio.to_thread(self.portraits, which["id"], which.get("name"))
         if data is None:
             return web.json_response(
                 {"error": {"code": "not_found", "message": "There is no portrait."}}, status=404

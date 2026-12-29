@@ -460,27 +460,28 @@ the reason is for a character that has no words for the outcome:
 
 From the core, to clients that say they can use it (`capabilities`):
 
-| Method                   | To                                | What                                                       |
-| ------------------------ | --------------------------------- | ---------------------------------------------------------- |
-| `assistant.character`    | `avatar` and `captions`           | The character answering: ID, name, accent colour, portrait |
-| `assistant.no_character` | `avatar` and `captions`           | That character is gone from here: show none until the next |
-| `assistant.state`        | `avatar`, `captions`, and `media` | `idle`, `listening`, `thinking` or `speaking`              |
-| `assistant.heard`        | `captions`                        | [What someone just said](#what-was-heard-and-said)         |
-| `assistant.reply`        | `captions`                        | [What the character says](#what-was-heard-and-said)        |
-| `assistant.wait`         | `ends_listening`                  | [How long to listen for more](#listening-for-more)         |
+| Method                   | To                                | What                                                                                        |
+| ------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------- |
+| `assistant.character`    | `avatar` and `captions`           | The character answering: ID, name, accent colour, portrait and [expressions](#expressions)  |
+| `assistant.no_character` | `avatar` and `captions`           | That character is gone from here: show none until the next                                  |
+| `assistant.state`        | `avatar`, `captions`, and `media` | `idle`, `listening`, `thinking` or `speaking`, and the [mood](#expressions) of what is said |
+| `assistant.heard`        | `captions`                        | [What someone just said](#what-was-heard-and-said)                                          |
+| `assistant.reply`        | `captions`                        | [What the character says](#what-was-heard-and-said)                                         |
+| `assistant.wait`         | `ends_listening`                  | [How long to listen for more](#listening-for-more)                                          |
 
 A client is told what happens on its own satellite, and on those in its room that have no display of
 their own. So one in an area alone shows the assistant that answers on the satellite there, and lowers its
-sound for it. With several satellites busy, `assistant.state` is that of the last to change.
+sound for it. With several satellites busy, it shows the last of them to change.
 
 `speaking` starts when the satellite starts its reply, plus the offset set for the client in
 Seneschal, so that a portrait speaks while the satellite plays the reply.
 
-`assistant.character` comes with each answer. It comes again when that character's name, accent
-colour or portrait changes, and when a client connects or is moved, with the
-character that last answered there, so a client never needs to ask. It may repeat what the client
-already has. The core
-remembers who answered last in memory: after a core restart, a client is told at the next answer,
+`assistant.character` comes as a request arrives, so that the character seen thinking is the one that was
+asked, and with its answer. It comes before the character says something else there, such as that a timer has
+finished; when its name, accent colour or pictures change; when another satellite in the room is the busy one; and
+when a client connects or is moved, with the character that last spoke there. So a client never needs to ask. It
+may repeat what the client already has. The core
+remembers who spoke last in memory: after a core restart, a client is told at the next request,
 and keeps what it shows until then.
 
 `assistant.character` carries `portrait`, the path of the character's portrait on the core, or
@@ -489,6 +490,26 @@ certificate, with `Authorization: Bearer <token>`; without a paired token the an
 404 when there is no portrait. It is a WebP image of at most 1 MiB. The path changes when the
 portrait does, so a client may keep an image by its path. How the portrait shows each state is
 the client's choice. The reference client's `portrait(path)` fetches one.
+
+### Expressions
+
+A character can have more pictures than its portrait
+([ADR-031](../../docs/adr/ADR-031-mood-and-state-portraits.md)). A client that declares `avatar` is told of them:
+
+- `portraits` in `assistant.character` holds the path of each, by its name: `idle`, `listening`, `thinking` and
+  `speaking`, and moods such as `smile`. Most characters have only some of them, or none. The paths work as
+  `portrait` does. Fetching them when the character comes means that they are there when they are needed.
+- `mood` in `assistant.state` is one of those names, or null. It is null in every state but `speaking`.
+
+```json
+{"state": "speaking", "mood": "smile"}
+```
+
+Show the picture for the mood, or else the one for the state, or else the portrait. The two messages come one
+after the other, and either can come alone, so choose again after each. How to move from one picture to the next is the
+client's choice, and so is leaving out one that would be seen for only a moment. Two pictures can look alike, and a
+character may have none for a state: say in another way too that the assistant is listening, such as with a light or
+a word.
 
 ### What was heard and said
 

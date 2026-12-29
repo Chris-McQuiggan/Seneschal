@@ -156,8 +156,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   switched off and given an address (for the Home Assistant app, which announces nothing).
 - `core.responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
   formatting and fallback to the parent key, the plain responder and `_default`; the default
-  character ships an English pack. Cues are parsed and never reach Home Assistant or TTS; they are
-  not yet checked against expression maps, which arrive with the portrait (roadmap step 5).
+  character ships an English pack. Cues are parsed and never reach Home Assistant or TTS; the first that the
+  character has a picture for is the reply's mood on displays.
 - `core.intent.templates` on hassil, with sentences from each module and the administrator's
   `sentences/<locale>/`, and the router: a matched sentence runs that tool, anything else goes to
   Home Assistant. The `area` and `floor` lists hold each name and alias from Home Assistant's
@@ -293,10 +293,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `lore.md`, an optional `LICENCE`, its packs; ADR-024); **Import** shows what an archive holds,
   then adds it as a new character or replaces the one with its ID. **Sharing**, in a character's
   editor, sets the credits and licence. Portraits (`portrait.webp`, WebP, at most 1 MiB) live in
-  the folder and travel in archives; the page shows them, and **Portrait**, in a character's
+  the folder and travel in archives; the page shows them, and **Portrait and expressions**, in a character's
   editor, uploads one, also while the character is being added, or removes one. It takes a JPEG,
   PNG or WebP image; the browser shrinks and converts what is not already a WebP of at most 1 MiB.
-  Safari cannot write WebP, so there only such a WebP can be chosen.
+  Safari cannot write WebP, so there only such a WebP can be chosen. **Expressions**, below it, lists what the
+  assistant does and the moods of the character's lines, with how many lines have each, and takes a picture
+  for any of them (`portraits/<name>.webp`, at most 16;
+  [ADR-031](adr/ADR-031-mood-and-state-portraits.md)). None ships: the five characters have their portraits
+  only.
 - The shipped cast: Isabeau (the default, created at the first start), Peregrine, Bramblewick, Verity and
   Tumbletoe, each with lore, an English pack, a portrait and a stock Piper voice; the **Characters** page
   offers the ones not in use. Each says a Christmas line naming the feast in the great hall on
@@ -437,8 +441,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
   the reference client and a fake Home Assistant. The offset is set on the **Display clients**
   page. `assistant.character` names the character's portrait, which avatar clients fetch over
-  HTTPS with their token (design 11); its path changes with the portrait. It is sent again when the
-  character changes and when a client connects, and `assistant.no_character` when it is deleted. Tested through the
+  HTTPS with their token (design 11); its path changes with the portrait. It is sent as a request arrives and
+  with its answer, again when the
+  character changes and when a client connects, and `assistant.no_character` when it is deleted. It carries the
+  character's expressions too, and `assistant.state` the mood of what is being said, in replies and in
+  announcements (ADR-031). Tested through the
   reference client. Not yet: the 100 ms target measured on hardware.
 - The world (roadmap step 6, first part): `world/` in the data directory, seeded with the
   Veilhaven (its lore, and world events: the Christmas feast, the Easter egg hunt, Midsummer lantern night and

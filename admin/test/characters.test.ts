@@ -461,6 +461,8 @@ describe("the Characters page", () => {
 				licence: "CC BY 4.0",
 			},
 			packs: ["en", "de"],
+			portrait: true,
+			portraits: ["idle", "smile"],
 			problems: [],
 			voice_offered: false,
 			clash: "Alpha",
@@ -497,6 +499,7 @@ describe("the Characters page", () => {
 		expect(text).toContain("Voice en_GB-x-low, language en.");
 		expect(text).toContain("No speech server offers this voice yet.");
 		expect(text).toContain("Response packs: en, de.");
+		expect(text).toContain("With a portrait and expressions: Idle, [smile].");
 		expect(inDialog('[data-test="import-credits"]').textContent?.trim()).toBe(
 			"By A. Writer · version 1.2",
 		);
@@ -522,6 +525,7 @@ describe("the Characters page", () => {
 			character: { ...SUMMARY.character, meta: {}, licence: "" },
 			clash: null,
 			packs: [],
+			portraits: [],
 			voice_offered: true,
 			problems: ["packs/en.json: a brace"],
 		};
@@ -529,6 +533,7 @@ describe("the Characters page", () => {
 		const after = document.body.textContent ?? "";
 		expect(after).toContain("This archive cannot be imported:");
 		expect(after).toContain("No response packs");
+		expect(after).toContain("With a portrait.");
 		expect(document.querySelector('[data-test="import-new"]')).toBeNull();
 		expect(document.querySelector('[data-test="import-credits"]')).toBeNull();
 		expect(document.querySelector('[data-test="import-licence"]')).toBeNull();

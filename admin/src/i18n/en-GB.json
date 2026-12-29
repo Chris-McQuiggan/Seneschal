@@ -790,7 +790,10 @@
 			"asNew": "Add as {name}",
 			"author": "By {author}",
 			"version": "version {version}",
-			"licence": "Licence:"
+			"licence": "Licence:",
+			"portrait": "With a portrait.",
+			"expressions": "With a portrait and expressions: {names}.",
+			"noPortrait": "No portrait."
 		},
 		"portraitOf": "Portrait of {name}",
 		"cast": {
@@ -878,7 +881,7 @@
 		"always": "Always allowed: it is for emergencies, or stops something that rings."
 	},
 	"portrait": {
-		"title": "Portrait",
+		"title": "Portrait and expressions",
 		"intro": "A JPEG, PNG or WebP image. A large one is made smaller. It is kept with the character and in its exports.",
 		"choose": "Choose a portrait",
 		"replace": "Replace the portrait",
@@ -887,7 +890,38 @@
 		"tooLarge": "This image is still over 1 MiB after making it smaller. Choose a simpler one.",
 		"notImage": "This file could not be read as an image. Choose a JPEG, PNG or WebP image.",
 		"noWebp": "This browser cannot convert images. Use Chrome, Edge or Firefox, or choose a WebP image of at most 1 MiB.",
-		"notSaved": "The character was saved, but its portrait was not: {reason} Save again to retry."
+		"notSaved": "The character was saved, but its portrait was not: {reason} Save again to retry.",
+		"confirmRemoveAll": "Remove {name}'s portrait? Its expressions are shown in place of it, so they go too."
+	},
+	"expressions": {
+		"title": "Expressions",
+		"intro": "Other pictures that a display shows in place of the portrait, such as {name} listening, or smiling at something funny. Each is optional: without one, the portrait stays. Keep the pose and framing of the portrait, so that only the face changes.",
+		"later": "Once the character is saved with a portrait, you can add pictures of it listening, thinking or speaking, and of its moods.",
+		"states": {
+			"idle": "Idle",
+			"listening": "Listening",
+			"thinking": "Thinking",
+			"speaking": "Speaking"
+		},
+		"about": {
+			"idle": "While nobody talks to it.",
+			"listening": "While it listens to someone.",
+			"thinking": "From when it was asked until it answers.",
+			"speaking": "While it speaks, unless its words have a mood with a picture."
+		},
+		"lines": "No line uses it. | {n} line uses it. | {n} lines use it.",
+		"pictureOf": "Picture for {what}",
+		"add": "Add a picture",
+		"addFor": "Add a picture for {what}",
+		"replace": "Replace",
+		"replaceFor": "Replace the picture for {what}",
+		"remove": "Remove",
+		"removeFor": "Remove the picture for {what}",
+		"confirmRemove": "Remove the picture for {what}?",
+		"another": "Another mood",
+		"anotherHint": "A mood is a word in square brackets in a line: for [grin], write grin.",
+		"badName": "Use small letters, digits, - and _, and start with a letter.",
+		"full": "The character has {most} expressions, which is the most it can have. Remove one to add another."
 	},
 	"sharing": {
 		"title": "Sharing",

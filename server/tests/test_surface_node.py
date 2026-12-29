@@ -14,6 +14,7 @@ import pytest
 import seneschal_surface as surface
 
 from tests.test_admin_api import Api
+from tests.test_cast import WEBP
 from tests.test_presence import home
 from tests.test_surface import pair, wait_for
 from tests.test_timers import house, say
@@ -87,6 +88,7 @@ async def start(example: Path, nodes: list[Node], code: str) -> Node:
 async def test_the_node_example_does_all_a_display_does(
     home: Api, example: Path, running: list[Node]
 ) -> None:
+    await home.core.set_portrait("isabeau", WEBP, "test", "thinking")
     pairing, code = await pair(home, satellite_device_id="dev-ka")
     # Pasted from a message that wrapped it.
     node = await start(example, running, f"{code[:40]}\n {code[40:]}\n")
@@ -118,6 +120,10 @@ async def test_the_node_example_does_all_a_display_does(
     portrait = home.core.characters.portrait("isabeau")
     assert portrait is not None
     await node.until(f"character {home.core.known['isabeau'].name} {len(portrait)}")
+    # Its picture is that of what it is doing, where it has one.
+    pictures = home.core.pictures("isabeau")
+    await node.until(f"shows {pictures.portraits['thinking']}")
+    await node.until(f"shows {pictures.portrait}")
     # Words the characters have already, for a timer the display starts.
     reply = await say(home, "start the five minute timer", "dev-ka")
     assert reply.outcome_key == "core.timer.started"

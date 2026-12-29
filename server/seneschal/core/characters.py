@@ -2,8 +2,9 @@
 
 Each character lives in `characters/<id>/` in the data directory (ADR-014): `meta.json` (the
 schema version of the folder's layout, and optional credits), `character.json`, `lore.md`, an
-optional `LICENCE`, an optional `portrait.webp` and `packs/<locale>.json`. Structured data is JSON;
-prose has a file of its own (ADR-025). An archive holds the same files.
+optional `LICENCE`, `packs/<locale>.json`, an optional `portrait.webp` and with it optional
+pictures of states and moods, `portraits/<name>.webp` (ADR-031). Structured data is JSON; prose has
+a file of its own (ADR-025). An archive holds the same files.
 
 Seneschal ships the cast of its world (design 5.1): `cast/<id>/` in this package, the same files as
 a character's folder, less the port. The default one, Isabeau, is created when there is no
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from functools import cache
 from importlib import resources
 from pathlib import Path
+from types import MappingProxyType
 from typing import Annotated, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -158,16 +160,26 @@ def free_port(used: Iterable[int], first: int = FIRST_PORT) -> int:
 #: A character's portrait, in its folder and archive: WebP, at most 1 MiB.
 PORTRAIT_FILE = "portrait.webp"
 PORTRAIT_MAX = 1024**2
+#: Its pictures of what the assistant is doing (`seneschal_surface.STATES`) and of moods, which
+#: are the cues of its lines, each `<name>.webp` in this folder; and the most it has of them.
+PORTRAITS_FOLDER = "portraits"
+PORTRAIT_NAME = re.compile(r"[a-z][a-z0-9_-]{0,31}")
+PORTRAITS_MAX = 16
 #: The shipped character created when there is none.
 DEFAULT_ID = "isabeau"
 
 
-def portrait_problem(data: bytes) -> str | None:
-    """Why `data` is not a portrait Seneschal keeps, or None."""
+def portrait_file(name: str | None) -> str:
+    """The file of a character's portrait, or of its picture of a state or a mood."""
+    return PORTRAIT_FILE if name is None else f"{PORTRAITS_FOLDER}/{name}.webp"
+
+
+def portrait_problem(data: bytes, name: str | None = None) -> str | None:
+    """Why `data` is not a picture Seneschal keeps, or None."""
     if len(data) > PORTRAIT_MAX:
-        return f"{PORTRAIT_FILE} is larger than {PORTRAIT_MAX // 1024} KiB."
+        return f"{portrait_file(name)} is larger than {PORTRAIT_MAX // 1024} KiB."
     if len(data) < 12 or data[:4] != b"RIFF" or data[8:12] != b"WEBP":
-        return f"{PORTRAIT_FILE} is not a WebP image."
+        return f"{portrait_file(name)} is not a WebP image."
     return None
 
 
@@ -178,6 +190,7 @@ class Shipped:
     character: ArchivedCharacter
     packs: dict[str, str]
     portrait: bytes | None
+    portraits: dict[str, bytes]
 
 
 @cache
@@ -201,9 +214,15 @@ def shipped_cast() -> dict[str, Shipped]:
             for item in (folder / "packs").iterdir()
             if item.name.endswith(".json")
         }
-        picture = folder / PORTRAIT_FILE
+        picture, pictures = folder / PORTRAIT_FILE, folder / PORTRAITS_FOLDER
         found[character.id] = Shipped(
-            character, packs, picture.read_bytes() if picture.is_file() else None
+            character,
+            packs,
+            picture.read_bytes() if picture.is_file() else None,
+            {
+                item.name.removesuffix(".webp"): item.read_bytes()
+                for item in (pictures.iterdir() if pictures.is_dir() else ())
+            },
         )
     return found
 
@@ -218,8 +237,8 @@ class CharacterStore:
 
     def __init__(self, root: Path) -> None:
         self.root = root
-        #: Each portrait's tag, by character, with the file's size and time it was for.
-        self._portrait_tags: dict[str, tuple[tuple[int, int], str]] = {}
+        #: Each picture's tag, by its file, with the file's size and time it was for.
+        self._portrait_tags: dict[Path, tuple[tuple[int, int], str]] = {}
         self.notices: list[str] = []
 
     def load(self) -> list[Character]:
@@ -327,51 +346,89 @@ class CharacterStore:
         return dict(shipped_cast()[DEFAULT_ID].packs)
 
     def install_shipped_files(self, character_id: str, shipped: Shipped) -> None:
-        """A shipped character's packs and portrait, into a character's folder."""
+        """A shipped character's packs and pictures, into a character's folder."""
         for locale, text in shipped.packs.items():
             self.save_pack(character_id, locale, text)
         if shipped.portrait is not None:
-            self.save_portrait(character_id, shipped.portrait)
+            self.save_portraits(character_id, shipped.portrait, shipped.portraits)
 
-    def portrait(self, character_id: str) -> bytes | None:
+    # A character's pictures. Where a method takes a name, that is a state's or a mood's (ADR-031);
+    # without one it is about the portrait.
+
+    def _picture(self, character_id: str, name: str | None) -> Path:
         if not ID_PATTERN.fullmatch(character_id):
-            return None
-        path = self.root / character_id / PORTRAIT_FILE
+            raise ValueError(f"not a character ID: {character_id!r}")
+        if name is not None and not PORTRAIT_NAME.fullmatch(name):
+            raise ValueError(f"not a picture's name: {name!r}")
+        return self.root / character_id / portrait_file(name)
+
+    def portrait(self, character_id: str, name: str | None = None) -> bytes | None:
         try:
+            path = self._picture(character_id, name)
             return path.read_bytes() if path.is_file() else None
+        except ValueError:
+            return None
         except OSError as err:
-            log.error("character %s: portrait unreadable: %s", character_id, err)
+            log.error("character %s: %s unreadable: %s", character_id, portrait_file(name), err)
             return None
 
-    def portrait_tag(self, character_id: str) -> str | None:
-        """A short hash of the character's portrait, which changes when it does; None without
-        one. The file is read only when its size or time changes."""
+    def portrait_names(self, character_id: str) -> tuple[str, ...]:
+        """The states and moods the character has pictures of. It has none without a portrait,
+        which is shown wherever there is no other."""
+        portrait = self._picture(character_id, None)
+        if not portrait.is_file():
+            return ()
+        found = (p.stem for p in (portrait.parent / PORTRAITS_FOLDER).glob("*.webp"))
+        return tuple(sorted(n for n in found if PORTRAIT_NAME.fullmatch(n))[:PORTRAITS_MAX])
+
+    def portrait_tag(self, character_id: str, name: str | None = None) -> str | None:
+        """A short hash of a picture, which changes when it does; None without one. The file is
+        read only when its size or time changes."""
+        path = self._picture(character_id, name)
         try:
-            stat = (self.root / character_id / PORTRAIT_FILE).stat()
+            stat = path.stat()
         except OSError:
-            self._portrait_tags.pop(character_id, None)
+            self._portrait_tags.pop(path, None)
             return None
         key = (stat.st_size, stat.st_mtime_ns)
-        cached = self._portrait_tags.get(character_id)
+        cached = self._portrait_tags.get(path)
         if cached is None or cached[0] != key:
-            data = self.portrait(character_id)
+            data = self.portrait(character_id, name)
             if data is None:
                 return None
             cached = (key, hashlib.sha256(data).hexdigest()[:16])
-            self._portrait_tags[character_id] = cached
+            self._portrait_tags[path] = cached
         return cached[1]
 
-    def save_portrait(self, character_id: str, data: bytes | None) -> None:
-        """Write the character's portrait, or remove it with None; the caller has checked it."""
-        if not ID_PATTERN.fullmatch(character_id):
-            raise ValueError(f"not a character ID: {character_id!r}")
-        path = self.root / character_id / PORTRAIT_FILE
+    def save_portrait(self, character_id: str, data: bytes | None, name: str | None = None) -> None:
+        """Write a picture, or remove it with None; the caller has checked it. The portrait takes
+        the others with it, which are nothing without one."""
+        path = self._picture(character_id, name)
         if data is None:
             path.unlink(missing_ok=True)
+            if name is None:
+                shutil.rmtree(path.parent / PORTRAITS_FOLDER, ignore_errors=True)
             return
-        tmp = path.with_name(f"{PORTRAIT_FILE}.tmp")
+        path.parent.mkdir(exist_ok=True)
+        tmp = path.with_name(f"{path.name}.tmp")
         tmp.write_bytes(data)
         tmp.replace(path)
+
+    def portraits(self, character_id: str) -> tuple[bytes | None, dict[str, bytes]]:
+        """The character's portrait and its other pictures, by name."""
+        found = {n: self.portrait(character_id, n) for n in self.portrait_names(character_id)}
+        others = {name: data for name, data in found.items() if data is not None}
+        return self.portrait(character_id), others
+
+    def save_portraits(
+        self, character_id: str, portrait: bytes | None, portraits: Mapping[str, bytes]
+    ) -> None:
+        """Make these all the pictures the character has."""
+        self.save_portrait(character_id, portrait)
+        for name in set(self.portrait_names(character_id)) - portraits.keys():
+            self.save_portrait(character_id, None, name)
+        for name, data in portraits.items():
+            self.save_portrait(character_id, data, name)
 
 
 #: Character archives (design 5.1, ADR-024): a zip of the character's folder, less its port,
@@ -379,15 +436,16 @@ class CharacterStore:
 #: audio). The voice is named, not included.
 ARCHIVE_MAX_FILES = 100
 ARCHIVE_MAX_FILE = 1024**2
-ARCHIVE_MAX_TOTAL = 5 * 1024**2
+ARCHIVE_MAX_TOTAL = 20 * 1024**2
 #: The outcomes of the administrator's own small talk (`core.skill.chat`).
 OWN_SMALL_TALK = "core.chat.own."
 _ARCHIVE_PACK = re.compile(r"^packs/([a-z]{2,3}(?:-[A-Z]{2})?)\.json$")
+_ARCHIVE_PORTRAIT = re.compile(rf"^{PORTRAITS_FOLDER}/({PORTRAIT_NAME.pattern})\.webp$")
 #: Prose fields, each kept in a file of its own (ADR-025), and their longest text.
 PROSE_FILES = {"lore": "lore.md", "licence": "LICENCE"}
 _PROSE_MAX = {"lore": LORE_MAX, "licence": LICENCE_MAX}
 _ALWAYS = frozenset({"lore.md"})
-_ARCHIVE_FILES = frozenset({"meta.json", "character.json", *PROSE_FILES.values(), "portrait.webp"})
+_ARCHIVE_FILES = frozenset({"meta.json", "character.json", *PROSE_FILES.values(), PORTRAIT_FILE})
 #: The fields kept in files of their own rather than in `character.json`.
 _SPLIT = {"meta": "meta.json", **PROSE_FILES}
 
@@ -450,6 +508,7 @@ class Archive(BaseModel):
     character: ArchivedCharacter
     packs: dict[str, str]
     portrait: bytes | None = None
+    portraits: dict[str, bytes] = Field(default_factory=dict[str, bytes])
 
 
 class ArchiveSummary(BaseModel):
@@ -459,8 +518,9 @@ class ArchiveSummary(BaseModel):
 
     character: ArchivedCharacter
     packs: list[str]
-    #: Whether the archive holds a portrait.
+    #: Whether the archive holds a portrait, and the states and moods it holds pictures of.
     portrait: bool = False
+    portraits: list[str] = Field(default_factory=list[str])
     #: Problems that stop the import, such as a pack that would not load.
     problems: list[str]
     #: Whether a speech server offers the voice; None when the servers do not list voices.
@@ -497,9 +557,12 @@ def without_own_small_talk(text: str) -> str:
 
 
 def write_archive(
-    character: Character, packs: Mapping[str, str], portrait: bytes | None = None
+    character: Character,
+    packs: Mapping[str, str],
+    portrait: bytes | None = None,
+    portraits: Mapping[str, bytes] = MappingProxyType({}),
 ) -> bytes:
-    """The character's folder, less its port, with its packs and portrait, as a zip archive."""
+    """The character's folder, less its port, with its packs and pictures, as a zip archive."""
     out = io.BytesIO()
     files = character_files(character.model_dump(mode="json", exclude={"port"}))
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -508,7 +571,8 @@ def write_archive(
         for locale, text in sorted(packs.items()):
             archive.writestr(f"packs/{locale}.json", without_own_small_talk(text))
         if portrait is not None:
-            archive.writestr(PORTRAIT_FILE, portrait, compress_type=zipfile.ZIP_STORED)
+            for name, data in ((None, portrait), *sorted(portraits.items())):
+                archive.writestr(portrait_file(name), data, compress_type=zipfile.ZIP_STORED)
     return out.getvalue()
 
 
@@ -528,17 +592,30 @@ def read_archive(data: bytes) -> Archive:
         if len(entries) > ARCHIVE_MAX_FILES:
             raise _bad(f"The archive holds more than {ARCHIVE_MAX_FILES} files.")
         names = {i.filename for i in entries}
-        unknown = sorted(n for n in names if n not in _ARCHIVE_FILES and not _ARCHIVE_PACK.match(n))
+        pictures = {n: m.group(1) for n in names if (m := _ARCHIVE_PORTRAIT.match(n))}
+        unknown = sorted(
+            n
+            for n in names - pictures.keys()
+            if n not in _ARCHIVE_FILES and not _ARCHIVE_PACK.match(n)
+        )
         if unknown:
             raise _bad(f"The archive holds files a character does not have: {', '.join(unknown)}.")
+        if len(pictures) > PORTRAITS_MAX:
+            raise _bad(f"The archive holds more than {PORTRAITS_MAX} pictures of states and moods.")
+        if pictures and PORTRAIT_FILE not in names:
+            raise _bad(f"The archive holds pictures of states and moods but no {PORTRAIT_FILE}.")
         if sum(i.file_size for i in entries) > ARCHIVE_MAX_TOTAL:
             raise _bad("The archive is too large.")
-        texts = {i.filename: _read(archive, i) for i in entries if i.filename != PORTRAIT_FILE}
-        portrait = next(
-            (_read_bytes(archive, i) for i in entries if i.filename == PORTRAIT_FILE), None
-        )
-    if portrait is not None and (problem := portrait_problem(portrait)):
-        raise _bad(problem)
+        images = pictures.keys() | {PORTRAIT_FILE}
+        texts = {i.filename: _read(archive, i) for i in entries if i.filename not in images}
+        found = {
+            pictures.get(i.filename): _read_bytes(archive, i)
+            for i in entries
+            if i.filename in images
+        }
+    for name, picture in found.items():
+        if problem := portrait_problem(picture, name):
+            raise _bad(problem)
     character_text = texts.get("character.json")
     if character_text is None:
         raise _bad("This isn't a character archive: it has no character.json.")
@@ -555,7 +632,12 @@ def read_archive(data: bytes) -> Archive:
         "character.json", lambda: combine(ArchivedCharacter, character_text, meta, prose)
     )
     packs = {m.group(1): text for name, text in texts.items() if (m := _ARCHIVE_PACK.match(name))}
-    return Archive(character=character, packs=packs, portrait=portrait)
+    return Archive(
+        character=character,
+        packs=packs,
+        portrait=found.get(None),
+        portraits={name: data for name, data in found.items() if name is not None},
+    )
 
 
 def _read_bytes(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:

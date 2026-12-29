@@ -11,6 +11,7 @@ import signal
 import socket
 import tempfile
 import wave
+from collections import Counter
 from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
@@ -67,9 +68,10 @@ from seneschal.api import (
 from seneschal.core import backup, export, speech, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.announcing import SatelliteAnnouncements
-from seneschal.core.answering import Answering
+from seneschal.core.answering import Answering, Pictures
 from seneschal.core.capture import CAPTURE_SETTINGS, CAPTURE_TABLE, Captures, CaptureSettings
 from seneschal.core.characters import (
+    PORTRAITS_MAX,
     Archive,
     ArchiveSummary,
     Character,
@@ -86,7 +88,7 @@ from seneschal.core.characters import (
 )
 from seneschal.core.companions import KINDS, Pairings, in_use
 from seneschal.core.config import CORE_SETTINGS, HA_TOKEN_SECRET, CoreConfig, CoreSettings
-from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation
+from seneschal.core.conversation import INTENT_MODULE, RESPONDER_MODULE, Conversation, Line
 from seneschal.core.displays import (
     DISPLAY_MEMORY,
     DISPLAY_MODULE,
@@ -139,6 +141,7 @@ from seneschal.core.packs import (
     SAMPLE_ROOM,
     CatalogueEntry,
     catalogue,
+    cues,
     sample_facts,
 )
 from seneschal.core.passkeys import Passkeys
@@ -375,6 +378,7 @@ class Core:
                 self.satellites,
                 self.activity,
                 words=self._words_at,
+                saying=self._saying_at,
                 heard=lambda c, text: self.identity.ledger.take(c, text, 0),
                 said=self._said_at,
             ),
@@ -393,7 +397,7 @@ class Core:
             floors=lambda: spoken_names(self.rooms.floors.values()),
             world=self._world_state,
             tracer=self.tracing.tracer,
-            portrait=self.portrait_path,
+            pictures=self.pictures,
             capture=self.captures.note,
             remember=self.feedback.remember,
             meaning=lambda text: self.phrases.meaning(text),  # noqa: PLW0108 - replaced on a change
@@ -509,8 +513,11 @@ class Core:
 
     def _words_at(
         self, character: Character | None, outcome: Outcome, place: SatellitePlace
-    ) -> str:
+    ) -> Line:
         return self.conversation.line_at(character, outcome, place)
+
+    def _saying_at(self, device_id: str, character: Character, line: Line) -> None:
+        self.conversation.announcing(device_id, character, line)
 
     def _quiet_until(self, area_id: str | None, at: Instant) -> Instant | None:
         return self.quiet.until(area_id, at, self.conversation.timezone)
@@ -1258,31 +1265,60 @@ class Core:
         """The character with this ID; raises CharacterError("not_found")."""
         return self._get(character_id)
 
-    def characters_portrait(self, character_id: str) -> bytes | None:
-        """A character's portrait, for display clients; None for no such character."""
+    def characters_portrait(self, character_id: str, name: str | None = None) -> bytes | None:
+        """A character's portrait, or its picture of a state or a mood, for display clients; None
+        for no such character or picture."""
         if character_id not in self.known:
             return None
-        return self.characters.portrait(character_id)
+        return self.characters.portrait(character_id, name)
 
-    def portrait_path(self, character_id: str) -> str | None:
-        """Where display clients fetch a character's portrait, tagged so that the path changes
-        when the portrait does; None when it has none."""
+    def pictures(self, character_id: str) -> Pictures:
+        """Where display clients fetch a character's pictures, tagged so that a path changes when
+        its picture does."""
         tag = self.characters.portrait_tag(character_id)
         if tag is None:
-            return None
-        return f"{surface.PORTRAIT_PATH.format(id=character_id)}?v={tag}"
+            return Pictures()
+        tags = {
+            name: self.characters.portrait_tag(character_id, name)
+            for name in self.characters.portrait_names(character_id)
+        }
+        return Pictures(
+            f"{surface.PORTRAIT_PATH.format(id=character_id)}?v={tag}",
+            {
+                name: f"{surface.PORTRAITS_PATH.format(id=character_id, name=name)}?v={tag}"
+                for name, tag in tags.items()
+                if tag is not None
+            },
+        )
 
-    async def set_portrait(self, character_id: str, data: bytes | None, actor: str) -> None:
-        """Replace the character's portrait, or remove it with None; `data` is checked."""
+    async def set_portrait(
+        self, character_id: str, data: bytes | None, actor: str, name: str | None = None
+    ) -> None:
+        """Replace the character's portrait, or its picture of a state or a mood, or remove it
+        with None; `data` is checked."""
         self._get(character_id)
-        await asyncio.to_thread(self.characters.save_portrait, character_id, data)
+        if name is not None and data is not None:
+            names = self.characters.portrait_names(character_id)
+            if self.characters.portrait(character_id) is None:
+                raise CharacterError(
+                    "portrait_needed", "Give the character a portrait before its other pictures."
+                )
+            if name not in names and len(names) >= PORTRAITS_MAX:
+                raise CharacterError(
+                    "too_many_portraits",
+                    f"A character has at most {PORTRAITS_MAX} pictures of states and moods.",
+                )
+        await asyncio.to_thread(self.characters.save_portrait, character_id, data, name)
         action = "character.portrait" if data is not None else "character.portrait_remove"
         self._shown_changed(character_id)
-        await self.audit.record(actor, action, {"character": character_id})
+        detail: dict[str, object] = {"character": character_id}
+        if name is not None:
+            detail["name"] = name
+        await self.audit.record(actor, action, detail)
 
     def _shown_changed(self, character_id: str) -> None:
         """Tell the displays showing a character what it looks like now."""
-        self.activity.changed(self._get(character_id), self.portrait_path(character_id))
+        self.activity.changed(self._get(character_id), self.pictures(character_id))
 
     def _check_name(self, name: str, but: str | None = None) -> None:
         """Home Assistant tells characters apart by name, so no two may share one."""
@@ -1371,17 +1407,19 @@ class Core:
 
     async def export_character(self, character_id: str, actor: str) -> bytes:
         character = self._get(character_id)
-        portrait = await asyncio.to_thread(self.characters.portrait, character_id)
-        data = write_archive(character, self.characters.packs(character_id), portrait)
+        portrait, portraits = await asyncio.to_thread(self.characters.portraits, character_id)
+        packs = self.characters.packs(character_id)
+        data = await asyncio.to_thread(write_archive, character, packs, portrait, portraits)
         await self.audit.record(actor, "character.export", {"character": character_id})
         return data
 
     async def inspect_archive(self, data: bytes) -> ArchiveSummary:
-        archive = read_archive(data)
+        archive = await asyncio.to_thread(read_archive, data)
         return ArchiveSummary(
             character=archive.character,
             packs=sorted(archive.packs),
             portrait=archive.portrait is not None,
+            portraits=sorted(archive.portraits),
             problems=self._archive_problems(archive),
             voice_offered=await self._voice_offered(archive.character.voice.name),
             clash=(c.name if (c := self.known.get(archive.character.id)) else None),
@@ -1413,7 +1451,7 @@ class Core:
     ) -> Character:
         """Add the archive's character as a new one, or replace the character with its ID,
         keeping that one's port so Home Assistant's setup stays valid."""
-        archive = read_archive(data)
+        archive = await asyncio.to_thread(read_archive, data)
         problems = self._archive_problems(archive)
         if problems:
             raise CharacterError("invalid_archive", "\n".join(problems))
@@ -1432,7 +1470,9 @@ class Core:
         for locale, text in archive.packs.items():
             body = text if text.endswith("\n") else f"{text}\n"
             await asyncio.to_thread(self.characters.save_pack, character.id, locale, body)
-        await asyncio.to_thread(self.characters.save_portrait, character.id, archive.portrait)
+        await asyncio.to_thread(
+            self.characters.save_portraits, character.id, archive.portrait, archive.portraits
+        )
         self._shown_changed(character.id)
         self._load_packs(character)
         await self.audit.record(
@@ -1447,7 +1487,7 @@ class Core:
         return [s for cid, s in shipped_cast().items() if cid not in self.known]
 
     async def add_shipped(self, character_id: str, actor: str) -> Character:
-        """Add one of the shipped characters, with its packs and portrait."""
+        """Add one of the shipped characters, with its packs and pictures."""
         shipped = shipped_cast().get(character_id)
         if shipped is None:
             raise CharacterError("not_found", "Seneschal ships no such character.")
@@ -1504,6 +1544,12 @@ class Core:
     def packs(self, character_id: str) -> dict[str, str]:
         self._get(character_id)
         return self.characters.packs(character_id)
+
+    def cues(self, character_id: str) -> Counter[str]:
+        """How many of the lines a character may say have each cue: its own, and those written
+        for every character."""
+        own = self.packs(character_id).values()
+        return cues([*own, *self.modules.shared_packs().values()])
 
     def _pack_editor(self) -> PackEditor:
         module = self.modules.instance(RESPONDER_MODULE)

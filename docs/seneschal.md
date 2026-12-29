@@ -477,7 +477,7 @@ switched on again.
 | Voice          | A voice on the upstream TTS servers (any Piper voice, stock or the administrator's own), its speaker and a volume                                                                                            | The TTS servers' voices                   |
 | Wake words     | The phrases that call it, assigned per satellite (section 7.4)                                                                                                                                               | Stock, imported or trained models         |
 | Response packs | Lines for each outcome, with variants and cues (section 6.2)                                                                                                                                                 | Admin panel, files, or packs that ship    |
-| Avatar         | A portrait, and optionally a VRM file with its expression and gesture map                                                                                                                                    | Admin's files                             |
+| Avatar         | A portrait, expressions (more pictures, for what it is doing and for its moods), and optionally a VRM file with its expression and gesture map                                                               | Admin's files                             |
 | Permissions    | Which skills and tools the character may use; defaults to all                                                                                                                                                | Admin panel                               |
 
 A character is a directory under the data directory (`characters/<id>/`) with a `character.json`,
@@ -494,7 +494,7 @@ Assistant whatever Seneschal has no sentence for, so it can no longer control th
 Home Assistant's own handling either.
 
 **Archives** are zip files of the character's folder, which holds `meta.json`, `character.json`,
-`lore.md`, an optional `LICENCE` and `packs/<locale>.json`
+`lore.md`, an optional `LICENCE`, `packs/<locale>.json` and its pictures
 ([ADR-024](adr/ADR-024-character-folders-and-archives.md)). `meta.json` carries the
 `schema_version`, which says how the files are laid out, never what they say, and optional credits:
 `author`, `url` and the character's own `version`. A folder or archive without `meta.json` has
@@ -512,6 +512,12 @@ own. No two characters share a name, since Home Assistant tells them apart by it
 Tumbletoe, each with lore, English packs, a portrait (CC BY 4.0) and a stock Piper voice. Isabeau is the
 default character, created at the first start; the panel offers the others to add. A portrait is
 `portrait.webp` in the character's folder and archive, at most 1 MiB.
+
+**Expressions** are more pictures of the character, each optional, which a display shows in place of the
+portrait ([ADR-031](adr/ADR-031-mood-and-state-portraits.md)). Each is `portraits/<name>.webp`, as large as
+the portrait may be, and its name says what it is for: a state of the assistant (`idle`, `listening`,
+`thinking` or `speaking`, section 11), or a mood, which is the name of a cue in the character's lines
+(section 6.3). A character has at most 16, and none without a portrait.
 
 ### 5.2 Several characters
 
@@ -688,13 +694,14 @@ outcome key, a list of variants with optional conditions and weights.
 
 Responders produce reply markup: text with inline cues in square brackets.
 
-| Cue                                  | Meaning                                         |
-| ------------------------------------ | ----------------------------------------------- |
-| `[smile]`, `[puzzled]`, `[sad]`, …   | Expression, from the character's expression map |
-| `[gesture:bow]`, `[gesture:wave]`, … | Gesture, from the character's gesture map       |
-| `[look:display]`                     | Gaze target on avatar surfaces                  |
+| Cue                                  | Meaning                                                                                        |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `[smile]`, `[puzzled]`, `[sad]`, …   | Expression: the character's picture for that mood (section 5.1), or from vx its expression map |
+| `[gesture:bow]`, `[gesture:wave]`, … | Gesture, from the character's gesture map                                                      |
+| `[look:display]`                     | Gaze target on avatar surfaces                                                                 |
 
-Unknown cues are dropped and logged. The core parses markup once into a reply object (text plus
+Unknown cues are dropped and logged. The first cue in a reply that the character has a picture for is the
+reply's mood, which displays show while it is spoken (section 11). The core parses markup once into a reply object (text plus
 cues on character offsets), and each surface renders it (section 10.2). Text sent to HA, to text
 surfaces and to TTS never contains cues ([ADR-005](adr/ADR-005-responders-and-reply-markup.md)).
 Pauses are written as punctuation (a comma, a full stop, an ellipsis), which the voice already
@@ -1127,13 +1134,18 @@ rule "cues only reach surfaces that speak and display".
   Live2D Cubism SDK is not suggested, because its licence does not permit distribution in an
   open-source project without agreements with Live2D. A portrait with the speaking state is the
   minimum every avatar client supports.
-- **Files.** The character's portrait, VRM file and expression and gesture maps are served to
-  paired clients over HTTPS with their token.
+- **Files.** The character's portrait, its other pictures, VRM file and expression and gesture maps are
+  served to paired clients over HTTPS with their token.
 - **States (v1).** The core sends the answering character and the assistant's state (`idle`,
   `listening`, `thinking`, `speaking`) from the satellite's pipeline and its own processing.
   `speaking` follows the satellite's `responding` state plus a configurable offset, so that the
   portrait speaks while the satellite plays the reply; spike S5 measures the offset. Blinks,
-  breathing and glances are the renderer's.
+  breathing and glances are the renderer's. The character sent while the assistant thinks is the one
+  that was asked.
+- **Expressions (v1).** A client is told which pictures the character has (section 5.1), and the mood of what it
+  says. It shows the picture for that mood while the character speaks, or else the one for the state, or
+  else the portrait ([ADR-031](adr/ADR-031-mood-and-state-portraits.md)). A mood comes only from the cues in the
+  character's own lines, never from a person's words, voice or face.
 - **Performance (vx).** With speech synthesised at reply time (section 6.4), the core sends one
   timeline for each reply to an avatar surface:
 
@@ -1422,8 +1434,8 @@ Pi 4 itself works, but much more slowly, and has no target.
      devices; the clock and maths skills, with measurement conversions.
   3. Speaker enrolment and identification with the utterance ledger.
   4. Timers over Home Assistant's timer lists (starting in another room, the whole house).
-  5. The Surface API at 0.x: display commands, context, offers, and the character's portrait with
-     the assistant's state.
+  5. The Surface API at 0.x: display commands, context, offers, and the character's portrait and
+     expressions with the assistant's state.
   6. The world: the shipped manor world, its calendar with holidays from Home Assistant, bridges, and
      `world` in each request's context for response packs (section 5.5).
   7. Throughout: the admin panel, settings export and import, and backups.
