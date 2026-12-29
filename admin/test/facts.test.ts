@@ -11,6 +11,7 @@ describe("preview facts", () => {
 	it("knows a fact's type without its type field", () => {
 		const cases: [Fact, string][] = [
 			[{ items: ["a"] }, "list"],
+			[{ items: [{ iso: "2026-01-02", name: "a" }] }, "agenda"],
 			[{ area_id: "k", name: "K" }, "room"],
 			[{ epoch_ms: 0 }, "instant"],
 			[{ iso: "2026-01-02" }, "date"],
@@ -35,6 +36,16 @@ describe("preview facts", () => {
 				"Living room",
 			],
 			[{ type: "list", items: ["a", "b"] }, "a, b"],
+			[
+				{
+					type: "agenda",
+					items: [
+						{ iso: "2026-01-02", name: "Fish; chips: a pie", slot: "lunch" },
+						{ iso: "2026-01-03", name: "Soup", slot: null },
+					],
+				},
+				"2026-01-02 lunch: Fish; chips: a pie; 2026-01-03: Soup",
+			],
 			[instant as Fact, "2026-01-02T03:04"],
 		];
 		for (const [fact, text] of cases) {
@@ -73,6 +84,10 @@ describe("preview facts", () => {
 			["instant", "soon"],
 			["date", "2 Jan"],
 			["room", " "],
+			["agenda", ""],
+			["agenda", "Soup"],
+			["agenda", "2026-01-02 lunch"],
+			["agenda", "2026-01-02: Soup; 2026-01-03"],
 		] as const) {
 			expect(fromText(type, text), `${type} ${text}`).toBeNull();
 		}
@@ -85,5 +100,6 @@ describe("preview facts", () => {
 		expect(inputType("instant")).toBe("datetime-local");
 		expect(inputType("date")).toBe("date");
 		expect(inputType("list")).toBe("text");
+		expect(inputType("agenda")).toBe("text");
 	});
 });

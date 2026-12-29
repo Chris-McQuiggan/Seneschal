@@ -2,7 +2,11 @@
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api, ApiError } from "../api/client";
-import type { ModuleOut, ModuleSettingsOut } from "../api/types";
+import type {
+	ModuleOut,
+	ModuleSettingsOut,
+	SettingChoiceOut,
+} from "../api/types";
 import { savedSettingsKey } from "../savedSettings";
 import { CONTROL_PATTERNS, guardedAllowed } from "../controlPatterns";
 import {
@@ -11,6 +15,7 @@ import {
 	type Field,
 	fieldsOf,
 	fromDraft,
+	MODULE_CHOICE,
 	toDraft,
 } from "../schemaForm";
 
@@ -56,6 +61,8 @@ const drafts = ref<Record<string, Draft>>({});
 const problems = ref<Record<string, string>>({});
 const error = ref("");
 const busy = ref(false);
+/** What the running module offers for its settings, by field. */
+const offered = ref<Record<string, SettingChoiceOut[]>>({});
 /** What saving did; empty until settings are saved. */
 const saved = ref("");
 
@@ -82,6 +89,33 @@ function message(field: Field, suffix = ""): string {
 	const key = `modules.fields.${props.moduleId}.${field.name}${suffix}`;
 	if (te(key)) return t(key);
 	return suffix ? "" : field.title;
+}
+
+/** A select's items: the module's own, with the one chosen even when it is not among them. */
+function choices(field: Field): { title: string; value: string }[] {
+	const chosen = String(drafts.value[field.name] ?? "");
+	const found = (offered.value[field.name] ?? []).map((c) => ({
+		title: c.name,
+		value: c.value,
+	}));
+	if (chosen && !found.some((c) => c.value === chosen))
+		found.push({ title: chosen, value: chosen });
+	return [{ title: t("modules.default"), value: "" }, ...found];
+}
+
+/** Ask the module what its settings may be; one that is off, or cannot say, offers nothing. */
+async function offer(): Promise<void> {
+	for (const field of fields.value) {
+		if (field.format !== MODULE_CHOICE) continue;
+		try {
+			offered.value[field.name] = await api<SettingChoiceOut[]>(
+				"GET",
+				`${path.value}/${field.name}/choices`,
+			);
+		} catch {
+			offered.value[field.name] = [];
+		}
+	}
 }
 
 /** The domains denied by default that a list of control patterns allows, as a warning. */
@@ -159,7 +193,10 @@ async function save(): Promise<void> {
 	}
 }
 
-onMounted(() => void load());
+onMounted(async () => {
+	await load();
+	await offer();
+});
 </script>
 
 <template>
@@ -204,6 +241,17 @@ onMounted(() => void load());
 						:data-field="field.name"
 						color="primary"
 						inset
+					/>
+					<v-select
+						v-else-if="field.format === MODULE_CHOICE"
+						v-model="drafts[field.name]"
+						:label="message(field)"
+						:hint="message(field, 'Hint')"
+						:persistent-hint="Boolean(message(field, 'Hint'))"
+						:items="choices(field)"
+						:error-messages="problems[field.name]"
+						:data-field="field.name"
+						class="mb-2"
 					/>
 					<v-select
 						v-else-if="field.kind === 'choice'"

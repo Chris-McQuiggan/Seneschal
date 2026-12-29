@@ -33,7 +33,14 @@ from seneschal.api import (
     RequestContext,
     formatting,
 )
-from seneschal.api.outcome import DateFact, Fact, InstantFact, ListFact, TextFact
+from seneschal.api.outcome import (
+    AgendaFact,
+    DateFact,
+    Fact,
+    InstantFact,
+    ListFact,
+    TextFact,
+)
 from seneschal.modules.responder_templates import conditions
 
 KEY = re.compile(r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
@@ -81,14 +88,16 @@ def _placeholders(line: str) -> frozenset[str]:
 
 
 def _specs(fact: Fact) -> tuple[str | None, ...]:
-    """The placeholder formats a fact offers: none; for times and dates also their parts, and
-    for a list its items as a choice."""
+    """The placeholder formats a fact offers: none; for times and dates also their parts, for a
+    list its items as a choice, and for an agenda its days by their names."""
     if isinstance(fact, InstantFact):
-        return (None, "time", "date", "day")
+        return (None, "time", "date", "day", "relative")
     if isinstance(fact, DateFact):
-        return (None, "date", "day")
+        return (None, "date", "day", "relative")
     if isinstance(fact, ListFact):
         return (None, "or")
+    if isinstance(fact, AgendaFact):
+        return (None, "day")
     return (None,)
 
 

@@ -124,6 +124,33 @@ PLAIN_LINES: dict[str, str] = {
     "core.timer.ringing_changed": "It will also ring in the {rings}.",
     "core.timer.rings_here": "It will ring here.",
     "core.timer.which": "Which one: {timers:or}?",
+    "core.meals.planned": "On the meal plan: {meals}.",
+    "core.meals.ahead": "On the meal plan: {meals:day}.",
+    "core.meals.nothing_planned": "Nothing is planned.",
+    "core.meals.nothing_ahead": "Nothing is planned.",
+    "core.meals.added": "{recipe} is on the meal plan for {meal}.",
+    "core.meals.already": "{recipe} is on the meal plan for {meal} already.",
+    "core.meals.no_recipe": (
+        "I can't find a recipe for {recipe}. Shall I put it on the meal plan anyway?"
+    ),
+    "core.meals.which_day": "For which day?",
+    "core.recipes.found": "I found {recipes}.",
+    "core.recipes.not_found": "I can't find a recipe for {recipe}.",
+    "core.recipes.which": "Which recipe: {recipes:or}?",
+    "core.recipes.similar": "I can't find a recipe for {recipe}. Did you mean {recipes:or}?",
+    "core.recipes.for_which": "For which recipe?",
+    "core.recipes.ingredients": "For {recipes} you need {ingredients}.",
+    "core.recipes.no_ingredients": "There are no ingredients for {recipes}.",
+    "core.recipes.put_on_list": (
+        "That is {count} ingredients. Shall I put them on the shopping list?"
+    ),
+    "core.recipes.on_list": "The ingredients for {recipes} are on the shopping list.",
+    "core.recipes.adding": "I'm putting {count} ingredients on the shopping list.",
+    "core.recipes.partly_on_list": (
+        "Only {count} of the {total} ingredients for {recipes} are on the shopping list."
+    ),
+    "core.recipes.no_list": "There's no shopping list I can use.",
+    "core.recipes.failed": "Sorry, the recipes can't be reached.",
     "core.music.playing": "Playing {title}.",
     "core.music.queued": "Added {title}.",
     "core.music.moved": "Moved the music.",

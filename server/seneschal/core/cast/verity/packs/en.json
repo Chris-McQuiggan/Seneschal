@@ -1784,6 +1784,203 @@
 			]
 		}
 	],
+	"core.meals.added": [
+		{
+			"when": "facts.beside == none and facts.date == none",
+			"say": "[nod] Added: {recipe}, for {meal}."
+		},
+		{
+			"when": "facts.beside == none and facts.date != none",
+			"say": "[nod] Added: {recipe}, for {meal} on {date:relative}."
+		},
+		{
+			"when": "facts.beside != none and facts.date == none",
+			"say": "[nod] Added: {recipe}, for {meal}. Also planned: {beside}."
+		},
+		{
+			"when": "facts.beside != none and facts.date != none",
+			"say": "[nod] Added: {recipe}, for {meal} on {date:relative}. Also planned: {beside}."
+		}
+	],
+	"core.meals.ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Plan for the {span}: {meals:day}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Planned for {meal}: {meals:day}."
+		}
+	],
+	"core.meals.already": [
+		{
+			"when": "facts.date == none",
+			"say": "Already planned for {meal}: {recipe}. I have not added it again."
+		},
+		{
+			"when": "facts.date != none",
+			"say": "Already planned for {meal} on {date:relative}: {recipe}. I have not added it again."
+		}
+	],
+	"core.meals.no_recipe": [
+		{
+			"when": "facts.like == none",
+			"say": "No recipe matches {recipe}. Should I add it to the meal plan without one?"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe matches {recipe}. The nearest: {like}. Should I add {recipe} to the meal plan without a recipe?"
+		}
+	],
+	"core.meals.nothing_ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Nothing is planned for the {span}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Nothing is planned for {meal} over the {span}."
+		}
+	],
+	"core.meals.nothing_planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Nothing is planned for today."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "Nothing is planned for {date:relative}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": "Nothing is planned for {meal}."
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "Nothing is planned for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Today's plan: {meals}."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "Plan for {date:relative}: {meals}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": [
+				"Planned for {meal}: {meals}.",
+				"For {meal}: {meals}."
+			]
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "Planned for {meal} on {date:relative}: {meals}."
+		}
+	],
+	"core.meals.which_day": [
+		{
+			"say": "Which day should I plan it for?"
+		}
+	],
+	"core.recipes.adding": [
+		{
+			"say": "[nod] Adding {count} ingredients to the shopping list. This will take a moment."
+		}
+	],
+	"core.recipes.failed": [
+		{
+			"say": "The recipe service did not respond correctly. Please try again."
+		}
+	],
+	"core.recipes.for_which": [
+		{
+			"say": "Which recipe do you need the ingredients for?"
+		}
+	],
+	"core.recipes.found": [
+		{
+			"when": "facts.more == none",
+			"say": "Matches: {recipes}."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "Matches: {recipes}, and {more} more."
+		}
+	],
+	"core.recipes.ingredients": [
+		{
+			"say": "Ingredients for {recipes}: {ingredients}."
+		}
+	],
+	"core.recipes.no_ingredients": [
+		{
+			"say": "No ingredients are recorded for {recipes}."
+		}
+	],
+	"core.recipes.no_list": [
+		{
+			"when": "facts.several != none",
+			"say": "There are several shopping lists, and none is selected in my settings."
+		},
+		{
+			"when": "facts.several == none",
+			"say": "No shopping list is available to me."
+		}
+	],
+	"core.recipes.not_found": [
+		{
+			"when": "facts.like == none",
+			"say": "No recipe matches {recipe}."
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe matches {recipe}. The nearest: {like}."
+		}
+	],
+	"core.recipes.on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "[nod] All the ingredients for {recipes} are on the shopping list."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "[nod] All {count} ingredients, for {recipes}, and {more} more, are on the shopping list."
+		}
+	],
+	"core.recipes.partly_on_list": [
+		{
+			"say": "{count} of {total} ingredients for {recipes} reached the shopping list. The rest did not."
+		}
+	],
+	"core.recipes.put_on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "That is {count} ingredients, for {recipes}. Should I put them on the shopping list?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "That is {count} ingredients, for {recipes}, and {more} more. Should I put them on the shopping list?"
+		}
+	],
+	"core.recipes.similar": [
+		{
+			"say": "No recipe matches {recipe}. Did you mean {recipes:or}?"
+		}
+	],
+	"core.recipes.which": [
+		{
+			"when": "facts.more == none",
+			"say": "More than one match: {recipes:or}. Which one?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "More than one match: {recipes}, and {more} more. Which one?"
+		}
+	],
 	"core.music.playing": [
 		{
 			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",

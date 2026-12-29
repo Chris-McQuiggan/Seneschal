@@ -258,6 +258,10 @@
 						"room_player": "The speaker used in each room",
 						"default_player": "The speaker used otherwise",
 						"listeners": "People's Music Assistant users"
+					},
+					"mealie": {
+						"shopping_list": "Shopping list for recipes' ingredients",
+						"shopping_listHint": "One of Mealie's lists; Default is the only one. The lists show while the module is on and Home Assistant has Mealie."
 					}
 				},
 				"surface": {

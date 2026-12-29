@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from seneschal.api import (
+    AgendaFact,
     CountFact,
     DateFact,
     DurationFact,
@@ -282,17 +283,17 @@ def _fact_value(fact: Fact) -> Value:
             return a
         case ListFact(items=items):
             return items
+        case AgendaFact(items=items):
+            return tuple(item.name for item in items)
 
 
 def _fact_field(fact: Fact, name: str) -> Value:
     if name not in type(fact).model_fields or name == "type":
         return None
+    if name == "items":  # their names
+        return _fact_value(fact)
     value: object = getattr(fact, name)
-    if isinstance(value, str | int | bool) or value is None:
-        return value
-    if isinstance(value, tuple):
-        return tuple(str(v) for v in value)  # pyright: ignore[reportUnknownVariableType, reportUnknownArgumentType]
-    return None
+    return value if isinstance(value, str | int | bool) else None
 
 
 def _context_value(context: RequestContext, names: tuple[str, ...]) -> Value:

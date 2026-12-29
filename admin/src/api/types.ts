@@ -12,6 +12,27 @@ export interface AccountOut {
 	two_step: boolean;
 }
 /**
+ * What there is on one or more days, in order, such as a week's meals.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "AgendaFact".
+ */
+export interface AgendaFact {
+	items: AgendaItem[];
+	type?: "agenda";
+}
+/**
+ * Something on a day of an `AgendaFact`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "AgendaItem".
+ */
+export interface AgendaItem {
+	iso: string;
+	name: string;
+	slot?: string | null;
+}
+/**
  * Something in Home Assistant that can be told of an emergency (core.skill.calls).
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -339,10 +360,11 @@ export interface FactSpec {
 				| DateFact
 				| RoomFact
 				| ListFact
+				| AgendaFact
 		  )
 		| null;
 	optional?: boolean;
-	type: "text" | "count" | "number" | "duration" | "instant" | "date" | "room" | "list";
+	type: "text" | "count" | "number" | "duration" | "instant" | "date" | "room" | "list" | "agenda";
 }
 /**
  * Free text that a responder may say as it is, such as Home Assistant's own speech.
@@ -1174,6 +1196,7 @@ export interface PackPreviewIn {
 			| DateFact
 			| RoomFact
 			| ListFact
+			| AgendaFact
 			| null
 			| undefined;
 	};
@@ -1192,6 +1215,7 @@ export interface PackPreviewOut {
 			| DateFact
 			| RoomFact
 			| ListFact
+			| AgendaFact
 			| undefined;
 	};
 	lines: LinePreviewOut[];
@@ -1241,6 +1265,7 @@ export interface PackSampleOut {
 			| DateFact
 			| RoomFact
 			| ListFact
+			| AgendaFact
 			| undefined;
 	};
 	key: string;
@@ -1591,6 +1616,16 @@ export interface ToolSentences {
 export interface SessionOut {
 	account: AccountOut;
 	csrf: string;
+}
+/**
+ * What a setting of the format `module-choice` may be.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "SettingChoiceOut".
+ */
+export interface SettingChoiceOut {
+	name: string;
+	value: string;
 }
 export interface SettingsChange {
 	after: JsonValue;

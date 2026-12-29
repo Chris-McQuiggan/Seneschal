@@ -57,7 +57,9 @@ class ToolSpec(BaseModel):
         return self.always or self.silences
 
 
-FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]
+FactType = Literal[
+    "text", "count", "number", "duration", "instant", "date", "room", "list", "agenda"
+]
 
 
 class FactSpec(BaseModel):

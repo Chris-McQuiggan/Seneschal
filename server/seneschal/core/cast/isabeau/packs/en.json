@@ -1785,6 +1785,203 @@
 			]
 		}
 	],
+	"core.meals.added": [
+		{
+			"when": "facts.beside == none and facts.date == none",
+			"say": "[nod] {recipe} for {meal}, then."
+		},
+		{
+			"when": "facts.beside == none and facts.date != none",
+			"say": "[nod] {recipe} for {meal} on {date:relative}, then."
+		},
+		{
+			"when": "facts.beside != none and facts.date == none",
+			"say": "[nod] {recipe} as well, then. For {meal} the kitchen already had {beside}."
+		},
+		{
+			"when": "facts.beside != none and facts.date != none",
+			"say": "[nod] {recipe} as well, then. For {meal} on {date:relative} the kitchen already had {beside}."
+		}
+	],
+	"core.meals.ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "The table for the {span}: {meals:day}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "For {meal}: {meals:day}."
+		}
+	],
+	"core.meals.already": [
+		{
+			"when": "facts.date == none",
+			"say": "The kitchen already has {recipe} down for {meal}."
+		},
+		{
+			"when": "facts.date != none",
+			"say": "The kitchen already has {recipe} down for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.no_recipe": [
+		{
+			"when": "facts.like == none",
+			"say": "The recipe book has nothing for {recipe}. Shall I write it on the meal plan all the same?"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "The recipe book has nothing for {recipe}, only {like}. Shall I write {recipe} on the meal plan all the same?"
+		}
+	],
+	"core.meals.nothing_ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Nothing is planned for the {span}. The kitchen awaits orders."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Nothing is planned for {meal} over the {span}."
+		}
+	],
+	"core.meals.nothing_planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Nothing is planned today. The kitchen awaits orders."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "Nothing is planned for {date:relative}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": "Nothing is planned for {meal}. The kitchen awaits orders."
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "Nothing is planned for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Today's table: {meals}."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "On {date:relative}: {meals}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": [
+				"For {meal}: {meals}.",
+				"For {meal}, the kitchen has planned {meals}."
+			]
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "For {meal} on {date:relative}: {meals}."
+		}
+	],
+	"core.meals.which_day": [
+		{
+			"say": "For which day shall I put it down?"
+		}
+	],
+	"core.recipes.adding": [
+		{
+			"say": "[nod] That is {count} ingredients. I'm writing them on the shopping list now. It will take a little while."
+		}
+	],
+	"core.recipes.failed": [
+		{
+			"say": "The recipe book won't open for me just now."
+		}
+	],
+	"core.recipes.for_which": [
+		{
+			"say": "The ingredients for which recipe?"
+		}
+	],
+	"core.recipes.found": [
+		{
+			"when": "facts.more == none",
+			"say": "In the recipe book: {recipes}."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "In the recipe book: {recipes}, and {more} more."
+		}
+	],
+	"core.recipes.ingredients": [
+		{
+			"say": "For {recipes} you shall need {ingredients}."
+		}
+	],
+	"core.recipes.no_ingredients": [
+		{
+			"say": "No one wrote down what goes into {recipes}."
+		}
+	],
+	"core.recipes.no_list": [
+		{
+			"when": "facts.several != none",
+			"say": "There are several shopping lists, and I've not been told which is ours."
+		},
+		{
+			"when": "facts.several == none",
+			"say": "There is no shopping list for me to write on."
+		}
+	],
+	"core.recipes.not_found": [
+		{
+			"when": "facts.like == none",
+			"say": "The recipe book has nothing for {recipe}."
+		},
+		{
+			"when": "facts.like != none",
+			"say": "The recipe book has nothing for {recipe}, though it does have {like}."
+		}
+	],
+	"core.recipes.on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "[nod] Everything for {recipes} is on the shopping list."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "[nod] Everything for {recipes}, and {more} more, is on the shopping list."
+		}
+	],
+	"core.recipes.partly_on_list": [
+		{
+			"say": "Only {count} of the {total} things for {recipes} are on the shopping list. Do check it."
+		}
+	],
+	"core.recipes.put_on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "That makes {count} ingredients, for {recipes}. Shall I put them on the shopping list?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "That makes {count} ingredients, for {recipes}, and {more} more. Shall I put them on the shopping list?"
+		}
+	],
+	"core.recipes.similar": [
+		{
+			"say": "The recipe book has nothing for {recipe}. Did you mean {recipes:or}?"
+		}
+	],
+	"core.recipes.which": [
+		{
+			"when": "facts.more == none",
+			"say": "Which would you like: {recipes:or}?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "Which would you like: {recipes}, or one of {more} more?"
+		}
+	],
 	"core.music.playing": [
 		{
 			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",

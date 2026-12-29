@@ -34,6 +34,63 @@
 			"title": "AccountOut",
 			"type": "object"
 		},
+		"AgendaFact": {
+			"additionalProperties": false,
+			"description": "What there is on one or more days, in order, such as a week's meals.",
+			"properties": {
+				"items": {
+					"items": {
+						"$ref": "#/$defs/AgendaItem"
+					},
+					"title": "Items",
+					"type": "array"
+				},
+				"type": {
+					"const": "agenda",
+					"default": "agenda",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"title": "AgendaFact",
+			"type": "object"
+		},
+		"AgendaItem": {
+			"additionalProperties": false,
+			"description": "Something on a day of an `AgendaFact`.",
+			"properties": {
+				"iso": {
+					"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+					"title": "Iso",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"slot": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Slot"
+				}
+			},
+			"required": [
+				"iso",
+				"name"
+			],
+			"title": "AgendaItem",
+			"type": "object"
+		},
 		"AlertDeviceOut": {
 			"additionalProperties": false,
 			"description": "Something in Home Assistant that can be told of an emergency (core.skill.calls).",
@@ -1990,6 +2047,7 @@
 						{
 							"discriminator": {
 								"mapping": {
+									"agenda": "#/$defs/AgendaFact",
 									"count": "#/$defs/CountFact",
 									"date": "#/$defs/DateFact",
 									"duration": "#/$defs/DurationFact",
@@ -2025,6 +2083,9 @@
 								},
 								{
 									"$ref": "#/$defs/ListFact"
+								},
+								{
+									"$ref": "#/$defs/AgendaFact"
 								}
 							]
 						},
@@ -2049,7 +2110,8 @@
 						"instant",
 						"date",
 						"room",
-						"list"
+						"list",
+						"agenda"
 					],
 					"title": "Type",
 					"type": "string"
@@ -3552,6 +3614,7 @@
 								{
 									"discriminator": {
 										"mapping": {
+											"agenda": "#/$defs/AgendaFact",
 											"count": "#/$defs/CountFact",
 											"date": "#/$defs/DateFact",
 											"duration": "#/$defs/DurationFact",
@@ -3587,6 +3650,9 @@
 										},
 										{
 											"$ref": "#/$defs/ListFact"
+										},
+										{
+											"$ref": "#/$defs/AgendaFact"
 										}
 									]
 								},
@@ -3629,6 +3695,7 @@
 					"additionalProperties": {
 						"discriminator": {
 							"mapping": {
+								"agenda": "#/$defs/AgendaFact",
 								"count": "#/$defs/CountFact",
 								"date": "#/$defs/DateFact",
 								"duration": "#/$defs/DurationFact",
@@ -3664,6 +3731,9 @@
 							},
 							{
 								"$ref": "#/$defs/ListFact"
+							},
+							{
+								"$ref": "#/$defs/AgendaFact"
 							}
 						]
 					},
@@ -3731,6 +3801,7 @@
 					"additionalProperties": {
 						"discriminator": {
 							"mapping": {
+								"agenda": "#/$defs/AgendaFact",
 								"count": "#/$defs/CountFact",
 								"date": "#/$defs/DateFact",
 								"duration": "#/$defs/DurationFact",
@@ -3766,6 +3837,9 @@
 							},
 							{
 								"$ref": "#/$defs/ListFact"
+							},
+							{
+								"$ref": "#/$defs/AgendaFact"
 							}
 						]
 					},
@@ -5319,6 +5393,26 @@
 				"csrf"
 			],
 			"title": "SessionOut",
+			"type": "object"
+		},
+		"SettingChoiceOut": {
+			"additionalProperties": false,
+			"description": "What a setting of the format `module-choice` may be.",
+			"properties": {
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"value": {
+					"title": "Value",
+					"type": "string"
+				}
+			},
+			"required": [
+				"value",
+				"name"
+			],
+			"title": "SettingChoiceOut",
 			"type": "object"
 		},
 		"SettingsChange": {

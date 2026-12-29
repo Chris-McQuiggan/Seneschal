@@ -8,7 +8,8 @@ export type FactType = FactSpec["type"];
 /** A fact's type, from its own `type` or, failing that, its fields. */
 export function factType(fact: Fact): FactType {
 	if (fact.type) return fact.type;
-	if ("items" in fact) return "list";
+	if ("items" in fact)
+		return fact.items.some((i) => typeof i !== "string") ? "agenda" : "list";
 	if ("area_id" in fact) return "room";
 	if ("epoch_ms" in fact) return "instant";
 	if ("iso" in fact) return "date";
@@ -72,10 +73,38 @@ function fromWallClock(text: string, timeZone: string): number | null {
 	return ms;
 }
 
+/** What an agenda holds as its field shows it: "2026-01-02 lunch: Leftovers", with ";" between
+ * one and the next. */
+const AGENDA_ITEM = /^(\d{4}-\d{2}-\d{2})(?: +([^:]*[^:\s]))? *: *(.+)$/;
+
+/** An agenda from its field's text, or null when a part of it has no day or no name. */
+function toAgenda(text: string): Extract<Fact, { type?: "agenda" }> | null {
+	const items = text
+		.split(/;\s*(?=\d{4}-\d{2}-\d{2})/)
+		.map((part) => AGENDA_ITEM.exec(part.trim()));
+	if (items.some((m) => m === null)) return null;
+	return {
+		type: "agenda",
+		items: (items as RegExpExecArray[]).map((m) => ({
+			iso: m[1] as string,
+			name: m[3] as string,
+			slot: m[2] ?? null,
+		})),
+	};
+}
+
 /** A fact as the text its field shows; an instant as the wall-clock time in `timeZone`, the
  * household's, in which the lines say it. */
 export function editText(fact: Fact, timeZone = "UTC"): string {
-	if ("items" in fact) return fact.items.join(", ");
+	if ("items" in fact) {
+		return fact.items
+			.map((i) =>
+				typeof i === "string"
+					? i
+					: `${[i.iso, i.slot].filter(Boolean).join(" ")}: ${i.name}`,
+			)
+			.join(factType(fact) === "agenda" ? "; " : ", ");
+	}
 	if ("area_id" in fact) return fact.name;
 	if ("epoch_ms" in fact) {
 		return new Date(wallClock(fact.epoch_ms, timeZone))
@@ -123,6 +152,8 @@ export function fromText(
 			const area = value.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 			return value ? { type, area_id: area, name: value } : null;
 		}
+		case "agenda":
+			return toAgenda(value);
 		case "list":
 			return {
 				type,
