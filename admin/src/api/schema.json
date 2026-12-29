@@ -2733,6 +2733,10 @@
 			"additionalProperties": false,
 			"description": "What a phrase's meaning would do; nothing is run.",
 			"properties": {
+				"again": {
+					"title": "Again",
+					"type": "boolean"
+				},
 				"ends": {
 					"anyOf": [
 						{
@@ -2785,6 +2789,7 @@
 				"tool",
 				"home_assistant",
 				"ends",
+				"again",
 				"last_resort"
 			],
 			"title": "MeaningOut",
@@ -4990,6 +4995,10 @@
 			"additionalProperties": false,
 			"description": "What a sentence would do; nothing is run.",
 			"properties": {
+				"again": {
+					"title": "Again",
+					"type": "boolean"
+				},
 				"ends": {
 					"anyOf": [
 						{
@@ -5062,6 +5071,7 @@
 				"matches",
 				"home_assistant",
 				"ends",
+				"again",
 				"last_resort"
 			],
 			"title": "SentenceTryOut",

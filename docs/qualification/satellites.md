@@ -30,7 +30,8 @@ satellite.
 - [ ] "Turn on the lights" acts on the satellite's own room.
 - [ ] "Set a timer for five minutes" starts on this satellite and rings here; from another room, "set
       a timer in the kitchen for ten minutes" starts on the kitchen's (criterion 4).
-- [ ] When a character asks which room, the satellite keeps listening, and the answer works.
+- [ ] When a character asks which room, the satellite keeps listening, and the answer works. So it does
+      after "what did you say?", which has the question asked again.
 - [ ] Set to **Listen for more**, two requests in a row need the wake word once. Say nothing after the
       second: record how long music stays quiet and whether the satellite makes a sound of its own.
 - [ ] The same with people talking or a television on in the room, for an hour of ordinary use: record how

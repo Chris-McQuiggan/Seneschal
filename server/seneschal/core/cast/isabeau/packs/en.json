@@ -1107,6 +1107,14 @@
 			]
 		}
 	],
+	"core.ask.nothing_again": [
+		{
+			"say": [
+				"I've said nothing lately worth repeating.",
+				"I've not spoken for a while, I believe."
+			]
+		}
+	],
 	"core.ask.person": [
 		{
 			"say": [

@@ -1106,6 +1106,14 @@
 			]
 		}
 	],
+	"core.ask.nothing_again": [
+		{
+			"say": [
+				"I've not said a word lately.",
+				"Nothing to say again. I've been quiet."
+			]
+		}
+	],
 	"core.ask.person": [
 		{
 			"say": [

@@ -1106,6 +1106,14 @@
 			]
 		}
 	],
+	"core.ask.nothing_again": [
+		{
+			"say": [
+				"Nothing recent to repeat.",
+				"I have no recent reply here to repeat."
+			]
+		}
+	],
 	"core.ask.person": [
 		{
 			"say": [
