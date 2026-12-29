@@ -318,7 +318,7 @@ class DisplaySkill(Module[DisplaySettings]):
 
     def __init__(self, host: ModuleHost, settings: DisplaySettings) -> None:
         super().__init__(host, settings)
-        self._cache_key: tuple[tuple[str, int], ...] | None = None
+        self._cache_key: tuple[tuple[str, int, str], ...] | None = None
         #: By tool: the client whose own it is, if only one's; its command's ID; and its spec.
         self._tools: dict[str, tuple[str | None, str, ToolSpec]] = {}
         self._sentences: dict[str, dict[str, str]] = {}
@@ -450,7 +450,7 @@ class DisplaySkill(Module[DisplaySettings]):
 
     def _refresh(self) -> None:
         clients = self.host.displays.clients()
-        key = tuple(sorted((c.instance, c.revision) for c in clients))
+        key = tuple(sorted((c.instance, c.revision, c.name) for c in clients))
         if key == self._cache_key:
             return
         tools: dict[str, tuple[str | None, str, ToolSpec]] = {

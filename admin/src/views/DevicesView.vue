@@ -341,7 +341,7 @@ onMounted(load);
 				data-test="display"
 			>
 				<router-link to="/displays">{{
-					t("devices.display", { name: display.name ?? display.pairing.name })
+					t("devices.display", { name: display.pairing.name })
 				}}</router-link>
 				<v-chip
 					size="x-small"

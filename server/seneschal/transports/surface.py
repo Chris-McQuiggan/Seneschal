@@ -107,7 +107,7 @@ class Display:
 
     @property
     def name(self) -> str:
-        return self.hello.name
+        return self.pairing.name
 
     @property
     def namespace(self) -> str | None:
@@ -300,12 +300,21 @@ class Displays:
             headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
         )
 
-    async def move(self, pairing: DisplayPairing) -> None:
-        """Follow a pairing whose place the administrator changed."""
+    def _follow(self, pairing: DisplayPairing) -> None:
         for display in (self.connected.get(pairing.id), self.gone.get(pairing.id)):
             if display is not None:
                 display.pairing = pairing
+
+    async def move(self, pairing: DisplayPairing) -> None:
+        """Follow a pairing whose place the administrator changed."""
+        self._follow(pairing)
         await self.tell_places()
+
+    def rename(self, pairing: DisplayPairing) -> None:
+        """Follow a pairing whose name the administrator changed: people say the new one from the
+        next request on, and it describes the client's own commands."""
+        self._follow(pairing)
+        self._changed("commands")
 
     async def tell_places(self) -> None:
         """Tell each client that is now somewhere else, or somewhere with another name. The

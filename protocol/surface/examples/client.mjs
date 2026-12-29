@@ -244,7 +244,6 @@ async function main() {
 	const welcome = await client.connect(
 		{
 			instance: "example",
-			name: "Example display",
 			// The product's name: the keys of its own replies begin with `example.`.
 			namespace: "example",
 			capabilities: ["display", "avatar", "captions"],

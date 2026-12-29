@@ -39,7 +39,6 @@ def client(api: Api, code: str, **hello: object) -> SurfaceClient:
     fields: dict[str, object] = {
         "protocols": surface.PROTOCOLS,
         "instance": "kitchen",
-        "name": "Kitchen display",
         "capabilities": ["display", "avatar"],
         "software": "reference",
         "namespace": "testhub",
@@ -292,7 +291,7 @@ def test_versions_and_messages() -> None:
     assert surface.agree(["1.4", "2.1"], ["2.3", "1.9"]) == "2.1"
     assert surface.agree(["2.0"], ["1.3"]) is None
     keys = {
-        i: surface.Hello(protocols=surface.PROTOCOLS, instance=i, name="x").key
+        i: surface.Hello(protocols=surface.PROTOCOLS, instance=i).key
         for i in ("kitchen", "Hub-2", "9f3c", "_x")
     }
     assert keys == {"kitchen": "kitchen", "Hub-2": "hub_2", "9f3c": "d9f3c", "_x": "d_x"}
@@ -356,14 +355,14 @@ async def test_requests_go_both_ways(api: Api) -> None:
     async def echo(_display: Display, message: surface.Envelope) -> surface.Message:
         hello = surface.params(surface.Hello, message)
         seen.append(hello.instance)
-        return surface.Welcome(protocol="0.2", core=hello.name)
+        return surface.Welcome(protocol="0.2", core=hello.software)
 
     async def broken(_display: Display, _message: surface.Envelope) -> None:
         raise RuntimeError("boom")
 
     api.core.displays.handlers.update({"echo": echo, "broken": broken})
     answer = await display.call("echo", display.hello)
-    assert surface.result_of(surface.Welcome, answer).core == "Kitchen display"
+    assert surface.result_of(surface.Welcome, answer).core == "reference"
     with pytest.raises(Refused) as bad:
         await display.call("echo", surface.Welcome(protocol="0.2", core="x"))
     assert bad.value.code == surface.INVALID_PARAMS

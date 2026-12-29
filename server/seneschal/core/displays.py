@@ -1,9 +1,9 @@
 """Display clients' pairings (design 12, 13; ADR-009, ADR-012).
 
-The administrator pairs each display client in the panel, saying where it is: with one of Home
-Assistant's satellites, or in an area. Its token is shown once, in its pairing code, kept hashed,
-and revocable. A display client is not a companion service: there may be any number of them, and
-each says who it is and what it can do when it connects.
+The administrator pairs each display client in the panel, saying what people call it and where it
+is: with one of Home Assistant's satellites, or in an area. Its token is shown once, in its pairing
+code, kept hashed, and revocable. A display client is not a companion service: there may be any
+number of them, and each says what it is and what it can do when it connects.
 
 What a pairing's client last said of itself (its hello and its commands) is remembered, so that
 the panel can show it and set its voice settings while it is offline. It is forgotten when the
@@ -18,9 +18,18 @@ import json
 import secrets
 import sqlite3
 from collections.abc import Iterable
+from typing import Annotated
 
 import seneschal_surface as surface
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 from whenever import Instant
 
 from seneschal.core.storage import Database
@@ -51,6 +60,14 @@ class DisplayPlace(BaseModel):
         return self
 
 
+class DisplayName(BaseModel):
+    """What people call a display client, and what the characters call it: "the kitchen display"."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=64)]
+
+
 class DisplayPairing(DisplayPlace):
     """A display client's pairing as the panel sees it: never its token."""
 
@@ -60,8 +77,7 @@ class DisplayPairing(DisplayPlace):
     last_used_ms: int | None
 
 
-class NewDisplay(DisplayPlace):
-    name: str = Field(min_length=1, max_length=64)
+class NewDisplay(DisplayPlace, DisplayName):
     #: Seneschal's own address, host and port, for the pairing code; None: the address this
     #: request came to. Not a reverse proxy's, whose certificate the display would refuse.
     address: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:\[\]-]{1,255}$")
@@ -128,16 +144,44 @@ class DisplayPairings:
 
         return await self._db.transaction(work)
 
+    async def _write_name(
+        self, name: str, sql: str, params: tuple[object, ...], pairing_id: int | None = None
+    ) -> list[tuple[object, ...]]:
+        """Write a pairing's name, unless another has it: people could not say which they mean."""
+
+        def work(conn: sqlite3.Connection) -> list[tuple[object, ...]]:
+            others = conn.execute(
+                "SELECT name FROM display_pairings WHERE id IS NOT ?", (pairing_id,)
+            )
+            if name.casefold() in {str(other).casefold() for (other,) in others}:
+                raise DisplayError("name_taken", f"Another display client is called {name}.")
+            return [tuple(r) for r in conn.execute(sql, params).fetchall()]
+
+        return await self._db.transaction(work)
+
     async def issue(self, name: str, place: DisplayPlace) -> tuple[DisplayPairing, str]:
-        """A new pairing and its token, which is not kept."""
+        """A new pairing and its token, which is not kept; raises DisplayError("name_taken")."""
         token = secrets.token_urlsafe(32)
-        rows = await self._write(
+        rows = await self._write_name(
+            name,
             "INSERT INTO display_pairings "
             "(name, token_hash, created_ms, satellite_device_id, area_id) "
             f"VALUES (?, ?, ?, ?, ?) RETURNING {_COLUMNS}",
             (name, _hash(token), _now_ms(), place.satellite_device_id, place.area_id),
         )
         return _pairing(rows[0]), token
+
+    async def rename(self, pairing_id: int, name: str) -> DisplayPairing:
+        """Change what people call a pairing's client; raises DisplayError("name_taken")."""
+        rows = await self._write_name(
+            name,
+            f"UPDATE display_pairings SET name = ? WHERE id = ? RETURNING {_COLUMNS}",
+            (name, pairing_id),
+            pairing_id,
+        )
+        if not rows:
+            raise DisplayError("not_found", "No such display client.")
+        return _pairing(rows[0])
 
     async def place(self, pairing_id: int, place: DisplayPlace) -> DisplayPairing:
         """Say where a pairing's client is."""

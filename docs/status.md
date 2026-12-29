@@ -393,13 +393,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
-  reference client. The panel's **Display clients** page pairs a display with a satellite or an
-  area, which can be changed later, and gives one code to paste into it. The display connects over
+  reference client. The panel's **Display clients** page names a display and pairs it with a satellite
+  or an area, all of which can be changed later, and gives one code to paste into it. The display connects over
   WSS with its token, pinning the core's certificate, says who it is and what it can do, and is
   told where it is. One that speaks none of the core's versions, or a second connection on one
   pairing, is refused with the reason. Revoking a pairing disconnects its client. Tested through
   the reference client, and through an example client in Node that is written from the SDK's guide
-  alone, as a Skyhold plugin would be; no real display client exists yet.
+  alone. Skyhold's plugin is the first real display client. It was tried on a development machine with
+  typed requests, for apps, what plays, its volume and what sounds, and not with speech.
 - Display voice commands (`core.skill.display`): 32 actions that any display may do have Seneschal's own
   sentences ([ADR-032](adr/ADR-032-words-for-any-display.md)), which a client declares by ID:
   apps, lists, cameras, searching, choosing from the screen and moving through it, recipes, what is playing,

@@ -258,7 +258,7 @@ async def beside(talk: Talk, *capabilities: str, device: str | None = "dev-ka") 
     name = f"panel-{len(_OPEN)}"
     _, token = await pair(talk.api, name, **where)
     display = client(
-        talk.api, token, instance=name, name=name, capabilities=list(capabilities), namespace=None
+        talk.api, token, instance=name, capabilities=list(capabilities), namespace=None
     )
     _OPEN.append(display)
     await display.connect()

@@ -156,13 +156,11 @@ class Versions(Message):
 
 
 class Hello(Versions):
-    """A client's first message: who it is and what it can do. Where it is, the core tells it
-    ([Welcome]): the administrator says so when pairing it."""
+    """A client's first message: who it is and what it can do. The administrator says where it is
+    and what people call it when pairing it; the core tells it where it is ([Welcome])."""
 
     #: The client's own name for this instance. Two connected clients cannot share one.
     instance: str = Field(pattern=INSTANCE)
-    #: A name for people, such as "Kitchen display".
-    name: str = Field(min_length=1, max_length=64)
     capabilities: tuple[Capability, ...] = Field(default=(), max_length=5)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
@@ -453,7 +451,7 @@ def _names(v: tuple[str, ...]) -> tuple[str, ...]:
 
 #: The ways people say one thing, the first of which the character says. Accents, punctuation,
 #: what is in brackets and how numbers are written do not matter.
-type Names = Annotated[tuple[str, ...], Field(max_length=8), AfterValidator(_names)]
+Names = Annotated[tuple[str, ...], Field(max_length=8), AfterValidator(_names)]
 
 
 class ListValue(Message):

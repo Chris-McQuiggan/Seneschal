@@ -53,7 +53,7 @@ async def connect(
     """A display client with a satellite, or else in an area."""
     where = {"area_id": area} if area is not None else {"satellite_device_id": device}
     _, token = await pair(api, instance, **where)
-    display = client(api, token, instance=instance, name=instance, capabilities=list(capabilities))
+    display = client(api, token, instance=instance, capabilities=list(capabilities))
     _OPEN.append(display)
     await display.connect()
     return display

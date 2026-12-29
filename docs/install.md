@@ -82,6 +82,17 @@ On the **Setup** page:
 Then make it yours: characters and their words on **Characters**, voices it should know on
 **People**, and the calendar and weather it lives by on **World**.
 
+## Connect a display
+
+A display such as a [Skyhold](https://github.com/Chris-McQuiggan/Skyhold) wall panel can then be asked
+for things by voice: "open the calendar", "pause", "turn it up".
+
+1. On Seneschal's **Display clients** page, say what people will call the display and where it is, then
+   choose **Pair**. It shows a pairing code once.
+2. Paste the code into the display. In Skyhold, add **seneschal** on its admin remote's
+   **Configuration** page, paste it there, tick what voice may do, and save.
+3. In the display's room, say "open the calendar", or the name of another of its apps.
+
 ## Open it by a name
 
 If you have a reverse proxy, such as Nginx Proxy Manager, you can open Seneschal at a name of your

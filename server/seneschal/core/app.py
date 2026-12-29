@@ -689,6 +689,12 @@ class Core:
         await self.audit.record(actor, "display.place", detail)
         await self.displays.move(pairing)
 
+    async def rename_display(self, pairing_id: int, name: str, actor: str) -> None:
+        """Change what people call a display client; raises DisplayError."""
+        pairing = await self.display_pairings.rename(pairing_id, name)
+        await self.audit.record(actor, "display.rename", {"pairing": pairing_id, "name": name})
+        self.displays.rename(pairing)
+
     async def _remember_display(self, display: Display) -> None:
         """Note what a client says of itself, for the panel while it is offline."""
         declared = bool(display.commands) or "commands.update" in display.seqs

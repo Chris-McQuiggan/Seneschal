@@ -1173,8 +1173,9 @@ A display client is anything that shows things and pairs with the Surface API: S
 plugin in its own repository, or any other. Seneschal holds no client-specific knowledge; a
 client says what it can do.
 
-- **Pairing and connection.** The administrator pairs the client in the panel, saying where it
-  is: with a satellite, or in an area. The panel gives one pairing code to paste into the client,
+- **Pairing and connection.** The administrator pairs the client in the panel, saying what people call
+  it and where it is: with a satellite, or in an area. Both can be changed later, and no two clients
+  share a name. The panel gives one pairing code to paste into the client,
   which holds the core's address, a token and the certificate's fingerprint. The client connects
   out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
   capabilities (`display`, `avatar`, `captions`, `media`, `ends_listening`). The core tells it where it
