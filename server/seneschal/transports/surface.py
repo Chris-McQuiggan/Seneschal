@@ -521,7 +521,7 @@ class Displays:
     async def _availability(self, display: Display, message: surface.Envelope) -> None:
         update = self._admit(display, surface.Availability, message)
         if update is not None:
-            display.unavailable = update.unavailable
+            display.unavailable = {**{c: {} for c in update.outcomes}, **update.unavailable}
             display.unavailable_outcomes = update.outcomes
             display.seqs["commands.availability"] = update.seq
             self._changed("state")

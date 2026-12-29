@@ -246,7 +246,8 @@ async def test_trying_what_ends_a_conversation(api: Api) -> None:
 
     assert await tried("never mind") == ("always", None)
     assert await tried("as you were") == ("always", None)
-    ends, says = await tried("stop")  # which may be for the music
+    assert await tried("stop") == ("listening", None)  # which may be for the music
+    ends, says = await tried("no thanks")
     assert (ends, says["status"]) == ("listening", "no_match")
     assert (await tried("make it cosy"))[0] is None
     found = await check(api, "forget it")

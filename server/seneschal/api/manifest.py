@@ -41,6 +41,11 @@ class ToolSpec(BaseModel):
     #: True for a tool that passes on what is not for it (`Outcome.yields`), so that others may
     #: have the same sentences: two displays' "go home".
     shared: bool = False
+    #: True for a tool that ends a sound, such as an alarm's. One request reaches every one of these
+    #: that it matches, before any other tool: one "stop" ends the timer and the doorbell, and only
+    #: with neither sounding is it for the music. A tool with nothing to end passes the request on
+    #: (`Outcome.yields`).
+    silences: bool = False
 
 
 FactType = Literal["text", "count", "number", "duration", "instant", "date", "room", "list"]

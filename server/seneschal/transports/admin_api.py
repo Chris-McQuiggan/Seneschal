@@ -413,7 +413,8 @@ class DisplayCommandOut(Model):
 
     id: str
     description: str
-    #: Its sentences in the core's languages, as the client wrote them.
+    #: Its sentences in the core's languages, as the client wrote them; for one of Seneschal's own
+    #: actions, examples of what to say.
     sentences: list[str]
     #: Whether Seneschal offers it to voice (`core.skill.display` `disabled_commands`).
     voice: bool
@@ -3156,11 +3157,14 @@ def _commands(
     unavailable: Mapping[str, Mapping[str, str]],
     off: tuple[str, ...],
 ) -> list[DisplayCommandOut]:
-    """A display client's commands for the panel, with their sentences in English (the panel's
-    language) or else the first the client gives."""
+    """A display client's commands for the panel, with what to say for them in English (the panel's
+    language) or else in the first language the client gives."""
     out: list[DisplayCommandOut] = []
     for command in sorted(commands, key=lambda c: c.id):
-        sentences = command.sentences.get("en") or next(iter(command.sentences.values()), ())
+        if (action := surface.ACTIONS.get(command.id)) is not None:
+            sentences = action.examples
+        else:
+            sentences = command.sentences.get("en") or next(iter(command.sentences.values()), ())
         reasons = unavailable.get(command.id)
         out.append(
             DisplayCommandOut(

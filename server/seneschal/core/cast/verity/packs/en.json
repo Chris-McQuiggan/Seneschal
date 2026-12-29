@@ -1258,14 +1258,29 @@
 			]
 		}
 	],
+	"core.app.none_open": [
+		{
+			"say": "Nothing is open."
+		}
+	],
 	"core.app.unknown": [
 		{
 			"say": "That screen has no {app}, I'm afraid."
 		}
 	],
+	"core.camera.shown": [
+		{
+			"say": "[nod] {camera}, on the screen."
+		}
+	],
 	"core.list.opened": [
 		{
 			"say": "[nod] The {list} list is on the screen."
+		}
+	],
+	"core.meal.none": [
+		{
+			"say": "Nothing is planned for {meal}."
 		}
 	],
 	"core.media.stopped": [
@@ -1274,6 +1289,11 @@
 				"[nod] Stopped.",
 				"Playback stopped."
 			]
+		}
+	],
+	"core.media.nothing_playing": [
+		{
+			"say": "Nothing is playing."
 		}
 	],
 	"core.recipe.opened": [
@@ -1287,6 +1307,16 @@
 	"core.recipe.step": [
 		{
 			"say": "Step {step} of {steps}: {text}"
+		}
+	],
+	"core.recipe.ingredients": [
+		{
+			"say": "{recipe} requires {ingredients}."
+		}
+	],
+	"core.recipe.no_ingredient": [
+		{
+			"say": "{recipe} uses no {ingredient}."
 		}
 	],
 	"core.recipe.first_step": [
@@ -1304,6 +1334,26 @@
 			"say": "No recipe is open on the screen."
 		}
 	],
+	"core.recipe.unknown": [
+		{
+			"say": "There is no recipe for {recipe}, I'm afraid."
+		}
+	],
+	"core.screen.confirm": [
+		{
+			"say": "That needs confirming on the screen first."
+		}
+	],
+	"core.screen.in_use": [
+		{
+			"say": "The screen is in use. Nothing was changed."
+		}
+	],
+	"core.screen.no_more": [
+		{
+			"say": "There is no more."
+		}
+	],
 	"core.search.shown": [
 		{
 			"when": "facts.count != none",
@@ -1317,6 +1367,16 @@
 	"core.search.nothing": [
 		{
 			"say": "{app} returned nothing for {query}."
+		}
+	],
+	"core.search.running": [
+		{
+			"say": "Searching {app} for {query}. The results will be on the screen."
+		}
+	],
+	"core.service.unreachable": [
+		{
+			"say": "{service} isn't responding."
 		}
 	],
 	"core.sound.silenced": [

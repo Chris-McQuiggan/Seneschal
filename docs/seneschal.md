@@ -101,30 +101,30 @@ These decide disagreements. In priority order when they conflict:
 
 ## 2. Decisions at a glance
 
-| Area             | Decision                                                                                                                                                                                                                                                                   |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Voice backbone   | Home Assistant Assist. Satellites, wake words, pipelines and timers are HA's. HA reaches Seneschal through its built-in Wyoming integration; no custom HA integration in v1 ([ADR-001](adr/ADR-001-home-assistant-assist-backbone.md))                                     |
-| Language         | Python 3.12+, strictly typed: pyright strict, Pydantic v2 at every boundary, `whenever` for date and time ([ADR-002](adr/ADR-002-python-strictly-typed.md))                                                                                                                |
-| Modules          | Python entry points with a declared manifest; in-process, or a companion service (a separate, paired service on any host) for anything that loads a model; the module API stays internal until third-party modules are supported ([ADR-003](adr/ADR-003-module-system.md)) |
-| Characters       | One Wyoming endpoint and one HA pipeline per character; the wake word picks the pipeline, so it picks the character ([ADR-004](adr/ADR-004-characters-as-pipelines.md))                                                                                                    |
-| Replies          | Outcomes rendered by a responder: templates now, LLM later; inline cue markup stripped per surface ([ADR-005](adr/ADR-005-responders-and-reply-markup.md))                                                                                                                 |
-| Speech           | Speech-to-text and text-to-speech from upstream Wyoming servers (faster-whisper, Piper) on any host. Speech synthesised at reply time with phoneme timings comes with avatar performances in vx ([ADR-016](adr/ADR-016-speech-at-reply-time.md))                           |
-| Who is speaking  | Speaker embeddings (sherpa-onnx with a CAM++ model) from the audio on its way to the upstream STT; matched to the conversation request through the utterance ledger; never used to authorise ([ADR-006](adr/ADR-006-speaker-identification.md))                            |
-| Which room       | The HA area of the device that heard the request ([ADR-007](adr/ADR-007-room-from-device.md))                                                                                                                                                                              |
-| Timers           | Home Assistant's timer lists (Home Assistant 2027.1 or later). Seneschal stores none; it adds voice control across rooms ([ADR-008](adr/ADR-008-timers-in-home-assistant.md))                                                                                              |
-| Display clients  | A generic Surface API, at 0.x until the v1 release: clients declare capabilities, voice commands with their sentences, context and offers ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md))                                                                      |
-| Avatar           | A portrait with the assistant's state in v1; a performance timeline per reply in vx; rendering is the display client's (VRM suggested) ([ADR-010](adr/ADR-010-avatar-vrm-and-performances.md))                                                                             |
-| Wake words       | Assigned per satellite from the panel (v1); imported or trained microWakeWord models, delivered through Home Assistant (v2) ([ADR-011](adr/ADR-011-wake-word-training.md))                                                                                                 |
-| Security         | Admin accounts, paired tokens per client, TLS, Wyoming fenced to HA's address, voice data and secrets encrypted with retention limits, a non-admin HA user ([ADR-012](adr/ADR-012-security-model.md))                                                                      |
-| Where things run | The core on a Pi 4 or larger with no ML libraries, and speaker ID beside it; upstream speech-to-text and text-to-speech on any host; the LLM always separate. The reference is a Pi 5 or a small amd64 host ([ADR-013](adr/ADR-013-deployment-profiles-and-hardware.md))   |
-| Admin panel      | Vue 3 + Vite single-page app served by the core; settings in the database, changed only through the panel, exported and imported as JSON ([ADR-014](adr/ADR-014-admin-panel-and-config.md))                                                                                |
-| Storage          | One SQLite database for settings, secrets and runtime state; files for characters and models ([ADR-017](adr/ADR-017-storage.md))                                                                                                                                           |
-| HTTP stack       | aiohttp for every HTTP and WebSocket server and client; the `wyoming` library for Wyoming ([ADR-018](adr/ADR-018-http-stack.md))                                                                                                                                           |
-| API versioning   | 0.x until the v1 release, upgraded with the core; from 1.0, MAJOR.MINOR with a hello handshake and tolerant readers; schemas generated and checked in CI ([ADR-019](adr/ADR-019-api-versioning.md))                                                                        |
-| Installation     | Two multi-arch container images, the core and the speaker ID service, and a compose file that can start upstream speech servers (v1); a Home Assistant app wrapping the same images (v2) ([ADR-020](adr/ADR-020-packaging.md))                                             |
-| Testing          | pytest and pyright, Wyoming and Home Assistant end-to-end in CI with synthetic voices, hardware checklists by hand ([ADR-021](adr/ADR-021-testing.md))                                                                                                                     |
-| Observability    | OpenTelemetry traces in the panel, optional OTLP and Prometheus export, JSON logs, a health summary for Home Assistant; nothing personal leaves the core ([ADR-022](adr/ADR-022-observability.md))                                                                         |
-| Licence          | AGPL-3.0-or-later; a dependency register; no proprietary runtimes ([ADR-015](adr/ADR-015-licence-and-dependencies.md))                                                                                                                                                     |
+| Area             | Decision                                                                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Voice backbone   | Home Assistant Assist. Satellites, wake words, pipelines and timers are HA's. HA reaches Seneschal through its built-in Wyoming integration; no custom HA integration in v1 ([ADR-001](adr/ADR-001-home-assistant-assist-backbone.md))                                                     |
+| Language         | Python 3.12+, strictly typed: pyright strict, Pydantic v2 at every boundary, `whenever` for date and time ([ADR-002](adr/ADR-002-python-strictly-typed.md))                                                                                                                                |
+| Modules          | Python entry points with a declared manifest; in-process, or a companion service (a separate, paired service on any host) for anything that loads a model; the module API stays internal until third-party modules are supported ([ADR-003](adr/ADR-003-module-system.md))                 |
+| Characters       | One Wyoming endpoint and one HA pipeline per character; the wake word picks the pipeline, so it picks the character ([ADR-004](adr/ADR-004-characters-as-pipelines.md))                                                                                                                    |
+| Replies          | Outcomes rendered by a responder: templates now, LLM later; inline cue markup stripped per surface ([ADR-005](adr/ADR-005-responders-and-reply-markup.md))                                                                                                                                 |
+| Speech           | Speech-to-text and text-to-speech from upstream Wyoming servers (faster-whisper, Piper) on any host. Speech synthesised at reply time with phoneme timings comes with avatar performances in vx ([ADR-016](adr/ADR-016-speech-at-reply-time.md))                                           |
+| Who is speaking  | Speaker embeddings (sherpa-onnx with a CAM++ model) from the audio on its way to the upstream STT; matched to the conversation request through the utterance ledger; never used to authorise ([ADR-006](adr/ADR-006-speaker-identification.md))                                            |
+| Which room       | The HA area of the device that heard the request ([ADR-007](adr/ADR-007-room-from-device.md))                                                                                                                                                                                              |
+| Timers           | Home Assistant's timer lists (Home Assistant 2027.1 or later). Seneschal stores none; it adds voice control across rooms ([ADR-008](adr/ADR-008-timers-in-home-assistant.md))                                                                                                              |
+| Display clients  | A generic Surface API, at 0.x until the v1 release: clients declare capabilities, what voice may do, context and offers ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)). Seneschal has the words for what any display may do ([ADR-032](adr/ADR-032-words-for-any-display.md)) |
+| Avatar           | A portrait with the assistant's state in v1; a performance timeline per reply in vx; rendering is the display client's (VRM suggested) ([ADR-010](adr/ADR-010-avatar-vrm-and-performances.md))                                                                                             |
+| Wake words       | Assigned per satellite from the panel (v1); imported or trained microWakeWord models, delivered through Home Assistant (v2) ([ADR-011](adr/ADR-011-wake-word-training.md))                                                                                                                 |
+| Security         | Admin accounts, paired tokens per client, TLS, Wyoming fenced to HA's address, voice data and secrets encrypted with retention limits, a non-admin HA user ([ADR-012](adr/ADR-012-security-model.md))                                                                                      |
+| Where things run | The core on a Pi 4 or larger with no ML libraries, and speaker ID beside it; upstream speech-to-text and text-to-speech on any host; the LLM always separate. The reference is a Pi 5 or a small amd64 host ([ADR-013](adr/ADR-013-deployment-profiles-and-hardware.md))                   |
+| Admin panel      | Vue 3 + Vite single-page app served by the core; settings in the database, changed only through the panel, exported and imported as JSON ([ADR-014](adr/ADR-014-admin-panel-and-config.md))                                                                                                |
+| Storage          | One SQLite database for settings, secrets and runtime state; files for characters and models ([ADR-017](adr/ADR-017-storage.md))                                                                                                                                                           |
+| HTTP stack       | aiohttp for every HTTP and WebSocket server and client; the `wyoming` library for Wyoming ([ADR-018](adr/ADR-018-http-stack.md))                                                                                                                                                           |
+| API versioning   | 0.x until the v1 release, upgraded with the core; from 1.0, MAJOR.MINOR with a hello handshake and tolerant readers; schemas generated and checked in CI ([ADR-019](adr/ADR-019-api-versioning.md))                                                                                        |
+| Installation     | Two multi-arch container images, the core and the speaker ID service, and a compose file that can start upstream speech servers (v1); a Home Assistant app wrapping the same images (v2) ([ADR-020](adr/ADR-020-packaging.md))                                                             |
+| Testing          | pytest and pyright, Wyoming and Home Assistant end-to-end in CI with synthetic voices, hardware checklists by hand ([ADR-021](adr/ADR-021-testing.md))                                                                                                                                     |
+| Observability    | OpenTelemetry traces in the panel, optional OTLP and Prometheus export, JSON logs, a health summary for Home Assistant; nothing personal leaves the core ([ADR-022](adr/ADR-022-observability.md))                                                                                         |
+| Licence          | AGPL-3.0-or-later; a dependency register; no proprietary runtimes ([ADR-015](adr/ADR-015-licence-and-dependencies.md))                                                                                                                                                                     |
 
 ## 3. Architecture
 
@@ -235,9 +235,11 @@ over to the core.
    Words of politeness around the request ("could you … for me, please") and the character's name do not
    count, so no sentence has to allow for them.
    They are tried in turn, best first, until one answers: a tool passes on a request it has nothing to
-   do with, so "stop" silences a ringing timer or pauses the video on the display, whichever there is.
+   do with, so "stop" is for the video on the display or the music on a speaker, whichever there is.
+   Tools that end a sound, such as an alarm's, come before the others, and one request reaches all of them
+   that it matches.
    When none matches or all pass it on, the text goes to Home Assistant's built-in agent with the same
-   device and satellite (section 9.1). If that agent does not understand it either, or cannot be
+   device and satellite, or in words that it knows (section 9.1). If that agent does not understand it either, or cannot be
    reached, the tools that ask to be tried last are matched: small talk, which so never takes over a
    household's automation on "good night". Only when nothing understands the request does the character say
    what a tool that passed it on had to say of it, such as that nothing is playing.
@@ -401,21 +403,21 @@ phoneme timings, comes with avatar performances in vx (section 7.2).
 Each module is a Python distribution exposing an entry point in the `seneschal.modules` group.
 Its manifest is a typed object (Pydantic) returned without starting the module:
 
-| Field       | Meaning                                                                                                                                                                                                                                                                                                                               |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | Stable dotted ID, such as `core.skill.mealie`                                                                                                                                                                                                                                                                                         |
-| `version`   | The distribution's version                                                                                                                                                                                                                                                                                                            |
-| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                                                                                                 |
-| `kinds`     | Kinds it provides                                                                                                                                                                                                                                                                                                                     |
-| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), whether it only reads (`read_only`), so the pack editor may run it for real facts, and whether its sentences are tried only after Home Assistant (`last_resort`) |
-| `outcomes`  | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                                                                                              |
-| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                                                                                                                                                                                  |
-| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                                                                                              |
-| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                                                                                                                                                                               |
-| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                                                                                                                                                                                     |
-| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                                                                                                                                                                                          |
-| `resources` | Expected memory, shown in the admin panel                                                                                                                                                                                                                                                                                             |
-| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                                                                                                     |
+| Field       | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`        | Stable dotted ID, such as `core.skill.mealie`                                                                                                                                                                                                                                                                                                                                                                             |
+| `version`   | The distribution's version                                                                                                                                                                                                                                                                                                                                                                                                |
+| `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                                                                                                                                                                                     |
+| `kinds`     | Kinds it provides                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `tools`     | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), whether it only reads (`read_only`), so the pack editor may run it for real facts, whether it ends a sound, so that "stop" reaches it first (`silences`, section 3.3), and whether its sentences are tried only after Home Assistant (`last_resort`) |
+| `outcomes`  | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                                                                                                                                                                                  |
+| `settings`  | Settings model; the admin panel builds its form from the JSON Schema                                                                                                                                                                                                                                                                                                                                                      |
+| `secrets`   | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                                                                                                                                                                                  |
+| `network`   | Hosts it may contact: fixed patterns, `{setting: url}`, `lan`. Shown in the admin panel                                                                                                                                                                                                                                                                                                                                   |
+| `ha`        | Home Assistant domains, actions and WebSocket commands it may use                                                                                                                                                                                                                                                                                                                                                         |
+| `isolation` | `in_process` or `companion`; `companion` modules run as a separate, paired service on any host (section 4.3)                                                                                                                                                                                                                                                                                                              |
+| `resources` | Expected memory, shown in the admin panel                                                                                                                                                                                                                                                                                                                                                                                 |
+| `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                                                                                                                                                                                         |
 
 A manifest that fails validation, or needs a newer API, stops that module only. The admin panel
 shows why. A skill may also register tools at run time when its manifest says so (`core.skill.display`
@@ -758,7 +760,8 @@ fills.
   do too; at any other time those are ordinary requests, since "stop" may be for the music. It works
   while Home Assistant is unreachable, and for every tool that asks something. In enrolment through
   a satellite (section 7.3) it ends the enrolment and keeps nothing. A phrase of the administrator's
-  own can mean "never mind" (section 9.1).
+  own can mean "never mind" (section 9.1). While an alarm sounds, "stop" ends that and the
+  conversation (section 3.3).
 
 ## 7. Voice
 
@@ -946,7 +949,10 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
    so the character can reword it. Seneschal also asks HA which action it understood
    ([ADR-026](adr/ADR-026-wording-home-assistant-results.md)), so a pack has lines for each
    (`core.ha.done.turned_on`). If an outcome cannot be built, the character says HA's speech
-   through its plain line. Each delegated conversation gets a conversation ID of Seneschal's own,
+   through its plain line. What another tool understood but passed on is put in words HA has, where
+   it would not know those that were said, or would take them for something else: "volume five" for 5
+   percent, "next step" for the next track. A sentence the administrator wrote in HA comes before that.
+   Each delegated conversation gets a conversation ID of Seneschal's own,
    because Home Assistant lets only the user who started a conversation continue it. The core
    keeps it for each pair of character endpoint and pipeline conversation ID: a satellite keeps
    one conversation ID across wake words until it has been idle for 5 minutes, and both of its
@@ -1120,31 +1126,39 @@ client says what it can do.
   out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
   capabilities (`display`, `avatar`, `media`). The core tells it where it is, and again when that
   changes: a client needs no Home Assistant IDs, and its place is set in one project only.
-- **Commands.** The client declares its voice commands: an ID, an argument schema, sentence
-  templates per locale, and the outcomes a result may carry. `core.skill.display` offers them as tools;
-  a match invokes the command on the client, which checks it against its own rules and returns a
-  result. The client decides which commands voice may use; Seneschal never reaches a client any
-  other way.
+- **Commands.** The client declares what voice may do on it. For what any display may do, Seneschal
+  has the words, and the client names the action: opening and closing apps, lists and cameras,
+  searching, choosing from the screen and moving through it, following a recipe, what is playing and how
+  loud, and ending an alarm ([ADR-032](adr/ADR-032-words-for-any-display.md)). For what is peculiar to it,
+  the client declares an ID, an argument schema, sentence templates per locale, and the outcomes a result
+  may carry. `core.skill.display` offers both as tools; a match invokes the command on the client, which
+  checks it against its own rules and returns a result. The client decides which commands voice may use;
+  Seneschal never reaches a client any other way.
 - **Targeting.** A command goes to the client the request names ("on the kitchen screen", "in the
   kitchen"), else
   to the client paired with the requesting satellite, else to the client in the request's room.
-  With several candidates the character asks. In a room with no display that has the command, the
-  request goes on to other tools and Home Assistant, since "turn it up" may be for a speaker there; only
+  With several candidates, one that can do it now goes first, such as the one that plays; when that leaves
+  several, the character asks. In a room with no display that has the command, the
+  request goes on to other tools and Home Assistant, since "turn it up" may be for a speaker there, and
+  is said in the same words whether or not the home has a display; only
   when nothing understands it does the character say that no display here can do it. A display may
   pass a request on in the same way: "stop" with nothing playing on it.
+- **Ending a sound.** "Stop" and "be quiet" end an alarm on every display in the room at once, before
+  they are for anything that plays, and before they end a conversation (section 3.3).
 - **Questions.** A client may answer that several things fit, and name them. The character asks which
   (section 6.5), and the command is invoked again with the one chosen.
 - **Who asked.** A command may say that it needs to know who asked, such as to open that person's own
   app. The client is then given their name, only if the administrator turned that on for it, and only
   with that command. While it is on, the client can also list the people Seneschal knows, for its own
   settings. It is off by default, and proves nothing about who they are (section 7.3).
-- **Context.** The client reports what it is showing, so that "close that" resolves to its own
-  close command with the right target.
+- **Context.** The client reports what it is showing, for commands of its own that are about it. What
+  "close that" closes is for the client to know.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without
   reconnecting. The client may at any time add, change or remove commands, mark a command
   available or not on the current screen, and replace the values of the lists its sentences use.
   Seneschal applies each update before the next request; a command not available
-  now gets the client's reason in the character's words. Lists keep matching exact where a
+  now gets the client's reason in the character's words. The lists hold the names of the client's apps,
+  recipes and so on, for either kind of command. They keep matching exact where a
   wildcard would guess.
 - **Choosing from the screen.** What is on the screen to choose from is a list of its own, in the
   order shown. People say one of these as they would to somebody looking at it: by name, by its place
@@ -1160,10 +1174,10 @@ client says what it can do.
   one of its own, which begins with its product's name (`skyhold.not_allowed`), so that no two products
   meet in one key. No character needs a line for those: it says its general line, such as
   that a display declines, with the client's words in it. The panel's Responses page offers them all the
-  same, for an administrator who wants more. The shipped characters have lines for what any
-  display may do: opening and closing apps, lists and recipes, reading a recipe's steps, searching,
-  playing a video, and silencing an alert. A refusal, and a command that is not available, may name
-  an outcome in the same way. A new client needs no change to Seneschal.
+  same, for an administrator who wants more. For what any display may answer, every shipped character
+  has lines, and a client names it without declaring it: that an app or a recipe is open, a recipe's
+  step, what a search found, that nothing is playing. A refusal, and a command that is not available, may
+  name an outcome in the same way. A new client needs no change to Seneschal.
 - **Assistant presence.** Avatar-capable clients receive the character, its state and its files,
   and performances from vx (section 11). Clients with the `media` capability can duck their media
   while the satellite listens or speaks.

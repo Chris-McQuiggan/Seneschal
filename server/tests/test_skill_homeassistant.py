@@ -1,20 +1,36 @@
 import asyncio
 import logging
+import re
 from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
+from hassil import Intents, recognize_best
+from hassil.intents import SlotList, TextSlotList
+from home_assistant_intents import get_intents
 from pydantic import ValidationError
 
-from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, RequestContext
+from seneschal.api import (
+    HomeAssistantError,
+    HomeAssistantUnavailable,
+    IntentMatch,
+    RequestContext,
+)
 from seneschal.modules.skill_homeassistant import (
+    AS_SAID,
+    WORDS,
     ConversationIds,
     HomeAssistantSkill,
     HomeAssistantSkillSettings,
     outcome_from_response,
 )
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control
-from seneschal.modules.skill_homeassistant.understood import ACTIONS, QUESTIONS, understood
+from seneschal.modules.skill_homeassistant.understood import (
+    ACTIONS,
+    QUESTIONS,
+    action,
+    understood,
+)
 from tests.fakes.host import FakeHa, FakeHost
 
 
@@ -502,6 +518,11 @@ def test_numbers_come_from_the_value_where_words_were_said() -> None:
     assert found.facts["brightness"].model_dump()["value"] == "100"
     # How warm a light's white is, not degrees.
     assert "temperature" not in found.facts
+    result = recognised("HassSetVolumeRelative", {"volume_step": "20"})
+    result["results"][0]["details"]["volume_step"]["value"] = -20.0
+    found = understood(result)
+    assert found is not None
+    assert action(found, frozenset()) == "volume_down"
     found = understood(recognised("HassClimateSetTemperature", {"temperature": "20.50"}))
     assert found is not None
     assert found.facts["temperature"].model_dump()["value"] == "20.5"
@@ -626,3 +647,108 @@ async def test_what_home_assistant_does_not_know_is_named() -> None:
     out = await delegate(SplitHa(sorry, KITCHEN_ON))
     assert out.key == "core.ha.error.no_valid_targets"
     assert "unknown" not in out.facts
+
+
+# In Home Assistant's own words.
+
+
+#: What each tool is in Home Assistant.
+INTENTS = {
+    "core.media.next": "HassMediaNext",
+    "core.media.pause": "HassMediaPause",
+    "core.media.previous": "HassMediaPrevious",
+    "core.media.resume": "HassMediaUnpause",
+    "core.media.stop": "HassMediaPause",
+    "core.volume.down": "HassSetVolumeRelative",
+    "core.volume.mute": "HassMediaPlayerMute",
+    # It can mute only the room it is asked in.
+    "set the volume to 0 percent in the {display}": "HassSetVolume",
+    "set the volume to 30 percent in the {display}": "HassSetVolume",
+    "core.volume.set": "HassSetVolume",
+    "core.volume.unmute": "HassMediaPlayerUnmute",
+    "core.volume.up": "HassSetVolumeRelative",
+}
+VALUES = {"percent": 20, "display": "hall", "kind": "book"}
+
+
+@pytest.mark.parametrize("language", sorted(WORDS))
+def test_home_assistant_has_these_sentences(language: str) -> None:
+    data = get_intents(language)
+    assert data is not None
+    intents = Intents.from_dict(data)
+    lists: dict[str, SlotList] = {
+        "area": TextSlotList.from_strings(["kitchen", "hall"], name="area"),
+        "name": TextSlotList.from_strings([], name="name"),
+        "floor": TextSlotList.from_strings([], name="floor"),
+    }
+    assert {tool for tool, ways in WORDS[language].items() if ways} <= INTENTS.keys()
+    for tool, ways in WORDS[language].items():
+        for words in ways:
+            if words == AS_SAID:
+                continue
+            said, here = words.format(**VALUES), {"area": "kitchen"}
+            found = recognize_best(said, intents, slot_lists=lists, intent_context=here)
+            assert found is not None, words
+            assert found.intent.name == INTENTS.get(words, INTENTS[tool]), words
+            heard = {name: slot.value for name, slot in found.entities.items()}
+            assert heard["area"] == ("hall" if "{display}" in words else "kitchen"), words
+            numbers = [abs(n) for n in heard.values() if isinstance(n, (int, float))]
+            assert numbers == [int(n) for n in re.findall(r"\d+", said)], words
+
+
+ASKED: list[tuple[list[tuple[str, dict[str, Any]]], list[str]]] = [
+    ([("core.volume.set", {"percent": 50})], ["set the volume to 50 percent"]),
+    (
+        [("core.volume.up", {"percent": 20, "display": "hall"})],
+        ["volume up by 20 percent in the hall"],
+    ),
+    ([("core.media.stop", {})], ["as said", "pause"]),
+    ([("core.volume.mute", {"display": "hall"})], ["set the volume to 0 percent in the hall"]),
+    ([("core.volume.unmute", {"display": "hall"})], ["set the volume to 30 percent in the hall"]),
+    # Nothing that was said is left out, but what it could not know: what was paused there.
+    ([("core.media.pause", {"percent": 20})], []),
+    ([("core.media.resume", {"kind": "book"})], ["resume"]),
+    ([("core.media.resume", {"kind": "book", "display": "hall"})], ["resume in the hall"]),
+    ([("core.recipe.next", {})], []),
+    ([("core.screen.next", {}), ("core.media.next", {})], ["next track"]),
+    # A tool with no words here keeps what was said.
+    ([("core.app.close", {})], ["as said"]),
+    ([("core.timers.silence", {}), ("core.media.stop", {})], ["as said", "pause"]),
+]
+
+
+@pytest.mark.parametrize(("calls", "ways"), ASKED)
+async def test_a_request_in_its_own_words(
+    skill: tuple[HomeAssistantSkill, FakeHa],
+    calls: list[tuple[str, dict[str, Any]]],
+    ways: list[str],
+) -> None:
+    s, _ha = skill
+    matches = [IntentMatch(tool_id=tool, arguments=arguments) for tool, arguments in calls]
+    for language in ("en", "en-GB", "en_AU"):
+        assert list(await s.reword(matches, ctx(text="as said", language=language))) == ways
+    assert list(await s.reword(matches, ctx(text="as said", language="xx"))) == ["as said"]
+
+
+@pytest.mark.parametrize(
+    ("found", "theirs"),
+    [
+        ({"source": "trigger"}, True),
+        ({"source": "custom", "match": True}, True),
+        ({"source": "custom", "match": False}, False),
+        ({"source": "builtin", "match": True}, False),
+        (None, False),
+    ],
+)
+async def test_an_administrators_own_sentence_stays_as_it_was_said(
+    skill: tuple[HomeAssistantSkill, FakeHa], found: dict[str, Any] | None, theirs: bool
+) -> None:
+    s, ha = skill
+    ha.result = {"results": [found]}
+    louder = [IntentMatch(tool_id="core.volume.up")]
+    ways = await s.reword(louder, ctx(text="turn it up"))
+    assert list(ways) == ["turn it up" if theirs else "volume up"]
+    # It is not asked about words it has itself.
+    ha.sent.clear()
+    assert list(await s.reword(louder, ctx(text="volume up"))) == ["volume up"]
+    assert ha.sent == []

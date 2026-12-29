@@ -365,16 +365,22 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   pairing, is refused with the reason. Revoking a pairing disconnects its client. Tested through
   the reference client, and through an example client in Node that is written from the SDK's guide
   alone, as a Skyhold plugin would be; no real display client exists yet.
-- Display voice commands (`core.skill.display`): each client's declared commands become tools with its
-  sentences, aimed at the client named, else the one with the requesting satellite, else the one
-  in the room. The client's lists match at run time, however a name is written or heard. What is on its
+- Display voice commands (`core.skill.display`): 32 actions that any display may do have Seneschal's own
+  sentences ([ADR-032](adr/ADR-032-words-for-any-display.md)), which a client declares by ID:
+  apps, lists, cameras, searching, choosing from the screen and moving through it, recipes, what is playing,
+  its volume, and ending an alarm. English only. Over 200 ways of saying them, and requests that must
+  stay Home Assistant's, are tested as text; none was tried with real speech. Those for what is playing and
+  how loud also work for a speaker, put to Home Assistant in sentences it has; tried in text with Home
+  Assistant 2026.12.4 and a stand-in for a speaker. A client's own commands
+  become tools with its sentences. Either is aimed at the client named, else the one with the requesting
+  satellite, else the one in the room, and among several at one that can do it now. "Stop" ends a sound
+  on every display in the room before it is for anything that plays. The client's lists match at run time, however a name is written or heard. What is on its
   screen can be said by name, by place ("open the second one") or by a part of a name ("the Halfords
   one"), and the character asks which when several fit;
   an unavailable command gets the client's reason or outcome, and so does a refusal; context fills "close that"; "start the timer"
   or "start the pasta timer" accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
   characters already word, or its own, which the Responses page offers for wording. Every shipped
-  character words what any display may do: apps, lists, recipes and their steps, searches, videos and
-  silencing an alert. A client is told who asked only with a command that needs it, and only when
+  character words the 27 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
   that is switched on for it on the **Display clients** page. A request tries every tool its words match, best first: in a room with no display
   that has the command, and for "stop" with nothing playing on the display, it goes on to the other tools
   and Home Assistant, and only when nothing understands it does the character say so. A display may ask which

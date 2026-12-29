@@ -35,7 +35,7 @@
 			"type": "object"
 		},
 		"Availability": {
-			"description": "`commands.availability`: the commands not available on the screen now, each with the\nclient's reason by locale. Replaces the previous set. A command also in `outcomes` is\nanswered with that outcome, in the character's own words, instead of the reason.",
+			"description": "`commands.availability`: the commands not available on the screen now. Each is in\n`outcomes`, with what the character answers in their own words, or in `unavailable`, with the\nclient's reason by locale, or in both: the reason is then for a character with no words for the\noutcome. Replaces the previous set.",
 			"properties": {
 				"outcomes": {
 					"additionalProperties": {
@@ -135,7 +135,7 @@
 			"type": "object"
 		},
 		"Command": {
-			"description": "A voice command the client offers (design 12): Seneschal makes it a tool, and its\nsentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the\nclient's lists, filled by `lists.update`: see [ClientList].",
+			"description": "A voice command the client offers (design 12), which Seneschal makes a tool. It is one of\n`ACTIONS`, by its ID alone: its words, its arguments and all else of it are then Seneschal's.\nOr it is the client's own, with sentences in hassil's template syntax to match it by: a\n`{name}` in one is one of the client's lists, filled by `lists.update`: see [ClientList].",
 			"properties": {
 				"arguments": {
 					"additionalProperties": {
@@ -197,18 +197,11 @@
 			"type": "object"
 		},
 		"CommandOutcome": {
-			"description": "An outcome a command's result may carry: its key in the characters' response packs\n(`OUTCOME`), its facts' types, and a neutral line per locale that the character says when\nits pack has no line for the key (`{fact}` for a fact). A `duration` fact is sent in seconds,\nand a `list` fact as an array of texts, such as a recipe's ingredients. The core\nadds `display`, the client's name, and `room`, its room when known.",
+			"description": "An outcome of the client's own that a command's result may carry: its key in the characters'\nresponse packs (`OUTCOME`), its facts' types, and a neutral line per locale that the character\nsays when its pack has no line for the key (`{fact}` for a fact). The core adds `display`, the\nclient's name, and `room`, its room when known. `REPLIES` need no declaring.",
 			"properties": {
 				"facts": {
 					"additionalProperties": {
-						"enum": [
-							"text",
-							"count",
-							"number",
-							"duration",
-							"list"
-						],
-						"type": "string"
+						"$ref": "#/$defs/FactKind"
 					},
 					"default": {},
 					"maxProperties": 16,
@@ -238,7 +231,7 @@
 			"type": "object"
 		},
 		"CommandResult": {
-			"description": "A client's answer to `command.invoke` or `offer.accept`:\n\n- `done`, with an outcome it declared and its facts;\n- `shown`, with nothing to say;\n- `refused`, with such an outcome (`core.recipe.none_open`), its reason by locale, or both: the\n  reason is then for a character with no words for the outcome. The request goes no further;\n- `passed`, when the request was not for it after all, such as \"stop\" with nothing playing: it\n  goes on to whatever else could answer it, and the outcome or reason, if the client gives\n  one, is said only if nothing does;\n- `ask`, when several things fit: the character asks which of `choices` is meant, and the core\n  invokes the command again with the value of the one chosen as `argument`. An offer cannot ask.\n\nAn offer's result may name an outcome declared on any of the client's commands.",
+			"description": "A client's answer to `command.invoke` or `offer.accept`:\n\n- `done`, with one of `REPLIES` or an outcome it declared, and its facts;\n- `shown`, with nothing to say;\n- `refused`, with such an outcome (`core.recipe.none_open`), its reason by locale, or both: the\n  reason is then for a character with no words for the outcome. The request goes no further;\n- `passed`, when the request was not for it after all, such as \"stop\" with nothing playing: it\n  goes on to whatever else could answer it, and the outcome or reason, if the client gives\n  one, is said only if nothing does;\n- `ask`, when several things fit: the character asks which of `choices` is meant, and the core\n  invokes the command again with the value of the one chosen as `argument`. An offer cannot ask.\n\nAn offer's result may name one of `REPLIES`, or an outcome declared on any of the client's\ncommands.",
 			"properties": {
 				"argument": {
 					"anyOf": [
@@ -450,6 +443,16 @@
 			],
 			"title": "Envelope",
 			"type": "object"
+		},
+		"FactKind": {
+			"enum": [
+				"text",
+				"count",
+				"number",
+				"duration",
+				"list"
+			],
+			"type": "string"
 		},
 		"FactValue": {
 			"anyOf": [
@@ -811,7 +814,7 @@
 			"type": "object"
 		},
 		"Said": {
-			"description": "An outcome one of the client's commands declared, with its facts.",
+			"description": "One of `REPLIES`, or an outcome one of the client's commands declared, with its facts.",
 			"properties": {
 				"facts": {
 					"additionalProperties": {

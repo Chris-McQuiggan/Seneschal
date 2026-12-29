@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any, cast
 
 from hassil import Intents
@@ -50,6 +50,12 @@ from seneschal.api import (
 )
 
 SECTIONS = ("intents", "lists", "expansion_rules")
+#: In the `metadata` of a group of sentences: where several tools have the same words, the one these
+#: are for is tried first. "Next" is for a page on the screen before it is for the music.
+FIRST = "first"
+#: There too, by wildcard: words that it never holds. "How much {ingredient}" is not for "how much
+#: time is left".
+WITHOUT = "without"
 #: How a person says who they are, per locale, before a name (design 7.3). An apostrophe also
 #: matches a typographic one, and may be left out, as speech-to-text sometimes does.
 CLAIM_PHRASES: dict[str, tuple[str, ...]] = {
@@ -99,6 +105,19 @@ def coerce(kind: str, value: object) -> ArgumentValue | None:
             return value if isinstance(value, bool) else None
         case _:
             return None
+
+
+def takes_too_much(result: RecognizeResult) -> bool:
+    """Whether a wildcard took in a word that its sentences say it never holds (`WITHOUT`)."""
+    without = (result.intent_metadata or {}).get(WITHOUT)
+    if not isinstance(without, Mapping):
+        return False
+    never = cast(Mapping[str, Sequence[str]], without)
+    return any(
+        entity.is_wildcard
+        and not set(never.get(entity.name, ())).isdisjoint(entity.text.casefold().split())
+        for entity in result.entities_list
+    )
 
 
 def fit_arguments(spec: ToolSpec, slots: Mapping[str, object]) -> dict[str, ArgumentValue] | None:
@@ -337,8 +356,9 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     def _recognize(
         self, intents: Intents | None, text: str, language: str
     ) -> tuple[IntentMatch, ...]:
-        """Each tool's best sentence whose arguments fit, the best tool first. The bare request
-        comes before the polite one, so that no wildcard takes in the "please" after it."""
+        """Each tool's best sentence whose arguments fit, the best tool first, and before it one
+        whose sentence is marked `FIRST`. The bare request comes before the polite one, so that no
+        wildcard takes in the "please" after it."""
         if intents is None or not text.strip():
             return ()
         lists = {**self._missing, **self._lists}
@@ -347,11 +367,11 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         ranked = (
             result
             for said in dict.fromkeys((without_politeness(text, language), text))
-            for result in recognize_ranked(said, intents, slot_lists=lists)
+            for result in recognize_ranked(said, intents, slot_lists=lists, best_metadata_key=FIRST)
         )
         for result in ranked:
             tool = result.intent.name
-            if tool in found:
+            if tool in found or takes_too_much(result):
                 continue
             if (call := self._call(result)) is not None:
                 found[tool] = call

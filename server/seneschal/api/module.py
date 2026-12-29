@@ -445,6 +445,17 @@ class SelectiveTools(Protocol):
 
 
 @runtime_checkable
+class Rewording(Protocol):
+    """A skill that requests are passed on to, and that may need one in other words than were said.
+    Optional: the core asks when other skills' tools understood a request but passed it on."""
+
+    async def reword(self, calls: Sequence[IntentMatch], context: RequestContext) -> Sequence[str]:
+        """How to put `context.text`, which these calls are what it means: each to be tried until
+        one is understood. None when nothing that the skill passes requests to does it."""
+        ...
+
+
+@runtime_checkable
 class Responder(Protocol):
     """A module of kind `responder`: words outcomes in a character's voice (design 6.2).
 
