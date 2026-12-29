@@ -138,6 +138,13 @@ onMounted(async () => {
 						>{{ t(`modules.sentences.ends.${item.check.ends}`)
 						}}{{ " " }}</template
 					>
+					<template v-if="item.check.again"
+						>{{
+							t(
+								`modules.sentences.again.${item.check.tool ? "first" : "only"}`,
+							)
+						}}{{ " " }}</template
+					>
 					<template v-if="item.check.tool">{{
 						t("modules.sentences.runs", { tool: item.check.tool })
 					}}</template>

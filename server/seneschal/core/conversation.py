@@ -9,8 +9,9 @@ before the text leaves.
 A request may say who is speaking ("it's Sam"): the claim is accepted unless the voice confidently
 matched someone else (design 7.3). A tool that needs a person and lacks one makes the core ask
 "Who's asking?" and keep the tool call, for one turn, as the conversation's pending question
-(design 6.5). "Never mind" and the like end a conversation. After any other reply the satellite may
-listen for more (`Listening`), and what nobody understands then was not said to the character.
+(design 6.5). "Never mind" and the like end a conversation, and "say that again" repeats the last
+reply. After any other reply the satellite may listen for more (`Listening`), and what nobody
+understands then was not said to the character.
 Neither a voice nor a claim authorises anything (ADR-006).
 """
 
@@ -54,7 +55,14 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
-from seneschal.core.ending import called, ends, only_called, without_name, woken_by
+from seneschal.core.ending import (
+    asks_again,
+    called,
+    ends,
+    only_called,
+    without_name,
+    woken_by,
+)
 from seneschal.core.feedback import Exchange, place
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
@@ -75,6 +83,8 @@ DELEGATE_TOOL = "core.ha.delegate"
 NOT_PERMITTED = "core.character.not_permitted"
 #: What becomes of words said to someone else while the satellite listened for more.
 OVERHEARD = "core.conversation.overheard"
+#: The last reply, said again.
+AGAIN = "core.conversation.again"
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
 _NOT_HANDLED = {"core.ha.no_match", "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
@@ -84,6 +94,8 @@ _NOT_UNDERSTOOD = {"core.ha.no_match", "core.ha.error.no_valid_targets", NOT_PER
 _NOT_FOLLOWED = {"core.ha.no_match", "core.ha.error.no_valid_targets"}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
+#: How long a reply can be said again (design 6.5).
+AGAIN_S = 300.0
 #: The request being answered, filled in on the way: each request has a context of its own.
 _exchange: ContextVar[Exchange] = ContextVar("exchange")
 
@@ -172,6 +184,25 @@ class Reply(BaseModel):
     outcome_key: str
 
 
+@dataclass(frozen=True)
+class _Said:
+    """The last reply on a satellite or in a chat, kept a while so that it can be said again."""
+
+    where: str
+    reply: Reply
+    character_id: str
+    at: float
+    #: What waits for an answer, if the reply asks something.
+    pending: _Pending | None
+    #: Whom it is for, if its tool needs to know who is speaking.
+    person_id: str | None
+
+    def rather_than(self, tool_id: str) -> bool:
+        """Whether "read that again" means this reply and not what a tool can read out: it asks
+        something, or was of the same kind, such as a recipe's ingredients and not its step."""
+        return self.pending is not None or _kind(self.reply.outcome_key) == _kind(tool_id)
+
+
 class Conversation:
     """Routes a request to a tool, runs it and words the outcome."""
 
@@ -218,6 +249,8 @@ class Conversation:
         self._clock = clock
         #: Questions waiting for their answer, by conversation (or device): one each.
         self._pending: dict[str, _Pending] = {}
+        #: The last replies, by satellite or chat.
+        self._said: dict[str, _Said] = {}
         #: Which satellites listen for more, and whether a request came from one that did.
         self._listening = listening if listening is not None else Listening(clock=clock)
         #: A satellite's wake words, as Home Assistant lists them.
@@ -282,6 +315,7 @@ class Conversation:
                     span.set_status(StatusCode.ERROR)
             exchange.reply, exchange.outcome = reply.text, reply.outcome_key
             self._remember(place(device_id, conversation_id), exchange)
+            self._keep(reply, exchange, device_id, conversation_id)
             return reply
         finally:  # a request that fails is over too: no display is left thinking
             _exchange.reset(entered)
@@ -329,14 +363,10 @@ class Conversation:
         if pending is not None and ask is not None and (value := _chosen(ask, text)) is not None:
             return await self._fill(pending, ask.argument, value)
         # After the choices, one of which may be such a word; before what else could be an answer.
-        meant = self._meaning(text) or text
-        after = listening is not None
-        if any(ends(said, character.name, listening=after) for said in (text, meant)):
-            # Something may be sounding meanwhile: "stop" is for the timer that rings first.
-            said = context.model_copy(update={"text": meant})
-            quiet = await self._silence(_Request(character, said, turn, key))
-            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
-            return self._reply(quiet or cancelled, context)
+        asked = _Request(character, context, turn, key)
+        about = await self._about_itself(asked, ask, listening=listening is not None)
+        if about is not None:
+            return about
         if pending is not None and ask is not None:
             value = text.strip() if ask.words else _chosen(ask, text, part=True)
             if value is not None:
@@ -373,6 +403,89 @@ class Conversation:
         if listening == "again" and outcome.key in _NOT_FOLLOWED:
             outcome = outcome.model_copy(update={"ends": True})  # it may be a television
         return self._reply(outcome, context, before=refused)
+
+    # What someone says about the conversation itself (design 6.5).
+
+    async def _about_itself(
+        self, request: _Request, ask: Ask | None, *, listening: bool
+    ) -> Reply | None:
+        """The reply to words that end the conversation or ask to hear the last reply again, or
+        to a phrase of the administrator's that means such words; None for any other."""
+        text, name = request.context.text, request.character.name
+        meant = self._meaning(text) or text
+        request = replace(request, context=request.context.model_copy(update={"text": meant}))
+        if any(ends(words, name, listening=listening) for words in (text, meant)):
+            # Something may be sounding meanwhile: "stop" is for the timer that rings first.
+            quiet = await self._silence(request)
+            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
+            return self._reply(quiet or cancelled, request.context)
+        if (again := asks_again(meant, name)) is not None:
+            return await self._again(request, read=again == "read")
+        return None
+
+    def _keep(
+        self, reply: Reply, exchange: Exchange, device_id: str | None, conversation_id: str | None
+    ) -> None:
+        """Keep a reply, with the question it asks, for five minutes after it was last said, or
+        until another is said there."""
+        self.forget_old()
+        where, key = place(device_id, conversation_id), conversation_id or device_id
+        if where is None or key is None or not reply.text or reply.outcome_key == AGAIN:
+            return
+        spec = self._spec(exchange.tool) if exchange.tool is not None else None
+        personal = spec is not None and self._need(spec) != "none"
+        self._said[where] = _Said(
+            where,
+            reply,
+            exchange.character_id,
+            self._clock(),
+            self._pending.get(key),
+            exchange.person_id if personal else None,
+        )
+
+    def forget_old(self) -> None:
+        """Drop the replies that are too old to be said again."""
+        now = self._clock()
+        self._said = {k: s for k, s in self._said.items() if now - s.at < AGAIN_S}
+
+    async def _again(self, request: _Request, *, read: bool) -> Reply:
+        """The last reply again. With none, a tool may still have something to say again, such as
+        the step of the recipe that a display has open; nobody else is asked. What is to be *read*
+        again may be the tool's before the last reply, as when a timer was set since."""
+        said, calls = self._last_said(request.context), self._matches(request.context)
+        if said is not None and (not read or not calls or said.rather_than(calls[0][1].tool_id)):
+            return self._say_again(said, request)
+        tried = await self._try(calls, request)
+        if tried is not None and not tried[1].yields and tried[1].key != NOT_PERMITTED:
+            _note_tool(tried[0])
+            return self._reply(tried[1], request.context)
+        if said is not None:
+            return self._say_again(said, request)
+        nothing = Outcome(key="core.ask.nothing_again", severity="warning")
+        return self._reply(nothing, request.context)
+
+    def _last_said(self, context: RequestContext) -> _Said | None:
+        """The character's last reply here; None when there is none, or it was for somebody
+        else."""
+        self.forget_old()
+        said = self._said.get(place(context.device_id, context.conversation_id) or "")
+        if said is None or said.character_id != context.character_id:
+            return None
+        person = context.person.id if context.person is not None else None
+        return said if said.person_id is None or said.person_id == person else None
+
+    def _say_again(self, said: _Said, request: _Request) -> Reply:
+        """A reply again; what it asks waits for its answer again."""
+        context, key, now = request.context, request.key, self._clock()
+        _exchange.get().request = False  # "that's wrong" is still about the request before
+        self._said[said.where] = replace(said, at=now)
+        if said.pending is not None and key is not None:
+            self._pending[key] = replace(said.pending, at=now)
+        asks = said.reply.continue_conversation and not said.reply.more
+        more = said.reply.more and self._listening.keeps(context.device_id)
+        return said.reply.model_copy(
+            update={"continue_conversation": asks or more, "more": more, "outcome_key": AGAIN}
+        )
 
     async def _answer_named(self, request: _Request) -> tuple[Outcome, RequestContext]:
         """The outcome of a request, and the request as it was understood: without the name of whom
@@ -559,7 +672,7 @@ class Conversation:
         """What to say instead of running a tool that needs a person it lacks; None to run it."""
         if spec is None:
             return None
-        need = self._person_needs().get(spec.id, spec.person)
+        need = self._need(spec)
         person, turn = request.context.person, request.turn
         if need == "none" or (need == "any" and person is not None):
             return None
@@ -580,6 +693,10 @@ class Conversation:
                 continue_conversation=True,
             )
         return Outcome(key="core.ask.person", continue_conversation=True)
+
+    def _need(self, spec: ToolSpec) -> PersonNeed:
+        """What a tool needs of a person: what the administrator says, else what it declares."""
+        return self._person_needs().get(spec.id, spec.person)
 
     def line(self, character: Character, outcome: Outcome) -> str:
         """Plain text for an outcome outside a request, such as the fallback line."""
@@ -888,6 +1005,11 @@ def _unheard(outcome: Outcome) -> bool:
 def _did(outcome: Outcome) -> bool:
     """Whether a tool did what was asked."""
     return outcome.severity == "info" and not outcome.yields
+
+
+def _kind(name: str) -> str:
+    """What a tool or an outcome is about: "core.recipe" for "core.recipe.step"."""
+    return name.rpartition(".")[0]
 
 
 def _note_tool(tool_id: str) -> None:

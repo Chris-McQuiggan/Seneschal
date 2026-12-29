@@ -95,7 +95,7 @@ from seneschal.core.displays import (
     DisplayPlace,
     Remembered,
 )
-from seneschal.core.ending import called, ends, without_name
+from seneschal.core.ending import asks_again, called, ends, without_name
 from seneschal.core.entity_states import (
     CALENDARS,
     NO_VALUE,
@@ -238,6 +238,8 @@ class TriedSentence:
     ends: Literal["always", "listening"] | None = None
     #: The tool that answers if Home Assistant does not understand it.
     last: str | None = None
+    #: It asks for the last reply again; what it matches is tried only when there is none.
+    again: bool = False
 
 
 class Core:
@@ -824,6 +826,8 @@ class Core:
         if ending == "always":
             return TriedSentence(None, meaning, (), None, silent=False, ends=ending)
         matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
+        if person is None and self._asks_again(text, matches):
+            return TriedSentence(None, meaning, matches, None, silent=False, again=True)
         found, silent = None, False
         if not matches and text.strip():
             found = await understand(self.ha, [text], locale)
@@ -857,6 +861,12 @@ class Core:
             return "always"
         return "listening" if any(ends(text, name, listening=True) for name in names) else None
 
+    def _asks_again(self, text: str, matches: Sequence[IntentMatch] = ()) -> bool:
+        """Whether a request asks for the last reply again, to whichever character it is said.
+        "Read that again" is first for a tool that it matches."""
+        asked = {asks_again(text, name) for name in ["", *(c.name for c in self.known.values())]}
+        return "said" in asked or ("read" in asked and not matches)
+
     # The administrator's phrases.
 
     def languages(self) -> list[str]:
@@ -883,7 +893,12 @@ class Core:
         if isinstance(module, IntentRecognizer):
             for way in ways:
                 if matches := module.recognize(way, context):
-                    return TriedSentence(None, None, matches, None, silent=False, ends=ending)
+                    again = self._asks_again(means, matches)
+                    return TriedSentence(
+                        None, None, matches, None, silent=False, ends=ending, again=again
+                    )
+        if self._asks_again(means):
+            return TriedSentence(None, None, (), None, silent=False, again=True)
         last = self._last_resort(ways[0], context)
         heard = await understand(self.ha, ways, language)
         if heard is None:
@@ -1744,6 +1759,7 @@ class Core:
                 log.exception("request traces could not be written")
 
     async def housekeep(self) -> None:
+        self.conversation.forget_old()
         if self.ha.connected:
             try:
                 await self.holidays.refresh_if_stale()

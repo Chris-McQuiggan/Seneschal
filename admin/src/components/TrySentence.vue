@@ -83,6 +83,9 @@ watch(asked, (say) => {
 				<p v-if="result.ends">
 					{{ t(`modules.sentences.ends.${result.ends}`) }}
 				</p>
+				<p v-if="result.again">
+					{{ t(`modules.sentences.again.${best ? "first" : "only"}`) }}
+				</p>
 				<template v-if="best">
 					<i18n-t keypath="modules.sentences.runs" tag="p">
 						<template #tool

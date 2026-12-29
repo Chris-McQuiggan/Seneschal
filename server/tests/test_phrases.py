@@ -164,6 +164,7 @@ async def test_checking_what_a_meaning_would_do(api: Api) -> None:
         "tool": "core.clock.time",
         "home_assistant": None,
         "ends": None,
+        "again": False,
         "last_resort": None,
     }
     asked: list[Any] = []
@@ -253,6 +254,24 @@ async def test_trying_what_ends_a_conversation(api: Api) -> None:
     found = await check(api, "forget it")
     assert (found["ends"], found["home_assistant"]) == ("always", None)
     assert (await check(api, "stop"))["ends"] == "listening"
+
+
+async def test_trying_what_asks_for_the_last_reply(api: Api) -> None:
+    await api.call("PUT", PHRASES, {"phrases": [{"says": ["wot"], "means": "say that again"}]})
+    asked: list[Any] = []
+    api.ha.handlers[ha_sentences.DEBUG] = asked.append
+    for text, meaning in (
+        ("Isabeau, say that again", None),
+        ("wot?", "say that again"),
+        ("read that again", None),  # with no display to read a recipe's step
+    ):
+        given = {"text": text, "locale": "en"}
+        status, out = await api.call("POST", "/api/admin/sentences/try", given)
+        assert (status, out["again"], out["meaning"]) == (200, True, meaning)
+        assert (out["matches"], out["home_assistant"], out["ends"]) == ([], None, None)
+    found = await check(api, "what did you say")
+    assert (found["again"], found["tool"], found["home_assistant"]) == (True, None, None)
+    assert asked == []
 
 
 async def test_the_sentences_built_into_home_assistant(api: Api) -> None:

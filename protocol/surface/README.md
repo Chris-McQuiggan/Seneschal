@@ -226,6 +226,10 @@ sends the lists they take:
   paused. Several things can be paused at once, so take up again the `kind` that was named, and pass the
   request on when nothing of that kind is paused. A request to start something, such as "play music",
   "play the radio" or "play my playlist", is for none of these commands.
+- **"Repeat that"** repeats the character's last reply, which may be the step it has just read out. It
+  reaches `core.recipe.read` only when nothing was said there in the last five minutes; "read that step
+  again" always does. So does "read that again", unless the last reply asked something or was about the
+  recipe itself, such as its ingredients: that is then said again.
 - **What people ask last.** The satellite does not [listen for more](#listening-for-more) after a command
   about what is playing or how loud, one that ends a sound, or `core.screen.off`.
 - Everything else about such a command is Seneschal's: declaring arguments, sentences, a description or

@@ -909,11 +909,14 @@ class SentenceTryOut(Model):
     #: The tools it matches, in the order they are tried until one answers; none means that Home
     #: Assistant is asked.
     matches: list[SentenceMatchOut]
-    #: Null when a tool matches, or when it always ends the conversation.
+    #: Null when a tool matches, or when Home Assistant is not asked: it always ends the
+    #: conversation, or asks for the last reply again.
     home_assistant: HomeAssistantSaysOut | None
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
+    #: It asks for the last reply again; what it matches is tried only when there is none.
+    again: bool
     #: The tool that answers if Home Assistant does not understand it, such as small talk.
     last_resort: str | None
 
@@ -940,6 +943,8 @@ class MeaningOut(Model):
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
+    #: It asks for the last reply again; the tool is tried only when there is none.
+    again: bool
     #: The tool that answers if Home Assistant does not understand it, such as small talk.
     last_resort: str | None
 
@@ -1121,7 +1126,7 @@ def _spaced(text: str) -> str:
 
 
 def _home_says(tried: TriedSentence) -> HomeAssistantSaysOut | None:
-    if tried.matches or tried.ends == "always":
+    if tried.matches or tried.ends == "always" or tried.again:
         return None
     home = tried.home
     if home is None:
@@ -2028,6 +2033,7 @@ class AdminApi:
                 ],
                 home_assistant=_home_says(tried),
                 ends=tried.ends,
+                again=tried.again,
                 last_resort=tried.last,
             )
         )
@@ -2070,7 +2076,11 @@ class AdminApi:
         tool = tried.matches[0].tool_id if tried.matches else None
         return reply(
             MeaningOut(
-                tool=tool, home_assistant=_home_says(tried), ends=tried.ends, last_resort=tried.last
+                tool=tool,
+                home_assistant=_home_says(tried),
+                ends=tried.ends,
+                again=tried.again,
+                last_resort=tried.last,
             )
         )
 

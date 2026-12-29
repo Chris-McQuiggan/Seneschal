@@ -449,6 +449,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   character's own and run nothing, without asking Home Assistant. They end learning a voice from a
   satellite too. The **Phrases** page says when a request would do so. English only; not tried on a
   satellite.
+- Saying the last reply again (design 6.5): "say that again", "sorry, what?", "I didn't catch that" and the
+  like repeat it word for word for five minutes, and a question waits for its answer again. "Read that
+  again" is for an open recipe, or for what was read out last. The **Phrases** page says when a request
+  would do so. English only; not tried on a satellite.
 - Listening for more after a reply (design 6.5, [ADR-033](adr/ADR-033-listening-for-more.md)), so that the
   next request needs no wake word: set for each satellite on the **Devices** page, and by default only where
   the satellite's own display can end the wait and nothing plays in the room. What nothing takes then

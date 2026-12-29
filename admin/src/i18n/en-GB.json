@@ -163,6 +163,10 @@
 				"always": "This ends the conversation.",
 				"listening": "This ends the conversation while the character is listening for more. Otherwise:"
 			},
+			"again": {
+				"only": "This says the last reply again, if there was one in the last five minutes.",
+				"first": "This says the last reply again, if there was one in the last five minutes. Otherwise:"
+			},
 			"last": "If Home Assistant does not understand it, this runs {tool}.",
 			"none": "No sentence of Seneschal's matches, so the request goes to Home Assistant.",
 			"problems": "Problems with the sentences:",
