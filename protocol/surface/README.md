@@ -29,15 +29,15 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is. Seneschal has the words for what any display may do, and its replies need no declaring. A client with `captions` is sent what was heard and said, and one in a room shows the satellites there. A client that can stop its satellite listening (`ends_listening`) is told how long to listen for more. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
-| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions, and no longer says where the client is or what people call it: the administrator says both, and `welcome` and `display.place` tell it where. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is. Seneschal has the words for what any display may do, and its replies need no declaring. A client with `captions` is sent what was heard and said, and one in a room shows the satellites there. A client that can stop its satellite listening (`ends_listening`) is told how long to listen for more. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Connecting
 
-1. The administrator pairs the client on the panel's **Display clients** page, giving it a name
-   and saying where it is: with one of Home Assistant's satellites, or in an area. The page shows a
+1. The administrator pairs the client on the panel's **Display clients** page, saying what people
+   call it and where it is: with one of Home Assistant's satellites, or in an area. The page shows a
    **pairing code** once, to paste into the client, which needs no other setting.
 2. The code is one line: `seneschal:`, then JSON in base64url without padding, holding the core's
    address (`url`), the client's `token`, and the `fingerprint` of the core's certificate
@@ -47,8 +47,8 @@ gains compatibility rules and a conformance kit built from the reference client
    fingerprint, with `Authorization: Bearer <token>`. A token that is not paired is refused with
    HTTP 401 before the WebSocket opens.
 4. Text frames carry JSON-RPC 2.0. The client's first message is the `hello` request: the
-   versions it speaks, its instance name, a name for people, and its capabilities (`display`,
-   `avatar`, `captions`, `media`, `ends_listening`).
+   versions it speaks, its instance name, and its capabilities (`display`, `avatar`, `captions`,
+   `media`, `ends_listening`).
 5. The core answers with `welcome`: the version to use, its own version, and the client's
    `place`; or with an error, and closes: `-32001` when the client speaks none of the core's
    versions, which the error's `data` lists as `protocols`; `-32002` when the pairing or the
@@ -58,9 +58,9 @@ gains compatibility rules and a conformance kit built from the reference client
 
 Revoking the pairing in the panel disconnects the client.
 
-An instance name is the client's own: up to 64 letters, digits, `_` and `-`. Seneschal names the
-client's tools and settings after it in lower case with `_` for `-`, so names that differ only in
-those count as the same.
+An instance name is the client's own, which nobody says: up to 64 letters, digits, `_` and `-`.
+Seneschal names the client's tools and settings after it in lower case with `_` for `-`, so names that
+differ only in those count as the same.
 
 ### Where the client is
 
@@ -125,8 +125,8 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 
 A command is [something any display may do](#what-any-display-may-do), which the client declares by its
 ID alone, or [something only this display does](#what-only-this-display-does), with sentences of its
-own. People may say either politely ("could you … for me, please") and may name the display: "on the
-kitchen screen", "in the kitchen", "here".
+own. People may say either politely ("could you … for me, please") and may name the display, by the
+name the administrator gave it or by its room's: "on the kitchen screen", "in the kitchen", "here".
 
 Declare only what the display's owner has opened to voice. The client checks every `command.invoke`
 against its own rules all the same: Seneschal only asks.

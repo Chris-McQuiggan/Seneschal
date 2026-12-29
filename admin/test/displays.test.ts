@@ -23,7 +23,6 @@ function entry(extra: Partial<DisplayOut> = {}): DisplayOut {
 		pairing: PAIRING,
 		connected: false,
 		instance: null,
-		name: null,
 		capabilities: [],
 		software: "",
 		address: null,
@@ -158,6 +157,56 @@ describe("the Display clients page", () => {
 		await flushPromises();
 		expect(calls.some((c) => c.method === "DELETE")).toBe(true);
 		expect(wrapper.find('[data-test="new-display"]').exists()).toBe(false);
+		wrapper.unmount();
+	});
+
+	it("renames a display, and says why when its name is taken", async () => {
+		let name = PAIRING.name;
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": () => ({
+				status: 200,
+				body: displays([entry({ pairing: { ...PAIRING, name } })]),
+			}),
+			"PUT /displays/1/name": () => {
+				if (name !== PAIRING.name) return { status: 204 };
+				name = "Dining room display";
+				return {
+					status: 409,
+					body: {
+						error: {
+							code: "name_taken",
+							message: "Another display client is called Hall display.",
+						},
+					},
+				};
+			},
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const dialog = () => document.querySelector('[data-test="rename"]');
+		await wrapper.find('button[aria-label="Rename"]').trigger("click");
+		await flushPromises();
+		const field = dialog()?.querySelector("input");
+		expect(field?.value).toBe("Kitchen display");
+		const say = async (text: string) => {
+			field!.value = text;
+			field!.dispatchEvent(new Event("input"));
+			await flushPromises();
+			dialog()!.dispatchEvent(new Event("submit", { cancelable: true }));
+			await flushPromises();
+		};
+		await say("Hall display");
+		expect(dialog()?.textContent).toContain(
+			"Another display client is called Hall display.",
+		);
+		await say(" Dining room display ");
+		expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+			{ name: "Hall display" },
+			{ name: "Dining room display" },
+		]);
+		expect(wrapper.find('[data-display="1"]').text()).toContain(
+			"Dining room display",
+		);
 		wrapper.unmount();
 	});
 

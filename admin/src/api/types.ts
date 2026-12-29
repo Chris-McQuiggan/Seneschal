@@ -739,6 +739,15 @@ export interface DisplayMemory {
 	forget_after_days?: number | null;
 }
 /**
+ * What people call a display client, and what the characters call it: "the kitchen display".
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayName".
+ */
+export interface DisplayName {
+	name: string;
+}
+/**
  * A paired display client, and what it said of itself when it last connected.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -752,7 +761,6 @@ export interface DisplayOut {
 	connected_ms: number | null;
 	instance: string | null;
 	last_seen_ms?: number | null;
-	name: string | null;
 	pairing: DisplayPairing;
 	refusal: string | null;
 	software: string;

@@ -103,7 +103,7 @@ async def screen(
     **hello: Any,
 ) -> Screen:
     _, token = await pair(api, name, area_id=area_id, satellite_device_id=device)
-    display = client(api, token, name=name, instance=instance, **hello)
+    display = client(api, token, instance=instance, **hello)
     _OPEN.append(display)
     await display.connect()
     found = Screen(display, token)
@@ -329,6 +329,45 @@ async def test_targeting(house: Api, kitchen: Screen) -> None:
     reply = await say(house, "go home")
     assert reply.outcome_key == "core.display.done"
     assert len(kitchen.invoked) == 4
+
+
+async def test_a_display_is_called_what_the_administrator_calls_it(
+    house: Api, kitchen: Screen
+) -> None:
+    hall = await screen(house, "Hall display", "hall", area_id="hall")
+    _, listed = await house.call("GET", "/api/admin/displays")
+    ids = {d["pairing"]["name"]: d["pairing"]["id"] for d in listed["displays"]}
+    path = f"/api/admin/displays/{ids['Kitchen display']}/name"
+
+    # Two of one name could not be told apart, however it is written.
+    for taken in ("Hall display", " hall DISPLAY "):
+        status, problem = await house.call("PUT", path, {"name": taken})
+        assert (status, problem["error"]["code"]) == (409, "name_taken")
+    status, problem = await house.call("POST", "/api/admin/displays", {"name": "kitchen display"})
+    assert (status, problem["error"]["code"]) == (409, "name_taken")
+    for nothing in ("", "  "):
+        assert (await house.call("PUT", path, {"name": nothing}))[0] == 422
+    assert (await house.call("PUT", "/api/admin/displays/99/name", {"name": "Den"}))[0] == 404
+
+    # The new name counts from the next request on, said by people and by the characters.
+    assert (await house.call("PUT", path, {"name": " Big Bertha "}))[0] == 204
+    _, listed = await house.call("GET", "/api/admin/displays")
+    assert {d["pairing"]["name"] for d in listed["displays"]} == {"Big Bertha", "Hall display"}
+    await say(house, "go home on big bertha", "dev-hall")
+    assert (len(kitchen.invoked), len(hall.invoked)) == (1, 0)
+    reply = await say(house, "go home", conversation="c-typed")
+    assert "Big Bertha" in reply.text
+    await say(house, "big bertha", conversation="c-typed")
+    assert len(kitchen.invoked) == 2
+    described = house.core.modules.tools()["core.display.kitchen.go_home"][1].description
+    assert described == "Big Bertha: go_home"
+    # Its room still names it, and writing the same name in another way is no clash.
+    await say(house, "go home on the kitchen screen", "dev-hall")
+    assert len(kitchen.invoked) == 3
+    assert (await house.call("PUT", path, {"name": "big bertha"}))[0] == 204
+    _, audit = await house.call("GET", "/api/admin/audit")
+    renamed = [e["detail"] for e in audit if e["action"] == "display.rename"]
+    assert {"pairing": ids["Kitchen display"], "name": "Big Bertha"} in renamed
 
 
 async def test_a_room_without_the_display_leaves_the_request_to_home_assistant(
@@ -689,9 +728,7 @@ async def test_a_client_without_a_namespace_has_no_keys_of_its_own(house: Api) -
 @pytest.mark.parametrize("namespace", ["core", "seneschal", "Hub", "my.hub", ""])
 def test_a_namespace_is_one_word_that_is_not_seneschals(namespace: str) -> None:
     with pytest.raises(ValidationError):
-        surface.Hello(
-            protocols=surface.PROTOCOLS, instance="hall", name="Hall", namespace=namespace
-        )
+        surface.Hello(protocols=surface.PROTOCOLS, instance="hall", namespace=namespace)
 
 
 @pytest.mark.parametrize("character_id", sorted(shipped_cast()))

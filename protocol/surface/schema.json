@@ -527,7 +527,7 @@
 			]
 		},
 		"Hello": {
-			"description": "A client's first message: who it is and what it can do. Where it is, the core tells it\n([Welcome]): the administrator says so when pairing it.",
+			"description": "A client's first message: who it is and what it can do. The administrator says where it is\nand what people call it when pairing it; the core tells it where it is ([Welcome]).",
 			"properties": {
 				"capabilities": {
 					"default": [],
@@ -548,12 +548,6 @@
 				"instance": {
 					"pattern": "^[A-Za-z0-9_-]{1,64}$",
 					"title": "Instance",
-					"type": "string"
-				},
-				"name": {
-					"maxLength": 64,
-					"minLength": 1,
-					"title": "Name",
 					"type": "string"
 				},
 				"namespace": {
@@ -588,8 +582,7 @@
 			},
 			"required": [
 				"protocols",
-				"instance",
-				"name"
+				"instance"
 			],
 			"title": "Hello",
 			"type": "object"
@@ -631,8 +624,13 @@
 			"description": "One value of a list: what the command receives, and the ways people say it.",
 			"properties": {
 				"names": {
-					"$ref": "#/$defs/Names",
-					"minLength": 1
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 8,
+					"minItems": 1,
+					"title": "Names",
+					"type": "array"
 				},
 				"value": {
 					"maxLength": 200,
@@ -691,13 +689,6 @@
 			"title": "Named",
 			"type": "object"
 		},
-		"Names": {
-			"items": {
-				"type": "string"
-			},
-			"maxItems": 8,
-			"type": "array"
-		},
 		"NoCharacter": {
 			"description": "`assistant.no_character`, from the core to avatar and captions clients: the character last\nshown no longer exists, or the client is somewhere else now, where none has answered yet. The\nclient shows none until the next `assistant.character`.",
 			"properties": {},
@@ -734,8 +725,13 @@
 					"type": "string"
 				},
 				"names": {
-					"$ref": "#/$defs/Names",
-					"default": []
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 8,
+					"title": "Names",
+					"type": "array"
 				}
 			},
 			"required": [

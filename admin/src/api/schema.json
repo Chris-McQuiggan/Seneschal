@@ -1602,6 +1602,23 @@
 			"title": "DisplayMemory",
 			"type": "object"
 		},
+		"DisplayName": {
+			"additionalProperties": false,
+			"description": "What people call a display client, and what the characters call it: \"the kitchen display\".",
+			"properties": {
+				"name": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"name"
+			],
+			"title": "DisplayName",
+			"type": "object"
+		},
 		"DisplayOut": {
 			"additionalProperties": false,
 			"description": "A paired display client, and what it said of itself when it last connected.",
@@ -1669,17 +1686,6 @@
 					"default": null,
 					"title": "Last Seen Ms"
 				},
-				"name": {
-					"anyOf": [
-						{
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"title": "Name"
-				},
 				"pairing": {
 					"$ref": "#/$defs/DisplayPairing"
 				},
@@ -1706,7 +1712,6 @@
 				"pairing",
 				"connected",
 				"instance",
-				"name",
 				"capabilities",
 				"software",
 				"address",

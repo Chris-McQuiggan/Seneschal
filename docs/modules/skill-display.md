@@ -87,9 +87,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   languages this module has a sentence file for. A client that
   disconnects keeps its commands for a minute, answering `core.display.unavailable`, so that a
   reconnect does not send its sentences to Home Assistant meanwhile; then they are removed.
-- **Targeting.** The client the request names, by its own name or else its room's, alone or with a word
-  for a display ("in the kitchen", "on the kitchen screen", "pause the kitchen display"); else the client
-  paired with the requesting satellite; else
+- **Targeting.** The client the request names, by the name the administrator gave it or else its room's,
+  alone or with a word for a display ("in the kitchen", "on the kitchen screen", "pause the kitchen
+  display"); else the client paired with the requesting satellite; else
   the one in the request's room; with no room known (a typed request), the only client that can do
   it. A client can do it when it has the command and, in its lists, what the request names. Of several,
   one that can do it now is meant: "pause" is for the one that plays. When that leaves several,
@@ -229,6 +229,7 @@ takes that back. Context and offers from clients are held in memory.
 - [x] What is on the screen is chosen by name, by place in its current order and by a part of a name;
       several that fit are asked about, and a place with nothing there says how many there are.
 - [x] One of several offers is accepted by its name or length, or asked about.
-- [x] A display is called by its name or its room's, before or after the command.
+- [x] A display is called by its name or its room's, before or after the command. The administrator
+      gives the name, which counts from the next request on, and no two displays share one.
 - [ ] The reference client in `protocol/` exercises every behaviour above in tests; it becomes
       the conformance kit at Surface API 1.0.

@@ -48,7 +48,9 @@ class DisplayClient(Protocol):
     def instance(self) -> str: ...
 
     @property
-    def name(self) -> str: ...
+    def name(self) -> str:
+        """What people call it, as the administrator set it."""
+        ...
 
     @property
     def namespace(self) -> str | None:

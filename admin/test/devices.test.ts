@@ -122,14 +122,13 @@ afterEach(() => {
 const PANEL: DisplayOut = {
 	pairing: {
 		id: 4,
-		name: "Kitchen panel",
+		name: "Kitchen screen",
 		created_ms: 0,
 		last_used_ms: null,
 		satellite_device_id: "dev-esp",
 	},
 	connected: true,
 	instance: "panel-1",
-	name: "Kitchen screen",
 	capabilities: ["display", "avatar"],
 	software: "",
 	address: null,

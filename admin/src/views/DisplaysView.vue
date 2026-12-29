@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Display clients (design 12, ADR-009): what each paired client said of itself when it last
-// connected, where each is, pairing a new one, and revoking one. A new pairing's code, which
-// holds its token, is shown once, here.
+// connected, what people call each and where it is, pairing a new one, and revoking one. A new
+// pairing's code, which holds its token, is shown once, here.
 // A client's voice commands can be switched off for voice, and the delay before it shows the
 // assistant speaking set, while it is connected or Seneschal remembers it; a remembered client
 // that is offline can be forgotten, and is forgotten after the days the administrator sets.
-import { mdiDelete, mdiRefresh } from "@mdi/js";
+import { mdiDelete, mdiPencil, mdiRefresh } from "@mdi/js";
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
@@ -13,6 +13,7 @@ import type {
 	DevicesOut,
 	DisplayCreated,
 	DisplayMemory,
+	DisplayName,
 	DisplayOut,
 	DisplayPairing,
 	DisplayPlace,
@@ -89,6 +90,30 @@ async function move(display: DisplayOut, value: string): Promise<void> {
 		error.value = message(err);
 	}
 }
+
+/** The display being renamed; null while none is. */
+const naming = ref<DisplayOut | null>(null);
+const newName = ref("");
+const nameError = ref("");
+
+function startNaming(display: DisplayOut): void {
+	naming.value = display;
+	newName.value = display.pairing.name;
+	nameError.value = "";
+}
+
+async function rename(): Promise<void> {
+	if (!naming.value) return;
+	const body: DisplayName = { name: newName.value.trim() };
+	try {
+		await api<null>("PUT", `/displays/${naming.value.pairing.id}/name`, body);
+		naming.value = null;
+		await load();
+	} catch (err) {
+		nameError.value = message(err);
+	}
+}
+
 const error = ref("");
 const busy = ref(false);
 /** The voice settings being edited, by pairing ID. */
@@ -383,7 +408,14 @@ onMounted(async () => {
 							>{{ t(`displays.capability.${capability}`) }}</v-chip
 						>
 					</td>
-					<td class="text-right">
+					<td class="text-right text-no-wrap">
+						<v-btn
+							:icon="mdiPencil"
+							:aria-label="t('displays.rename')"
+							variant="text"
+							size="small"
+							@click="startNaming(display)"
+						/>
 						<v-btn
 							:icon="mdiDelete"
 							:aria-label="t('displays.revoke')"
@@ -608,4 +640,38 @@ onMounted(async () => {
 		</v-card>
 	</template>
 	<v-progress-linear v-else-if="!error" indeterminate />
+
+	<v-dialog
+		:model-value="naming !== null"
+		max-width="420"
+		@update:model-value="naming = null"
+	>
+		<v-card :title="t('displays.rename')">
+			<v-form data-test="rename" @submit.prevent="rename">
+				<v-card-text>
+					<v-alert
+						v-if="nameError"
+						type="error"
+						class="mb-4"
+						:text="nameError"
+					/>
+					<v-text-field
+						v-model="newName"
+						:label="t('common.name')"
+						:hint="t('displays.nameHint')"
+						persistent-hint
+						maxlength="64"
+						autofocus
+					/>
+				</v-card-text>
+				<v-card-actions>
+					<v-spacer />
+					<v-btn @click="naming = null">{{ t("common.cancel") }}</v-btn>
+					<v-btn type="submit" color="primary" :disabled="!newName.trim()">
+						{{ t("common.save") }}
+					</v-btn>
+				</v-card-actions>
+			</v-form>
+		</v-card>
+	</v-dialog>
 </template>

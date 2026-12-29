@@ -74,6 +74,7 @@ from seneschal.core.displays import (
     PRESENCE_MODULE,
     DisplayError,
     DisplayMemory,
+    DisplayName,
     DisplayPairing,
     DisplayPlace,
     NewDisplay,
@@ -582,7 +583,6 @@ class DisplayOut(Model):
     pairing: DisplayPairing
     connected: bool
     instance: str | None
-    name: str | None
     capabilities: list[str]
     software: str
     address: str | None
@@ -1334,6 +1334,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
         r.add_post(f"{PREFIX}/displays", self.post_display)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}", self.delete_display)
+        r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/name", self.put_display_name)
         r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/place", self.put_display_place)
         r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/voice", self.put_display_voice)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}/remembered", self.delete_display_remembered)
@@ -1406,7 +1407,7 @@ class AdminApi:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except PairingError as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
-        except (PeopleError, SentencesError) as err:
+        except (PeopleError, SentencesError, DisplayError) as err:
             return error(_STATUS.get(err.code, 400), err.code, str(err))
         except SecretsLocked as err:
             return error(503, "secrets_locked", str(err))
@@ -1687,7 +1688,6 @@ class AdminApi:
                     pairing=pairing,
                     connected=connected is not None,
                     instance=hello.instance if hello else None,
-                    name=hello.name if hello else None,
                     capabilities=list(hello.capabilities) if hello else [],
                     software=hello.software if hello else "",
                     address=connected.address if connected else None,
@@ -2418,19 +2418,20 @@ class AdminApi:
         """Where a display is: the satellite beside it, or the area it is in."""
         data = await body(request, DisplayPlace)
         self._known_place(data)
-        try:
-            await self.core.place_display(int(request.match_info["id"]), data, self._actor(request))
-        except DisplayError as err:
-            raise ApiError(404, err.code, str(err)) from err
+        await self.core.place_display(int(request.match_info["id"]), data, self._actor(request))
+        return web.Response(status=204)
+
+    async def put_display_name(self, request: web.Request) -> web.Response:
+        """What people call a display."""
+        data = await body(request, DisplayName)
+        pairing_id = int(request.match_info["id"])
+        await self.core.rename_display(pairing_id, data.name, self._actor(request))
         return web.Response(status=204)
 
     async def delete_display(self, request: web.Request) -> web.Response:
         # With its voice settings, so that another display of that name does not inherit them.
         await self.core.forget_display(int(request.match_info["id"]), self._actor(request))
-        try:
-            pairing = await self.core.display_pairings.revoke(int(request.match_info["id"]))
-        except DisplayError as err:
-            raise ApiError(404, err.code, str(err)) from err
+        pairing = await self.core.display_pairings.revoke(int(request.match_info["id"]))
         await self.core.displays.disconnect(pairing.id)
         self.core.displays.refusals.pop(pairing.id, None)
         await self.core.audit.record(
@@ -3443,6 +3444,7 @@ def json_schemas() -> dict[str, Any]:
         PairingCreated,
         DisplaysOut,
         NewDisplay,
+        DisplayName,
         DisplayPlace,
         DisplayCreated,
         DisplayVoice,
