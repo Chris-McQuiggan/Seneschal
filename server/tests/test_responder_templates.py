@@ -235,6 +235,70 @@ def test_fact_formatting() -> None:
     assert fmt.fact(InstantFact(epoch_ms=at(16, 15)), zone, NOW) == "at 3 pm"
 
 
+@pytest.mark.parametrize(
+    ("line", "names", "said"),
+    [
+        ("It's dark in the {room}.", ["Kitchen"], "It's dark in the Kitchen."),
+        ("It's dark in the {room}.", ["The den"], "It's dark in The den."),
+        ("It's dark in the {room}.", ["Sam's bedroom"], "It's dark in Sam's bedroom."),
+        (
+            "It's dark in the {room}.",
+            ["Uncle Bob\u2019s room"],
+            "It's dark in Uncle Bob\u2019s room.",
+        ),
+        ("It's dark in the {room}.", ["James' study"], "It's dark in James' study."),
+        ("It's dark in the {room}.", ["Children's room"], "It's dark in the Children's room."),
+        ("It's dark in the {room}.", ["Boys' room"], "It's dark in the Boys' room."),
+        ("It's dark in the {room}.", ["My study"], "It's dark in My study."),
+        ("It's dark in the {room}.", ["Bedroom 2"], "It's dark in Bedroom 2."),
+        ("It's dark in the {room}.", ["Bedroom two"], "It's dark in Bedroom two."),
+        ("It's dark in the {room}.", ["Studio B"], "It's dark in Studio B."),
+        ("It's dark in the {room}.", ["Upstairs"], "It's dark upstairs."),
+        ("It's dark in the {room}.", ["Upstairs landing"], "It's dark in the Upstairs landing."),
+        ("A message from the {room}.", ["Outside"], "A message from outside."),
+        ("Off to the {room} I go.", ["Outside"], "Off outside I go."),
+        # What follows the name may want the article back.
+        ("The {room} lights are on.", ["Upstairs"], "The Upstairs lights are on."),
+        ("The {room} lights are on.", ["Bedroom 2"], "The Bedroom 2 lights are on."),
+        ("The {room} lights are on.", ["Sam's bedroom"], "Sam's bedroom lights are on."),
+        # A sentence still starts with a capital.
+        ("[nod] The {room}, then.", ["outside"], "[nod] Outside, then."),
+        ("The {room}, then.", ["mum's room"], "Mum's room, then."),
+        # Each name of a list has its own.
+        ("I'll ring it in the {room}.", ["Hall"], "I'll ring it in the Hall."),
+        (
+            "I'll ring it in the {room}.",
+            ["Hall", "Sam's bedroom", "Attic"],
+            "I'll ring it in the Hall, Sam's bedroom and the Attic.",
+        ),
+        (
+            "I'll ring it in the {room}.",
+            ["Upstairs", "Hall"],
+            "I'll ring it upstairs and in the Hall.",
+        ),
+        ("The {room:or}?", ["Hall", "Attic"], "The Hall or the Attic?"),
+        # Without "the" before it, a name is said as it is.
+        ("{room} lights, on.", ["The den"], "The den lights, on."),
+        ("Breathe in {room}.", ["Kitchen"], "Breathe in Kitchen."),
+    ],
+)
+def test_the_is_said_only_where_a_name_wants_it(line: str, names: list[str], said: str) -> None:
+    listed = ListFact(items=tuple(names))
+    assert fmt.render(line, {"room": listed}, "UTC") == said
+    if len(names) == 1:
+        text, room = TextFact(value=names[0]), RoomFact(area_id="r", name=names[0])
+        assert fmt.render(line, {"room": text}, "UTC") == said
+        assert fmt.render(line, {"room": room}, "UTC") == said
+
+
+def test_the_before_what_is_no_name_stays() -> None:
+    facts = {"n": CountFact(value=2, unit="light"), "now": InstantFact(epoch_ms=at(16, 15))}
+    said = fmt.render("The {n} and the {now:time}.", facts, "UTC", NOW)
+    assert said == "The 2 lights and the 3 pm."
+    assert fmt.render("the {{n}}", facts, "UTC") == "the {n}"
+    assert fmt.render("In the {room}.", {"room": ListFact(items=())}, "UTC") == "In the ."
+
+
 # Packs
 
 

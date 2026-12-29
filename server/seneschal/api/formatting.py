@@ -231,15 +231,87 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")
 
 
+#: What a line can say before a name: "the", "in the" or "to the".
+_THE = re.compile(r"(?:\b(in|to) )?\b(the) $", re.IGNORECASE)
+
+#: Names that say whose or which they are: "the den", "my study".
+_OWN_ARTICLE = re.compile(r"(?:the|an?|my|our|your|his|her|their) ", re.IGNORECASE)
+
+#: "Sam's bedroom", "the boys' room".
+_OWNER = re.compile("([^\\W\\d_]+)(?:['\u2019]s|(?<=s)['\u2019]) \\S")
+
+#: Owners who are not named: "the children's room", but "Sam's bedroom".
+_SOMEONE = re.compile(
+    r"artist|bab(?:y|ies)|baker|boys?|butcher|butler|cats?|chef|child(?:ren)?|collector|cook|doctor"
+    r"|dogs?|drivers?|fisherman|gardener|gentlemen|gents|girls?|guests?|kids?|lad(?:y|ies)|lodgers?"
+    r"|maids?|m[ae]n|master|mistress|nanny|owners?|parents?|pets?|potter|servants|shepherd|staff"
+    r"|students?|teenagers?|tenants?|toddlers?|twins?|visitors?|wom[ae]n|workm[ae]n",
+    re.IGNORECASE,
+)
+
+#: "Bedroom 2", "Bedroom two", "Studio B".
+_NUMBERED = re.compile(r"\S (?:\d+|[A-Z]|(?i:one|two|three|four|five|six|seven|eight|nine|ten))$")
+_WHERE = re.compile(r"(?:up|down)stairs|(?:in|out)(?:side|doors)", re.IGNORECASE)
+
+#: Words the name belongs to, which want the article back: "the upstairs lights".
+_NOUN = re.compile(r" (?:\{|(?:alarm|display|light|list|result|screen|timer)s?\b)")
+
+
+def _the(name: str, noun: bool) -> str:
+    """A name as people say it after "the": "the kitchen", "Sam's bedroom", "bedroom 2"."""
+    if _OWN_ARTICLE.match(name):
+        return name
+    if owner := _OWNER.search(name):
+        return f"the {name}" if _SOMEONE.fullmatch(owner.group(1)) else name
+    if not noun and _WHERE.fullmatch(name):
+        return name.lower()
+    return name if not noun and _NUMBERED.search(name) else f"the {name}"
+
+
+def _after_the(said: re.Match[str], names: list[str], last: str, rest: str) -> str:
+    """The names of a line's "the {room}" or "in the {rooms}", each with the article it needs."""
+    preposition = said.group(1) or ""
+    noun = _NOUN.match(rest) is not None
+    places = [_the(name, noun) for name in names]
+    if preposition:
+        before = f"{preposition.lower()} "
+        if any(_WHERE.fullmatch(place) for place in places):
+            # "in the hall and upstairs"
+            places = [p if _WHERE.fullmatch(p) else f"{before}{p}" for p in places]
+        else:
+            places[0] = f"{before}{places[0]}"
+    words = _join(places, last)
+    start = said.group(0)[0]
+    return f"{words[:1].upper()}{words[1:]}" if start.isupper() else words
+
+
 def render(line: str, facts: Mapping[str, Fact], timezone: str, now: Instant | None = None) -> str:
     """Fill `{name}` and `{name:spec}` placeholders from facts; `{{` and `}}` are braces.
-    Raises KeyError for a placeholder with no fact."""
+    "the" before a name is said only where the name wants it: "in the {room}" gives "in the
+    kitchen", "in Sam's bedroom" or "upstairs". Raises KeyError for a placeholder with no fact."""
+    said = ""
+    end = 0
+    for m in PLACEHOLDER.finditer(line):
+        said += line[end : m.start()]
+        end = m.end()
+        if m.group(0) in {"{{", "}}"}:
+            said += m.group(0)[0]
+            continue
+        value = facts[m.group(1)]
+        names = _names(value)
+        if names and (the := _THE.search(said)):
+            last = "or" if m.group(2) == "or" else "and"
+            said = said[: the.start()] + _after_the(the, names, last, line[end:])
+        else:
+            said += fact(value, timezone, now, m.group(2))
+    return said + line[end:]
 
-    def sub(m: re.Match[str]) -> str:
-        if m.group(0) == "{{":
-            return "{"
-        if m.group(0) == "}}":
-            return "}"
-        return fact(facts[m.group(1)], timezone, now, m.group(2))
 
-    return PLACEHOLDER.sub(sub, line)
+def _names(value: Fact) -> list[str]:
+    match value:
+        case TextFact(value=name) | RoomFact(name=name):
+            return [name]
+        case ListFact(items=items):
+            return list(items)
+        case _:
+            return []

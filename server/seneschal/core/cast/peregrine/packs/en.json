@@ -1148,24 +1148,24 @@
 	"core.timer.started": [
 		{
 			"when": "facts.name != none",
-			"say": "The {name} timer is set: {duration}, in {room}."
+			"say": "The {name} timer is set: {duration}, in the {room}."
 		},
 		{
 			"when": "facts.name == none",
 			"say": [
-				"[nod] {duration}, in {room}. I've made a note.",
-				"A timer for {duration}, in {room}."
+				"[nod] {duration}, in the {room}. I've made a note.",
+				"A timer for {duration}, in the {room}."
 			]
 		}
 	],
 	"core.timer.no_timer_list": [
 		{
-			"say": "I'm afraid there's nothing in {room} that can keep a timer."
+			"say": "I'm afraid there's nothing in the {room} that can keep a timer."
 		}
 	],
 	"core.timer.failed": [
 		{
-			"say": "I'm afraid the timer in {room} wouldn't start."
+			"say": "I'm afraid the timer in the {room} wouldn't start."
 		}
 	],
 	"core.display.done": [

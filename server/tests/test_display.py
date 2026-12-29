@@ -275,7 +275,7 @@ async def test_outcomes_are_pack_keys(house: Api, kitchen: Screen) -> None:
     )
     reply = await say(house, "start the pasta", "dev-ka")
     assert reply.outcome_key == "core.timer.started"
-    assert reply.text == "The pasta timer is set: five minutes, in Kitchen."
+    assert reply.text == "The pasta timer is set: five minutes, in the Kitchen."
     # An accepted offer may name one too, or any the client declared.
     await kitchen.display.set_offers((surface.Offer(id="o-1", kind="timer"),))
     kitchen.offer_answer = kitchen.answer
