@@ -3221,6 +3221,38 @@
 			"title": "MonitoringTokenCreated",
 			"type": "object"
 		},
+		"MusicPlayerOut": {
+			"additionalProperties": false,
+			"description": "A Music Assistant player in Home Assistant (core.skill.music_assistant).",
+			"properties": {
+				"area_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Area Id"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"area_id"
+			],
+			"title": "MusicPlayerOut",
+			"type": "object"
+		},
 		"NewAccount": {
 			"additionalProperties": false,
 			"properties": {

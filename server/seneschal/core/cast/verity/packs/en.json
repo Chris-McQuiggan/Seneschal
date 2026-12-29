@@ -1783,5 +1783,385 @@
 				"Alarm off, in every room."
 			]
 		}
+	],
+	"core.music.playing": [
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",
+			"say": [
+				"[nod] {title}, by {artist}.",
+				"Playing {title}, by {artist}."
+			]
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room != none",
+			"say": [
+				"[nod] {title}, by {artist}, in the {room}.",
+				"Playing {title}, by {artist}, in the {room}."
+			]
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.speaker != none",
+			"say": [
+				"[nod] {title}, by {artist}, on the {speaker}.",
+				"Playing {title}, by {artist}, on the {speaker}."
+			]
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist == none and facts.room == none and facts.speaker == none",
+			"say": [
+				"[nod] {title}.",
+				"Playing {title}."
+			]
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist == none and facts.room != none",
+			"say": [
+				"[nod] {title} in the {room}.",
+				"Playing {title} in the {room}."
+			]
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.artist == none and facts.speaker != none",
+			"say": [
+				"[nod] {title} on the {speaker}.",
+				"Playing {title} on the {speaker}."
+			]
+		},
+		{
+			"when": "facts.shuffled != none and facts.room == none and facts.speaker == none",
+			"say": "Playing {title}, shuffled."
+		},
+		{
+			"when": "facts.shuffled != none and facts.room != none",
+			"say": "Playing {title} in the {room}, shuffled."
+		},
+		{
+			"when": "facts.shuffled != none and facts.speaker != none",
+			"say": "Playing {title} on the {speaker}, shuffled."
+		},
+		{
+			"when": "facts.similar != none and facts.room == none and facts.speaker == none",
+			"say": "Playing music like {title}."
+		},
+		{
+			"when": "facts.similar != none and facts.room != none",
+			"say": "Playing music like {title} in the {room}."
+		},
+		{
+			"when": "facts.similar != none and facts.speaker != none",
+			"say": "Playing music like {title} on the {speaker}."
+		},
+		{
+			"when": "facts.shuffled == none and facts.similar == none and facts.kind == 'podcast' and facts.song != none and facts.room == none and facts.speaker == none",
+			"say": "{title}. Episode: {song}."
+		}
+	],
+	"core.music.playing.music": [
+		{
+			"when": "facts.room == none and facts.speaker == none",
+			"say": [
+				"[nod] Playing music.",
+				"Playing music, starting with {song}."
+			]
+		},
+		{
+			"when": "facts.room != none",
+			"say": [
+				"[nod] Playing music in the {room}.",
+				"Playing music in the {room}, starting with {song}."
+			]
+		},
+		{
+			"when": "facts.speaker != none",
+			"say": [
+				"[nod] Playing music on the {speaker}.",
+				"Playing music on the {speaker}, starting with {song}."
+			]
+		}
+	],
+	"core.music.playing.favourites": [
+		{
+			"when": "facts.room == none and facts.speaker == none",
+			"say": [
+				"[nod] Playing the favourites.",
+				"Playing the favourites, starting with {song}."
+			]
+		},
+		{
+			"when": "facts.room != none",
+			"say": [
+				"[nod] Playing the favourites in the {room}.",
+				"Playing the favourites in the {room}, starting with {song}."
+			]
+		},
+		{
+			"when": "facts.speaker != none",
+			"say": [
+				"[nod] Playing the favourites on the {speaker}.",
+				"Playing the favourites on the {speaker}, starting with {song}."
+			]
+		}
+	],
+	"core.music.queued": [
+		{
+			"when": "facts.next != none and facts.room == none and facts.speaker == none",
+			"say": "{title} will play next."
+		},
+		{
+			"when": "facts.next != none and facts.room != none",
+			"say": "{title} will play next in the {room}."
+		},
+		{
+			"when": "facts.next != none and facts.speaker != none",
+			"say": "{title} will play next on the {speaker}."
+		},
+		{
+			"when": "facts.next == none and facts.room == none and facts.speaker == none",
+			"say": "{title} added to the queue."
+		},
+		{
+			"when": "facts.next == none and facts.room != none",
+			"say": "{title} added to the queue in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.speaker != none",
+			"say": "{title} added to the queue on the {speaker}."
+		}
+	],
+	"core.music.moved": [
+		{
+			"when": "facts.room == none and facts.speaker == none",
+			"say": "Music moved here."
+		},
+		{
+			"when": "facts.room != none",
+			"say": "Music now playing in the {room}."
+		},
+		{
+			"when": "facts.speaker != none",
+			"say": "Music now playing on the {speaker}."
+		}
+	],
+	"core.music.stopping_later": [
+		{
+			"when": "facts.duration != none and facts.room == none and facts.speaker == none",
+			"say": "Music will stop in {duration}."
+		},
+		{
+			"when": "facts.duration != none and facts.room != none",
+			"say": "Music in the {room} will stop in {duration}."
+		},
+		{
+			"when": "facts.duration != none and facts.speaker != none",
+			"say": "Music on the {speaker} will stop in {duration}."
+		},
+		{
+			"when": "facts.chapter != none and facts.room == none and facts.speaker == none",
+			"say": "It will stop at the end of this chapter."
+		},
+		{
+			"when": "facts.chapter != none and facts.room != none",
+			"say": "It will stop in the {room} at the end of this chapter."
+		},
+		{
+			"when": "facts.chapter != none and facts.speaker != none",
+			"say": "It will stop on the {speaker} at the end of this chapter."
+		},
+		{
+			"when": "facts.duration == none and facts.chapter == none and facts.room == none and facts.speaker == none",
+			"say": "It will stop after this song."
+		},
+		{
+			"when": "facts.duration == none and facts.chapter == none and facts.room != none",
+			"say": "It will stop in the {room} after this song."
+		},
+		{
+			"when": "facts.duration == none and facts.chapter == none and facts.speaker != none",
+			"say": "It will stop on the {speaker} after this song."
+		}
+	],
+	"core.music.kept_playing": [
+		{
+			"when": "facts.room == none and facts.speaker == none",
+			"say": "Confirmed. The music will keep playing."
+		},
+		{
+			"when": "facts.room != none",
+			"say": "Confirmed. The music in the {room} will keep playing."
+		},
+		{
+			"when": "facts.speaker != none",
+			"say": "Confirmed. The music on the {speaker} will keep playing."
+		}
+	],
+	"core.music.favourite": [
+		{
+			"when": "facts.title != none",
+			"say": [
+				"[nod] {title} added to favourites.",
+				"Noted. {title} is a favourite."
+			]
+		},
+		{
+			"when": "facts.title == none",
+			"say": "Added to favourites."
+		}
+	],
+	"core.music.which": [
+		{
+			"when": "facts.choices != none",
+			"say": "Which one: {choices:or}?"
+		},
+		{
+			"when": "facts.choices == none",
+			"say": "Which one?"
+		}
+	],
+	"core.music.nothing_to_carry_on": [
+		{
+			"when": "facts.podcast == none and facts.radio == none",
+			"say": "No unfinished audiobook found."
+		},
+		{
+			"when": "facts.podcast != none",
+			"say": "No unfinished podcast found."
+		},
+		{
+			"when": "facts.radio != none",
+			"say": "No radio station found."
+		}
+	],
+	"core.music.now_playing": [
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist != none and facts.room == none and facts.speaker == none",
+			"say": "{title}, by {artist}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist != none and facts.room != none",
+			"say": "{title}, by {artist}, in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist != none and facts.speaker != none",
+			"say": "{title}, by {artist}, on the {speaker}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist == none and facts.room == none and facts.speaker == none",
+			"say": "{title}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist == none and facts.room != none",
+			"say": "{title} in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station == none and facts.podcast == none and facts.artist == none and facts.speaker != none",
+			"say": "{title} on the {speaker}."
+		},
+		{
+			"when": "facts.next != none",
+			"say": "Next: {next}."
+		},
+		{
+			"when": "facts.last != none",
+			"say": "Nothing is queued after {title}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist != none and facts.room == none and facts.speaker == none",
+			"say": "{title}, by {artist}. Station: {station}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist != none and facts.room != none",
+			"say": "{title}, by {artist}. Station: {station} in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist != none and facts.speaker != none",
+			"say": "{title}, by {artist}. Station: {station} on the {speaker}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist == none and facts.room == none and facts.speaker == none",
+			"say": "{title}. Station: {station}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist == none and facts.room != none",
+			"say": "{title}. Station: {station} in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.station != none and facts.artist == none and facts.speaker != none",
+			"say": "{title}. Station: {station} on the {speaker}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.podcast != none and facts.room == none and facts.speaker == none",
+			"say": "{title}. Podcast: {podcast}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.podcast != none and facts.room != none",
+			"say": "{title}. Podcast: {podcast} in the {room}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album == none and facts.podcast != none and facts.speaker != none",
+			"say": "{title}. Podcast: {podcast} on the {speaker}."
+		},
+		{
+			"when": "facts.next == none and facts.last == none and facts.album != none",
+			"say": "{title} is from the album {album}."
+		}
+	],
+	"core.music.nothing_playing": [
+		{
+			"when": "facts.rooms == none",
+			"say": "No music is playing."
+		},
+		{
+			"when": "facts.rooms != none and facts.room == none",
+			"say": "No music is playing here. There is music in the {rooms}."
+		},
+		{
+			"when": "facts.rooms != none and facts.room != none",
+			"say": "No music is playing in the {room}. There is music in the {rooms}."
+		}
+	],
+	"core.music.not_found": [
+		{
+			"when": "facts.similar == none",
+			"say": "No result for {title}."
+		},
+		{
+			"when": "facts.similar != none",
+			"say": "No music like {title} was found."
+		}
+	],
+	"core.music.not_found.music": [
+		{
+			"say": "There is no music in the library."
+		}
+	],
+	"core.music.not_found.favourites": [
+		{
+			"say": "There are no favourites. To add one, say that you love a song while it plays."
+		}
+	],
+	"core.music.no_player": [
+		{
+			"when": "facts.room != none",
+			"say": "There is no usable speaker in the {room}."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "No usable speaker found."
+		}
+	],
+	"core.music.no_player.together": [
+		{
+			"when": "facts.room == none",
+			"say": "There is no group of speakers for the whole house. One can be made in Music Assistant."
+		},
+		{
+			"when": "facts.room != none",
+			"say": "There is no group of speakers in the {room}. One can be made in Music Assistant."
+		}
+	],
+	"core.music.failed": [
+		{
+			"say": "Music Assistant did not respond correctly. Please try again."
+		}
 	]
 }

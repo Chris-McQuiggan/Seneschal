@@ -1097,6 +1097,17 @@ export interface MonitoringTokenCreated {
 	monitoring_token: MonitoringToken;
 	token: string;
 }
+/**
+ * A Music Assistant player in Home Assistant (core.skill.music_assistant).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "MusicPlayerOut".
+ */
+export interface MusicPlayerOut {
+	area_id: string | null;
+	id: string;
+	name: string;
+}
 export interface NewAccount {
 	name: string;
 	password: string;

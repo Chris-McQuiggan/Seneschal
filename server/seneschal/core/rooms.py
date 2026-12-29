@@ -301,6 +301,11 @@ class Rooms:
             area_id = self._entity_area.get(satellite.entity_id)
         return self.areas.get(area_id) if area_id else None
 
+    def entity_area(self, entity_id: str) -> str | None:
+        """An entity's own area, else its device's, as Home Assistant has it."""
+        own = self._entity_area.get(entity_id)
+        return own or self._device_area.get(self._entity_device.get(entity_id, ""))
+
     def area_refs(self) -> list[AreaRef]:
         """Every area, for modules (`seneschal.api.Places`)."""
         return [
@@ -384,6 +389,9 @@ class RoomPlaces:
 
     def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
         return self._quiet(area_id, at or Instant.now())
+
+    def room_of(self, entity_id: str) -> str | None:
+        return self._rooms.entity_area(entity_id)
 
     def satellite_state(self, entity_id: str) -> str | None:
         return self._states.states.get(entity_id) if self._states else None

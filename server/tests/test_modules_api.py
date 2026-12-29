@@ -133,7 +133,9 @@ async def test_an_imported_modules_section_is_put_to_use(api: Api) -> None:
     section = core.settings_sections()[MODULES_SETTINGS]
     await section.use(ModulesSettings(disabled=("core.skill.maths", "skill.not_installed")))
     assert core.modules.instance("core.skill.maths") is None
-    assert core.modules.disabled == {"core.skill.maths", "skill.not_installed"}
+    # With those off by default, which nobody has switched on.
+    off = {"core.skill.maths", "skill.not_installed", "core.skill.music_assistant"}
+    assert core.modules.disabled == off
     await section.use(ModulesSettings())
     assert core.modules.instance("core.skill.maths") is not None
 

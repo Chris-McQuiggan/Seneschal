@@ -1,0 +1,1563 @@
+{
+	"intents": {
+		"core.music.play": {
+			"data": [
+				{
+					"slots": {
+						"plain": "yes"
+					},
+					"sentences": [
+						"play {music_title:title} [<music_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"<music_listen> {music_title:title} [<music_where>]",
+						"(play|<music_listen>) {music_some:some} {music_title:title} [<music_where>]",
+						"play {music_mine:mine} {music_title:title} [<music_where>]",
+						"<music_play> [the|my|our] {music_kind:kind} {music_title:title} [<music_where>]",
+						"<music_play> (a|an|the|my|our) {music_kind:kind} called {music_title:title} [<music_where>]",
+						"<music_play> [the|my|our] {music_title:title} {music_kind_after:kind} [<music_where>]",
+						"<music_play> {music_songs_by:kind} {music_title:title} [<music_where>]",
+						"<music_play> {music_similar:similar} {music_title:title} [<music_where>]",
+						"<music_play> {music_related:similar} [<music_where>]",
+						"<music_play> {music_latest:latest} [the podcast] {music_title:title} [podcast] [<music_where>]",
+						"<music_play> the {music_newest:latest} {music_title:title} (podcast|episode) [<music_where>]",
+						"<music_play> {music_favourites:kind} [<music_where>]",
+						"<music_play> {music_favourites:kind} {music_shuffled:shuffle} [<music_where>]",
+						"<music_play> {music_anything:kind} [<music_where>]",
+						"<music_play> {music_anything:kind} {music_shuffled:shuffle} [<music_where>]",
+						"put {music_anything:kind} on [<music_where>]",
+						"(have|give me|give us) [some] {music_only:kind} [<music_where>]",
+						"[some] {music_only:kind}",
+						"{music_shuffle:shuffle} {music_favourites:kind} [<music_where>]",
+						"{music_shuffle:shuffle} {music_anything:kind} [<music_where>]",
+						"{music_shuffle:shuffle} [the|my|our] {music_kind:kind} {music_title:title} [<music_where>]",
+						"{music_shuffle:shuffle} [the|my|our] {music_title:title} {music_kind_after:kind} [<music_where>]",
+						"{music_shuffle:shuffle} {music_songs_by:kind} {music_title:title} [<music_where>]",
+						"<music_play> [the|my|our] {music_title:title} {music_kind_after:kind} {music_shuffled:shuffle} [<music_where>]",
+						"<music_play> [the|my|our] {music_kind:kind} {music_title:title} {music_shuffled:shuffle} [<music_where>]",
+						"<music_play> {music_title:title} {music_shuffled:shuffle} [<music_where>]",
+						"(play|start) <music_this_one> {music_again:again} [<music_where>]",
+						"{music_restart:again} <music_this_one> [<music_where>]"
+					]
+				},
+				{
+					"metadata": {
+						"without": {
+							"title": [
+								"air",
+								"alarm",
+								"bath",
+								"boiler",
+								"coffee",
+								"cooker",
+								"dinner",
+								"dishwasher",
+								"dryer",
+								"fan",
+								"fire",
+								"fireplace",
+								"heat",
+								"heater",
+								"heating",
+								"hob",
+								"immersion",
+								"iron",
+								"kettle",
+								"lamp",
+								"lamps",
+								"light",
+								"lights",
+								"list",
+								"machine",
+								"microwave",
+								"oven",
+								"plug",
+								"radiator",
+								"radiators",
+								"screen",
+								"sprinkler",
+								"sprinklers",
+								"switch",
+								"tea",
+								"telly",
+								"television",
+								"timer",
+								"toaster",
+								"tv",
+								"water"
+							]
+						}
+					},
+					"sentences": [
+						"put on {music_some:some} {music_title:title} [<music_where>]",
+						"put {music_some:some} {music_title:title} on [<music_where>]",
+						"put on {music_title:title} [<music_where>]",
+						"put {music_title:title} on [<music_where>]"
+					]
+				},
+				{
+					"metadata": {
+						"without": {
+							"title": [
+								"it",
+								"music",
+								"order",
+								"queue",
+								"songs",
+								"that",
+								"them",
+								"these",
+								"this",
+								"those",
+								"mode"
+							]
+						}
+					},
+					"sentences": [
+						"{music_shuffle:shuffle} {music_title:title} [<music_where>]"
+					]
+				},
+				{
+					"slots": {
+						"kind": "podcast"
+					},
+					"sentences": [
+						"<music_play> (an|the next|another|the) episode of [the podcast] {music_title:title} [<music_where>]",
+						"<music_play> the next {music_title:title} (podcast|episode) [<music_where>]"
+					]
+				},
+				{
+					"slots": {
+						"kind": "album",
+						"title": "this"
+					},
+					"sentences": [
+						"play (this|the) (whole|entire|full) album [<music_where>]",
+						"play the rest of (this|the) album [<music_where>]",
+						"play the album (this|that|the) [song|one|track] is (from|on|off) [<music_where>]"
+					]
+				}
+			]
+		},
+		"core.music.carry_on": {
+			"data": [
+				{
+					"sentences": [
+						"<music_carry_on> (my|the|our) {music_story:kind} [<music_where>]",
+						"<music_carry_on> [the] {music_story:kind} {music_title:title} [<music_where>]",
+						"carry on with {music_title:title} [<music_where>]",
+						"<music_play> (my|our|the|a) {music_story:kind} [<music_where>]",
+						"read [me|us|to me|to us] (my|our|the) {music_story:kind} [<music_where>]",
+						"read [me|us] the {music_story:kind} {music_title:title} [<music_where>]",
+						"<music_play> (the|my|our) {music_radio:kind} [<music_where>]",
+						"put the {music_radio:kind} on [<music_where>]",
+						"carry on with (my|our|the) {music_radio:kind} [<music_where>]"
+					]
+				}
+			]
+		},
+		"core.music.queue": {
+			"data": [
+				{
+					"sentences": [
+						"play {music_title:title} {music_next:when} [<music_where>]",
+						"play {music_some:some} {music_title:title} {music_next:when} [<music_where>]",
+						"play {music_mine:mine} {music_title:title} {music_next:when} [<music_where>]",
+						"play [the|my|our] {music_kind:kind} {music_title:title} {music_next:when} [<music_where>]",
+						"play [the|my|our] {music_title:title} {music_kind_after:kind} {music_next:when} [<music_where>]",
+						"play {music_songs_by:kind} {music_title:title} {music_next:when} [<music_where>]",
+						"{music_add:when} {music_title:title} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_add:when} {music_some:some} {music_title:title} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_add:when} {music_mine:mine} {music_title:title} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_add:when} [the|my|our] {music_kind:kind} {music_title:title} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_add:when} [the|my|our] {music_title:title} {music_kind_after:kind} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_add:when} {music_songs_by:kind} {music_title:title} (to|in|on) (the|my|our) queue [<music_where>]",
+						"{music_queue:when} {music_title:title} [<music_where>]",
+						"{music_queue:when} {music_some:some} {music_title:title} [<music_where>]",
+						"{music_queue:when} {music_mine:mine} {music_title:title} [<music_where>]",
+						"{music_queue:when} [the|my|our] {music_kind:kind} {music_title:title} [<music_where>]",
+						"{music_queue:when} [the|my|our] {music_title:title} {music_kind_after:kind} [<music_where>]",
+						"{music_queue:when} {music_songs_by:kind} {music_title:title} [<music_where>]"
+					]
+				},
+				{
+					"metadata": {
+						"without": {
+							"title": [
+								"air",
+								"alarm",
+								"bath",
+								"boiler",
+								"coffee",
+								"cooker",
+								"dinner",
+								"dishwasher",
+								"dryer",
+								"fan",
+								"fire",
+								"fireplace",
+								"heat",
+								"heater",
+								"heating",
+								"hob",
+								"immersion",
+								"iron",
+								"kettle",
+								"lamp",
+								"lamps",
+								"light",
+								"lights",
+								"list",
+								"machine",
+								"microwave",
+								"oven",
+								"plug",
+								"radiator",
+								"radiators",
+								"screen",
+								"sprinkler",
+								"sprinklers",
+								"switch",
+								"tea",
+								"telly",
+								"television",
+								"timer",
+								"toaster",
+								"tv",
+								"water"
+							]
+						}
+					},
+					"sentences": [
+						"put {music_title:title} on {music_next:when} [<music_where>]"
+					]
+				}
+			]
+		},
+		"core.music.move": {
+			"data": [
+				{
+					"sentences": [
+						"<music_move> <music_moving> [from [the] {area:from}] (to|into) [the] {area:room}",
+						"<music_move> <music_moving> [from [the] {area:from}] (<music_all_of_it>|to <music_all_of_it>)",
+						"<music_move> <music_moving> [from [the] {area:from}] [to] (here|in here|this room|with me)",
+						"<music_move> <music_moving> to [the] {music_speaker:speaker}",
+						"play (this|it|that|the music|this music|this song) (in|on) [the] {area:room} [instead]",
+						"play (this|it|that|the music|this music|this song) <music_all_of_it> [instead]",
+						"play (this|it|that|the music|this music) (here|in here|in this room) [instead]",
+						"play (this|it|the music|this music) on [the] {music_speaker:speaker} [instead]",
+						"carry on with (this|the music) in [the] {area:room}"
+					]
+				}
+			]
+		},
+		"core.music.stop_later": {
+			"data": [
+				{
+					"sentences": [
+						"<music_stop> <music_it> [<music_where>] in <music_length>",
+						"<music_stop> <music_it> in <music_length> [<music_where>]",
+						"in <music_length> <music_stop> <music_it>",
+						"turn <music_it> off in <music_length>",
+						"(set|start) [a|the] sleep timer for <music_length> [<music_where>]",
+						"(set|start) [a|the] <music_length> sleep timer [<music_where>]",
+						"sleep timer [for] <music_length>",
+						"<music_stop> [<music_it>] [<music_where>] {music_after:after}"
+					]
+				}
+			]
+		},
+		"core.music.keep_playing": {
+			"data": [
+				{
+					"sentences": [
+						"keep <music_it> (playing|on|going) [<music_where>]",
+						"keep playing [<music_where>]",
+						"(don't|do not) stop <music_it> [<music_where>]",
+						"(cancel|clear|stop|turn off) the sleep timer [<music_where>]"
+					]
+				}
+			]
+		},
+		"core.music.favourite": {
+			"data": [
+				{
+					"sentences": [
+						"(add|save) <music_this> to [my|the|our] (favourites|favorites|favourite songs|favorite songs|liked songs) [<music_where>]",
+						"(favourite|favorite|like) <music_this> [<music_where>]",
+						"make <music_this> [a|my|one of my] (favourite|favorite|favourites|favorites)",
+						"i [really] (love|like) this (song|track|one|tune|album)",
+						"this (song|track|one) is [one of] my (favourite|favorite|favourites|favorites)",
+						"this is [one of] my (favourite|favorite|favourites|favorites) [song|track|tune|album]"
+					]
+				}
+			]
+		},
+		"core.music.now_playing": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is|what's that) playing [now|right now] [<music_where>]",
+						"what (song|track|tune|music|book|podcast|station) is (this|that|playing|on) [<music_where>]",
+						"what's (this|that) (song|track|tune|music) [called]",
+						"(what is|what's) (this|that|the) (song|track|tune) called",
+						"(what is|what's) the name of (this|that|the) (song|track|tune)",
+						"who (sings|is singing|wrote|made) (this|that) [song|one]",
+						"who's singing [this|that]",
+						"(who's|who is) (this|that) [song|one] by",
+						"(what's|what is) {music_up_next:next} [<music_where>]",
+						"what (song|track) is {music_song_next:next} [<music_where>]",
+						"(what|which) {music_album:album} is (this|that|it) [song] [from|on|off] [<music_where>]",
+						"(what's|what is) (this|the) {music_album:album} [called]"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"music_title": {
+			"wildcard": true
+		},
+		"music_speaker": {
+			"wildcard": true
+		},
+		"music_everywhere": {
+			"values": [
+				{
+					"in": "everywhere",
+					"out": "everywhere"
+				},
+				{
+					"in": "in every room",
+					"out": "in every room"
+				},
+				{
+					"in": "in all rooms",
+					"out": "in all rooms"
+				},
+				{
+					"in": "in all the rooms",
+					"out": "in all the rooms"
+				},
+				{
+					"in": "in all of the rooms",
+					"out": "in all of the rooms"
+				},
+				{
+					"in": "in the whole house",
+					"out": "in the whole house"
+				},
+				{
+					"in": "all over the house",
+					"out": "all over the house"
+				},
+				{
+					"in": "throughout the house",
+					"out": "throughout the house"
+				},
+				{
+					"in": "through the whole house",
+					"out": "through the whole house"
+				},
+				{
+					"in": "on every speaker",
+					"out": "on every speaker"
+				},
+				{
+					"in": "on all speakers",
+					"out": "on all speakers"
+				},
+				{
+					"in": "on all the speakers",
+					"out": "on all the speakers"
+				},
+				{
+					"in": "on all of the speakers",
+					"out": "on all of the speakers"
+				}
+			]
+		},
+		"music_storey": {
+			"values": [
+				{
+					"in": "upstairs",
+					"out": "upstairs"
+				},
+				{
+					"in": "downstairs",
+					"out": "downstairs"
+				}
+			]
+		},
+		"music_kind": {
+			"values": [
+				{
+					"in": "album",
+					"out": "album"
+				},
+				{
+					"in": "record",
+					"out": "album"
+				},
+				{
+					"in": "song",
+					"out": "track"
+				},
+				{
+					"in": "track",
+					"out": "track"
+				},
+				{
+					"in": "playlist",
+					"out": "playlist"
+				},
+				{
+					"in": "radio station",
+					"out": "radio"
+				},
+				{
+					"in": "station",
+					"out": "radio"
+				},
+				{
+					"in": "audiobook",
+					"out": "audiobook"
+				},
+				{
+					"in": "audio book",
+					"out": "audiobook"
+				},
+				{
+					"in": "book",
+					"out": "audiobook"
+				},
+				{
+					"in": "podcast",
+					"out": "podcast"
+				},
+				{
+					"in": "artist",
+					"out": "artist"
+				}
+			]
+		},
+		"music_kind_after": {
+			"values": [
+				{
+					"in": "album",
+					"out": "album"
+				},
+				{
+					"in": "playlist",
+					"out": "playlist"
+				},
+				{
+					"in": "radio station",
+					"out": "radio"
+				},
+				{
+					"in": "station",
+					"out": "radio"
+				},
+				{
+					"in": "audiobook",
+					"out": "audiobook"
+				},
+				{
+					"in": "audio book",
+					"out": "audiobook"
+				},
+				{
+					"in": "podcast",
+					"out": "podcast"
+				}
+			]
+		},
+		"music_story": {
+			"values": [
+				{
+					"in": "audiobook",
+					"out": "audiobook"
+				},
+				{
+					"in": "audio book",
+					"out": "audiobook"
+				},
+				{
+					"in": "book",
+					"out": "audiobook"
+				},
+				{
+					"in": "story",
+					"out": "audiobook"
+				},
+				{
+					"in": "podcast",
+					"out": "podcast"
+				}
+			]
+		},
+		"music_radio": {
+			"values": [
+				{
+					"in": "radio",
+					"out": "radio"
+				}
+			]
+		},
+		"music_songs_by": {
+			"values": [
+				{
+					"in": "songs by",
+					"out": "artist"
+				},
+				{
+					"in": "some songs by",
+					"out": "artist"
+				},
+				{
+					"in": "some more songs by",
+					"out": "artist"
+				},
+				{
+					"in": "more songs by",
+					"out": "artist"
+				},
+				{
+					"in": "all songs by",
+					"out": "artist"
+				},
+				{
+					"in": "all the songs by",
+					"out": "artist"
+				},
+				{
+					"in": "a song by",
+					"out": "artist"
+				},
+				{
+					"in": "another song by",
+					"out": "artist"
+				},
+				{
+					"in": "music by",
+					"out": "artist"
+				},
+				{
+					"in": "some music by",
+					"out": "artist"
+				},
+				{
+					"in": "some more music by",
+					"out": "artist"
+				},
+				{
+					"in": "more music by",
+					"out": "artist"
+				},
+				{
+					"in": "all the music by",
+					"out": "artist"
+				},
+				{
+					"in": "something by",
+					"out": "artist"
+				},
+				{
+					"in": "something else by",
+					"out": "artist"
+				},
+				{
+					"in": "anything by",
+					"out": "artist"
+				},
+				{
+					"in": "everything by",
+					"out": "artist"
+				},
+				{
+					"in": "more by",
+					"out": "artist"
+				},
+				{
+					"in": "some more by",
+					"out": "artist"
+				},
+				{
+					"in": "an album by",
+					"out": "artist"
+				},
+				{
+					"in": "tracks by",
+					"out": "artist"
+				},
+				{
+					"in": "some tracks by",
+					"out": "artist"
+				}
+			]
+		},
+		"music_similar": {
+			"values": [
+				{
+					"in": "something like",
+					"out": "yes"
+				},
+				{
+					"in": "some more like",
+					"out": "yes"
+				},
+				{
+					"in": "more like",
+					"out": "yes"
+				},
+				{
+					"in": "music like",
+					"out": "yes"
+				},
+				{
+					"in": "some music like",
+					"out": "yes"
+				},
+				{
+					"in": "more music like",
+					"out": "yes"
+				},
+				{
+					"in": "some more music like",
+					"out": "yes"
+				},
+				{
+					"in": "songs like",
+					"out": "yes"
+				},
+				{
+					"in": "some songs like",
+					"out": "yes"
+				},
+				{
+					"in": "more songs like",
+					"out": "yes"
+				},
+				{
+					"in": "artists like",
+					"out": "yes"
+				},
+				{
+					"in": "something similar to",
+					"out": "yes"
+				},
+				{
+					"in": "some more similar to",
+					"out": "yes"
+				},
+				{
+					"in": "more similar to",
+					"out": "yes"
+				},
+				{
+					"in": "music similar to",
+					"out": "yes"
+				},
+				{
+					"in": "some music similar to",
+					"out": "yes"
+				},
+				{
+					"in": "more music similar to",
+					"out": "yes"
+				},
+				{
+					"in": "some more music similar to",
+					"out": "yes"
+				},
+				{
+					"in": "songs similar to",
+					"out": "yes"
+				},
+				{
+					"in": "some songs similar to",
+					"out": "yes"
+				},
+				{
+					"in": "more songs similar to",
+					"out": "yes"
+				},
+				{
+					"in": "artists similar to",
+					"out": "yes"
+				}
+			]
+		},
+		"music_related": {
+			"values": [
+				{
+					"in": "similar music",
+					"out": "yes"
+				},
+				{
+					"in": "similar songs",
+					"out": "yes"
+				},
+				{
+					"in": "similar tracks",
+					"out": "yes"
+				},
+				{
+					"in": "related music",
+					"out": "yes"
+				},
+				{
+					"in": "related songs",
+					"out": "yes"
+				},
+				{
+					"in": "related tracks",
+					"out": "yes"
+				},
+				{
+					"in": "some similar music",
+					"out": "yes"
+				},
+				{
+					"in": "some similar songs",
+					"out": "yes"
+				},
+				{
+					"in": "some similar tracks",
+					"out": "yes"
+				},
+				{
+					"in": "some related music",
+					"out": "yes"
+				},
+				{
+					"in": "some related songs",
+					"out": "yes"
+				},
+				{
+					"in": "some related tracks",
+					"out": "yes"
+				},
+				{
+					"in": "more similar music",
+					"out": "yes"
+				},
+				{
+					"in": "more similar songs",
+					"out": "yes"
+				},
+				{
+					"in": "more similar tracks",
+					"out": "yes"
+				},
+				{
+					"in": "more related music",
+					"out": "yes"
+				},
+				{
+					"in": "more related songs",
+					"out": "yes"
+				},
+				{
+					"in": "more related tracks",
+					"out": "yes"
+				}
+			]
+		},
+		"music_some": {
+			"values": [
+				{
+					"in": "some",
+					"out": "yes"
+				},
+				{
+					"in": "some more",
+					"out": "yes"
+				},
+				{
+					"in": "a bit of",
+					"out": "yes"
+				},
+				{
+					"in": "a little bit of",
+					"out": "yes"
+				},
+				{
+					"in": "a little",
+					"out": "yes"
+				},
+				{
+					"in": "some music from",
+					"out": "yes"
+				},
+				{
+					"in": "some music for",
+					"out": "yes"
+				},
+				{
+					"in": "some songs from",
+					"out": "yes"
+				},
+				{
+					"in": "some songs for",
+					"out": "yes"
+				},
+				{
+					"in": "music from",
+					"out": "yes"
+				},
+				{
+					"in": "music for",
+					"out": "yes"
+				},
+				{
+					"in": "songs from",
+					"out": "yes"
+				},
+				{
+					"in": "songs for",
+					"out": "yes"
+				},
+				{
+					"in": "something from",
+					"out": "yes"
+				},
+				{
+					"in": "something for",
+					"out": "yes"
+				}
+			]
+		},
+		"music_mine": {
+			"values": [
+				{
+					"in": "my",
+					"out": "my"
+				},
+				{
+					"in": "our",
+					"out": "our"
+				}
+			]
+		},
+		"music_anything": {
+			"values": [
+				{
+					"in": "music",
+					"out": "music"
+				},
+				{
+					"in": "some music",
+					"out": "music"
+				},
+				{
+					"in": "some more music",
+					"out": "music"
+				},
+				{
+					"in": "a bit of music",
+					"out": "music"
+				},
+				{
+					"in": "a little music",
+					"out": "music"
+				},
+				{
+					"in": "my music",
+					"out": "music"
+				},
+				{
+					"in": "our music",
+					"out": "music"
+				},
+				{
+					"in": "all my music",
+					"out": "music"
+				},
+				{
+					"in": "all of my music",
+					"out": "music"
+				},
+				{
+					"in": "my library",
+					"out": "music"
+				},
+				{
+					"in": "my music library",
+					"out": "music"
+				},
+				{
+					"in": "something",
+					"out": "music"
+				},
+				{
+					"in": "something nice",
+					"out": "music"
+				},
+				{
+					"in": "something good",
+					"out": "music"
+				},
+				{
+					"in": "something else",
+					"out": "music"
+				},
+				{
+					"in": "anything",
+					"out": "music"
+				},
+				{
+					"in": "a song",
+					"out": "music"
+				},
+				{
+					"in": "some songs",
+					"out": "music"
+				},
+				{
+					"in": "my songs",
+					"out": "music"
+				},
+				{
+					"in": "a tune",
+					"out": "music"
+				},
+				{
+					"in": "some tunes",
+					"out": "music"
+				},
+				{
+					"in": "some background music",
+					"out": "music"
+				}
+			]
+		},
+		"music_favourites": {
+			"values": [
+				{
+					"in": "my favourites",
+					"out": "favourites"
+				},
+				{
+					"in": "my favorites",
+					"out": "favourites"
+				},
+				{
+					"in": "my favourite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "my favorite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "my favourite music",
+					"out": "favourites"
+				},
+				{
+					"in": "my favorite music",
+					"out": "favourites"
+				},
+				{
+					"in": "my favourite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "my favorite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "my liked songs",
+					"out": "favourites"
+				},
+				{
+					"in": "our favourites",
+					"out": "favourites"
+				},
+				{
+					"in": "our favorites",
+					"out": "favourites"
+				},
+				{
+					"in": "our favourite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "our favorite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "our favourite music",
+					"out": "favourites"
+				},
+				{
+					"in": "our favorite music",
+					"out": "favourites"
+				},
+				{
+					"in": "our favourite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "our favorite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "our liked songs",
+					"out": "favourites"
+				},
+				{
+					"in": "the favourites",
+					"out": "favourites"
+				},
+				{
+					"in": "the favorites",
+					"out": "favourites"
+				},
+				{
+					"in": "the favourite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "the favorite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "the favourite music",
+					"out": "favourites"
+				},
+				{
+					"in": "the favorite music",
+					"out": "favourites"
+				},
+				{
+					"in": "the favourite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "the favorite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "the liked songs",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favourites",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favorites",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favourite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favorite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favourite music",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favorite music",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favourite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my favorite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "some of my liked songs",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favourites",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favorites",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favourite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favorite songs",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favourite music",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favorite music",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favourite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "all my favorite tracks",
+					"out": "favourites"
+				},
+				{
+					"in": "all my liked songs",
+					"out": "favourites"
+				},
+				{
+					"in": "songs (i|we) (like|love)",
+					"out": "favourites"
+				},
+				{
+					"in": "the songs (i|we) (like|love)",
+					"out": "favourites"
+				},
+				{
+					"in": "music (i|we) (like|love)",
+					"out": "favourites"
+				},
+				{
+					"in": "something (i|we) (like|love)",
+					"out": "favourites"
+				}
+			]
+		},
+		"music_latest": {
+			"values": [
+				{
+					"in": "the latest episode of",
+					"out": "yes"
+				},
+				{
+					"in": "the newest episode of",
+					"out": "yes"
+				},
+				{
+					"in": "the most recent episode of",
+					"out": "yes"
+				},
+				{
+					"in": "the last episode of",
+					"out": "yes"
+				},
+				{
+					"in": "the new episode of",
+					"out": "yes"
+				},
+				{
+					"in": "today's episode of",
+					"out": "yes"
+				},
+				{
+					"in": "this week's episode of",
+					"out": "yes"
+				}
+			]
+		},
+		"music_newest": {
+			"values": [
+				{
+					"in": "latest",
+					"out": "yes"
+				},
+				{
+					"in": "newest",
+					"out": "yes"
+				},
+				{
+					"in": "most recent",
+					"out": "yes"
+				}
+			]
+		},
+		"music_shuffle": {
+			"values": [
+				{
+					"in": "shuffle",
+					"out": "yes"
+				}
+			]
+		},
+		"music_shuffled": {
+			"values": [
+				{
+					"in": "shuffled",
+					"out": "yes"
+				},
+				{
+					"in": "on shuffle",
+					"out": "yes"
+				},
+				{
+					"in": "in random order",
+					"out": "yes"
+				},
+				{
+					"in": "in a random order",
+					"out": "yes"
+				},
+				{
+					"in": "in any order",
+					"out": "yes"
+				}
+			]
+		},
+		"music_again": {
+			"values": [
+				{
+					"in": "again",
+					"out": "yes"
+				},
+				{
+					"in": "once more",
+					"out": "yes"
+				},
+				{
+					"in": "one more time",
+					"out": "yes"
+				},
+				{
+					"in": "over again",
+					"out": "yes"
+				},
+				{
+					"in": "from the start",
+					"out": "yes"
+				},
+				{
+					"in": "from the beginning",
+					"out": "yes"
+				},
+				{
+					"in": "from the top",
+					"out": "yes"
+				},
+				{
+					"in": "over",
+					"out": "yes"
+				}
+			]
+		},
+		"music_restart": {
+			"values": [
+				{
+					"in": "restart",
+					"out": "yes"
+				},
+				{
+					"in": "replay",
+					"out": "yes"
+				}
+			]
+		},
+		"music_next": {
+			"values": [
+				{
+					"in": "next",
+					"out": "next"
+				},
+				{
+					"in": "after this",
+					"out": "next"
+				},
+				{
+					"in": "after this one",
+					"out": "next"
+				},
+				{
+					"in": "after this song",
+					"out": "next"
+				},
+				{
+					"in": "after this track",
+					"out": "next"
+				}
+			]
+		},
+		"music_add": {
+			"values": [
+				{
+					"in": "add",
+					"out": "add"
+				},
+				{
+					"in": "put",
+					"out": "add"
+				}
+			]
+		},
+		"music_queue": {
+			"values": [
+				{
+					"in": "queue",
+					"out": "add"
+				},
+				{
+					"in": "queue up",
+					"out": "add"
+				}
+			]
+		},
+		"music_album": {
+			"values": [
+				{
+					"in": "album",
+					"out": "yes"
+				},
+				{
+					"in": "record",
+					"out": "yes"
+				}
+			]
+		},
+		"music_hours": {
+			"range": {
+				"from": 1,
+				"to": 24,
+				"words": true
+			}
+		},
+		"music_minutes": {
+			"range": {
+				"from": 1,
+				"to": 300,
+				"words": true
+			}
+		},
+		"music_seconds": {
+			"range": {
+				"from": 1,
+				"to": 300,
+				"words": true
+			}
+		},
+		"music_one": {
+			"values": [
+				{
+					"in": "an",
+					"out": 1
+				},
+				{
+					"in": "one",
+					"out": 1
+				},
+				{
+					"in": "a",
+					"out": 1
+				}
+			]
+		},
+		"music_half": {
+			"values": [
+				{
+					"in": "half an hour",
+					"out": 30
+				},
+				{
+					"in": "half hour",
+					"out": 30
+				}
+			]
+		},
+		"music_fraction": {
+			"values": [
+				{
+					"in": "a half",
+					"out": 30
+				},
+				{
+					"in": "half",
+					"out": 30
+				},
+				{
+					"in": "a quarter",
+					"out": 15
+				},
+				{
+					"in": "three quarters",
+					"out": 45
+				}
+			]
+		},
+		"music_after": {
+			"values": [
+				{
+					"in": "after this song",
+					"out": "end_of_item"
+				},
+				{
+					"in": "after this track",
+					"out": "end_of_item"
+				},
+				{
+					"in": "after this one",
+					"out": "end_of_item"
+				},
+				{
+					"in": "after this episode",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this song ends",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this song finishes",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this song is over",
+					"out": "end_of_item"
+				},
+				{
+					"in": "at the end of this song",
+					"out": "end_of_item"
+				},
+				{
+					"in": "at the end of the song",
+					"out": "end_of_item"
+				},
+				{
+					"in": "at the end of this episode",
+					"out": "end_of_item"
+				},
+				{
+					"in": "after this chapter",
+					"out": "end_of_chapter"
+				},
+				{
+					"in": "at the end of this chapter",
+					"out": "end_of_chapter"
+				},
+				{
+					"in": "at the end of the chapter",
+					"out": "end_of_chapter"
+				},
+				{
+					"in": "when this chapter ends",
+					"out": "end_of_chapter"
+				},
+				{
+					"in": "when this track (ends|finishes|is over)",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this episode (ends|finishes|is over)",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this one (ends|finishes|is over)",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when (it|this) (ends|finishes|is over)",
+					"out": "end_of_item"
+				},
+				{
+					"in": "at the end of this track",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when the song (ends|finishes|is over)",
+					"out": "end_of_item"
+				},
+				{
+					"in": "when this chapter (finishes|is over)",
+					"out": "end_of_chapter"
+				}
+			]
+		},
+		"music_up_next": {
+			"values": [
+				{
+					"in": "on next",
+					"out": "yes"
+				},
+				{
+					"in": "up next",
+					"out": "yes"
+				},
+				{
+					"in": "playing next",
+					"out": "yes"
+				},
+				{
+					"in": "coming next",
+					"out": "yes"
+				},
+				{
+					"in": "coming up next",
+					"out": "yes"
+				}
+			]
+		},
+		"music_song_next": {
+			"values": [
+				{
+					"in": "on next",
+					"out": "yes"
+				},
+				{
+					"in": "up next",
+					"out": "yes"
+				},
+				{
+					"in": "next",
+					"out": "yes"
+				},
+				{
+					"in": "playing next",
+					"out": "yes"
+				},
+				{
+					"in": "coming next",
+					"out": "yes"
+				},
+				{
+					"in": "coming up next",
+					"out": "yes"
+				},
+				{
+					"in": "after this",
+					"out": "yes"
+				}
+			]
+		},
+		"music_only": {
+			"values": [
+				{
+					"in": "music",
+					"out": "music"
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"music_where": "(in (here|this room)|(in|on) [the] {area:room}|(in|on) [the] {floor:floor}|{music_storey:storey}|{music_everywhere:everywhere})",
+		"music_all_of_it": "((in|on|to) [the] {floor:floor}|{music_storey:storey}|{music_everywhere:everywhere})",
+		"music_hear": "(i want to|i would like to|i'd like to|let's|let me|let us|can (i|we)|could (i|we)|may i) hear",
+		"music_listen": "(listen to|<music_hear>)",
+		"music_play": "(play|put on|<music_listen>)",
+		"music_move": "(move|transfer|send|switch|bring|take)",
+		"music_stop": "(stop|turn off|switch off|pause)",
+		"music_it": "([the|this] (music|song|songs|radio|audiobook|book|podcast|playlist|album)|playing)",
+		"music_moving": "(<music_it>|it|this|that)",
+		"music_this": "(this|this song|this track|this tune|this album|the song|this one)",
+		"music_this_one": "(it|that|this|(this|that|the) (song|track|tune|one))",
+		"music_carry_on": "(carry on|continue|go on|resume) [with|listening to|playing|reading]",
+		"music_length": "({music_hours:hours} hour[s] [and] [{music_minutes:minutes} minute[s]]|{music_hours:hours} and {music_fraction:minutes} hour[s]|{music_one:hours} hour [and {music_fraction:minutes}]|{music_half:minutes}|{music_minutes:minutes} minute[s]|{music_seconds:seconds} second[s])"
+	}
+}
