@@ -17,13 +17,13 @@ function summary(broken: boolean): unknown {
 		status: broken ? "down" : "ok",
 		version: "0.0.0",
 		components: {
-			"skill.maths": broken
+			"core.skill.maths": broken
 				? { state: "down", reason: "failed to start: boom" }
 				: { state: "ok", reason: "" },
-			"stt.wyoming": { state: "down", reason: "no server answers" },
+			"core.stt.wyoming": { state: "down", reason: "no server answers" },
 		},
 		notices: [],
-		restartable: broken ? ["skill.maths"] : [],
+		restartable: broken ? ["core.skill.maths"] : [],
 	};
 }
 
@@ -42,21 +42,21 @@ describe("restarting from the Health page", () => {
 		const calls = fakeCore({
 			...SIGNED_IN,
 			"GET /health": { status: 200, body: summary(true) },
-			"POST /modules/skill.maths/restart": {
+			"POST /modules/core.skill.maths/restart": {
 				status: 200,
 				body: summary(false),
 			},
 		});
 		const { wrapper } = await mountAt("/", HealthView);
 		const rows = wrapper.findAll("tbody tr");
-		const maths = rows.find((r) => r.text().includes("skill.maths"));
-		const stt = rows.find((r) => r.text().includes("stt.wyoming"));
+		const maths = rows.find((r) => r.text().includes("core.skill.maths"));
+		const stt = rows.find((r) => r.text().includes("core.stt.wyoming"));
 		expect(stt?.find('[data-test="restart-module"]').exists()).toBe(false);
 		await maths?.find('[data-test="restart-module"]').trigger("click");
 		await flushPromises();
-		expect(calls.some((c) => c.path === "/modules/skill.maths/restart")).toBe(
-			true,
-		);
+		expect(
+			calls.some((c) => c.path === "/modules/core.skill.maths/restart"),
+		).toBe(true);
 		expect(restartCore).not.toHaveBeenCalled();
 		expect(wrapper.find('[data-test="restart-module"]').exists()).toBe(false);
 		wrapper.unmount();

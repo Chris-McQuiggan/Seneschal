@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"chat.hello": {
+		"core.chat.hello": {
 			"data": [
 				{
 					"sentences": [
@@ -17,7 +17,7 @@
 				}
 			]
 		},
-		"chat.good_morning": {
+		"core.chat.good_morning": {
 			"data": [
 				{
 					"sentences": [
@@ -30,7 +30,7 @@
 				}
 			]
 		},
-		"chat.good_afternoon": {
+		"core.chat.good_afternoon": {
 			"data": [
 				{
 					"sentences": [
@@ -39,7 +39,7 @@
 				}
 			]
 		},
-		"chat.good_evening": {
+		"core.chat.good_evening": {
 			"data": [
 				{
 					"sentences": [
@@ -48,7 +48,7 @@
 				}
 			]
 		},
-		"chat.how_are_you": {
+		"core.chat.how_are_you": {
 			"data": [
 				{
 					"sentences": [
@@ -69,7 +69,7 @@
 				}
 			]
 		},
-		"chat.thanks": {
+		"core.chat.thanks": {
 			"data": [
 				{
 					"sentences": [
@@ -88,7 +88,7 @@
 				}
 			]
 		},
-		"chat.goodbye": {
+		"core.chat.goodbye": {
 			"data": [
 				{
 					"sentences": [
@@ -103,7 +103,7 @@
 				}
 			]
 		},
-		"chat.good_night": {
+		"core.chat.good_night": {
 			"data": [
 				{
 					"sentences": [
@@ -118,7 +118,7 @@
 				}
 			]
 		},
-		"chat.who": {
+		"core.chat.who": {
 			"data": [
 				{
 					"sentences": [
@@ -135,7 +135,7 @@
 				}
 			]
 		},
-		"chat.who_am_i": {
+		"core.chat.who_am_i": {
 			"data": [
 				{
 					"sentences": [
@@ -151,7 +151,7 @@
 				}
 			]
 		},
-		"chat.help": {
+		"core.chat.help": {
 			"data": [
 				{
 					"sentences": [
@@ -172,7 +172,7 @@
 				}
 			]
 		},
-		"chat.real": {
+		"core.chat.real": {
 			"data": [
 				{
 					"sentences": [
@@ -186,7 +186,7 @@
 				}
 			]
 		},
-		"chat.joke": {
+		"core.chat.joke": {
 			"data": [
 				{
 					"sentences": [
@@ -204,7 +204,7 @@
 				}
 			]
 		},
-		"chat.praise": {
+		"core.chat.praise": {
 			"data": [
 				{
 					"sentences": [
@@ -220,7 +220,7 @@
 				}
 			]
 		},
-		"chat.sorry": {
+		"core.chat.sorry": {
 			"data": [
 				{
 					"sentences": [
@@ -234,7 +234,7 @@
 				}
 			]
 		},
-		"chat.fond": {
+		"core.chat.fond": {
 			"data": [
 				{
 					"sentences": [
@@ -253,7 +253,7 @@
 				}
 			]
 		},
-		"chat.wishes": {
+		"core.chat.wishes": {
 			"data": [
 				{
 					"sentences": [
@@ -266,7 +266,7 @@
 				}
 			]
 		},
-		"chat.age": {
+		"core.chat.age": {
 			"data": [
 				{
 					"sentences": [
@@ -280,7 +280,7 @@
 				}
 			]
 		},
-		"chat.maker": {
+		"core.chat.maker": {
 			"data": [
 				{
 					"sentences": [
@@ -295,7 +295,7 @@
 				}
 			]
 		},
-		"chat.home": {
+		"core.chat.home": {
 			"data": [
 				{
 					"sentences": [
@@ -309,7 +309,7 @@
 				}
 			]
 		},
-		"chat.favourite": {
+		"core.chat.favourite": {
 			"data": [
 				{
 					"sentences": [
@@ -324,7 +324,7 @@
 				}
 			]
 		},
-		"chat.doing": {
+		"core.chat.doing": {
 			"data": [
 				{
 					"sentences": [
@@ -340,7 +340,7 @@
 				}
 			]
 		},
-		"chat.sleep": {
+		"core.chat.sleep": {
 			"data": [
 				{
 					"sentences": [
@@ -355,7 +355,7 @@
 				}
 			]
 		},
-		"chat.there": {
+		"core.chat.there": {
 			"data": [
 				{
 					"sentences": [
@@ -370,7 +370,7 @@
 				}
 			]
 		},
-		"chat.bored": {
+		"core.chat.bored": {
 			"data": [
 				{
 					"sentences": [
@@ -389,7 +389,7 @@
 				}
 			]
 		},
-		"chat.tired": {
+		"core.chat.tired": {
 			"data": [
 				{
 					"sentences": [
@@ -404,7 +404,7 @@
 				}
 			]
 		},
-		"chat.sad": {
+		"core.chat.sad": {
 			"data": [
 				{
 					"sentences": [
@@ -418,7 +418,7 @@
 				}
 			]
 		},
-		"chat.song": {
+		"core.chat.song": {
 			"data": [
 				{
 					"sentences": [
@@ -431,7 +431,7 @@
 				}
 			]
 		},
-		"chat.grumble": {
+		"core.chat.grumble": {
 			"data": [
 				{
 					"sentences": [

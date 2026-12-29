@@ -8,7 +8,7 @@ put only this module's behaviour here.
 
 Delivers replies to Home Assistant: the plain text the conversation agent returns and whether to
 keep listening. The speech comes from the character endpoint's text-to-speech
-([`tts.wyoming`](tts-wyoming.md)) when Home Assistant asks for it (design 6.4, 10.2).
+([`core.tts.wyoming`](tts-wyoming.md)) when Home Assistant asks for it (design 6.4, 10.2).
 
 ## Status
 

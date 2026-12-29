@@ -550,7 +550,12 @@ async def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> AsyncIterato
     packs.mkdir()
     (packs / "en.json").write_text(
         json.dumps(
-            {"ha.done": [{"say": "Done, {person}."}, {"when": "person == none", "say": "Done."}]}
+            {
+                "core.ha.done": [
+                    {"say": "Done, {person}."},
+                    {"when": "person == none", "say": "Done."},
+                ]
+            }
         )
     )
     config = CoreConfig(
@@ -752,7 +757,7 @@ async def test_enrolment_through_a_satellite_can_be_ended_by_voice(
     await found.start_enrolment(sam.id, satellite="dev-hall")
     turn = await found.turn("alpha", "Stop.", "c1", "dev-hall")
     assert turn.outcome is not None
-    assert (turn.outcome.key, turn.outcome.continue_conversation) == ("ask.cancelled", False)
+    assert (turn.outcome.key, turn.outcome.continue_conversation) == ("core.ask.cancelled", False)
     assert found.enrolment_state(sam.id) is None
     assert (await found.turn("alpha", "turn on the light", "c1", "dev-hall")).outcome is None
 
@@ -768,12 +773,12 @@ async def test_a_satellite_sentence_needs_a_voice_to_embed(
     utterance.heard(PROMPTS[0])
     turn = await found.turn("alpha", PROMPTS[0], "c1", "dev-hall")
     assert turn.outcome is not None
-    assert turn.outcome.key == "enrolment.again"
+    assert turn.outcome.key == "core.enrolment.again"
     assert turn.outcome.continue_conversation
     # Nothing heard by speech-to-text at all.
     turn = await found.turn("alpha", "never heard", "c1", "dev-hall")
     assert turn.outcome is not None
-    assert turn.outcome.key == "enrolment.again"
+    assert turn.outcome.key == "core.enrolment.again"
     # Outside satellite enrolment, no embedding is kept on a ledger entry.
     found.cancel_enrolment(sam.id)
     companions.vectors = [(1.0, 0.0)]
@@ -880,10 +885,13 @@ async def test_a_claimed_name_is_used_unless_the_voice_says_otherwise(world: Wor
 async def test_a_tool_that_needs_a_person_asks_who_is_speaking(world: World) -> None:
     await enrolled(world, "Sam", 1)
     assert await needs(world, "nothing.here", "any") == 404
-    assert await needs(world, "clock.time", "any") == 204
+    assert await needs(world, "core.clock.time", "any") == 204
     _, skills = await world.api.call("GET", "/api/admin/skills")
     tools = {t["id"]: t for s in skills for t in s["tools"]}
-    assert (tools["clock.time"]["person"], tools["clock.time"]["person_default"]) == ("any", "none")
+    assert (tools["core.clock.time"]["person"], tools["core.clock.time"]["person_default"]) == (
+        "any",
+        "none",
+    )
 
     # A known voice just gets the answer.
     assert (await world.say(1, "what time is it", "c1")).startswith("It's")
@@ -900,14 +908,14 @@ async def test_a_tool_that_needs_a_person_asks_who_is_speaking(world: World) -> 
     assert await world.say(5, "turn on the light", "c5") == "Done."
     assert await world.say(5, "Sam", "c5") != "Who's asking?"
 
-    assert await needs(world, "clock.time", None) == 204
+    assert await needs(world, "core.clock.time", None) == 204
     assert (await world.say(5, "what time is it", "c6")).startswith("It's")
 
 
 async def test_a_voice_between_two_people_is_asked_which(world: World) -> None:
     await enrolled(world, "Sam", 1)
     await enrolled(world, "Alex", 2)
-    await needs(world, "clock.time", "any")
+    await needs(world, "core.clock.time", "any")
     status, _ = await world.api.call(
         "PUT", "/api/admin/settings/identity", {"threshold": 0.05, "margin": 0.99}
     )
@@ -918,7 +926,7 @@ async def test_a_voice_between_two_people_is_asked_which(world: World) -> None:
 
 async def test_a_tool_that_needs_a_voice_takes_no_claim(world: World) -> None:
     await enrolled(world, "Sam", 1)
-    await needs(world, "clock.time", "voice")
+    await needs(world, "core.clock.time", "voice")
     assert (await world.say(1, "what time is it", "c1")).startswith("It's")
     missing = "Sorry, I need to know who you are for that."
     assert await world.say(5, "what time is it, it's Sam", "c2") == missing
@@ -936,7 +944,7 @@ async def test_a_question_waits_only_so_long_and_needs_somewhere_to_wait(
     world: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await enrolled(world, "Sam", 1)
-    await needs(world, "clock.time", "any")
+    await needs(world, "core.clock.time", "any")
     conversation = world.core.conversation
     character = world.core.known["alpha"]
     reply = await conversation.handle(
@@ -947,7 +955,7 @@ async def test_a_question_waits_only_so_long_and_needs_somewhere_to_wait(
         device_id=None,
         satellite_id=None,
     )
-    assert reply.outcome_key == "person.unknown"
+    assert reply.outcome_key == "core.person.unknown"
 
     now = [1000.0]
     monkeypatch.setattr(conversation, "_clock", lambda: now[0])
@@ -960,7 +968,7 @@ async def test_a_question_waits_only_so_long_and_needs_somewhere_to_wait(
 
 async def test_one_question_may_lead_to_another(world: World) -> None:
     await enrolled(world, "Sam", 1)
-    assert await needs(world, "timers.start", "any") == 204
+    assert await needs(world, "core.timers.start", "any") == 204
     assert await world.say(5, "set a timer for five minutes", "c1") == "Who's asking?"
     assert await world.say(5, "it's Sam", "c1") == "Which room?"
     assert await world.say(5, "in the attic", "c1") == "Sorry, I don't know that room."

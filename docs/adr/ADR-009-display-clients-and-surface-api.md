@@ -31,7 +31,7 @@ itself what voice may do on it.
    client: the setting is in one place, and a client needs no Home Assistant IDs. Everything a
    client needs in order to connect is one code to paste.
 3. **Clients declare their own voice commands**: ID, argument schema, sentence templates per
-   locale, and result outcomes. `skill.display` registers them as tools for that client. A
+   locale, and result outcomes. `core.skill.display` registers them as tools for that client. A
    matched command is invoked on the client, which checks it against its own rules and returns a
    result. Seneschal holds no client-specific command IDs or sentences and never reaches a client
    any other way (for example through its MQTT topics). (Amended 2026-12-28.) Words such as "stop"

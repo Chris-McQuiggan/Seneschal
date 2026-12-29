@@ -82,7 +82,7 @@ async def test_every_change_of_criterion_9_is_in_the_audit_log(world: World) -> 
         await change("PUT", "/satellites/dev-esp", given)
         await expect("satellite.assign", device="dev-esp", **given)
 
-    await change("PUT", "/modules/skill.maths/enabled", {"enabled": False})
-    await expect("module.disable", module="skill.maths")
-    await change("PUT", "/modules/skill.maths/enabled", {"enabled": True})
-    await expect("module.enable", module="skill.maths")
+    await change("PUT", "/modules/core.skill.maths/enabled", {"enabled": False})
+    await expect("module.disable", module="core.skill.maths")
+    await change("PUT", "/modules/core.skill.maths/enabled", {"enabled": True})
+    await expect("module.enable", module="core.skill.maths")

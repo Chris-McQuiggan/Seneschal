@@ -82,7 +82,7 @@ def test_each_character_words_what_home_assistant_did_and_found(character_id: st
             facts: dict[str, Fact] = {"ha_speech": TextFact(value=said)}
             for name, value in least.items():
                 facts[name] = NumberFact(value=value) if name in _NUMERIC else TextFact(value=value)
-            outcome = Outcome(key=f"ha.done.{action}", facts=facts)
+            outcome = Outcome(key=f"core.ha.done.{action}", facts=facts)
             for _ in range(8):
                 line = responder.respond(outcome, context)
                 assert line, (action, least)
@@ -97,7 +97,7 @@ def test_each_character_words_what_home_assistant_did_and_found(character_id: st
     for question in QUESTIONS:
         said_facts: dict[str, Fact] = {"answer": TextFact(value="No, closed")}
         said_facts |= {"ha_speech": TextFact(value=said), **answers.get(question, {})}
-        outcome = Outcome(key=f"ha.query_answer.{question}", facts=said_facts)
+        outcome = Outcome(key=f"core.ha.query_answer.{question}", facts=said_facts)
         for _ in range(4):
             line = responder.respond(outcome, context)
             assert line, question
@@ -106,10 +106,10 @@ def test_each_character_words_what_home_assistant_did_and_found(character_id: st
         "ha_speech": TextFact(value=said),
         "unknown": TextFact(value="attic lamp"),
     }
-    line = responder.respond(Outcome(key="ha.error.no_valid_targets", facts=lost), context)
+    line = responder.respond(Outcome(key="core.ha.error.no_valid_targets", facts=lost), context)
     assert "ttic lamp" in (line or "")
     # What Home Assistant did without saying which action it was is told as it told it.
-    outcome = Outcome(key="ha.done", facts={"ha_speech": TextFact(value=said)})
+    outcome = Outcome(key="core.ha.done", facts={"ha_speech": TextFact(value=said)})
     assert responder.respond(outcome, context) == said
 
 
@@ -212,7 +212,7 @@ async def test_a_home_command_is_answered_in_the_character_s_words(api: Api) -> 
         device_id=None,
         satellite_id=None,
     )
-    assert reply.outcome_key == "ha.done.turned_on"
+    assert reply.outcome_key == "core.ha.done.turned_on"
     assert "itchen" in reply.text
     assert "Turned on" not in reply.text
     assert "[" not in reply.text

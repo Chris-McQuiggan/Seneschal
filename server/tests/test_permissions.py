@@ -33,36 +33,36 @@ async def test_a_denied_skill_is_refused_in_character(api: Api) -> None:
         delegated.append(msg)
         or {"response": {"response_type": "action_done", "speech": {"plain": {"speech": "Done."}}}}
     )
-    assert (await ask(api, "isabeau", "what time is it")).outcome_key == "clock.time"
+    assert (await ask(api, "isabeau", "what time is it")).outcome_key == "core.clock.time"
 
     status, made = await api.call("POST", "/api/admin/characters", {"name": "Cook"})
     assert status == 201, made
     character = await set_permissions(
-        api, "isabeau", denied_skills=["skill.clock"], denied_tools=["ha.delegate"]
+        api, "isabeau", denied_skills=["core.skill.clock"], denied_tools=["core.ha.delegate"]
     )
-    assert character.permissions.denied_skills == ("skill.clock",)
+    assert character.permissions.denied_skills == ("core.skill.clock",)
 
     reply = await ask(api, "isabeau", "what time is it")
-    assert reply.outcome_key == "character.not_permitted"
+    assert reply.outcome_key == "core.character.not_permitted"
     assert "Cook" in reply.text  # the shipped lines send the person to who may
-    assert (await ask(api, "cook", "what time is it")).outcome_key == "clock.time"
+    assert (await ask(api, "cook", "what time is it")).outcome_key == "core.clock.time"
 
     # Denying Home Assistant's own handling refuses what Seneschal has no sentence for.
     reply = await ask(api, "isabeau", "open the garage")
-    assert reply.outcome_key == "character.not_permitted"
+    assert reply.outcome_key == "core.character.not_permitted"
     assert delegated == []
-    assert (await ask(api, "cook", "open the garage")).outcome_key == "ha.done"
+    assert (await ask(api, "cook", "open the garage")).outcome_key == "core.ha.done"
     assert len(delegated) == 1
 
 
 async def test_a_denied_tool_and_no_one_else_allowed(api: Api) -> None:
-    await set_permissions(api, "isabeau", denied_tools=["maths.calculate"])
+    await set_permissions(api, "isabeau", denied_tools=["core.maths.calculate"])
     reply = await ask(api, "isabeau", "what is 6 times 7")
-    assert reply.outcome_key == "character.not_permitted"
+    assert reply.outcome_key == "core.character.not_permitted"
     assert "Cook" not in reply.text
     assert reply.text  # the shipped line for when no other character may
     reply = await ask(api, "isabeau", "convert 2 cups to millilitres")
-    assert reply.outcome_key == "maths.converted"  # the skill's other tool is allowed
+    assert reply.outcome_key == "core.maths.converted"  # the skill's other tool is allowed
 
 
 async def test_permissions_are_checked_and_skills_listed(api: Api) -> None:
@@ -77,15 +77,15 @@ async def test_permissions_are_checked_and_skills_listed(api: Api) -> None:
     status, skills = await api.call("GET", "/api/admin/skills")
     assert status == 200
     by_id = {s["id"]: s for s in skills}
-    assert by_id["skill.clock"]["running"]
+    assert by_id["core.skill.clock"]["running"]
     tools = {t["id"]: t for s in skills for t in s["tools"]}
-    assert tools["clock.time"] == {
-        "id": "clock.time",
+    assert tools["core.clock.time"] == {
+        "id": "core.clock.time",
         "description": "Say the time",
         "read_only": True,
         "person": "none",
         "person_default": "none",
     }
-    assert not tools["ha.delegate"]["read_only"]
-    assert "Home Assistant" in tools["ha.delegate"]["description"]
-    assert "responder.templates" not in by_id  # not a skill
+    assert not tools["core.ha.delegate"]["read_only"]
+    assert "Home Assistant" in tools["core.ha.delegate"]["description"]
+    assert "core.responder.templates" not in by_id  # not a skill

@@ -126,7 +126,7 @@ class Ask(BaseModel):
     choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=200)
     words: bool = False
     #: The outcome when the answer is "never mind".
-    cancelled: str = Field(default="ask.cancelled", pattern=_KEY)
+    cancelled: str = Field(default="core.ask.cancelled", pattern=_KEY)
 
     @model_validator(mode="after")
     def _answerable(self) -> Ask:
@@ -136,7 +136,7 @@ class Ask(BaseModel):
 
 
 class Outcome(BaseModel):
-    """A tool's result: a key such as `ha.done` and the facts a responder may use."""
+    """A tool's result: a key such as `core.ha.done` and the facts a responder may use."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -151,8 +151,8 @@ class Outcome(BaseModel):
     #: the other tools it matches and Home Assistant, as for `DECLINED`, and says this only if
     #: none of them understands it.
     yields: bool = False
-    #: The general outcome it is a case of, such as `display.refused`: a character with no line for
-    #: `key` says its line for this one, so none needs a line for one product's outcomes.
+    #: The general outcome it is a case of, such as `core.display.refused`: a character with no
+    #: line for `key` says its line for this one, so none needs a line for one product's outcomes.
     like: str | None = Field(default=None, pattern=_KEY)
     #: Set when the outcome asks the person to choose; see `Ask`.
     ask: Ask | None = None

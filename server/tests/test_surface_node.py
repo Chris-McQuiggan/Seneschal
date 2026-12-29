@@ -94,7 +94,7 @@ async def test_the_node_example_does_all_a_display_does(
     await node.until("ready")
     await node.until("state idle")
     reply = await say(home, "open the pancake recipe", "dev-ka")
-    assert reply.outcome_key == "recipe.opened"
+    assert reply.outcome_key == "core.recipe.opened"
     # In the character's words, rather than the display's own line.
     assert "Pancakes" in reply.text
     assert reply.text != "Pancakes is on the screen."
@@ -104,7 +104,7 @@ async def test_the_node_example_does_all_a_display_does(
     await node.until(f"character {home.core.known['isabeau'].name} {len(portrait)}")
     # Words the characters have already, for a timer the display starts.
     reply = await say(home, "start the timer", "dev-ka")
-    assert reply.outcome_key == "timer.started"
+    assert reply.outcome_key == "core.timer.started"
     await node.until("accept step-2")
     # Moved in the panel, it is told where it is now.
     await home.call("PUT", f"/api/admin/displays/{pairing}/place", {"area_id": "hall"})

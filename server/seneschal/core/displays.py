@@ -68,8 +68,8 @@ class NewDisplay(DisplayPlace):
 
 
 #: The modules that hold display clients' voice settings, by instance name.
-DISPLAY_MODULE = "skill.display"
-PRESENCE_MODULE = "surface.display"
+DISPLAY_MODULE = "core.skill.display"
+PRESENCE_MODULE = "core.surface.display"
 #: The settings key of `DisplayMemory`.
 DISPLAY_MEMORY = "displays"
 

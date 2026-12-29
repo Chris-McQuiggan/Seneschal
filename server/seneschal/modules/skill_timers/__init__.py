@@ -1,5 +1,5 @@
-"""`skill.timers`: starts a timer in a named room, which Home Assistant's own voice timers cannot
-(design 10.1, ADR-008). Timers stay in Home Assistant's timer lists; Seneschal stores none.
+"""`core.skill.timers`: starts a timer in a named room, which Home Assistant's own voice timers
+cannot (design 10.1, ADR-008). Timers stay in Home Assistant's timer lists; Seneschal stores none.
 
 - With a room: the timer goes on the timer list of one of that room's satellites (the one the
   administrator chose for the room, else the first by name), through `timer_list.create_timer`.
@@ -78,13 +78,13 @@ class TimersSkill(Module[TimersSettings]):
     def manifest(cls) -> Manifest:
         room = FactSpec(type="room", description="The room the timer is in")
         return Manifest(
-            id="skill.timers",
+            id="core.skill.timers",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 ToolSpec(
-                    id="timers.start",
+                    id="core.timers.start",
                     arguments={
                         "hours": "integer?",
                         "minutes": "integer?",
@@ -93,18 +93,18 @@ class TimersSkill(Module[TimersSettings]):
                         "room": "string?",
                     },
                     outcomes=(
-                        "timer.started",
-                        "timer.no_timer_list",
-                        "timer.failed",
-                        "ask.room",
-                        "room.unknown",
+                        "core.timer.started",
+                        "core.timer.no_timer_list",
+                        "core.timer.failed",
+                        "core.ask.room",
+                        "core.room.unknown",
                     ),
                     description="Start a timer, in another room too",
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="timer.started",
+                    key="core.timer.started",
                     description="A timer was started in a room the request named",
                     facts={
                         "duration": FactSpec(type="duration", description="How long it runs"),
@@ -118,12 +118,12 @@ class TimersSkill(Module[TimersSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="timer.no_timer_list",
+                    key="core.timer.no_timer_list",
                     description="The room named has no satellite that can hold timers",
                     facts={"room": room},
                 ),
                 OutcomeSpec(
-                    key="timer.failed",
+                    key="core.timer.failed",
                     description="Home Assistant could not start the timer",
                     facts={"room": room},
                 ),
@@ -144,17 +144,17 @@ class TimersSkill(Module[TimersSettings]):
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
         total = seconds(arguments)
-        if tool_id != "timers.start" or not 0 < total <= MAX_S:
+        if tool_id != "core.timers.start" or not 0 < total <= MAX_S:
             return Outcome(key=DECLINED)
         room = arguments.get("room")
         try:
             if not isinstance(room, str) or not room:
                 if await self._own_list(context) is not None:
                     return Outcome(key=DECLINED)
-                return Outcome(key="ask.room", continue_conversation=True)
+                return Outcome(key="core.ask.room", continue_conversation=True)
             return await self._start(room, total, arguments.get("name"))
         except HomeAssistantUnavailable:
-            return Outcome(key="ha.unavailable", severity="error")
+            return Outcome(key="core.ha.unavailable", severity="error")
 
     async def _own_list(self, context: RequestContext) -> str | None:
         """The requesting satellite's timer list, if it has one."""
@@ -192,7 +192,7 @@ class TimersSkill(Module[TimersSettings]):
     async def _start(self, area_id: str, total: int, name: object) -> Outcome:
         area = next((a for a in self.host.places.areas() if a.id == area_id), None)
         if area is None:
-            return Outcome(key="room.unknown", severity="warning")
+            return Outcome(key="core.room.unknown", severity="warning")
         room = RoomFact(area_id=area.id, name=area.name)
         timer_list = None
         for satellite in self._candidates(area_id):
@@ -200,7 +200,7 @@ class TimersSkill(Module[TimersSettings]):
             if timer_list is not None:
                 break
         if timer_list is None:
-            return Outcome(key="timer.no_timer_list", severity="warning", facts={"room": room})
+            return Outcome(key="core.timer.no_timer_list", severity="warning", facts={"room": room})
         data: dict[str, object] = {"duration": clock(total)}
         if isinstance(name, str) and name.strip():
             data["name"] = name.strip()
@@ -214,11 +214,11 @@ class TimersSkill(Module[TimersSettings]):
             )
         except HomeAssistantError as err:
             self.host.logger.warning("a timer could not be started: %s", err)
-            return Outcome(key="timer.failed", severity="error", facts={"room": room})
+            return Outcome(key="core.timer.failed", severity="error", facts={"room": room})
         facts: dict[str, Fact] = {
             "duration": DurationFact.of(TimeDelta(seconds=total)),
             "room": room,
         }
         if "name" in data:
             facts["name"] = TextFact(value=str(data["name"]))
-        return Outcome(key="timer.started", facts=facts)
+        return Outcome(key="core.timer.started", facts=facts)

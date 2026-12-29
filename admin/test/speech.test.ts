@@ -16,7 +16,7 @@ const B = "tcp://stt-b.example:10300";
 function speech(over: Partial<SpeechOut> = {}): SpeechOut {
 	return {
 		stt: {
-			module: "stt.wyoming",
+			module: "core.stt.wyoming",
 			installed: true,
 			enabled: true,
 			health: { state: "degraded", reason: `${A} failed; using the next` },
@@ -26,7 +26,7 @@ function speech(over: Partial<SpeechOut> = {}): SpeechOut {
 			],
 		},
 		tts: {
-			module: "tts.wyoming",
+			module: "core.tts.wyoming",
 			installed: true,
 			enabled: false,
 			health: null,
@@ -83,8 +83,8 @@ describe("the Speech page", () => {
 		const calls = fakeCore({
 			...SIGNED_IN,
 			"GET /speech": { status: 200, body: speech() },
-			"GET /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"GET /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
 		});
 		const { wrapper } = await mountAt("/speech", SpeechView);
 		const stt = () => wrapper.find('[data-test="speech-stt"]');
@@ -132,8 +132,8 @@ describe("the Speech page", () => {
 				body.stt.servers = servers.map((uri) => ({ uri, answered: true }));
 				return { status: 200, body };
 			},
-			"GET /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/stt.wyoming/settings": (call) => {
+			"GET /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.stt.wyoming/settings": (call) => {
 				servers = (call.body as { value: { servers: string[] } }).value.servers;
 				return { status: 200, body: { ...SETTINGS, module } };
 			},
@@ -229,7 +229,7 @@ describe("the Speech page", () => {
 				status: 200,
 				body: { uri: B, reachable: true, stt: [], tts: [] },
 			},
-			"GET /modules/stt.wyoming/settings": {
+			"GET /modules/core.stt.wyoming/settings": {
 				status: 422,
 				body: {
 					error: {
@@ -344,8 +344,8 @@ describe("finding servers on the network", () => {
 					},
 				}),
 			}),
-			"GET /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/stt.wyoming/settings": () => {
+			"GET /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.stt.wyoming/settings": () => {
 				saved = [B];
 				return { status: 200, body: SETTINGS };
 			},

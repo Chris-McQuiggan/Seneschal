@@ -65,7 +65,7 @@ async def answers(world: World) -> dict[str, bytes]:
         traces[0]["trace_id"],
         "alpha",
         "en",
-        "stt.wyoming",
+        "core.stt.wyoming",
     ]
     found: dict[str, bytes] = {}
     for route in runner.app.router.routes():
@@ -170,7 +170,7 @@ async def test_no_secret_or_voice_leaks(
     ],
 )
 async def test_no_cue_reaches_home_assistant(world: World, line: str) -> None:
-    text = json.dumps({"ha.done": [{"say": line.replace("{}", "Done, Sam.")}]})
+    text = json.dumps({"core.ha.done": [{"say": line.replace("{}", "Done, Sam.")}]})
     status, out = await world.api.call(
         "PUT", "/api/admin/characters/alpha/packs/en", {"text": text}
     )

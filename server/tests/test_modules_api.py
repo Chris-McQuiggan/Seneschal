@@ -29,59 +29,59 @@ async def test_modules_are_listed_from_their_manifests(api: Api) -> None:
     assert status == 200
     by_id = {m["id"]: m for m in modules}
     assert list(by_id) == sorted(by_id)
-    maths = by_id["skill.maths"]
+    maths = by_id["core.skill.maths"]
     assert maths["enabled"] is True
     assert maths["running"] is True
     assert maths["health"]["state"] == "ok"
     assert maths["kinds"] == ["skill"]
     assert maths["tools"]
-    assert by_id["skill.timers"]["ha_actions"] == ["timer_list.create_timer"]
-    assert by_id["stt.wyoming"]["network"] == ["{setting: servers}"]
-    assert by_id["skill.display"]["runtime_tools"] is True
+    assert by_id["core.skill.timers"]["ha_actions"] == ["timer_list.create_timer"]
+    assert by_id["core.stt.wyoming"]["network"] == ["{setting: servers}"]
+    assert by_id["core.skill.display"]["runtime_tools"] is True
 
 
 async def test_a_module_switched_off_stops_and_has_no_health(api: Api) -> None:
     core = api.core
-    assert any(mid == "skill.maths" for mid, _ in core.modules.tools().values())
+    assert any(mid == "core.skill.maths" for mid, _ in core.modules.tools().values())
     status, maths = await api.call(
-        "PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False}
+        "PUT", "/api/admin/modules/core.skill.maths/enabled", {"enabled": False}
     )
     assert status == 200, maths
     assert maths["enabled"] is False
     assert maths["running"] is False
     assert maths["health"] is None
-    assert not any(mid == "skill.maths" for mid, _ in core.modules.tools().values())
+    assert not any(mid == "core.skill.maths" for mid, _ in core.modules.tools().values())
     _, health = await api.call("GET", "/api/admin/health")
-    assert "skill.maths" not in health["components"]
+    assert "core.skill.maths" not in health["components"]
     stored = await core.settings.get(MODULES_SETTINGS, ModulesSettings)
-    assert stored.disabled == ("skill.maths",)
+    assert stored.disabled == ("core.skill.maths",)
     actions = [r[2] for r in await core.audit.recent()]
     assert "module.disable" in actions
 
     # Saying it again changes nothing and records nothing more.
-    await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.skill.maths/enabled", {"enabled": False})
     actions = [r[2] for r in await core.audit.recent()]
     assert actions.count("module.disable") == 1
 
     status, maths = await api.call(
-        "PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": True}
+        "PUT", "/api/admin/modules/core.skill.maths/enabled", {"enabled": True}
     )
     assert status == 200
     assert maths["running"] is True
     assert maths["health"]["state"] == "ok"
-    assert any(mid == "skill.maths" for mid, _ in core.modules.tools().values())
+    assert any(mid == "core.skill.maths" for mid, _ in core.modules.tools().values())
     assert (await core.settings.get(MODULES_SETTINGS, ModulesSettings)).disabled == ()
 
 
 async def test_a_responder_switched_on_again_has_the_characters_packs(api: Api) -> None:
     character = api.core.endpoints[0].character
-    denied = Outcome(key="ha.denied")
+    denied = Outcome(key="core.ha.denied")
     text = json.dumps({"_default": [{"say": "In my own words."}]})
     status, _ = await api.call(
         "PUT", f"/api/admin/characters/{character.id}/packs/en", {"text": text}
     )
     assert status == 200
-    path = "/api/admin/modules/responder.templates/enabled"
+    path = "/api/admin/modules/core.responder.templates/enabled"
     await api.call("PUT", path, {"enabled": False})
     assert api.core.conversation.line(character, denied) == plain_reply(denied)
     await api.call("PUT", path, {"enabled": True})
@@ -97,7 +97,7 @@ async def test_a_tts_module_switched_on_again_keeps_the_voices_ready(
         kept.append([v.text for v in voices])
 
     monkeypatch.setattr(WyomingTts, "keep_ready", keep_ready)
-    path = "/api/admin/modules/tts.wyoming/enabled"
+    path = "/api/admin/modules/core.tts.wyoming/enabled"
     await api.call("PUT", path, {"enabled": False})
     assert kept == []
     await api.call("PUT", path, {"enabled": True})
@@ -110,7 +110,7 @@ async def test_requests_for_a_skill_switched_off_go_to_home_assistant(api: Api) 
     )
     matches = api.core.conversation._matches  # pyright: ignore[reportPrivateUsage]
     assert matches(context)
-    await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.skill.maths/enabled", {"enabled": False})
     assert not matches(context)
 
 
@@ -119,18 +119,18 @@ async def test_switching_needs_a_known_module_and_a_boolean(api: Api) -> None:
         "PUT", "/api/admin/modules/skill.nothing/enabled", {"enabled": False}
     )
     assert status == 404
-    status, _ = await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"on": False})
+    status, _ = await api.call("PUT", "/api/admin/modules/core.skill.maths/enabled", {"on": False})
     assert status == 422
 
 
 async def test_an_imported_modules_section_is_put_to_use(api: Api) -> None:
     core = api.core
     section = core.settings_sections()[MODULES_SETTINGS]
-    await section.use(ModulesSettings(disabled=("skill.maths", "skill.not_installed")))
-    assert core.modules.instance("skill.maths") is None
-    assert core.modules.disabled == {"skill.maths", "skill.not_installed"}
+    await section.use(ModulesSettings(disabled=("core.skill.maths", "skill.not_installed")))
+    assert core.modules.instance("core.skill.maths") is None
+    assert core.modules.disabled == {"core.skill.maths", "skill.not_installed"}
     await section.use(ModulesSettings())
-    assert core.modules.instance("skill.maths") is not None
+    assert core.modules.instance("core.skill.maths") is not None
 
 
 @pytest.fixture
@@ -176,42 +176,44 @@ async def test_switching_on_a_module_that_failed_tries_it_again(store: SettingsS
 
 async def test_a_module_s_settings_are_read_and_stored_with_their_schema(api: Api) -> None:
     core = api.core
-    status, out = await api.call("GET", "/api/admin/modules/stt.wyoming/settings")
+    status, out = await api.call("GET", "/api/admin/modules/core.stt.wyoming/settings")
     assert status == 200
     assert out["value"]["connect_timeout_ms"] == 1000
     assert "servers" in out["json_schema"]["properties"]
-    assert out["module"]["id"] == "stt.wyoming"
-    before = core.modules.instance("stt.wyoming")
+    assert out["module"]["id"] == "core.stt.wyoming"
+    before = core.modules.instance("core.stt.wyoming")
     value = {**out["value"], "servers": ["tcp://stt.example:10300"], "language": "en"}
-    status, out = await api.call("PUT", "/api/admin/modules/stt.wyoming/settings", {"value": value})
+    status, out = await api.call(
+        "PUT", "/api/admin/modules/core.stt.wyoming/settings", {"value": value}
+    )
     assert status == 200, out
     assert out["value"]["servers"] == ["tcp://stt.example:10300"]
-    assert core.modules.instance("stt.wyoming") is not before
+    assert core.modules.instance("core.stt.wyoming") is not before
     audit = [(r[2], r[3]) for r in await core.audit.recent()]
-    assert ("settings.set", '{"key": "module.stt.wyoming"}') in audit
+    assert ("settings.set", '{"key": "module.core.stt.wyoming"}') in audit
 
     # The same settings again do not restart the module.
-    after = core.modules.instance("stt.wyoming")
-    await api.call("PUT", "/api/admin/modules/stt.wyoming/settings", {"value": value})
-    assert core.modules.instance("stt.wyoming") is after
+    after = core.modules.instance("core.stt.wyoming")
+    await api.call("PUT", "/api/admin/modules/core.stt.wyoming/settings", {"value": value})
+    assert core.modules.instance("core.stt.wyoming") is after
 
 
 async def test_settings_with_problems_change_nothing(api: Api) -> None:
     status, out = await api.call(
         "PUT",
-        "/api/admin/modules/stt.wyoming/settings",
+        "/api/admin/modules/core.stt.wyoming/settings",
         {"value": {"connect_timeout_ms": 1, "volume": 3}},
     )
     assert status == 422
     assert out["error"]["code"] == "invalid_settings"
     paths = {p["path"] for p in out["error"]["problems"]}
     assert paths == {"connect_timeout_ms", "volume"}
-    _, out = await api.call("GET", "/api/admin/modules/stt.wyoming/settings")
+    _, out = await api.call("GET", "/api/admin/modules/core.stt.wyoming/settings")
     assert out["value"]["connect_timeout_ms"] == 1000
 
 
 async def test_a_server_address_that_cannot_work_is_refused(api: Api) -> None:
-    for module_id in ("stt.wyoming", "tts.wyoming"):
+    for module_id in ("core.stt.wyoming", "core.tts.wyoming"):
         path = f"/api/admin/modules/{module_id}/settings"
         servers = ["tcp://speech.example:10300", "whisper"]
         status, out = await api.call("PUT", path, {"value": {"servers": servers}})
@@ -230,10 +232,10 @@ async def test_a_seeded_server_address_that_cannot_work_is_left_out(tmp_path: Pa
     )
     await core.start()
     try:
-        assert await core.settings.get("module.stt.wyoming", WyomingSttSettings) == (
+        assert await core.settings.get("module.core.stt.wyoming", WyomingSttSettings) == (
             WyomingSttSettings()
         )
-        tts = await core.settings.get("module.tts.wyoming", WyomingTtsSettings)
+        tts = await core.settings.get("module.core.tts.wyoming", WyomingTtsSettings)
         assert tts.servers == ("tcp://tts.example:1",)
         notices = core.health().notices
         assert any(n.startswith("SENESCHAL_STT_SERVERS is not used") for n in notices)
@@ -243,9 +245,9 @@ async def test_a_seeded_server_address_that_cannot_work_is_left_out(tmp_path: Pa
 
 
 async def test_settings_of_a_module_off_are_kept_for_when_it_is_on(api: Api) -> None:
-    await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.skill.maths/enabled", {"enabled": False})
     status, out = await api.call(
-        "PUT", "/api/admin/modules/skill.maths/settings", {"value": {"system": "us"}}
+        "PUT", "/api/admin/modules/core.skill.maths/settings", {"value": {"system": "us"}}
     )
     assert status == 200, out
     assert out["module"]["running"] is False
@@ -255,6 +257,6 @@ async def test_settings_of_a_module_off_are_kept_for_when_it_is_on(api: Api) -> 
 async def test_settings_need_a_loaded_module(api: Api) -> None:
     status, _ = await api.call("GET", "/api/admin/modules/skill.nothing/settings")
     assert status == 404
-    api.core.modules.modules["skill.maths"].cls = None
-    status, _ = await api.call("GET", "/api/admin/modules/skill.maths/settings")
+    api.core.modules.modules["core.skill.maths"].cls = None
+    status, _ = await api.call("GET", "/api/admin/modules/core.skill.maths/settings")
     assert status == 409

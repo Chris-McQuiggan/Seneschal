@@ -30,19 +30,19 @@ seneschal = "seneschal.__main__:main"
 
 # Built-in modules register here like any other module (ADR-003).
 [project.entry-points."seneschal.modules"]
-"stt.wyoming" = "seneschal.modules.stt_wyoming:WyomingStt"
-"tts.wyoming" = "seneschal.modules.tts_wyoming:WyomingTts"
-"skill.homeassistant" = "seneschal.modules.skill_homeassistant:HomeAssistantSkill"
-"responder.templates" = "seneschal.modules.responder_templates:TemplateResponder"
-"intent.templates" = "seneschal.modules.intent_templates:TemplateIntents"
-"skill.clock" = "seneschal.modules.skill_clock:ClockSkill"
-"skill.maths" = "seneschal.modules.skill_maths:MathsSkill"
-"skill.random" = "seneschal.modules.skill_random:RandomSkill"
-"skill.chat" = "seneschal.modules.skill_chat:ChatSkill"
-"skill.feedback" = "seneschal.modules.skill_feedback:FeedbackSkill"
-"skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
-"skill.display" = "seneschal.modules.skill_display:DisplaySkill"
-"surface.display" = "seneschal.modules.surface_display:DisplayPresence"
+"core.stt.wyoming" = "seneschal.modules.stt_wyoming:WyomingStt"
+"core.tts.wyoming" = "seneschal.modules.tts_wyoming:WyomingTts"
+"core.skill.homeassistant" = "seneschal.modules.skill_homeassistant:HomeAssistantSkill"
+"core.responder.templates" = "seneschal.modules.responder_templates:TemplateResponder"
+"core.intent.templates" = "seneschal.modules.intent_templates:TemplateIntents"
+"core.skill.clock" = "seneschal.modules.skill_clock:ClockSkill"
+"core.skill.maths" = "seneschal.modules.skill_maths:MathsSkill"
+"core.skill.random" = "seneschal.modules.skill_random:RandomSkill"
+"core.skill.chat" = "seneschal.modules.skill_chat:ChatSkill"
+"core.skill.feedback" = "seneschal.modules.skill_feedback:FeedbackSkill"
+"core.skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
+"core.skill.display" = "seneschal.modules.skill_display:DisplaySkill"
+"core.surface.display" = "seneschal.modules.surface_display:DisplayPresence"
 
 [tool.uv.sources]
 seneschal-telemetry = { workspace = true }

@@ -1,6 +1,6 @@
 {
 	"intents": {
-		"timers.start": {
+		"core.timers.start": {
 			"data": [
 				{
 					"sentences": [

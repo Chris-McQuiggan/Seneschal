@@ -26,7 +26,7 @@ def test_a_line_has_the_otel_fields_and_seneschals() -> None:
     formatter = telemetry.JsonFormatter("seneschal-core", "1.2.3", lambda: TRACE)
     line = json.loads(
         formatter.format(
-            record("module started", logging.WARNING, {"seneschal.module": "skill.clock"})
+            record("module started", logging.WARNING, {"seneschal.module": "core.skill.clock"})
         )
     )
     assert line["severity_text"] == "WARN"
@@ -35,7 +35,7 @@ def test_a_line_has_the_otel_fields_and_seneschals() -> None:
     assert line["service.name"] == "seneschal-core"
     assert line["service.version"] == "1.2.3"
     assert line["seneschal.logger"] == "seneschal.core.app"
-    assert line["seneschal.module"] == "skill.clock"
+    assert line["seneschal.module"] == "core.skill.clock"
     assert (line["trace_id"], line["span_id"]) == TRACE
     assert line["timestamp"].endswith("Z")
     telemetry.validate(json.dumps(line))

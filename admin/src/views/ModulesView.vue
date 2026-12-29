@@ -57,7 +57,7 @@ async function loadSentences(): Promise<void> {
 }
 
 /** The skill that hands requests to Home Assistant's agent, which has no agent to fall back to. */
-const DELEGATE = "skill.homeassistant";
+const DELEGATE = "core.skill.homeassistant";
 
 /** What happens while a module is off (design 4.1 and 4.4); empty when nothing is known. */
 function whileOff(module: ModuleOut): string {

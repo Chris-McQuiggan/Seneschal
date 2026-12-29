@@ -23,8 +23,8 @@ const REPORT: FeedbackReport = {
 	heard: "turn on the lamp",
 	expected: "the one in the kitchen",
 	reply: "The hall lamp is lit.",
-	outcome: "ha.done",
-	tool: "ha.delegate",
+	outcome: "core.ha.done",
+	tool: "core.ha.delegate",
 	room: "Hall",
 	person: "Sam",
 	trace_id: ID,
@@ -43,7 +43,10 @@ const BASE = {
 		status: 200,
 		body: [{ entity_id: "notify.phone", name: "Phone" }],
 	},
-	"GET /modules/skill.feedback/settings": { status: 200, body: settings() },
+	"GET /modules/core.skill.feedback/settings": {
+		status: 200,
+		body: settings(),
+	},
 };
 
 beforeEach(() => {
@@ -67,7 +70,7 @@ describe("the Feedback page", () => {
 			"turn on the lamp",
 			"the one in the kitchen",
 			"The hall lamp is lit.",
-			"ha.delegate",
+			"core.ha.delegate",
 			"Isabeau · Hall · Sam",
 			"New",
 		]) {
@@ -105,11 +108,11 @@ describe("the Feedback page", () => {
 	it("chooses whom to notify", async () => {
 		const calls = fakeCore({
 			...BASE,
-			"GET /modules/skill.feedback/settings": {
+			"GET /modules/core.skill.feedback/settings": {
 				status: 200,
 				body: settings("notify.gone", false),
 			},
-			"PUT /modules/skill.feedback/settings": {
+			"PUT /modules/core.skill.feedback/settings": {
 				status: 200,
 				body: settings("notify.phone"),
 			},

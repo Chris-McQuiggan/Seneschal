@@ -161,7 +161,7 @@ async def test_checking_what_a_meaning_would_do(api: Api) -> None:
     # The fake Home Assistant refuses a command it has no handler for.
     assert (await check(api, "activate cosy"))["home_assistant"]["status"] == "silent"
     assert await check(api, "what time is it") == {
-        "tool": "clock.time",
+        "tool": "core.clock.time",
         "home_assistant": None,
         "ends": None,
         "last_resort": None,
@@ -229,7 +229,7 @@ async def test_trying_a_request_follows_a_phrase_and_asks_home_assistant(api: Ap
     out = await tried("what time is it")
     assert (out["meaning"], out["home_assistant"]) == (None, None)
     # Phrases do not need the module that matches Seneschal's own sentences.
-    await api.call("PUT", "/api/admin/modules/intent.templates/enabled", {"enabled": False})
+    await api.call("PUT", "/api/admin/modules/core.intent.templates/enabled", {"enabled": False})
     assert (await tried("make it cosy"))["meaning"] == "activate the cosy scene"
     assert (await check(api, "what time is it"))["tool"] is None
 

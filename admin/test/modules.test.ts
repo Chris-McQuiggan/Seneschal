@@ -27,7 +27,7 @@ function module(id: string, over: Partial<ModuleOut> = {}): ModuleOut {
 		ha_actions: [],
 		ha_commands: [],
 		secrets: [],
-		tools: [{ id: "maths.calculate", description: "Sums" }],
+		tools: [{ id: "core.maths.calculate", description: "Sums" }],
 		runtime_tools: false,
 		...over,
 	};
@@ -49,24 +49,24 @@ describe("the Modules page", () => {
 			"GET /modules": {
 				status: 200,
 				body: [
-					module("tts.wyoming", {
+					module("core.tts.wyoming", {
 						kinds: ["tts"],
 						tools: [],
 						network: ["{setting: servers}"],
 						ha_actions: ["tts.clear_cache"],
 						health: { state: "down", reason: "no server answers" },
 					}),
-					module("skill.maths"),
+					module("core.skill.maths"),
 				],
 			},
 		});
 		const { wrapper } = await mountAt("/modules", ModulesView);
 		const cards = wrapper.findAll('[data-test="module"]');
 		expect(cards.map((c) => c.attributes("data-module"))).toEqual([
-			"skill.maths",
-			"tts.wyoming",
+			"core.skill.maths",
+			"core.tts.wyoming",
 		]);
-		expect(cards[0]?.text()).toContain("maths.calculate");
+		expect(cards[0]?.text()).toContain("core.maths.calculate");
 		expect(cards[1]?.text()).toContain("{setting: servers}");
 		expect(cards[1]?.text()).toContain("tts.clear_cache");
 		expect(cards[1]?.text()).toContain("no server answers");
@@ -79,11 +79,11 @@ describe("the Modules page", () => {
 			...SIGNED_IN,
 			"GET /modules": {
 				status: 200,
-				body: [module("tts.wyoming", { kinds: ["tts"] })],
+				body: [module("core.tts.wyoming", { kinds: ["tts"] })],
 			},
-			"PUT /modules/tts.wyoming/enabled": {
+			"PUT /modules/core.tts.wyoming/enabled": {
 				status: 200,
-				body: module("tts.wyoming", {
+				body: module("core.tts.wyoming", {
 					kinds: ["tts"],
 					enabled: false,
 					running: false,
@@ -112,8 +112,8 @@ describe("the Modules page", () => {
 			"GET /modules": {
 				status: 200,
 				body: [
-					module("skill.homeassistant", { enabled: false, health: null }),
-					module("skill.maths", { enabled: false, health: null }),
+					module("core.skill.homeassistant", { enabled: false, health: null }),
+					module("core.skill.maths", { enabled: false, health: null }),
 				],
 			},
 		});
@@ -127,7 +127,7 @@ describe("the Modules page", () => {
 		vi.stubGlobal("confirm", () => false);
 		const calls = fakeCore({
 			...SIGNED_IN,
-			"GET /modules": { status: 200, body: [module("skill.maths")] },
+			"GET /modules": { status: 200, body: [module("core.skill.maths")] },
 		});
 		const { wrapper } = await mountAt("/modules", ModulesView);
 		await wrapper.find('[data-test="enabled"] input').setValue(false);
@@ -141,26 +141,26 @@ describe("the Modules page", () => {
 			"GET /modules": {
 				status: 200,
 				body: [
-					module("skill.maths", {
+					module("core.skill.maths", {
 						enabled: false,
 						running: false,
 						health: null,
 					}),
-					module("skill.clock", {
+					module("core.skill.clock", {
 						running: false,
 						restartable: true,
 						health: { state: "down", reason: "failed to start: boom" },
 					}),
 				],
 			},
-			"PUT /modules/skill.maths/enabled": {
+			"PUT /modules/core.skill.maths/enabled": {
 				status: 200,
-				body: module("skill.maths"),
+				body: module("core.skill.maths"),
 			},
-			"POST /modules/skill.clock/restart": { status: 200, body: {} },
+			"POST /modules/core.skill.clock/restart": { status: 200, body: {} },
 		});
 		const { wrapper } = await mountAt("/modules", ModulesView);
-		const maths = wrapper.find('[data-module="skill.maths"]');
+		const maths = wrapper.find('[data-module="core.skill.maths"]');
 		await maths.find('[data-test="enabled"] input').setValue(true);
 		await flushPromises();
 		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
@@ -168,9 +168,9 @@ describe("the Modules page", () => {
 		});
 		await wrapper.find('[data-test="restart"]').trigger("click");
 		await flushPromises();
-		expect(calls.some((c) => c.path === "/modules/skill.clock/restart")).toBe(
-			true,
-		);
+		expect(
+			calls.some((c) => c.path === "/modules/core.skill.clock/restart"),
+		).toBe(true);
 	});
 
 	it("shows an error the Admin API gives", async () => {

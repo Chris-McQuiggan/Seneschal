@@ -39,19 +39,19 @@ async def test_run_returns_true_for_a_restart(
 
 
 async def test_a_module_that_failed_to_start_can_be_restarted_alone(api: Api) -> None:
-    maths = api.core.modules.modules["skill.maths"]
-    await api.core.modules.restart("skill.maths")
-    status, out = await api.call("POST", "/api/admin/modules/skill.maths/restart")
+    maths = api.core.modules.modules["core.skill.maths"]
+    await api.core.modules.restart("core.skill.maths")
+    status, out = await api.call("POST", "/api/admin/modules/core.skill.maths/restart")
     assert status == 409
     assert out["error"]["code"] == "not_restartable"
     assert maths.instance is not None
     await maths.instance.stop()
     maths.instance, maths.problem, maths.start_failed = None, "failed to start: boom", True
     _, health = await api.call("GET", "/api/admin/health")
-    assert health["restartable"] == ["skill.maths"]
-    status, health = await api.call("POST", "/api/admin/modules/skill.maths/restart")
+    assert health["restartable"] == ["core.skill.maths"]
+    status, health = await api.call("POST", "/api/admin/modules/core.skill.maths/restart")
     assert status == 200, health
-    assert health["components"]["skill.maths"]["state"] == "ok"
+    assert health["components"]["core.skill.maths"]["state"] == "ok"
     assert health["restartable"] == []
     actions = [r[2] for r in await api.core.audit.recent()]
     assert "module.restart" in actions
@@ -60,11 +60,11 @@ async def test_a_module_that_failed_to_start_can_be_restarted_alone(api: Api) ->
 async def test_only_a_broken_module_that_restarting_may_fix_is_restartable(api: Api) -> None:
     status, _ = await api.call("POST", "/api/admin/modules/skill.nothing/restart")
     assert status == 404
-    maths = api.core.modules.modules["skill.maths"]
+    maths = api.core.modules.modules["core.skill.maths"]
     assert maths.instance is not None
     await maths.instance.stop()
     maths.instance, maths.problem = None, "has an invalid manifest: x"
-    status, _ = await api.call("POST", "/api/admin/modules/skill.maths/restart")
+    status, _ = await api.call("POST", "/api/admin/modules/core.skill.maths/restart")
     assert status == 409
     assert maths.instance is None
 
@@ -74,7 +74,7 @@ async def test_changes_made_together_start_a_module_once(
 ) -> None:
     """Two saves at once used to start two instances, one of which nothing could stop."""
     modules = api.core.modules
-    loaded = modules.modules["skill.maths"]
+    loaded = modules.modules["core.skill.maths"]
     assert loaded.cls is not None
     running: list[object] = []
 
@@ -89,12 +89,12 @@ async def test_changes_made_together_start_a_module_once(
 
     monkeypatch.setattr(loaded.cls, "start", start)
     monkeypatch.setattr(loaded.cls, "stop", stop)
-    await asyncio.gather(*(modules.restart("skill.maths") for _ in range(3)))
-    assert running == [modules.instance("skill.maths")]
+    await asyncio.gather(*(modules.restart("core.skill.maths") for _ in range(3)))
+    assert running == [modules.instance("core.skill.maths")]
 
     await asyncio.gather(
-        modules.set_enabled("skill.maths", False, "test"),
-        modules.set_enabled("skill.clock", False, "test"),
+        modules.set_enabled("core.skill.maths", False, "test"),
+        modules.set_enabled("core.skill.clock", False, "test"),
     )
-    assert {"skill.maths", "skill.clock"} <= modules.disabled
+    assert {"core.skill.maths", "core.skill.clock"} <= modules.disabled
     assert running == []

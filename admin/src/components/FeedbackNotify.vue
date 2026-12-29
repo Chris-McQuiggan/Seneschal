@@ -5,7 +5,7 @@ import { api } from "../api/client";
 import type { ModuleSettingsOut, NotifierOut } from "../api/types";
 
 /** Whom Home Assistant tells of new feedback: a setting of the feedback module. */
-const PATH = "/modules/skill.feedback/settings";
+const PATH = "/modules/core.skill.feedback/settings";
 
 const { t } = useI18n();
 const notifiers = ref<NotifierOut[]>([]);

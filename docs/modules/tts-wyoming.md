@@ -16,20 +16,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                     |
-| ----------------- | ------------------------------------------------------------------------- |
-| ID                | `tts.wyoming`                                                             |
-| Kinds             | `tts`                                                                     |
-| Module API        | 0 (internal)                                                              |
-| Isolation         | `in_process`                                                              |
-| Resources         | Memory for the audio of one reply in flight per request                   |
-| Tools             | None                                                                      |
-| Outcomes          | None                                                                      |
-| Network           | `{ "setting": "servers[].uri" }`, on the LAN                              |
-| Home Assistant    | `tts.clear_cache`                                                         |
-| Secrets           | None                                                                      |
-| Locales           | Those of the voices the upstream servers report in their Wyoming `info`   |
-| Runtime libraries | `wyoming`                                                                 |
+| Field             | Value                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| ID                | `core.tts.wyoming`                                                      |
+| Kinds             | `tts`                                                                   |
+| Module API        | 0 (internal)                                                            |
+| Isolation         | `in_process`                                                            |
+| Resources         | Memory for the audio of one reply in flight per request                 |
+| Tools             | None                                                                    |
+| Outcomes          | None                                                                    |
+| Network           | `{ "setting": "servers[].uri" }`, on the LAN                            |
+| Home Assistant    | `tts.clear_cache`                                                       |
+| Secrets           | None                                                                    |
+| Locales           | Those of the voices the upstream servers report in their Wyoming `info` |
+| Runtime libraries | `wyoming`                                                               |
 
 ## User experience
 
@@ -102,7 +102,7 @@ integration speaks it to the character endpoint:
    uses, voices for the character's region, then by name. Each server is asked for one voice, a
    server that has just failed to speak last. With no such voice, the fallback line is played.
 6. **Fallback line.** While the character can be heard, the module renders each variant
-   of the character's `voice.unavailable` line (written by its responder, design 6.4) and stores
+   of the character's `core.voice.unavailable` line (written by its responder, design 6.4) and stores
    the audio as WAV in the character's directory, keyed by voice, speaker, volume and line. It
    renders again after any of these change, and in the background, never while answering a
    request. When no server can speak a reply, the endpoint streams one of those clips (a variant
@@ -148,6 +148,6 @@ server. Nothing is kept after a request.
       speaker, volume or line changes; with every server down the endpoint streams it, or the
       chime before one exists; HA's TTS cache is cleared when a server recovers; tested against a
       real Home Assistant.
-- [ ] The default character's pack has a `voice.unavailable` line.
+- [ ] The default character's pack has a `core.voice.unavailable` line.
 - [ ] An end-to-end test runs a Home Assistant pipeline from text through a character endpoint to
       a wyoming-piper container.

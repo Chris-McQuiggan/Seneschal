@@ -1,4 +1,4 @@
-"""`skill.maths`: spoken arithmetic and measurement conversions, as typed facts (design 9).
+"""`core.skill.maths`: spoken arithmetic and measurement conversions, as typed facts (design 9).
 
 Arithmetic is exact and rounded only for speech: exact results are said exactly ("84", "a
 quarter"); inexact ones, and every conversion, to three significant figures and marked
@@ -126,25 +126,25 @@ class MathsSkill(Module[MathsSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="skill.maths",
+            id="core.skill.maths",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
             tools=(
                 ToolSpec(
-                    id="maths.calculate",
+                    id="core.maths.calculate",
                     arguments={"expression": "string"},
                     read_only=True,
                     description="Work out a sum",
                     outcomes=(
-                        "maths.result",
-                        "maths.error.not_understood",
-                        "maths.error.divide_by_zero",
-                        "maths.error.too_large",
+                        "core.maths.result",
+                        "core.maths.error.not_understood",
+                        "core.maths.error.divide_by_zero",
+                        "core.maths.error.too_large",
                     ),
                 ),
                 ToolSpec(
-                    id="maths.convert",
+                    id="core.maths.convert",
                     arguments={
                         "amount": "string",
                         "from_unit": "string",
@@ -154,17 +154,17 @@ class MathsSkill(Module[MathsSettings]):
                     read_only=True,
                     description="Convert between units, such as cups to grams",
                     outcomes=(
-                        "maths.converted",
-                        "maths.error.not_understood",
-                        "maths.error.too_large",
-                        "maths.error.incompatible_units",
-                        "maths.error.unknown_ingredient",
+                        "core.maths.converted",
+                        "core.maths.error.not_understood",
+                        "core.maths.error.too_large",
+                        "core.maths.error.incompatible_units",
+                        "core.maths.error.unknown_ingredient",
                     ),
                 ),
             ),
             outcomes=(
                 OutcomeSpec(
-                    key="maths.result",
+                    key="core.maths.result",
                     facts={
                         "expression": FactSpec(
                             type="text", example=TextFact(value="twelve times seven")
@@ -185,7 +185,7 @@ class MathsSkill(Module[MathsSettings]):
                     },
                 ),
                 OutcomeSpec(
-                    key="maths.converted",
+                    key="core.maths.converted",
                     facts={
                         "from": FactSpec(type="number", example=NumberFact(value="2", unit="cups")),
                         "to": FactSpec(
@@ -202,18 +202,18 @@ class MathsSkill(Module[MathsSettings]):
                         ),
                     },
                 ),
-                OutcomeSpec(key="maths.error.not_understood"),
-                OutcomeSpec(key="maths.error.divide_by_zero"),
-                OutcomeSpec(key="maths.error.too_large"),
+                OutcomeSpec(key="core.maths.error.not_understood"),
+                OutcomeSpec(key="core.maths.error.divide_by_zero"),
+                OutcomeSpec(key="core.maths.error.too_large"),
                 OutcomeSpec(
-                    key="maths.error.incompatible_units",
+                    key="core.maths.error.incompatible_units",
                     facts={
                         "from_unit": FactSpec(type="text", example=TextFact(value="litres")),
                         "to_unit": FactSpec(type="text", example=TextFact(value="metres")),
                     },
                 ),
                 OutcomeSpec(
-                    key="maths.error.unknown_ingredient",
+                    key="core.maths.error.unknown_ingredient",
                     facts={"ingredient": FactSpec(type="text", example=TextFact(value="saffron"))},
                 ),
             ),
@@ -231,9 +231,9 @@ class MathsSkill(Module[MathsSettings]):
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
-        if tool_id == "maths.calculate":
+        if tool_id == "core.maths.calculate":
             return self.calculate(str(arguments.get("expression", "")))
-        if tool_id == "maths.convert":
+        if tool_id == "core.maths.convert":
             return self.convert(
                 str(arguments.get("amount", "")),
                 str(arguments.get("from_unit", "")),
@@ -241,7 +241,7 @@ class MathsSkill(Module[MathsSettings]):
                 str(arguments["ingredient"]) if "ingredient" in arguments else None,
                 context,
             )
-        return Outcome(key="maths.error.not_understood", severity="error")
+        return Outcome(key="core.maths.error.not_understood", severity="error")
 
     def calculate(self, expression: str) -> Outcome:
         if not parser.has_number(expression) or not parser.is_arithmetic(expression):
@@ -249,11 +249,11 @@ class MathsSkill(Module[MathsSettings]):
         try:
             result = parser.evaluate(expression)
         except parser.DivideByZero:
-            return Outcome(key="maths.error.divide_by_zero", severity="warning")
+            return Outcome(key="core.maths.error.divide_by_zero", severity="warning")
         except parser.TooLarge:
-            return Outcome(key="maths.error.too_large", severity="warning")
+            return Outcome(key="core.maths.error.too_large", severity="warning")
         except parser.NotUnderstood:
-            return Outcome(key="maths.error.not_understood", severity="warning")
+            return Outcome(key="core.maths.error.not_understood", severity="warning")
         text, approximate = spoken(result.value, result.exact)
         facts: dict[str, Fact] = {
             "expression": TextFact(value=expression.strip()),
@@ -264,7 +264,7 @@ class MathsSkill(Module[MathsSettings]):
             facts["spoken"] = TextFact(value=words)
         if approximate:
             facts["approximate"] = TextFact(value="true")
-        return Outcome(key="maths.result", facts=facts)
+        return Outcome(key="core.maths.result", facts=facts)
 
     def convert(
         self,
@@ -278,20 +278,20 @@ class MathsSkill(Module[MathsSettings]):
         source = units.resolve(from_id, system, cup)
         target = units.resolve(to_id, system, cup)
         if source is None or target is None:
-            return Outcome(key="maths.error.not_understood", severity="warning")
+            return Outcome(key="core.maths.error.not_understood", severity="warning")
         try:
             amount = parser.amount(amount_text)
         except parser.TooLarge:
-            return Outcome(key="maths.error.too_large", severity="warning")
+            return Outcome(key="core.maths.error.too_large", severity="warning")
         except parser.NotUnderstood:
-            return Outcome(key="maths.error.not_understood", severity="warning")
+            return Outcome(key="core.maths.error.not_understood", severity="warning")
         approximate = False
         ingredient: str | None = None
         if ingredient_text is not None:
             ingredient = units.INGREDIENT_NAMES.get(ingredient_text.strip().lower())
             if ingredient is None:
                 return Outcome(
-                    key="maths.error.unknown_ingredient",
+                    key="core.maths.error.unknown_ingredient",
                     severity="warning",
                     facts={"ingredient": TextFact(value=ingredient_text.strip())},
                 )
@@ -300,7 +300,7 @@ class MathsSkill(Module[MathsSettings]):
             celsius = units.to_celsius(amount, source.id)
             value = units.from_celsius(celsius, target.id) if celsius is not None else None
             if value is None:
-                return Outcome(key="maths.error.not_understood", severity="warning")
+                return Outcome(key="core.maths.error.not_understood", severity="warning")
             approximate = "gas_mark" in {source.id, target.id}
         elif source.dimension == target.dimension:
             value = amount * source.factor / target.factor
@@ -315,7 +315,7 @@ class MathsSkill(Module[MathsSettings]):
             approximate = True
         else:
             return Outcome(
-                key="maths.error.incompatible_units",
+                key="core.maths.error.incompatible_units",
                 severity="warning",
                 facts={
                     "from_unit": TextFact(value=source.plural),
@@ -323,7 +323,7 @@ class MathsSkill(Module[MathsSettings]):
                 },
             )
         if abs(value) >= 10**parser.MAX_RESULT_DIGITS:
-            return Outcome(key="maths.error.too_large", severity="warning")
+            return Outcome(key="core.maths.error.too_large", severity="warning")
         if target.id == "gas_mark":
             to_text = _GAS_MARK_WORDS.get(value, str(value.numerator))
         else:
@@ -338,7 +338,7 @@ class MathsSkill(Module[MathsSettings]):
             facts["ingredient"] = TextFact(value=ingredient_text.strip())
         if approximate:
             facts["approximate"] = TextFact(value="true")
-        return Outcome(key="maths.converted", facts=facts)
+        return Outcome(key="core.maths.converted", facts=facts)
 
 
 def _name(unit: units.Unit, said: str) -> str:

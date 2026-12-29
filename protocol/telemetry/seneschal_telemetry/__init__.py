@@ -6,8 +6,8 @@ with no other fields allowed, and `protocol/telemetry/log-line.schema.json` is g
 The schema is 0.x, like the metric names: it may change between releases until 1.0 (ADR-019).
 
 A log call adds Seneschal's fields as `extra`, by their full names:
-`log.info("started", extra={"seneschal.module": "skill.clock"})`. A field not in the schema fails
-the test suites, which validate every line they log; that is how the export rules of ADR-022
+`log.info("started", extra={"seneschal.module": "core.skill.clock"})`. A field not in the schema
+fails the test suites, which validate every line they log; that is how the export rules of ADR-022
 point 5 (no transcripts, names, scores, secrets) are kept: a field for any of them cannot be added
 without changing this schema.
 """
@@ -74,11 +74,11 @@ class LogLine(BaseModel):
     exception_stacktrace: str | None = Field(default=None, alias="exception.stacktrace")
     #: The Python logger, such as `seneschal.core.app`.
     logger: str = Field(alias="seneschal.logger")
-    #: The module a line is about, by its ID, such as `skill.clock`.
+    #: The module a line is about, by its ID, such as `core.skill.clock`.
     module: str | None = Field(default=None, alias="seneschal.module")
     #: The character a line is about, by its ID.
     character: str | None = Field(default=None, alias="seneschal.character")
-    #: An outcome key, such as `timer.started`.
+    #: An outcome key, such as `core.timer.started`.
     outcome: str | None = Field(default=None, alias="seneschal.outcome")
     health: Literal["ok", "degraded", "down"] | None = Field(default=None, alias="seneschal.health")
 

@@ -15,11 +15,11 @@ avatar cues must reach only surfaces that speak and display.
 
 1. Skills return **outcomes**: a key plus typed facts, declared in the module manifest.
 2. A **responder** turns an outcome and the request context into **reply markup**.
-   - `responder.templates` (v1) uses per-character, per-locale **response packs** (JSON): variants
+   - `core.responder.templates` (v1) uses per-character, per-locale **response packs** (JSON): variants
      per outcome with safe conditions and weights, no code execution.
-   - `responder.llm` (v2) prompts an `llm` module with the character card, lore, outcome and
+   - `core.responder.llm` (v2) prompts an `llm` module with the character card, lore, outcome and
      recent turns, and falls back to the template responder within a deadline (default 2.5 s).
-   - `responder.plain` is built in and always available.
+   - `core.responder.plain` is built in and always available.
 3. **Reply markup** is text with inline cues in square brackets (`[smile]`, `[gesture:bow]`,
    `[look:display]`). The core parses it once into text plus cues at offsets. Unknown cues are
    dropped and logged. Every surface receives a rendering that fits its capabilities: clean text

@@ -20,13 +20,13 @@ const ELSEWHERE: Record<
 	string,
 	Record<string, "devices" | "displays" | "feedback" | "phrases" | "speech">
 > = {
-	"stt.wyoming": { servers: "speech" },
-	"tts.wyoming": { servers: "speech" },
-	"skill.chat": { own: "phrases" },
-	"skill.feedback": { notify: "feedback" },
-	"skill.timers": { room_timer_satellite: "devices" },
-	"skill.display": { disabled_commands: "displays", tell_who: "displays" },
-	"surface.display": { speaking_offset_ms: "displays" },
+	"core.stt.wyoming": { servers: "speech" },
+	"core.tts.wyoming": { servers: "speech" },
+	"core.skill.chat": { own: "phrases" },
+	"core.skill.feedback": { notify: "feedback" },
+	"core.skill.timers": { room_timer_satellite: "devices" },
+	"core.skill.display": { disabled_commands: "displays", tell_who: "displays" },
+	"core.surface.display": { speaking_offset_ms: "displays" },
 };
 
 const props = defineProps<{ moduleId: string }>();

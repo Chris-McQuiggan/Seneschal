@@ -351,7 +351,7 @@ describe("the Characters page", () => {
 							...ALPHA.character,
 							permissions: {
 								denied_skills: ["skill.gone"],
-								denied_tools: ["ha.delegate"],
+								denied_tools: ["core.ha.delegate"],
 							},
 						},
 					},
@@ -362,22 +362,22 @@ describe("the Characters page", () => {
 				status: 200,
 				body: [
 					{
-						id: "skill.clock",
+						id: "core.skill.clock",
 						running: true,
 						tools: [
 							{
-								id: "clock.time",
+								id: "core.clock.time",
 								description: "Say the time",
 								read_only: true,
 							},
 						],
 					},
 					{
-						id: "skill.homeassistant",
+						id: "core.skill.homeassistant",
 						running: false,
 						tools: [
 							{
-								id: "ha.delegate",
+								id: "core.ha.delegate",
 								description: "Pass a request to Home Assistant",
 								read_only: false,
 							},
@@ -393,26 +393,26 @@ describe("the Characters page", () => {
 		inDialog('[data-test="permissions"] button').click();
 		await flushPromises();
 		const text = document.body.textContent ?? "";
-		expect(text).toContain("skill.homeassistant (not running)");
+		expect(text).toContain("core.skill.homeassistant (not running)");
 		expect(text).toContain("Say the time");
 		expect(text).toContain(
 			"Also denied, though no running skill offers them: skill.gone.",
 		);
 		const box = (selector: string) =>
 			inDialog(`${selector} input`) as HTMLInputElement;
-		expect(box('[data-tool="ha.delegate"]').checked).toBe(false);
-		expect(box('[data-tool="clock.time"]').checked).toBe(true);
+		expect(box('[data-tool="core.ha.delegate"]').checked).toBe(false);
+		expect(box('[data-tool="core.clock.time"]').checked).toBe(true);
 
-		box('[data-skill="skill.clock"] [data-test="skill"]').click();
+		box('[data-skill="core.skill.clock"] [data-test="skill"]').click();
 		await flushPromises();
-		expect(box('[data-tool="clock.time"]').disabled).toBe(true);
-		box('[data-tool="ha.delegate"]').click();
+		expect(box('[data-tool="core.clock.time"]').disabled).toBe(true);
+		box('[data-tool="core.ha.delegate"]').click();
 		await flushPromises();
 		inDialog('[data-test="save"]').click();
 		await flushPromises();
 		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
 			permissions: {
-				denied_skills: ["skill.clock", "skill.gone"],
+				denied_skills: ["core.skill.clock", "skill.gone"],
 				denied_tools: [],
 			},
 		});

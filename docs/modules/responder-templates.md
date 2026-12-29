@@ -18,7 +18,7 @@ Approved
 
 | Field             | Value                           |
 | ----------------- | ------------------------------- |
-| ID                | `responder.templates`           |
+| ID                | `core.responder.templates`      |
 | Kinds             | `responder`                     |
 | Module API        | 0 (internal)                    |
 | Isolation         | `in_process`                    |
@@ -63,7 +63,7 @@ Optional:
   Assistant's Sun integration reports them. `{name:time}`, `{name:date}` and `{name:day}` say
   only the clock time, the date or the day of the week of an instant or a date, and `{name:or}` says a
   list as a choice ("the hall or the kitchen"). A key with no usable
-  line falls back to its parent key (`ha.error.timeout` to `ha.error`), then to `_default`. Pauses
+  line falls back to its parent key (`core.ha.error.timeout` to `core.ha.error`), then to `_default`. Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
   6.3).
 - **Conditions**: a small expression language over `facts`, `context`, `person` and `world`:
@@ -79,7 +79,7 @@ Optional:
   (`world.sunset == none` while unknown), and each bridged fact by name (`world.season`,
   `world.sun`, `world.moon`). A missing name is `none`.
 - **Lines for every character**: a module may supply lines that belong to no character, as
-  `skill.chat` does for the administrator's own small talk. For a key, the character's own lines
+  `core.skill.chat` does for the administrator's own small talk. For a key, the character's own lines
   come first, then these, then the parent key.
 - **Loading**: the core reads each character's `packs/*.json` and passes them to the module as text
   (the `Responder` protocol in `seneschal.api`), so the module never reads the data directory.
@@ -92,10 +92,10 @@ Optional:
   and an example), what each says or falls back to, and previews any key's lines with sample
   facts, as reply markup and as spoken, in the character's voice. Facts come from each fact's example, else from a sample by type; the administrator can change
   any of them, or leave one out, to see which lines apply then. Where a tool its manifest marks
-  `read_only` returns the outcome (the clock, the maths tools, `ha.state`), the page can instead
+  `read_only` returns the outcome (the clock, the maths tools, `core.ha.state`), the page can instead
   fetch real facts by running that tool, and shows the outcome it really returned, which may be
-  another one (`ha.error.no_such_entity`). A tool that changes something is never run for this;
-  for an outcome only such a tool gives (`ha.done`, whose `ha_speech` is Home Assistant's reply to
+  another one (`core.ha.error.no_such_entity`). A tool that changes something is never run for this;
+  for an outcome only such a tool gives (`core.ha.done`, whose `ha_speech` is Home Assistant's reply to
   a command), the examples are edited by hand. The module also names every placeholder
   (`{now}`, `{now:time}`) and condition name (`facts.room.name`, `context.room`, `person.name`)
   the facts offer, with what each says or compares as, and flags a line or condition that names a
@@ -138,5 +138,5 @@ Sees outcome facts, which may include people's names, in memory only.
 - [x] The pack editor previews every line of an outcome with sample facts, and every built-in
       outcome key is declared with its facts, tested.
 - [ ] The shipped default character has a line for every v1 outcome key, including the question
-      outcomes (`ask.room`, `ask.person`, `ask.person_between`) and the refusal of a claimed name
-      that contradicts the voice (`person.claim_refused`).
+      outcomes (`core.ask.room`, `core.ask.person`, `core.ask.person_between`) and the refusal of a claimed name
+      that contradicts the voice (`core.person.claim_refused`).

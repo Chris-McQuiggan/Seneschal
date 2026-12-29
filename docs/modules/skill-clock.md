@@ -15,20 +15,20 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                 |
-| ----------------- | --------------------------------------------------------------------- |
-| ID                | `skill.clock`                                                         |
-| Kinds             | `skill`                                                               |
-| Module API        | 0 (internal)                                                          |
-| Isolation         | `in_process`                                                          |
-| Resources         | Negligible                                                            |
-| Tools             | `clock.time`, `clock.date`, `clock.day_of_week`                       |
-| Outcomes          | `clock.time` (instant, zone), `clock.date` (date), `clock.day` (date) |
-| Network           | None                                                                  |
-| Home Assistant    | None (the time zone comes from the core's configuration)              |
-| Secrets           | None                                                                  |
-| Locales           | `en` in v1                                                            |
-| Runtime libraries | None beyond the core's (`whenever`)                                   |
+| Field             | Value                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| ID                | `core.skill.clock`                                                                   |
+| Kinds             | `skill`                                                                              |
+| Module API        | 0 (internal)                                                                         |
+| Isolation         | `in_process`                                                                         |
+| Resources         | Negligible                                                                           |
+| Tools             | `core.clock.time`, `core.clock.date`, `core.clock.day_of_week`                       |
+| Outcomes          | `core.clock.time` (instant, zone), `core.clock.date` (date), `core.clock.day` (date) |
+| Network           | None                                                                                 |
+| Home Assistant    | None (the time zone comes from the core's configuration)                             |
+| Secrets           | None                                                                                 |
+| Locales           | `en` in v1                                                                           |
+| Runtime libraries | None beyond the core's (`whenever`)                                                  |
 
 ## User experience
 

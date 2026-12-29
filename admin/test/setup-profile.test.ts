@@ -29,8 +29,8 @@ const KIND = {
 	servers: [],
 };
 const SPEECH: SpeechOut = {
-	stt: { ...KIND, module: "stt.wyoming" },
-	tts: { ...KIND, module: "tts.wyoming" },
+	stt: { ...KIND, module: "core.stt.wyoming" },
+	tts: { ...KIND, module: "core.tts.wyoming" },
 	speaker_id: null,
 };
 const SETTINGS = {
@@ -90,10 +90,10 @@ describe("the setup wizard's speech step", () => {
 		const { calls, wrapper } = await mountSetup({
 			"POST /speech/profile": { status: 200, body: plan() },
 			"GET /speech": { status: 200, body: SPEECH },
-			"GET /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/stt.wyoming/settings": { status: 200, body: SETTINGS },
-			"GET /modules/tts.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/tts.wyoming/settings": { status: 200, body: SETTINGS },
+			"GET /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.stt.wyoming/settings": { status: 200, body: SETTINGS },
+			"GET /modules/core.tts.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.tts.wyoming/settings": { status: 200, body: SETTINGS },
 		});
 		expect(step(wrapper).find('[data-test="host"]').exists()).toBe(false);
 		await step(wrapper).find('[data-test="look"]').trigger("click");
@@ -111,13 +111,13 @@ describe("the setup wizard's speech step", () => {
 		const puts = calls.filter((c) => c.method === "PUT");
 		expect(puts.map((c) => [c.path, c.body])).toEqual([
 			[
-				"/modules/stt.wyoming/settings",
+				"/modules/core.stt.wyoming/settings",
 				{
 					value: { servers: ["tcp://whisper:10300"], connect_timeout_ms: 1000 },
 				},
 			],
 			[
-				"/modules/tts.wyoming/settings",
+				"/modules/core.tts.wyoming/settings",
 				{ value: { servers: ["tcp://piper:10200"], connect_timeout_ms: 1000 } },
 			],
 		]);
@@ -153,8 +153,8 @@ describe("the setup wizard's speech step", () => {
 		const { calls, wrapper } = await mountSetup({
 			"POST /speech/profile": { status: 200, body: ha },
 			"GET /speech": { status: 200, body: SPEECH },
-			"GET /modules/tts.wyoming/settings": { status: 200, body: SETTINGS },
-			"PUT /modules/tts.wyoming/settings": { status: 200, body: SETTINGS },
+			"GET /modules/core.tts.wyoming/settings": { status: 200, body: SETTINGS },
+			"PUT /modules/core.tts.wyoming/settings": { status: 200, body: SETTINGS },
 		});
 		await step(wrapper)
 			.find('[data-test="remote-speech"] input')
@@ -180,7 +180,7 @@ describe("the setup wizard's speech step", () => {
 		await flushPromises();
 		// Nothing found for speech recognition: its list is left as it was.
 		expect(calls.filter((c) => c.method === "PUT").map((c) => c.path)).toEqual([
-			"/modules/tts.wyoming/settings",
+			"/modules/core.tts.wyoming/settings",
 		]);
 	});
 
@@ -224,8 +224,8 @@ describe("the setup wizard's speech step", () => {
 		const { wrapper } = await mountSetup({
 			"POST /speech/profile": { status: 200, body: plan({ tts: [] }) },
 			"GET /speech": { status: 200, body: SPEECH },
-			"GET /modules/stt.wyoming/settings": { status: 200, body: off },
-			"PUT /modules/stt.wyoming/settings": { status: 200, body: off },
+			"GET /modules/core.stt.wyoming/settings": { status: 200, body: off },
+			"PUT /modules/core.stt.wyoming/settings": { status: 200, body: off },
 		});
 		await step(wrapper).find('[data-test="look"]').trigger("click");
 		await flushPromises();

@@ -28,7 +28,7 @@ plain text instead, for a developer.
 
 No other field is allowed. Field names follow OpenTelemetry's log data model and semantic
 conventions, so common log shippers read them. Seneschal's own fields are added to a log call by
-their full names: `log.info("started", extra={"seneschal.module": "skill.clock"})`.
+their full names: `log.info("started", extra={"seneschal.module": "core.skill.clock"})`.
 
 ## The rules it keeps
 

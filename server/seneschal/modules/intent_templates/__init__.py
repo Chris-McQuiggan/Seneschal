@@ -1,4 +1,4 @@
-"""`intent.templates`: matches transcripts to tool calls with hassil sentence templates
+"""`core.intent.templates`: matches transcripts to tool calls with hassil sentence templates
 (design 3.3 step 5, 9.1).
 
 Sentence files use hassil's structure (the one Home Assistant's intents use), written as plain
@@ -240,7 +240,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="intent.templates",
+            id="core.intent.templates",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("intent",),

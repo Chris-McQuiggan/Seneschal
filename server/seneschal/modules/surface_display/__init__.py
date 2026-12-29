@@ -1,4 +1,4 @@
-"""`surface.display`: the assistant's presence on display clients (design 11, ADR-010).
+"""`core.surface.display`: the assistant's presence on display clients (design 11, ADR-010).
 
 To each client paired with a satellite that declared `avatar`, the character answering there
 (`assistant.character`) and what the assistant is doing (`assistant.state`); to clients that
@@ -70,7 +70,7 @@ class DisplayPresence(Module[PresenceSettings]):
     @classmethod
     def manifest(cls) -> Manifest:
         return Manifest(
-            id="surface.display",
+            id="core.surface.display",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("surface",),

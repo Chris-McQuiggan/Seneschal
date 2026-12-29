@@ -199,67 +199,69 @@
 		"jsonHint": "As JSON.",
 		"notJson": "This is not valid JSON.",
 		"fields": {
-			"stt": {
-				"wyoming": {
-					"servers": "Speech-to-text servers",
-					"language": "Language",
-					"languageHint": "Leave empty for each request's language.",
-					"connect_timeout_ms": "Connect timeout (ms)",
-					"transcribe_timeout_ms": "Transcribe timeout (ms)"
-				}
-			},
-			"tts": {
-				"wyoming": {
-					"servers": "Text-to-speech servers",
-					"connect_timeout_ms": "Connect timeout (ms)",
-					"first_audio_timeout_ms": "First audio timeout (ms)",
-					"describe_timeout_ms": "Voice list timeout (ms)",
-					"watch_interval_ms": "Watch servers every (ms)",
-					"watch_interval_msHint": "How often unreachable servers are tried, to ready voices on one that comes back; 0 stops watching.",
-					"ready_timeout_ms": "Voice readying timeout (ms)"
-				}
-			},
-			"skill": {
-				"homeassistant": {
-					"delegate": "Pass requests Seneschal has no sentence for to Home Assistant",
-					"control": "Seneschal may control directly",
-					"controlHint": "One per line: light.* (every light), light.kitchen (just that one) or * (everything). Put ! in front to deny. Empty = deny all. Requests passed to Home Assistant follow its own list of exposed devices instead."
+			"core": {
+				"stt": {
+					"wyoming": {
+						"servers": "Speech-to-text servers",
+						"language": "Language",
+						"languageHint": "Leave empty for each request's language.",
+						"connect_timeout_ms": "Connect timeout (ms)",
+						"transcribe_timeout_ms": "Transcribe timeout (ms)"
+					}
 				},
-				"maths": {
-					"system": "Measures",
-					"systemHint": "UK or US measures; Default follows the request's language (US for en-US).",
-					"cup": "Cups",
-					"cupHint": "Metric (250 ml) or US cups; Default follows the request's language."
+				"tts": {
+					"wyoming": {
+						"servers": "Text-to-speech servers",
+						"connect_timeout_ms": "Connect timeout (ms)",
+						"first_audio_timeout_ms": "First audio timeout (ms)",
+						"describe_timeout_ms": "Voice list timeout (ms)",
+						"watch_interval_ms": "Watch servers every (ms)",
+						"watch_interval_msHint": "How often unreachable servers are tried, to ready voices on one that comes back; 0 stops watching.",
+						"ready_timeout_ms": "Voice readying timeout (ms)"
+					}
 				},
-				"chat": {
-					"own": "Your own small talk"
+				"skill": {
+					"homeassistant": {
+						"delegate": "Pass requests Seneschal has no sentence for to Home Assistant",
+						"control": "Seneschal may control directly",
+						"controlHint": "One per line: light.* (every light), light.kitchen (just that one) or * (everything). Put ! in front to deny. Empty = deny all. Requests passed to Home Assistant follow its own list of exposed devices instead."
+					},
+					"maths": {
+						"system": "Measures",
+						"systemHint": "UK or US measures; Default follows the request's language (US for en-US).",
+						"cup": "Cups",
+						"cupHint": "Metric (250 ml) or US cups; Default follows the request's language."
+					},
+					"chat": {
+						"own": "Your own small talk"
+					},
+					"feedback": {
+						"notify": "Whom to tell of new feedback"
+					},
+					"timers": {
+						"room_timer_satellite": "The satellite holding each room's timers"
+					},
+					"display": {
+						"disabled_commands": "Commands switched off for voice",
+						"tell_who": "Displays told who asked"
+					}
 				},
-				"feedback": {
-					"notify": "Whom to tell of new feedback"
+				"surface": {
+					"display": {
+						"speaking_offset_ms": "Speaking offsets"
+					}
 				},
-				"timers": {
-					"room_timer_satellite": "The satellite holding each room's timers"
+				"intent": {
+					"templates": {
+						"disabled_tools": "Tools switched off",
+						"disabled_toolsHint": "Tool IDs whose sentences are not matched, one per line; their requests go to Home Assistant."
+					}
 				},
-				"display": {
-					"disabled_commands": "Commands switched off for voice",
-					"tell_who": "Displays told who asked"
-				}
-			},
-			"surface": {
-				"display": {
-					"speaking_offset_ms": "Speaking offsets"
-				}
-			},
-			"intent": {
-				"templates": {
-					"disabled_tools": "Tools switched off",
-					"disabled_toolsHint": "Tool IDs whose sentences are not matched, one per line; their requests go to Home Assistant."
-				}
-			},
-			"responder": {
-				"templates": {
-					"avoid_repeats": "Lines kept from repeating",
-					"avoid_repeatsHint": "How many recent lines of each outcome are not said again."
+				"responder": {
+					"templates": {
+						"avoid_repeats": "Lines kept from repeating",
+						"avoid_repeatsHint": "How many recent lines of each outcome are not said again."
+					}
 				}
 			}
 		}
@@ -836,7 +838,7 @@
 		"intro": "What this character may use. Everything is allowed unless you turn it off, so a skill added later is allowed too.",
 		"noSkills": "No skills are running.",
 		"notRunning": "{skill} (not running)",
-		"refusal": "Asked for something it may not use, the character refuses in its own words (the character.not_permitted lines on its Responses page), and can name the characters that may.",
+		"refusal": "Asked for something it may not use, the character refuses in its own words (the core.character.not_permitted lines on its Responses page), and can name the characters that may.",
 		"unknown": "Also denied, though no running skill offers them: {names}."
 	},
 	"portrait": {

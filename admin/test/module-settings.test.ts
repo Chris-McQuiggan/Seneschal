@@ -138,7 +138,7 @@ function settings(
 	return {
 		value,
 		json_schema: STT_SCHEMA,
-		module: { ...module("stt.wyoming"), ...now },
+		module: { ...module("core.stt.wyoming"), ...now },
 	};
 }
 
@@ -154,8 +154,8 @@ afterEach(() => {
 async function openSettings(answers: Record<string, unknown>) {
 	const calls = fakeCore({
 		...SIGNED_IN,
-		"GET /modules": { status: 200, body: [module("stt.wyoming")] },
-		"GET /modules/stt.wyoming/settings": {
+		"GET /modules": { status: 200, body: [module("core.stt.wyoming")] },
+		"GET /modules/core.stt.wyoming/settings": {
 			status: 200,
 			body: settings({
 				hosts: ["tcp://stt.example:10300"],
@@ -174,7 +174,7 @@ async function openSettings(answers: Record<string, unknown>) {
 describe("a module's settings on the Modules page", () => {
 	it("labels fields from the messages and saves them", async () => {
 		const { calls, wrapper } = await openSettings({
-			"PUT /modules/stt.wyoming/settings": {
+			"PUT /modules/core.stt.wyoming/settings": {
 				status: 200,
 				body: settings({
 					hosts: ["tcp://a.example:1", "tcp://b.example:2"],
@@ -207,7 +207,7 @@ describe("a module's settings on the Modules page", () => {
 		[{ running: false, restartable: true }, "did not start"],
 	])("says what saving did to a module that is %o", async (now, said) => {
 		const { wrapper } = await openSettings({
-			"PUT /modules/stt.wyoming/settings": {
+			"PUT /modules/core.stt.wyoming/settings": {
 				status: 200,
 				body: settings({ hosts: [], connect_timeout_ms: 500 }, now),
 			},
@@ -219,7 +219,7 @@ describe("a module's settings on the Modules page", () => {
 
 	it("shows each problem the core finds beside its field", async () => {
 		const { wrapper } = await openSettings({
-			"PUT /modules/stt.wyoming/settings": {
+			"PUT /modules/core.stt.wyoming/settings": {
 				status: 422,
 				body: {
 					error: {
@@ -260,15 +260,15 @@ describe("a module's settings on the Modules page", () => {
 	it("links to the page that edits a setting instead of repeating it", async () => {
 		fakeCore({
 			...SIGNED_IN,
-			"GET /modules": { status: 200, body: [module("skill.timers")] },
-			"GET /modules/skill.timers/settings": {
+			"GET /modules": { status: 200, body: [module("core.skill.timers")] },
+			"GET /modules/core.skill.timers/settings": {
 				status: 200,
 				body: {
 					value: { room_timer_satellite: { kitchen: "one" } },
 					json_schema: {
 						properties: { room_timer_satellite: { type: "object" } },
 					},
-					module: module("skill.timers"),
+					module: module("core.skill.timers"),
 				},
 			},
 		});
@@ -293,14 +293,14 @@ describe("a module's settings on the Modules page", () => {
 					connect_timeout_ms: { type: "integer" },
 				},
 			},
-			module: module("stt.wyoming"),
+			module: module("core.stt.wyoming"),
 		});
 		const { calls, wrapper } = await openSettings({
-			"GET /modules/stt.wyoming/settings": () => ({
+			"GET /modules/core.stt.wyoming/settings": () => ({
 				status: 200,
 				body: body(),
 			}),
-			"PUT /modules/stt.wyoming/settings": () => ({
+			"PUT /modules/core.stt.wyoming/settings": () => ({
 				status: 200,
 				body: body(),
 			}),
@@ -318,7 +318,7 @@ describe("a module's settings on the Modules page", () => {
 
 	it("warns while the patterns allow what is denied by default", async () => {
 		const { wrapper } = await openSettings({
-			"GET /modules/stt.wyoming/settings": {
+			"GET /modules/core.stt.wyoming/settings": {
 				status: 200,
 				body: {
 					value: { control: GUARDED },
@@ -332,7 +332,7 @@ describe("a module's settings on the Modules page", () => {
 							},
 						},
 					},
-					module: module("stt.wyoming"),
+					module: module("core.stt.wyoming"),
 				},
 			},
 		});
@@ -347,9 +347,13 @@ describe("a module's settings on the Modules page", () => {
 
 	it("says when a module has no settings", async () => {
 		const { wrapper } = await openSettings({
-			"GET /modules/stt.wyoming/settings": {
+			"GET /modules/core.stt.wyoming/settings": {
 				status: 200,
-				body: { value: {}, json_schema: {}, module: module("stt.wyoming") },
+				body: {
+					value: {},
+					json_schema: {},
+					module: module("core.stt.wyoming"),
+				},
 			},
 		});
 		expect(wrapper.text()).toContain("This module has no settings.");

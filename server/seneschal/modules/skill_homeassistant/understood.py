@@ -3,8 +3,8 @@
 `conversation/process` answers with Home Assistant's sentence and what changed, but not which
 action it took. `conversation/agent/homeassistant/debug` recognises the same text and runs nothing:
 it names the intent, with its slots and targets. The two together give an outcome per action,
-such as `ha.done.turned_on`, with facts a response pack can use. A question's answer is only in
-Home Assistant's sentence, so its outcome (`ha.query_answer.temperature`) carries that and what
+such as `core.ha.done.turned_on`, with facts a response pack can use. A question's answer is only in
+Home Assistant's sentence, so its outcome (`core.ha.query_answer.temperature`) carries that and what
 was asked.
 
 Only what Home Assistant's built-in sentences matched is used. An administrator's own sentences
@@ -402,18 +402,18 @@ ANSWERED_AS_DONE = frozenset({"HassTimerStatus"})
 
 
 def answer_outcomes(shared: Mapping[str, FactSpec]) -> tuple[OutcomeSpec, ...]:
-    """The outcome of each kind of question, with the facts every `ha.query_answer` has."""
+    """The outcome of each kind of question, with the facts every `core.ha.query_answer` has."""
     return tuple(
         OutcomeSpec(
-            key=f"ha.query_answer.{name}", description=description, facts={**facts, **shared}
+            key=f"core.ha.query_answer.{name}", description=description, facts={**facts, **shared}
         )
         for name, (description, facts) in _QUESTIONS.items()
     )
 
 
 def done_outcomes(shared: Mapping[str, FactSpec]) -> tuple[OutcomeSpec, ...]:
-    """The outcome of each action, with the facts every `ha.done` has."""
+    """The outcome of each action, with the facts every `core.ha.done` has."""
     return tuple(
-        OutcomeSpec(key=f"ha.done.{name}", description=description, facts={**facts, **shared})
+        OutcomeSpec(key=f"core.ha.done.{name}", description=description, facts={**facts, **shared})
         for name, (description, facts) in _SPECS.items()
     )

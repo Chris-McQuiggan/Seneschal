@@ -204,7 +204,7 @@ A command declares the outcomes its result may name, and each outcome's key is t
 characters' response packs word it under. So that what the display does is said in the
 character's own words:
 
-- name a key the characters already word where one fits, such as those below, or `timer.started`
+- name a key the characters already word where one fits, such as those below, or `core.timer.started`
   (facts `duration`, in seconds, and `name`) for a timer the client starts;
 - otherwise use a key of the client's own, which begins with its namespace, such as
   `skyhold.not_allowed`, with a neutral line per locale.
@@ -224,27 +224,27 @@ before it.
 Give a neutral line for every key, those below included: a character that an administrator wrote may have
 no line of its own.
 
-| Key                                     | Facts                                                    | Said when                               |
-| --------------------------------------- | -------------------------------------------------------- | --------------------------------------- |
-| `app.opened`, `app.closed`              | `app`                                                    | An app was opened or closed             |
-| `app.unknown`                           | `app`                                                    | There is no such app                    |
-| `list.opened`                           | `list`                                                   | A list was opened                       |
-| `media.stopped`                         |                                                          | What was playing stopped                |
-| `recipe.opened`                         | `recipe`                                                 | A recipe was opened                     |
-| `recipe.step`                           | `recipe`, `step` and `steps` (counts), `text`            | A step is read out, as `text` gives it  |
-| `recipe.first_step`, `recipe.last_step` | `recipe`                                                 | There is no step before, or after       |
-| `recipe.none_open`                      |                                                          | It was about a recipe, and none is open |
-| `search.shown`                          | `app`, `query`, `count` (a count, left out when unknown) | What was found is on the screen         |
-| `search.nothing`                        | `app`, `query`                                           | Nothing was found                       |
-| `sound.silenced`                        |                                                          | An alert went quiet and is still shown  |
-| `video.playing`                         | `title`                                                  | A video started                         |
+| Key                                               | Facts                                                    | Said when                               |
+| ------------------------------------------------- | -------------------------------------------------------- | --------------------------------------- |
+| `core.app.opened`, `core.app.closed`              | `app`                                                    | An app was opened or closed             |
+| `core.app.unknown`                                | `app`                                                    | There is no such app                    |
+| `core.list.opened`                                | `list`                                                   | A list was opened                       |
+| `core.media.stopped`                              |                                                          | What was playing stopped                |
+| `core.recipe.opened`                              | `recipe`                                                 | A recipe was opened                     |
+| `core.recipe.step`                                | `recipe`, `step` and `steps` (counts), `text`            | A step is read out, as `text` gives it  |
+| `core.recipe.first_step`, `core.recipe.last_step` | `recipe`                                                 | There is no step before, or after       |
+| `core.recipe.none_open`                           |                                                          | It was about a recipe, and none is open |
+| `core.search.shown`                               | `app`, `query`, `count` (a count, left out when unknown) | What was found is on the screen         |
+| `core.search.nothing`                             | `app`, `query`                                           | Nothing was found                       |
+| `core.sound.silenced`                             |                                                          | An alert went quiet and is still shown  |
+| `core.video.playing`                              | `title`                                                  | A video started                         |
 
 Facts are `text` unless said otherwise. The core adds `display`, the client's name, and `room`, its
 room when known. An offer's result
 may name an outcome declared on any of the client's commands.
 
 ```json
-{"key": "timer.started", "facts": {"duration": "duration", "name": "text"}}
+{"key": "core.timer.started", "facts": {"duration": "duration", "name": "text"}}
 ```
 
 ### Saying no
@@ -255,14 +255,14 @@ in `outcomes`. In both, `reason` or `unavailable` holds the reason in plain word
 character that has none:
 
 ```json
-{"status": "refused", "outcome": "recipe.last_step", "facts": {"recipe": "Pancakes"}}
+{"status": "refused", "outcome": "core.recipe.last_step", "facts": {"recipe": "Pancakes"}}
 ```
 
 ```json
 {
   "seq": 4,
   "unavailable": {"recipe_step": {"en": "No recipe is open."}},
-  "outcomes": {"recipe_step": {"outcome": "recipe.none_open"}}
+  "outcomes": {"recipe_step": {"outcome": "core.recipe.none_open"}}
 }
 ```
 

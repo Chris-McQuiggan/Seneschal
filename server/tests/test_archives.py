@@ -47,7 +47,7 @@ def test_round_trip_keeps_everything_but_the_port() -> None:
         name="Gardener",
         port=10705,
         lore="Tends the roses.",
-        permissions=Permissions(denied_skills=("skill.maths",)),
+        permissions=Permissions(denied_skills=("core.skill.maths",)),
         meta=Meta(author="A. Writer", url="https://example.com/gardener", version="1.2"),
         licence="CC BY 4.0",
     )
@@ -73,7 +73,7 @@ def test_round_trip_keeps_everything_but_the_port() -> None:
     archive = read_archive(data)
     assert archive.character.id == "gardener"
     assert archive.character.lore == "Tends the roses."
-    assert archive.character.permissions.denied_skills == ("skill.maths",)
+    assert archive.character.permissions.denied_skills == ("core.skill.maths",)
     assert archive.character.meta == character.meta
     assert archive.character.licence == "CC BY 4.0"
     assert archive.packs == {"en": PACK}

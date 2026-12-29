@@ -28,8 +28,8 @@ they disagree, fix the disagreement in the documents. Do not resolve it silently
 | Timer list         | A Home Assistant `timer_list` entity holding many timers; each timer-capable satellite has one (section 10.1).                                                                                                          |
 | Module             | A replaceable unit of function, of one or more kinds (section 4).                                                                                                                                                       |
 | Skill              | A module kind that does things in the world: Home Assistant, timers, display commands (section 9).                                                                                                                      |
-| Tool               | One typed operation a skill offers, such as `timers.start`. Intents and, later, an LLM call tools.                                                                                                                      |
-| Outcome            | The structured result of handling a request (`ha.done`, `error.no_such_device`) with its facts. Responders turn outcomes into words.                                                                                    |
+| Tool               | One typed operation a skill offers, such as `core.timers.start`. Intents and, later, an LLM call tools.                                                                                                                 |
+| Outcome            | The structured result of handling a request (`core.ha.done`, `core.error.no_such_device`) with its facts. Responders turn outcomes into words.                                                                          |
 | Responder          | Turns an outcome into a character's reply: templates first, an LLM later (section 6).                                                                                                                                   |
 | Reply markup       | The text a responder produces, with inline cues for expression, gesture and gaze. Each surface renders what it can and strips the rest (section 6.3).                                                                   |
 | Speech cache (vx)  | Replies synthesised as soon as they are written, with their phoneme timings, served when Home Assistant asks for the speech (section 6.4).                                                                              |
@@ -401,7 +401,7 @@ Its manifest is a typed object (Pydantic) returned without starting the module:
 
 | Field       | Meaning                                                                                                                                                                                                                                                                                                                               |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`        | Stable dotted ID, such as `skill.mealie`                                                                                                                                                                                                                                                                                              |
+| `id`        | Stable dotted ID, such as `core.skill.mealie`                                                                                                                                                                                                                                                                                         |
 | `version`   | The distribution's version                                                                                                                                                                                                                                                                                                            |
 | `api`       | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                                                                                                 |
 | `kinds`     | Kinds it provides                                                                                                                                                                                                                                                                                                                     |
@@ -416,7 +416,7 @@ Its manifest is a typed object (Pydantic) returned without starting the module:
 | `locales`   | Languages its text, sentence templates and response packs come in                                                                                                                                                                                                                                                                     |
 
 A manifest that fails validation, or needs a newer API, stops that module only. The admin panel
-shows why. A skill may also register tools at run time when its manifest says so (`skill.display`
+shows why. A skill may also register tools at run time when its manifest says so (`core.skill.display`
 does, from its clients' declarations, section 12); they are validated like declared ones and
 carry the same permission checks.
 
@@ -480,9 +480,9 @@ servers, and Piper's server downloads stock voices by name.
 
 **Permissions** name what a character may not use: whole skills, or single tools. Anything not
 named is allowed, so a skill added later is allowed too. A request that needs a denied skill or
-tool gets the core outcome `character.not_permitted`, with the `tool`, its `skill`, and `others`:
+tool gets the core outcome `core.character.not_permitted`, with the `tool`, its `skill`, and `others`:
 the names of the other characters that may use it, so a pack can send the person to one of them
-("That's one for the Cook"). Denying `ha.delegate` keeps the character from passing to Home
+("That's one for the Cook"). Denying `core.ha.delegate` keeps the character from passing to Home
 Assistant whatever Seneschal has no sentence for, so it can no longer control the house through
 Home Assistant's own handling either.
 
@@ -559,13 +559,13 @@ entry with three entities. Each character is then one Assist pipeline:
 
 ### 5.4 Before and after an LLM
 
-| Concern         | Without an LLM (v1)                                                                             | With an LLM (v2)                                                                     |
-| --------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Understanding   | Sentence templates, then HA's built-in agent                                                    | Templates first (fast, exact); the LLM with tools for the rest                       |
-| Wording         | Response packs filled from outcome facts                                                        | The LLM writes from the outcome, lore and recent conversation; packs become examples |
-| Small talk      | `skill.chat`: greetings, thanks, "who are you" and the administrator's own, in the pack's words | Free conversation within the character's lore                                        |
-| Expression cues | Written into the packs                                                                          | Asked for in the prompt, validated against the character's cue list                  |
-| Failure         | —                                                                                               | Timeout or error falls back to packs within a deadline (default 2.5 s)               |
+| Concern         | Without an LLM (v1)                                                                                  | With an LLM (v2)                                                                     |
+| --------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Understanding   | Sentence templates, then HA's built-in agent                                                         | Templates first (fast, exact); the LLM with tools for the rest                       |
+| Wording         | Response packs filled from outcome facts                                                             | The LLM writes from the outcome, lore and recent conversation; packs become examples |
+| Small talk      | `core.skill.chat`: greetings, thanks, "who are you" and the administrator's own, in the pack's words | Free conversation within the character's lore                                        |
+| Expression cues | Written into the packs                                                                               | Asked for in the prompt, validated against the character's cue list                  |
+| Failure         | —                                                                                                    | Timeout or error falls back to packs within a deadline (default 2.5 s)               |
 
 The contracts between them (outcomes, tools, reply markup) do not change, which is what makes
 the upgrade a module swap.
@@ -620,13 +620,16 @@ A tool returns an outcome: a key and typed facts.
 
 ```python
 class Outcome(BaseModel):
-    key: str                 # "timer.started", "ha.done", "error.no_such_device"
+    key: str                 # "core.timer.started", "core.ha.done", "core.error.no_such_device"
     facts: dict[str, Fact]   # typed values: durations, rooms, entity names, counts
     severity: Literal["info", "warning", "error"] = "info"
     speakable: bool = True   # False for outcomes a display shows instead (a recipe opened)
 ```
 
-Outcome keys and fact types are declared by the module that produces them (section 4.2). Facts
+Outcome keys and fact types are declared by the module that produces them (section 4.2). Every key of
+Seneschal's own begins with `core.`, as do the IDs of its modules (`core.skill.timers`) and tools
+(`core.clock.time`). Any other begins with the name of whoever made it, such as `skyhold.not_allowed` for
+a display client's (section 12), so that no two can meet in one. Facts
 are typed so that each responder formats them properly in the request's locale: a
 `Duration` reads "five and a half minutes" in en-GB, an `Instant` reads relative to now.
 Date and time arithmetic uses `whenever` ([ADR-002](adr/ADR-002-python-strictly-typed.md)).
@@ -638,7 +641,7 @@ outcome key, a list of variants with optional conditions and weights.
 
 ```json
 {
-	"timer.started": [
+	"core.timer.started": [
 		{
 			"when": "facts.room == context.room",
 			"say": "[nod] {duration} on the clock. I'll call you."
@@ -654,7 +657,7 @@ outcome key, a list of variants with optional conditions and weights.
 			]
 		}
 	],
-	"error.no_such_device": [
+	"core.error.no_such_device": [
 		{
 			"say": "[puzzled] I can't find {thing}, I'm afraid. Is it called something else?"
 		}
@@ -668,8 +671,8 @@ outcome key, a list of variants with optional conditions and weights.
 - `say` may be one line or a list of lines. A list is shorthand for several variants that share
   the same `when` and `weight`: each line counts as one variant with that weight. Packs are
   expanded when they load, so choosing a line costs the same either way.
-- A missing outcome key falls back to its parent key's lines (`ha.error.timeout` to
-  `ha.error`), then to the character's `_default` line, then to the plain responder.
+- A missing outcome key falls back to its parent key's lines (`core.ha.error.timeout` to
+  `core.ha.error`), then to the character's `_default` line, then to the plain responder.
 - The admin panel edits packs with a preview that renders any outcome with sample facts in the
   character's voice.
 
@@ -692,7 +695,7 @@ speaks as a pause; a pause of a set length would need the speech cache (vx, sect
 ### 6.4 Speech
 
 In v1 a reply's speech is synthesised when Home Assistant asks for it. The pipeline's
-text-to-speech step sends the plain text to the character's endpoint, and `tts.wyoming` asks the
+text-to-speech step sends the plain text to the character's endpoint, and `core.tts.wyoming` asks the
 first upstream TTS server that has the character's voice, streaming the audio back (section 7.2).
 
 - **Home Assistant's TTS cache.** HA keeps synthesised audio, keyed by the text, the language,
@@ -708,7 +711,7 @@ first upstream TTS server that has the character's voice, streaming the audio ba
   names the missing voice and its substitute. The panel's voice preview and voice check never use
   a substitute, since they test the voice itself.
 - **Fallback line.** While a character can be heard, the core pre-renders its
-  `voice.unavailable` line ("Sorry, I've lost my voice for a moment"), written by its responder
+  `core.voice.unavailable` line ("Sorry, I've lost my voice for a moment"), written by its responder
   like any other line, and keeps the audio with the character as WAV. It renders again whenever
   the voice, speaker or volume changes. A line rendered in a substitute voice is replaced once the
   character's own voice can speak. When no upstream TTS server can speak at all, the endpoint
@@ -731,7 +734,7 @@ also ask the person to choose between a few things it names, such as which of tw
 which of the recipes on one (section 12): its outcome carries the choices and the argument the answer
 fills.
 
-- The core returns a question outcome (`ask.room`, `ask.person`, or `ask.person_between` with the
+- The core returns a question outcome (`core.ask.room`, `core.ask.person`, or `core.ask.person_between` with the
   two closest people as facts), which the character's responder words like any other line, and
   answers with `continue_conversation` so that the satellite keeps listening.
 - The tool call and its arguments wait in memory as the satellite's **pending question**, for
@@ -744,11 +747,11 @@ fills.
   request goes on. Anything else
   drops the pending question and is routed as a new request, so a different request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
-- **A question whose answer is any words** ("What should I have done?", `skill.feedback`) takes the
+- **A question whose answer is any words** ("What should I have done?", `core.skill.feedback`) takes the
   next turn as it was heard and does nothing else with it. "Never mind" still ends it.
 - Text requests from HA's chat are asked the same way; HA keeps the conversation open.
 - **Ending a conversation.** "Never mind", "forget it" and the like end it at any time: nothing is
-  done, the character says so in a word (`ask.cancelled`) and stops listening. While the character is
+  done, the character says so in a word (`core.ask.cancelled`) and stops listening. While the character is
   listening for more, whether after a question or not, "stop", "cancel", "no thanks" and "that's all"
   do too; at any other time those are ordinary requests, since "stop" may be for the music. It works
   while Home Assistant is unreachable, and for every tool that asks something. In enrolment through
@@ -759,7 +762,7 @@ fills.
 
 ### 7.1 Speech-to-text
 
-`stt.wyoming` forwards each request's audio to an upstream Wyoming speech-to-text server and
+`core.stt.wyoming` forwards each request's audio to an upstream Wyoming speech-to-text server and
 copies it to speaker ID. The administrator lists servers in order; the next one is used when one
 is down.
 
@@ -778,7 +781,7 @@ set on that server.
 
 ### 7.2 Text-to-speech
 
-`tts.wyoming` asks an upstream Wyoming text-to-speech server for each reply's speech. The
+`core.tts.wyoming` asks an upstream Wyoming text-to-speech server for each reply's speech. The
 administrator lists servers in order, such as Piper on a GPU or amd64 host first and Piper on the
 core's host, or Home Assistant's Piper app, as the fallback; a server without the character's
 voice is skipped, unless no server can speak in that voice and a substitute is needed
@@ -796,7 +799,7 @@ voice is skipped, unless no server can speak in that voice and a substitute is n
 
 ### 7.3 Who is speaking
 
-`speaker_id.sherpa_onnx` embeds each utterance's audio in the speaker ID service with sherpa-onnx
+`core.speaker_id.sherpa_onnx` embeds each utterance's audio in the speaker ID service with sherpa-onnx
 and a CAM++ speaker model, after trimming silence, from the copy the speech-to-text path takes (no
 second stream). The core's identity service matches the embedding by cosine similarity against each
 enrolled person's voice profile (a centroid), with an acceptance threshold and a margin over the
@@ -838,7 +841,7 @@ or in answer to a question. The intent templates accept "it's", "this is" or "I'
 enrolled person's name (or an alias) around any sentence, in each locale. A **claimed person**:
 
 - is refused when the voice confidently matches a different person: the character says so
-  (`person.claim_refused`), and the request runs for the matched person;
+  (`core.person.claim_refused`), and the request runs for the matched person;
 - is accepted when the voice is `unknown`, between two people, or the speaker ID service is down;
 - applies to that request and its follow-ups (`continue_conversation`), like a voice match;
 - is recorded in the request's trace as claimed, not matched, and never feeds a voice profile.
@@ -846,14 +849,14 @@ enrolled person's name (or an alias) around any sentence, in each locale. A **cl
 **Use.** The person is context: responders address them by name, skills choose their calendar or
 their fitness account. Each tool declares what it needs (section 4.2):
 
-| `person`         | Meaning                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `none` (default) | Runs for anyone; the person, if known, only shapes the wording                                                                                          |
-| `any`            | Needs a person, matched or claimed. With none, the core asks: "Is that Sam or Alex?" between two close matches, otherwise "Who's asking?" (section 6.5) |
-| `voice`          | Needs a voice match; a claim is not enough. For tools that read someone's private data, where the household wants that. With none, `person.unknown`     |
+| `person`         | Meaning                                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `none` (default) | Runs for anyone; the person, if known, only shapes the wording                                                                                           |
+| `any`            | Needs a person, matched or claimed. With none, the core asks: "Is that Sam or Alex?" between two close matches, otherwise "Who's asking?" (section 6.5)  |
+| `voice`          | Needs a voice match; a claim is not enough. For tools that read someone's private data, where the household wants that. With none, `core.person.unknown` |
 
-A tool that needs a person gets `person.unknown` (`unknown_person` in ADR-006) when none is known
-after asking, or `person.voice_unavailable` for a `voice` tool while the speaker ID service is
+A tool that needs a person gets `core.person.unknown` (`unknown_person` in ADR-006) when none is known
+after asking, or `core.person.voice_unavailable` for a `voice` tool while the speaker ID service is
 down. The administrator can change any tool's `person` setting. Neither a voice match nor a claimed name
 authorises anything: `voice` only makes a person harder to impersonate by accident or in fun
 (section 13).
@@ -931,16 +934,16 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
 
 ### 9.1 Home Assistant
 
-`skill.homeassistant` has two paths:
+`core.skill.homeassistant` has two paths:
 
 1. **Delegation.** Text that no tool matches, or that those it matches pass on, goes to HA's
    built-in agent through the WebSocket command `conversation/process`, with `agent_id: conversation.home_assistant`, the
    language, and the request's device ID and satellite ID, so HA's own sentence matching, entity
    exposure and area and floor awareness apply. HA's response type, targets and speech
-   come back and become an outcome (`ha.done.*`, `ha.query_answer`, `ha.no_match`, `ha.error.*`)
+   come back and become an outcome (`core.ha.done.*`, `core.ha.query_answer`, `core.ha.no_match`, `core.ha.error.*`)
    so the character can reword it. Seneschal also asks HA which action it understood
    ([ADR-026](adr/ADR-026-wording-home-assistant-results.md)), so a pack has lines for each
-   (`ha.done.turned_on`). If an outcome cannot be built, the character says HA's speech
+   (`core.ha.done.turned_on`). If an outcome cannot be built, the character says HA's speech
    through its plain line. Each delegated conversation gets a conversation ID of Seneschal's own,
    because Home Assistant lets only the user who started a conversation continue it. The core
    keeps it for each pair of character endpoint and pipeline conversation ID: a satellite keeps
@@ -949,8 +952,8 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
    requests ("turn it off"). Seneschal's IDs are not ULIDs, which HA replaces when it does not
    know them. HA's own agent never asks for a follow-up (spike S2).
 2. **Direct tools** for things the built-in agent does not do and other skills need
-   (`ha.call_service` limited to what the administrator's list of patterns allows,
-   `ha.announce` on satellites, `ha.state`).
+   (`core.ha.call_service` limited to what the administrator's list of patterns allows,
+   `core.ha.announce` on satellites, `core.ha.state`).
 
 **Phrases.** The administrator can give a phrase of their own a meaning, on the panel's **Phrases**
 page: "make it cosy" is treated as "activate the cosy scene". The core swaps the request for its
@@ -971,26 +974,26 @@ of patterns the administrator can change (section 13).
 
 ### 9.2 Built-in skills (v1)
 
-| Skill                 | Tools (examples)                                                                                        |
-| --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `skill.timers`        | `start` (in a named room, or asking for one), delegating every other timer request to HA (section 10.1) |
-| `skill.display`       | The commands each display client declares, and `accept_offer` (section 12)                              |
-| `skill.clock`         | `time`, `date`, `day_of_week`                                                                           |
-| `skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)       |
-| `skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                         |
-| `skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant  |
-| `skill.feedback`      | `report`: the last reply was wrong, and what was wanted instead, for the administrator                  |
-| `skill.homeassistant` | As section 9.1                                                                                          |
+| Skill                      | Tools (examples)                                                                                        |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `core.skill.timers`        | `start` (in a named room, or asking for one), delegating every other timer request to HA (section 10.1) |
+| `core.skill.display`       | The commands each display client declares, and `accept_offer` (section 12)                              |
+| `core.skill.clock`         | `time`, `date`, `day_of_week`                                                                           |
+| `core.skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)       |
+| `core.skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                         |
+| `core.skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant  |
+| `core.skill.feedback`      | `report`: the last reply was wrong, and what was wanted instead, for the administrator                  |
+| `core.skill.homeassistant` | As section 9.1                                                                                          |
 
 ### 9.3 App skills (v2)
 
-| Skill                   | Examples                                                                         | Integration                  |
-| ----------------------- | -------------------------------------------------------------------------------- | ---------------------------- |
-| `skill.music_assistant` | Play an artist in a room, queue, what's playing                                  | Music Assistant's HA actions |
-| `skill.mealie`          | What's for dinner, find a recipe, show it on a display, add to the shopping list | Mealie's HA actions          |
-| `skill.paperless`       | Find a document and show it on a display; how many in the inbox                  | Paperless-ngx REST API       |
-| `skill.jellyfin`        | Play a series episode on a screen, what's next                                   | Jellyfin API                 |
-| `skill.sparkyfitness`   | Log water, weight, a meal, for the known person                                  | SparkyFitness API            |
+| Skill                        | Examples                                                                         | Integration                  |
+| ---------------------------- | -------------------------------------------------------------------------------- | ---------------------------- |
+| `core.skill.music_assistant` | Play an artist in a room, queue, what's playing                                  | Music Assistant's HA actions |
+| `core.skill.mealie`          | What's for dinner, find a recipe, show it on a display, add to the shopping list | Mealie's HA actions          |
+| `skill.paperless`            | Find a document and show it on a display; how many in the inbox                  | Paperless-ngx REST API       |
+| `skill.jellyfin`             | Play a series episode on a screen, what's next                                   | Jellyfin API                 |
+| `skill.sparkyfitness`        | Log water, weight, a meal, for the known person                                  | SparkyFitness API            |
 
 Each app skill has a module document (from [the template](templates/module.md)) approved before
 it is built. Its sentence templates and outcome keys ship with it.
@@ -1010,7 +1013,7 @@ timers on its LED ring and rings them. Seneschal stores no timers.
 
 - **Voice.** Timer requests (start, cancel, pause, resume, add or take away time, status) are
   delegated to HA with the satellite's device (section 9.1), so they behave exactly as Home
-  Assistant's own. `skill.timers` adds only what HA's intents do not do:
+  Assistant's own. `core.skill.timers` adds only what HA's intents do not do:
   - **Starting in another room** ("set a timer in the kitchen"): created on the timer list of a
     satellite in that room, and confirmed in the reply so that a mishearing is obvious.
   - **No device** (the HA app's text chat): asks which room (section 6.5).
@@ -1116,7 +1119,7 @@ client says what it can do.
   capabilities (`display`, `avatar`, `media`). The core tells it where it is, and again when that
   changes: a client needs no Home Assistant IDs, and its place is set in one project only.
 - **Commands.** The client declares its voice commands: an ID, an argument schema, sentence
-  templates per locale, and the outcomes a result may carry. `skill.display` offers them as tools;
+  templates per locale, and the outcomes a result may carry. `core.skill.display` offers them as tools;
   a match invokes the command on the client, which checks it against its own rules and returns a
   result. The client decides which commands voice may use; Seneschal never reaches a client any
   other way.
@@ -1144,7 +1147,7 @@ client says what it can do.
 - **Offers.** The client publishes actions it has ready, such as a recipe step's timer;
   `accept_offer` accepts the one that fits ("start the timer"), and the client carries it out.
 - **Replies.** A result's outcome key is a response-pack key, so what a display does is said in
-  the character's words. A client names a key the characters already word (`timer.started`) or
+  the character's words. A client names a key the characters already word (`core.timer.started`) or
   one of its own, which begins with its product's name (`skyhold.not_allowed`), so that no two products
   meet in one key. No character needs a line for those: it says its general line, such as
   that a display declines, with the client's words in it. The panel's Responses page offers them all the
@@ -1235,7 +1238,7 @@ forever):
 | --------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------- |
 | Utterance ledger (transcript, person match)                                 | Memory              | 30 seconds                                                                        |
 | Pending question (a waiting tool call)                                      | Memory              | 30 seconds, one turn                                                              |
-| The last exchange on each satellite or chat (`skill.feedback`)              | Memory              | 5 minutes                                                                         |
+| The last exchange on each satellite or chat (`core.skill.feedback`)         | Memory              | 5 minutes                                                                         |
 | Speech cache (vx: reply audio and timings)                                  | Memory              | 10 minutes, within a size limit                                                   |
 | Request traces (transcripts redacted)                                       | Database            | 7 days, at most 1,000 requests                                                    |
 | Debug capture (request audio, full transcripts)                             | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |
@@ -1260,7 +1263,7 @@ forever):
 | Prefer handling commands locally switched on | HA answers what its own sentences match, in its own words; everything else reaches the character; the character is reported as misconfigured                                                                                                                                                                           |
 | LLM slow or down (v2)                        | Template responder within the deadline                                                                                                                                                                                                                                                                                 |
 | A skill down                                 | Its tools return `unavailable`; the character says so in its own words                                                                                                                                                                                                                                                 |
-| HA WebSocket lost                            | Reconnect with backoff; delegation, timers and room lookups get `ha.unavailable`                                                                                                                                                                                                                                       |
+| HA WebSocket lost                            | Reconnect with backoff; delegation, timers and room lookups get `core.ha.unavailable`                                                                                                                                                                                                                                  |
 | Display client disconnected                  | Its commands `unavailable`; other surfaces unaffected                                                                                                                                                                                                                                                                  |
 | Character endpoint cannot start              | That character is down (its port is reported); other characters answer                                                                                                                                                                                                                                                 |
 | The core down                                | Every character's pipeline fails and satellites give their error sound; HA does not fall back to another agent. The container restarts the core (section 14.2)                                                                                                                                                         |
@@ -1312,7 +1315,7 @@ Pi 4 itself works, but much more slowly, and has no target.
 
 - **v1 (MVP).** For one household first. Built in this order, each step usable on its own:
   1. The core skeleton, module host, settings, storage and health; character endpoints with
-     `stt.wyoming` and `tts.wyoming`; HA delegation; one default character answering in its own
+     `core.stt.wyoming` and `core.tts.wyoming`; HA delegation; one default character answering in its own
      words and voice; the container images, the compose file with optional upstream speech servers,
      and the satellite deployment.
   2. Several characters; template intents and responders with response packs;
