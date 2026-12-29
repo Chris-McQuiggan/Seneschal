@@ -29,6 +29,8 @@ const displays = ref<DisplayOut[]>([]);
 /** Per room, the satellite chosen to hold timers started there by name. */
 const timerSatellites = ref<Record<string, string | undefined>>({});
 const timerError = ref("");
+/** Per satellite, what it can do for a timer kept in another room; empty when not known. */
+const ringing = ref<DevicesOut["ringing"]>({});
 const loaded = ref(false);
 const error = ref("");
 /** Unsaved choices, by device and then by Assignment field. */
@@ -49,6 +51,7 @@ async function load(): Promise<void> {
 		satellites.value = data.satellites;
 		areas.value = data.areas;
 		timerSatellites.value = { ...data.timer_satellites };
+		ringing.value = data.ringing;
 		drafts.value = {};
 		notes.value = {};
 	} catch (err) {
@@ -254,6 +257,13 @@ async function setTimerSatellite(area: AreaOut, device: string): Promise<void> {
 	}
 }
 
+/** What a satellite that is online lacks to ring for a timer in another room. */
+function ringNote(sat: SatelliteOut): string {
+	const can = ringing.value[sat.device_id];
+	if (!sat.online || can === undefined || can === "rings") return "";
+	return t(`devices.ringing.${can}`);
+}
+
 const empty = computed(
 	() => loaded.value && !error.value && satellites.value.length === 0,
 );
@@ -400,6 +410,13 @@ onMounted(load);
 			</p>
 			<p v-if="sat.slots.length === 0" class="text-medium-emphasis">
 				{{ t("devices.noSelects") }}
+			</p>
+			<p
+				v-if="ringNote(sat)"
+				class="text-body-2 text-medium-emphasis mt-2"
+				data-test="ringing"
+			>
+				{{ ringNote(sat) }}
 			</p>
 			<v-alert
 				v-if="notes[sat.device_id]"

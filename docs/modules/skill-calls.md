@@ -64,6 +64,8 @@ Each stage is complete by itself.
   kids" the character asks which room they are in; "I don't know" and "yes" mean everywhere. Where only one
   other room has a satellite, nobody is asked. The names are those on the **People** page. "Upstairs" is
   asked about in the same way while Home Assistant has no such floor.
+- **Something for later is no message.** "Tell everyone when the pasta is done" is for a timer of that
+  name ([the timers document](skill-timers.md#what-people-can-say)); with none running, nothing is said.
 - **What is said back** goes to the room that last spoke there, for half an hour: "tell them", "tell her",
   "reply", "ask them". After that the character asks which room.
 - **Said again.** Whoever did not catch a message says "say that again" in that room (design 6.5). A question

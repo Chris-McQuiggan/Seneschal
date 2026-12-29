@@ -673,6 +673,10 @@
 		"applied": "Applied, and the satellite agrees.",
 		"disagree": "Home Assistant and the satellite still disagree after three tries. Check that the satellite is online, then apply again.",
 		"offlineNote": "Home Assistant cannot reach this satellite, so its wake words and assistants cannot be set until it is back.",
+		"ringing": {
+			"speaks": "A timer in another room can be announced here, but this satellite can't ring for it: it repeats the words instead.",
+			"no": "This satellite can't announce, so a timer in another room can't ring here."
+		},
 		"timers": "Timers in rooms with several satellites",
 		"timersIntro": "A timer started for a room by name (“set a timer in the kitchen”) goes on one of its satellites. Choose which.",
 		"timersFirst": "The first by name ({name})"
@@ -861,7 +865,7 @@
 		"notRunning": "{skill} (not running)",
 		"refusal": "Asked for something it may not use, the character refuses in its own words (the core.character.not_permitted lines on its Responses page), and can name the characters that may.",
 		"unknown": "Also denied, though no running skill offers them: {names}.",
-		"always": "Always allowed: it is for emergencies."
+		"always": "Always allowed: it is for emergencies, or stops something that rings."
 	},
 	"portrait": {
 		"title": "Portrait",
@@ -1149,7 +1153,7 @@
 		"testing": "Sending…",
 		"tested": "Sent. Check that it sounded, with the phone silenced.",
 		"quiet": "Quiet times",
-		"quietIntro": "Between these times a room takes no messages or questions. A call for help is still heard.",
+		"quietIntro": "Between these times a room takes no messages or questions, and a timer that rings everywhere leaves it out. A call for help is still heard, and so is a timer set to ring in that very room.",
 		"room": "Room",
 		"from": "From",
 		"until": "Until",

@@ -67,6 +67,12 @@ _FOR_A_DEVICE = re.compile(
     r"^(lights?|lamps?|fans?|tv|television|heating|radiators?|blinds?|curtains?|speakers?) to\b",
     re.IGNORECASE,
 )
+#: "Tell everyone when the pasta is done" asks for a word later, which is nothing to say now.
+_FOR_LATER = re.compile(
+    r"^(?:when|once|as soon as)\b.*(?:(?:\b(?:is|are|has|have)|['\u2019](?:s|re|ve)) "
+    r"(?:done|finished|ready|over|up|complete|ended)|\b(?:finishes|ends|goes off))$",
+    re.IGNORECASE,
+)
 #: The value of `to` for every room. A room's or floor's is its ID after its kind.
 EVERYWHERE = "everywhere"
 #: Answers that mean every room, when asked which room somebody is in.
@@ -402,7 +408,7 @@ class CallsSkill(Module[CallsSettings]):
             context.character_name,
             _person(arguments),
         )
-        if _FOR_A_DEVICE.match(message):
+        if _FOR_A_DEVICE.match(message) or _FOR_LATER.match(message):
             return Outcome(key=DECLINED)
         where = self._where(arguments, context)
         if isinstance(where, Outcome):

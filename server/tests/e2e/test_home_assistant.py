@@ -326,6 +326,47 @@ async def test_a_message_is_said_on_the_rooms_satellite(home: Home) -> None:
     assert any("dinner is ready" in text for text in home.tts.texts)
 
 
+async def test_a_timer_also_rings_in_another_room(home: Home) -> None:
+    """A Wyoming satellite has no ringing switch, so the words are repeated until someone asks
+    for quiet."""
+    study = await home.owner.area("Study")
+    other = await FakeSatellite(name="Study satellite").start()
+    entry = await home.owner.add_wyoming(int(other.uri.rsplit(":", 1)[1]))
+    try:
+        devices = await home.owner.command("config/device_registry/list")
+        device = next(str(d["id"]) for d in devices if entry in d["config_entries"])
+        await home.owner.command("config/device_registry/update", device_id=device, area_id=study)
+        await asyncio.wait_for(other.ready.wait(), 30)
+
+        async def known() -> bool:
+            return any(s.area_id == study for s in home.core.rooms.satellite_places())
+
+        await until(known)
+        before = len(home.tts.texts)
+        said, outcome = await home.ask(
+            "set a five second egg timer in the kitchen and ring it in the study"
+        )
+        assert outcome == "core.timer.started_ringing", said
+        assert "Study" in said
+
+        async def finished() -> bool:  # the first sound is Home Assistant's chime
+            # No character answers in the study, so the words are the core's own.
+            return "The timer in the Kitchen has finished." in home.tts.texts[before:]
+
+        try:
+            await until(finished, 30)
+        except AssertionError:
+            pytest.fail(f"not said: {home.tts.texts[before:]}, {home.core.health()}")
+        await asyncio.wait_for(other.played.wait(), 30)
+        assert other.audio
+        said, outcome = await home.ask("stop")
+        assert outcome == "core.timer.silenced", said
+    finally:
+        # A server does not close while Home Assistant is connected to it.
+        await home.owner.remove(entry)
+        await other.close()
+
+
 async def test_the_core_sees_its_pipeline_and_satellite(home: Home) -> None:
     status, devices = await home.api.call("GET", "/api/admin/satellites")
     assert status == 200, devices

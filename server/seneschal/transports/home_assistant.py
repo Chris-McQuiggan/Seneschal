@@ -12,6 +12,7 @@ import itertools
 import json
 import logging
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import cast
 
 import aiohttp
@@ -58,6 +59,9 @@ class HomeAssistantClient:
         self._connected = asyncio.Event()
         self._stopping = False
         self._events: dict[int, Callable[[dict[str, object]], None]] = {}
+        #: Subscriptions to make again on every connection, by a number of their own; with the
+        #: ID each has on this one.
+        self._followed: dict[int, _Followed] = {}
         self._on_connect: list[Callable[[], Awaitable[None]]] = []
         self._connect_tasks: set[asyncio.Task[None]] = set()
         self.ha_version: str | None = None
@@ -121,11 +125,53 @@ class HomeAssistantClient:
         subscription lasts only as long as its connection."""
         self._on_connect.append(callback)
 
+    async def follow(
+        self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
+    ) -> Callable[[], None]:
+        """`subscribe`, again on every connection, until the function returned is called."""
+        followed = _Followed(handler, type_, payload)
+        followed.subscription = await self._subscribe(handler, type_, **payload)
+        key = next(self._ids)
+        self._followed[key] = followed
+
+        def stop() -> None:
+            if self._followed.pop(key, None) is None:
+                return
+            if followed.subscription is not None and self.connected:
+                self._events.pop(followed.subscription, None)
+                task = asyncio.create_task(self._unsubscribe(followed.subscription))
+                self._connect_tasks.add(task)
+                task.add_done_callback(self._connect_tasks.discard)
+
+        return stop
+
+    async def _unsubscribe(self, subscription: int) -> None:
+        with contextlib.suppress(HomeAssistantError, HomeAssistantUnavailable):
+            await self.command("unsubscribe_events", subscription=subscription)
+
+    async def _follow_again(self) -> None:
+        for key, followed in list(self._followed.items()):
+            try:
+                followed.subscription = await self._subscribe(
+                    followed.handler, followed.type_, **followed.payload
+                )
+            except (HomeAssistantError, HomeAssistantUnavailable) as err:
+                log.warning("cannot follow %s again: %s", followed.type_, err)
+                continue
+            if key not in self._followed:  # stopped meanwhile
+                self._events.pop(followed.subscription, None)
+                await self._unsubscribe(followed.subscription)
+
     async def subscribe(
         self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
     ) -> None:
         """Send a subscription command; `handler` receives each event until the connection
         drops."""
+        await self._subscribe(handler, type_, **payload)
+
+    async def _subscribe(
+        self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
+    ) -> int:
         ws = self._ws
         if ws is None or not self.connected:
             raise HomeAssistantUnavailable(self.last_error)
@@ -140,6 +186,7 @@ class HomeAssistantClient:
             raise
         finally:
             self._pending.pop(mid, None)
+        return mid
 
     async def command(self, type_: str, **payload: object) -> object:
         """Send one command and return its `result`."""
@@ -215,7 +262,7 @@ class HomeAssistantClient:
             self._connected.set()
             self.last_error = ""
             log.info("connected to Home Assistant %s", self.ha_version)
-            for callback in self._on_connect:
+            for callback in [*self._on_connect, self._follow_again]:
                 task = asyncio.create_task(self._run_callback(callback))
                 self._connect_tasks.add(task)
                 task.add_done_callback(self._connect_tasks.discard)
@@ -268,12 +315,22 @@ class HomeAssistantClient:
 
     def _lost(self) -> None:
         self._connected.clear()
+        for followed in self._followed.values():
+            followed.subscription = None
         self._ws = None
         self._events.clear()
         for fut in self._pending.values():
             if not fut.done():
                 fut.set_exception(HomeAssistantUnavailable("connection lost"))
         self._pending.clear()
+
+
+@dataclass
+class _Followed:
+    handler: Callable[[dict[str, object]], None]
+    type_: str
+    payload: dict[str, object]
+    subscription: int | None = None
 
 
 def _str(obj: object, key: str) -> str | None:

@@ -2,7 +2,8 @@
 
 The administrator sets them for each room on the panel's **Messages and help** page. A module that
 would speak in a room nobody has just spoken in asks whether it may
-(`seneschal.api.Places.quiet_until`). The household alert does not ask.
+(`seneschal.api.Places.quiet_until`). The household alert does not ask, and a timer rings all the
+same in a room that somebody named for it.
 """
 
 from __future__ import annotations

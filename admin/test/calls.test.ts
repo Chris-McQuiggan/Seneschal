@@ -36,6 +36,7 @@ const BASE = {
 			],
 			satellites: [],
 			timer_satellites: {},
+			ringing: {},
 		},
 	},
 	[`GET ${SETTINGS}`]: { status: 200, body: settings() },

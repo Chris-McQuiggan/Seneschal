@@ -34,6 +34,8 @@ from seneschal.api import (
     LinePreview,
     PersonNeed,
     Reference,
+    RingChecker,
+    Rings,
     ServerStates,
     Voice,
     VoiceCheck,
@@ -663,6 +665,9 @@ class DevicesOut(Model):
     #: Per room (area ID), the satellite (device ID) chosen to hold timers started there by
     #: name; a room not listed uses its first satellite by name (`core.skill.timers`).
     timer_satellites: dict[str, str]
+    #: What each satellite (device ID) can do for a timer kept in another room; empty while it
+    #: cannot be told.
+    ringing: dict[str, Rings]
 
 
 class TimerSatellite(Model):
@@ -805,7 +810,8 @@ class ToolOut(Model):
     #: the tool declares (`person_default`).
     person: PersonNeed
     person_default: PersonNeed
-    #: A tool for emergencies, which neither permissions nor `person` keep from running.
+    #: A tool for emergencies, or one that ends a sound: neither permissions nor `person` keep it
+    #: from running.
     always: bool = False
 
 
@@ -2943,7 +2949,7 @@ class AdminApi:
                     read_only=t.read_only,
                     person=needs.get(t.id, t.person),
                     person_default=t.person,
-                    always=t.always,
+                    always=t.anyones,
                 )
                 for t in manifest.tools
             ]
@@ -3095,11 +3101,19 @@ class AdminApi:
     async def get_satellites(self, _request: web.Request) -> web.Response:
         satellites = self.core.satellites
         timers = await self.core.settings.get(settings_key(TIMERS_MODULE), TimersSettings)
+        module = self.core.modules.instance(TIMERS_MODULE)
+        ringing: Mapping[str, Rings] = {}
+        if isinstance(module, RingChecker):
+            try:
+                ringing = await module.ringing()
+            except (HomeAssistantError, HomeAssistantUnavailable) as err:
+                log.info("cannot tell which satellites can ring: %s", err)
         return reply(
             DevicesOut(
                 satellites=await satellites.list(),
                 areas=satellites.areas(),
                 timer_satellites=timers.room_timer_satellite,
+                ringing=dict(ringing),
             )
         )
 

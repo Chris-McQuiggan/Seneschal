@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from seneschal.api import ActivityFeed, Announcements, DisplayClients, FeedbackBox, Health, Places
 from seneschal.core.modules import NoActivity, NoAnnouncements, NoDisplays, NoFeedback, NoPlaces
@@ -16,6 +17,7 @@ class FakeHa:
         self.sent: list[tuple[str, dict[str, object]]] = []
         self.result: object = None
         self.error: Exception | None = None
+        self.followed: list[tuple[str, dict[str, object], Callable[[dict[str, object]], None]]] = []
 
     @property
     def connected(self) -> bool:
@@ -30,6 +32,15 @@ class FakeHa:
         if self.error:
             raise self.error
         return self.result
+
+    async def follow(
+        self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
+    ) -> Callable[[], None]:
+        if self.error:
+            raise self.error
+        entry = (type_, payload, handler)
+        self.followed.append(entry)
+        return lambda: self.followed.remove(entry)
 
 
 class FakeHost:

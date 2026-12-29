@@ -35,7 +35,12 @@ async def test_modules_are_listed_from_their_manifests(api: Api) -> None:
     assert maths["health"]["state"] == "ok"
     assert maths["kinds"] == ["skill"]
     assert maths["tools"]
-    assert by_id["core.skill.timers"]["ha_actions"] == ["timer_list.create_timer"]
+    assert by_id["core.skill.timers"]["ha_actions"] == [
+        "timer_list.create_timer",
+        "assist_satellite.announce",
+        "switch.turn_on",
+        "switch.turn_off",
+    ]
     assert by_id["core.stt.wyoming"]["network"] == ["{setting: servers}"]
     assert by_id["core.skill.display"]["runtime_tools"] is True
 

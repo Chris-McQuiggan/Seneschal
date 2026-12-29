@@ -363,6 +363,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   they no longer ring unless the satellite is Linux Voice Assistant or its display client keeps a
   copy (design 10.1).
 
+- Ringing timers in several rooms (v2), in `core.skill.timers`: "set a ten minute timer and ring it in
+  the study too", in two rooms, on a floor, everywhere or here; "tell me when the timer is done"; "only ring
+  it here"; and "stop" for every room. In each other room the satellite says which timer has finished,
+  then rings through its own **Timer ringing** switch, or repeats the words when it has none. Rooms nobody
+  named are left out in their quiet times. The end-to-end tests announce a finished timer on a second
+  simulated satellite; the switch is tested only against a fake, and nothing has been heard on a real
+  satellite.
+
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
   reference client. The panel's **Display clients** page pairs a display with a satellite or an
@@ -593,7 +601,8 @@ confirmed before relying on them.
 
 - **To v2:** the Home Assistant app; importing and training wake words, with sample recording;
   TOTP and passkeys for administrators (built,
-  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills; ringing timers in several rooms; the LLM.
+  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills; ringing timers in several rooms
+  (built); the LLM.
 - **To vx:** avatar performances, with speech synthesised at reply time, the speech cache and
   Seneschal's own Piper server (`tts.piper`,
   [ADR-016](adr/ADR-016-speech-at-reply-time.md)).

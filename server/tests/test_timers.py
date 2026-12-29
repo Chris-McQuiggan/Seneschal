@@ -11,8 +11,10 @@ from typing import Any
 import pytest
 from pydantic import BaseModel
 
+from seneschal.api import HomeAssistantUnavailable, Rings
+from seneschal.core.characters import Permissions
 from seneschal.core.conversation import Reply
-from seneschal.modules.skill_timers import clock, seconds
+from seneschal.modules.skill_timers import TimersSkill, clock, seconds
 from tests.test_admin_api import Api
 
 LISTS = {
@@ -101,6 +103,11 @@ async def test_a_timer_starts_in_the_room_named(house: Api) -> None:
     # The kitchen's first satellite by name holds it.
     assert call["target"] == {"entity_id": "timer_list.kitchen_a"}
     assert call["service_data"] == {"duration": "00:10:00", "name": "pasta"}
+
+    # The length may come before the name.
+    reply = await say(house, "set a five minute egg timer in the kitchen", "dev-hall")
+    assert reply.outcome_key == "core.timer.started"
+    assert created(house)[-1]["service_data"] == {"duration": "00:05:00", "name": "egg"}
 
     reply = await say(house, "start a timer in the hall for an hour and a half")
     assert reply.outcome_key == "core.timer.started"
@@ -330,3 +337,130 @@ async def test_the_area_and_floor_lists(house: Api) -> None:
         "Downstairs": "g",
         "downstairs": "g",
     }
+
+
+def announcing(api: Api) -> list[dict[str, Any]]:
+    """Both satellites can announce; the kitchen has a timer on its list."""
+
+    def service(msg: dict[str, Any]) -> object:
+        target = msg["target"]["entity_id"]
+        return {"response": {target: {"timer_id": "t1"}}} if msg.get("return_response") else None
+
+    api.ha.handlers["call_service"] = service
+    api.ha.handlers["get_states"] = lambda _m: [
+        {"entity_id": e, "state": "idle", "attributes": {"supported_features": 1}}
+        for e in ("assist_satellite.kitchen_a", "assist_satellite.hall")
+    ]
+    running: list[dict[str, Any]] = []
+    api.ha.handlers["timer_list/item/list"] = lambda m: {
+        "timers": running if m["entity_id"] == "timer_list.kitchen_a" else []
+    }
+    api.ha.handlers["timer_list/item/subscribe"] = lambda _m: None
+    return running
+
+
+@pytest.mark.parametrize(
+    ("text", "timers", "rings"),
+    [
+        ("set a ten minute timer and ring it in the hall too", "timer_list.kitchen_a", "Hall"),
+        (
+            "set a pasta timer for ten minutes in the hall and ring it in the kitchen",
+            "timer_list.hall",
+            "Kitchen",
+        ),
+        ("please set a timer for 10 minutes and ring it everywhere", "timer_list.kitchen_a", None),
+        ("start a timer in the kitchen for ten minutes then ring everywhere", None, None),
+        (
+            "set a ten minute egg timer in the kitchen and ring it in the hall",
+            "timer_list.kitchen_a",
+            "Hall",
+        ),
+    ],
+)
+async def test_a_timer_said_to_ring_elsewhere(
+    house: Api, text: str, timers: str | None, rings: str | None
+) -> None:
+    announcing(house)
+    reply = await say(house, text, "dev-ka")
+    assert reply.outcome_key == "core.timer.started_ringing", reply
+    assert (rings or "") in reply.text
+    [call] = created(house)
+    assert call["target"] == {"entity_id": timers or "timer_list.kitchen_a"}
+    assert call["service_data"]["duration"] == "00:10:00"
+
+
+async def test_ringing_is_changed_by_voice(house: Api) -> None:
+    running = announcing(house)
+    running += [
+        {"timer_id": "a", "name": "pasta", "status": "active", "created_duration": 600},
+        {"timer_id": "b", "name": None, "status": "paused", "created_duration": 300},
+    ]
+    skill = house.core.modules.instance("core.skill.timers")
+    assert isinstance(skill, TimersSkill)
+
+    async def rings(text: str) -> str:
+        reply = await say(house, text, "dev-ka")
+        assert reply.outcome_key == "core.timer.ringing_changed", (text, reply)
+        return reply.text
+
+    assert "Hall" in await rings("ring the pasta timer in the hall too")
+    assert "Hall" in await rings("please also ring my pasta timer in the hall")
+    assert set(skill.ringing_now.watches) == {"a"}
+    await rings("don't ring the pasta timer in the hall")
+    assert skill.ringing_now.watches == {}
+
+    reply = await say(house, "ring my timer everywhere", "dev-ka")
+    assert (reply.outcome_key, reply.continue_conversation) == ("core.timer.which", True)
+    assert "pasta" in reply.text
+    reply = await say(house, "the five minute timer", "dev-ka")
+    assert reply.outcome_key == "core.timer.ringing_changed", reply
+    assert set(skill.ringing_now.watches) == {"b"}
+    del running[0]
+    await rings("only ring it here")
+    assert skill.ringing_now.watches == {}
+    await rings("ring it in the hall")
+    await rings("don't ring it anywhere else")
+    assert skill.ringing_now.watches == {}
+
+
+async def test_stop_reaches_whatever_rings_and_else_home_assistant(house: Api) -> None:
+    skill = house.core.modules.instance("core.skill.timers")
+    assert isinstance(skill, TimersSkill)
+    for text in ("stop", "stop the timer", "turn off the timer", "silence", "be quiet"):
+        assert (await say(house, text, "dev-hall")).outcome_key == "core.ha.done", text
+    silenced: list[str] = []
+
+    def silence(name: str | None = None) -> bool:
+        silenced.append(name or "any")
+        return True
+
+    skill.ringing_now.silence = silence
+    # Even while another question waits for its answer.
+    assert (await say(house, "set a timer for 5 minutes", None, "c")).outcome_key == "core.ask.room"
+    assert (await say(house, "Stop!", None, "c")).outcome_key == "core.timer.silenced"
+    assert (await say(house, "stop the pasta timer")).outcome_key == "core.timer.silenced"
+    assert silenced == ["any", "pasta"]
+    # Anyone may, whatever the character may do.
+    denied = Permissions(denied_skills=("core.skill.timers",))
+    character = house.core.known["isabeau"]
+    house.core.known["isabeau"] = character.model_copy(update={"permissions": denied})
+    assert (await say(house, "stop")).outcome_key == "core.timer.silenced"
+    assert (await say(house, "ring the timer in the hall")).outcome_key == (
+        "core.character.not_permitted"
+    )
+
+
+async def test_the_devices_page_says_which_can_ring(house: Api) -> None:
+    announcing(house)
+    _, devices = await house.call("GET", "/api/admin/satellites")
+    assert devices["ringing"]["dev-ka"] == "speaks"
+    assert devices["ringing"]["dev-kb"] == "no"
+
+    async def away() -> dict[str, Rings]:
+        raise HomeAssistantUnavailable("gone")
+
+    skill = house.core.modules.instance("core.skill.timers")
+    assert isinstance(skill, TimersSkill)
+    skill.ringing = away
+    status, devices = await house.call("GET", "/api/admin/satellites")
+    assert (status, devices["ringing"]) == (200, {})

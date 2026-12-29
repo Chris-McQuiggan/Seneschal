@@ -345,6 +345,7 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
     "core.sound.silence": {
         "shut up": {},
         "stop the alarm": {},
+        "stop the timer": {},
         "silence the doorbell": {},
         "turn that noise off": {},
     },
@@ -442,7 +443,8 @@ def test_what_people_say(said: str, action: str, arguments: dict[str, Value]) ->
         "play my playlist",
         "add milk to the shopping list",
         "what's on the shopping list",
-        "stop the timer",
+        "pause the timer",
+        "cancel the pasta timer",
         "set a timer for ten minutes",
         "play this in the hall",
         "how much time is left on the timer",
@@ -735,12 +737,31 @@ async def test_stop_ends_a_sound_before_a_conversation(house: Api) -> None:
     await kitchen.display.set_availability({}, {"core.sound.silence": quiet})
     assert await stopped() == "core.ask.cancelled"
     assert asked(kitchen) == []
-    # A character that may not use the tool ends the conversation too.
+    # Anyone may end a sound, whatever the character may do.
     await kitchen.display.set_availability({})
     denied = Permissions(denied_tools=("core.sound.silence",))
     character = house.core.known["isabeau"]
     house.core.known["isabeau"] = character.model_copy(update={"permissions": denied})
-    assert await stopped() == "core.ask.cancelled"
+    assert await stopped() == "core.sound.silenced"
+    assert asked(kitchen) == [("core.sound.silence", {})]
+
+
+async def test_a_sound_can_be_ended_while_any_words_are_the_answer(house: Api) -> None:
+    kitchen = await offering(house, "kitchen", *SOUNDS, device="dev-ka")
+
+    async def called() -> str:
+        reply = await say(house, "message the hall", "dev-ka")
+        assert (reply.outcome_key, reply.continue_conversation) == ("core.calls.what", True)
+        return (await say(house, "turn off the alarm", "dev-ka")).outcome_key
+
+    kitchen.answer = surface.CommandResult(status="done", outcome="core.sound.silenced")
+    assert await called() == "core.sound.silenced"
+    assert asked(kitchen) == [("core.sound.silence", {})]
+    # With nothing sounding, they are the message.
+    quiet = surface.Said(outcome="core.media.nothing_playing")
+    await kitchen.display.set_availability({}, {"core.sound.silence": quiet})
+    assert (await called()).startswith("core.calls.")
+    assert asked(kitchen) == []
 
 
 async def test_of_two_displays_the_one_that_can_do_it_is_meant(house: Api) -> None:

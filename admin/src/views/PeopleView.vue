@@ -112,7 +112,7 @@ async function load(): Promise<void> {
 async function loadTools(): Promise<void> {
 	try {
 		const skills = await api<SkillOut[]>("GET", "/skills");
-		// A tool for emergencies works for anyone.
+		// Anyone may call for help, and end a sound.
 		tools.value = skills
 			.filter((s) => s.running)
 			.flatMap((s) => s.tools)

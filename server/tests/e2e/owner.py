@@ -98,6 +98,10 @@ class Owner:
             if pipeline["id"] != listed["preferred_pipeline"]:
                 await self.command("assist_pipeline/pipeline/delete", pipeline_id=pipeline["id"])
 
+    async def remove(self, entry: str) -> None:
+        """Remove a config entry, so that Home Assistant closes its connections."""
+        await self._rest("DELETE", f"/api/config/config_entries/entry/{entry}")
+
     async def add_wyoming(self, port: int) -> str:
         """Add a Wyoming service at a local port; its config entry's ID."""
         flows = "/api/config/config_entries/flow"
