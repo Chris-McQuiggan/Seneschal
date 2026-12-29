@@ -1708,6 +1708,11 @@
 			"additionalProperties": false,
 			"description": "What Seneschal does with a display client's voice commands and presence.",
 			"properties": {
+				"captions": {
+					"default": true,
+					"title": "Captions",
+					"type": "boolean"
+				},
 				"disabled_commands": {
 					"items": {
 						"type": "string"

@@ -15,6 +15,7 @@ authorises anything (ADR-006).
 
 from __future__ import annotations
 
+import itertools
 import logging
 import re
 import time
@@ -215,6 +216,7 @@ class Conversation:
         self.timezone = "UTC"
         #: Requests arriving and answered, for display clients (design 3.3 step 8).
         self.activity = Followers[Activity]()
+        self._turns = itertools.count(1)
 
     async def handle(
         self,
@@ -226,7 +228,9 @@ class Conversation:
         device_id: str | None,
         satellite_id: str | None,
     ) -> Reply:
-        def event(phase: Literal["thinking", "answered"]) -> Activity:
+        number = next(self._turns)
+
+        def event(phase: Literal["thinking", "answered"], said: str) -> Activity:
             return Activity(
                 phase=phase,
                 character_id=character.id,
@@ -234,9 +238,13 @@ class Conversation:
                 accent=character.accent,
                 portrait=self._portrait(character.id),
                 device_id=device_id,
+                turn=number,
+                text=said,
+                listening=reply is not None and reply.continue_conversation,
             )
 
-        self.activity.emit(event("thinking"))
+        reply: Reply | None = None
+        self.activity.emit(event("thinking", text))
         exchange = Exchange(character_id=character.id, text=text)
         entered = _exchange.set(exchange)
         try:
@@ -261,10 +269,10 @@ class Conversation:
                     span.set_status(StatusCode.ERROR)
             exchange.reply, exchange.outcome = reply.text, reply.outcome_key
             self._remember(place(device_id, conversation_id), exchange)
+            return reply
         finally:  # a request that fails is over too: no display is left thinking
             _exchange.reset(entered)
-            self.activity.emit(event("answered"))
-        return reply
+            self.activity.emit(event("answered", reply.text if reply is not None else ""))
 
     async def _handle(
         self,

@@ -432,6 +432,8 @@ class DisplayVoice(Model):
     speaking_offset_ms: int = Field(default=0, ge=0, le=5000)
     #: Whether the display is told who asked, for the commands that want to know.
     tell_who: bool = False
+    #: Whether the display is sent what was heard and said, if it can show it.
+    captions: bool = True
 
 
 class WorldDayOut(Model):
@@ -1626,6 +1628,7 @@ class AdminApi:
                 disabled_commands=list(off),
                 speaking_offset_ms=presence.speaking_offset_ms.get(instance, 0),
                 tell_who=instance in commands_settings.tell_who,
+                captions=instance not in presence.captions_off,
             )
             out.append(
                 DisplayOut(
@@ -2268,8 +2271,8 @@ class AdminApi:
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
         """Which of a display's commands voice may use, its speaking offset, and whether it is told
-        who asked. The display
-        must be connected, or remembered, so that its instance name is known."""
+        who asked, and what was heard and said. The display must be connected, or remembered, so
+        that its instance name is known."""
         data = await body(request, DisplayVoice)
         pairing_id = int(request.match_info["id"])
         displays = self.core.displays
@@ -2291,6 +2294,7 @@ class AdminApi:
             data.speaking_offset_ms,
             actor,
             tell_who=data.tell_who,
+            captions=data.captions,
         )
         await self.core.audit.record(
             actor,

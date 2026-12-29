@@ -14,8 +14,51 @@
 			"title": "AcceptOffer",
 			"type": "object"
 		},
+		"AssistantHeard": {
+			"description": "`assistant.heard`, from the core to captions clients: what someone just said where the client\nis, as it was understood. An `assistant.reply` of the same `turn` always follows.",
+			"properties": {
+				"text": {
+					"title": "Text",
+					"type": "string"
+				},
+				"turn": {
+					"title": "Turn",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"turn",
+				"text"
+			],
+			"title": "AssistantHeard",
+			"type": "object"
+		},
+		"AssistantReply": {
+			"description": "`assistant.reply`, from the core to captions clients: what the character is about to say,\nsent as soon as that is known. `text` is empty when it says nothing: there is then nothing to\nshow, nor any longer of what was heard.",
+			"properties": {
+				"listening": {
+					"default": false,
+					"title": "Listening",
+					"type": "boolean"
+				},
+				"text": {
+					"title": "Text",
+					"type": "string"
+				},
+				"turn": {
+					"title": "Turn",
+					"type": "integer"
+				}
+			},
+			"required": [
+				"turn",
+				"text"
+			],
+			"title": "AssistantReply",
+			"type": "object"
+		},
 		"AssistantState": {
-			"description": "`assistant.state`, from the core to avatar and media clients: what the assistant on the\nclient's satellite is doing. `speaking` starts when the satellite starts its reply, plus the\nclient's offset.",
+			"description": "`assistant.state`, from the core to avatar, captions and media clients: what the assistant\nis doing where the client is. `speaking` starts when the satellite starts its reply, plus the\nclient's offset.",
 			"properties": {
 				"state": {
 					"enum": [
@@ -71,7 +114,7 @@
 			"type": "object"
 		},
 		"CharacterInfo": {
-			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite. Sent with each answer, again when that character changes, and to a client\nthat connects or is moved to another satellite.",
+			"description": "`assistant.character`, from the core to avatar and captions clients: the character answering\nwhere the client is. Sent with each answer, again when that character changes, and to a client\nthat connects or is moved.",
 			"properties": {
 				"accent": {
 					"anyOf": [
@@ -476,11 +519,12 @@
 						"enum": [
 							"display",
 							"avatar",
+							"captions",
 							"media"
 						],
 						"type": "string"
 					},
-					"maxItems": 3,
+					"maxItems": 4,
 					"title": "Capabilities",
 					"type": "array"
 				},
@@ -638,7 +682,7 @@
 			"type": "array"
 		},
 		"NoCharacter": {
-			"description": "`assistant.no_character`, from the core to avatar clients: the character last shown no\nlonger exists, or the client is with another satellite now, on which none has answered yet.\nThe client shows none until the next `assistant.character`.",
+			"description": "`assistant.no_character`, from the core to avatar and captions clients: the character last\nshown no longer exists, or the client is somewhere else now, where none has answered yet. The\nclient shows none until the next `assistant.character`.",
 			"properties": {},
 			"title": "NoCharacter",
 			"type": "object"

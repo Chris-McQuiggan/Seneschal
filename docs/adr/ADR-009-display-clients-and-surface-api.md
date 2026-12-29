@@ -4,10 +4,11 @@
 
 Accepted
 
-Date: 2026-12-13; accepted 2026-12-16; points 2, 3, 6 and 7 amended on 2026-12-28: the
+Date: 2026-12-13; accepted 2026-12-16; points 2, 3, 5, 6 and 7 amended on 2026-12-28: the
 administrator says where a display is, in the panel; Seneschal has the words for what any display may
 do ([ADR-032](ADR-032-words-for-any-display.md)); a display can pass a request on, or ask which of
-several things was meant; and what a display needs of its own project is written there
+several things was meant; a display shows the satellites in its room, and what was heard and said; and
+what a display needs of its own project is written there
 
 ## Context
 
@@ -50,6 +51,11 @@ itself what voice may do on it.
    request.
 5. **Presence.** Avatar-capable clients receive the character, the assistant's state and the
    character's files, and performances from vx ([ADR-010](ADR-010-avatar-vrm-and-performances.md)).
+   (Amended 2026-12-28.) A client is told what happens on its own satellite, and on those in its room
+   that have no display of their own, since a room's display is where people look. One that can show
+   text is also sent what was heard and what the character says, so that a mishearing is plain. That is
+   on unless the administrator switches it off for the display. It covers only what was said aloud
+   there, never who said it, and nothing is kept.
 6. **Display hubs as satellites.** A display that also listens is an ordinary HA satellite plus a
    display client paired with it; how it is a satellite is its own business.
 7. **No client code here.** A client's integration lives in its own repository, with what that

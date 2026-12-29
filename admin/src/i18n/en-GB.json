@@ -248,7 +248,8 @@
 				},
 				"surface": {
 					"display": {
-						"speaking_offset_ms": "Speaking offsets"
+						"speaking_offset_ms": "Speaking offsets",
+						"captions_off": "Displays not shown what was heard and said"
 					}
 				},
 				"intent": {
@@ -883,6 +884,7 @@
 		"capability": {
 			"display": "Show things",
 			"avatar": "Show the character",
+			"captions": "Show what was said",
 			"media": "Play media"
 		},
 		"revoke": "Revoke",
@@ -904,6 +906,8 @@
 		"tellWho": "Tell this display who asked",
 		"tellWhoHint": "Gives the display the names of the people set up here, and says who is asking with the commands marked \"Uses who asked\", so that it can open that person's own app. It gives nothing else about them. Seneschal knows a person by their voice, or because they said their name, so it is not proof of who they are.",
 		"usesPerson": "Uses who asked",
+		"captions": "Show what was heard and said",
+		"captionsHint": "What someone asks where this display is appears on it as text, with the reply. That makes it plain when something was misheard, but others in the room can read it.",
 		"offset": "Speaking delay (ms)",
 		"offsetHint": "From the satellite starting its reply to this display showing the assistant speaking.",
 		"remembered": "Offline: these are the commands it declared when it was last connected, {when}. Changes apply when it connects again.",

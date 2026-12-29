@@ -393,10 +393,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   connected or remembered: what a client last declared is kept for the panel, forgotten when the
   administrator says so, when its pairing is revoked, or after 30 days without connecting
   (configurable, or never).
-- The assistant's presence (`core.surface.display`): display clients paired with a satellite are told
-  which character is answering there (`avatar` clients) and what the assistant is doing (`avatar`
-  and `media` clients), from the satellite's state in Home Assistant and the core's own work,
-  with `speaking` delayed by a per-client offset. The core follows satellites with one
+- The assistant's presence (`core.surface.display`): display clients are told
+  which character is answering on their satellite, or on one in their room that has no display of its own,
+  and what the assistant is doing, from the satellite's state in Home Assistant and the core's own work,
+  with `speaking` delayed by a per-client offset. Clients that show text are sent what was heard and said,
+  which the **Display clients** page switches off for each. The core follows satellites with one
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
   the reference client and a fake Home Assistant. The offset is set on the **Display clients**
   page. `assistant.character` names the character's portrait, which avatar clients fetch over

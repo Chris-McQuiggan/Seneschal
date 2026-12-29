@@ -5,6 +5,8 @@ from seneschal.api.display import (
     ACTIONS,
     ITEMS,
     REPLIES,
+    AssistantHeard,
+    AssistantReply,
     AssistantState,
     Capability,
     CharacterInfo,
@@ -87,6 +89,7 @@ from seneschal.api.module import (
     VoiceChecker,
     VoiceKeeper,
     VoiceOption,
+    area_of,
 )
 from seneschal.api.outcome import (
     DECLINED,
@@ -116,6 +119,8 @@ __all__ = [
     "AreaRef",
     "ArgumentValue",
     "Ask",
+    "AssistantHeard",
+    "AssistantReply",
     "AssistantState",
     "AudioFormat",
     "Capability",
@@ -204,5 +209,6 @@ __all__ = [
     "VoiceKeeper",
     "VoiceOption",
     "WorldState",
+    "area_of",
     "without_politeness",
 ]

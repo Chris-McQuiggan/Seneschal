@@ -630,7 +630,7 @@ class Core:
 
     async def display_voice(self) -> tuple[DisplaySettings, PresenceSettings]:
         """The display clients' voice settings, by instance name: commands voice may not use,
-        and speaking offsets."""
+        speaking offsets, and who is not told what was heard and said."""
         return (
             await self.settings.get(settings_key(DISPLAY_MODULE), DisplaySettings),
             await self.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
@@ -653,28 +653,31 @@ class Core:
         actor: str,
         *,
         tell_who: bool = False,
+        captions: bool = True,
     ) -> None:
-        """A client's voice settings; empty ones are removed rather than kept. Raises KeyError
-        when a module is not installed."""
+        """A client's voice settings; those that are as by default are removed rather than kept.
+        Raises KeyError when a module is not installed."""
         commands, presence = await self.display_voice()
         off = dict(commands.disabled_commands)
         off[instance] = tuple(sorted(set(disabled)))
         if not off[instance]:
             del off[instance]
-        told = tuple(sorted({*commands.tell_who, instance} - (set() if tell_who else {instance})))
+
+        def having(instances: tuple[str, ...], on: bool) -> tuple[str, ...]:
+            return tuple(sorted({*instances, instance} if on else {*instances} - {instance}))
+
         offsets = dict(presence.speaking_offset_ms)
         offsets[instance] = offset_ms
         if not offsets[instance]:
             del offsets[instance]
+        told = having(commands.tell_who, tell_who)
         changed = commands.model_copy(update={"disabled_commands": off, "tell_who": told})
         if changed != commands:
             await self.modules.configure(DISPLAY_MODULE, changed, actor)
-        if offsets != presence.speaking_offset_ms:
-            await self.modules.configure(
-                PRESENCE_MODULE,
-                presence.model_copy(update={"speaking_offset_ms": offsets}),
-                actor,
-            )
+        silent = having(presence.captions_off, not captions)
+        shown = presence.model_copy(update={"speaking_offset_ms": offsets, "captions_off": silent})
+        if shown != presence:
+            await self.modules.configure(PRESENCE_MODULE, shown, actor)
 
     async def forget_display(self, pairing_id: int, actor: str) -> Remembered | None:
         """Forget a pairing's offline client, and its voice settings unless another pairing's
