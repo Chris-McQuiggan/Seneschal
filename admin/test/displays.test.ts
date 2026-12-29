@@ -284,6 +284,7 @@ describe("the Display clients page", () => {
 								sentences: ["close that"],
 								voice: true,
 								unavailable: "Nothing is open.",
+								person: true,
 							},
 						],
 					}),
@@ -294,6 +295,9 @@ describe("the Display clients page", () => {
 		const { wrapper } = await mountAt("/displays", DisplaysView);
 		const card = wrapper.find('[data-voice="1"]');
 		expect(card.text()).toContain("Voice on Kitchen display");
+		const command = card.find('[data-command="close"]');
+		expect(command.text()).toContain("Uses who asked");
+		await card.find('[data-test="tell-who"] input').setValue(true);
 		expect(card.text()).toContain("Go to the home screen");
 		expect(card.text()).toContain("Not now: Nothing is open.");
 		await card.find('[data-command="go_home"] input').setValue(false);
@@ -304,8 +308,23 @@ describe("the Display clients page", () => {
 		expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
 			disabled_commands: ["go_home"],
 			speaking_offset_ms: 250,
+			tell_who: true,
 		});
 		expect(wrapper.text()).toContain("Saved.");
+		wrapper.unmount();
+	});
+
+	it("offers to say who asked only to a display that wants to know", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /displays": {
+				status: 200,
+				body: displays([entry({ instance: "kitchen", connected: true })]),
+			},
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		expect(wrapper.find('[data-voice="1"]').exists()).toBe(true);
+		expect(wrapper.find('[data-test="tell-who"]').exists()).toBe(false);
 		wrapper.unmount();
 	});
 

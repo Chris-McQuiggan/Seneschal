@@ -172,6 +172,11 @@
 					"title": "Passes",
 					"type": "boolean"
 				},
+				"person": {
+					"default": false,
+					"title": "Person",
+					"type": "boolean"
+				},
 				"sentences": {
 					"additionalProperties": {
 						"items": {
@@ -539,6 +544,17 @@
 				"command": {
 					"title": "Command",
 					"type": "string"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Named"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
 				}
 			},
 			"required": [
@@ -598,7 +614,7 @@
 			"type": "object"
 		},
 		"Named": {
-			"description": "Something in Home Assistant: its ID there, and its name for people.",
+			"description": "Something by its ID, which stays when it is renamed, and its name for people: a satellite\nor an area as Home Assistant has them, or a person as Seneschal does.",
 			"properties": {
 				"id": {
 					"title": "Id",
@@ -696,6 +712,21 @@
 				"fingerprint"
 			],
 			"title": "Pairing",
+			"type": "object"
+		},
+		"People": {
+			"description": "The core's answer to `people.list`: the people it knows, so that the client's own settings\ncan say which of its people each one is. `NOT_ALLOWED` unless the administrator lets this\nclient be told who asked.",
+			"properties": {
+				"people": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Named"
+					},
+					"title": "People",
+					"type": "array"
+				}
+			},
+			"title": "People",
 			"type": "object"
 		},
 		"Place": {

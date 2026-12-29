@@ -129,11 +129,13 @@ class Display:
         return self.hello.capabilities
 
     async def invoke(
-        self, command: str, arguments: Mapping[str, surface.Value]
+        self,
+        command: str,
+        arguments: Mapping[str, surface.Value],
+        person: surface.Named | None = None,
     ) -> surface.CommandResult:
-        return await self._act(
-            "command.invoke", surface.Invoke(command=command, arguments=dict(arguments))
-        )
+        message = surface.Invoke(command=command, arguments=dict(arguments), person=person)
+        return await self._act("command.invoke", message)
 
     async def accept_offer(self, offer_id: str) -> surface.CommandResult:
         return await self._act("offer.accept", surface.AcceptOffer(id=offer_id))
@@ -201,8 +203,12 @@ class OverLimit(surface.SurfaceError):
     """An update over the core's limits; the client keeps what it had."""
 
 
+class NotAllowed(surface.SurfaceError):
+    """A request for what the administrator has not allowed the client."""
+
+
 #: Answers one request from a client: a message for its result, or None for an empty one.
-#: Raises `surface.SurfaceError` for params that do not fit.
+#: Raises `surface.SurfaceError` for params that do not fit, and `NotAllowed`.
 type Handler = Callable[[Display, surface.Envelope], Awaitable[surface.Message | None]]
 
 
@@ -468,6 +474,8 @@ class Displays:
             answer = surface.result(message.id or 0, await handler(display, message))
         except OverLimit as err:
             answer = surface.error(message.id, surface.OVER_LIMIT, str(err))
+        except NotAllowed as err:
+            answer = surface.error(message.id, surface.NOT_ALLOWED, str(err))
         except surface.SurfaceError as err:
             answer = surface.error(message.id, surface.INVALID_PARAMS, str(err))
         except Exception:
