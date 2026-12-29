@@ -2,6 +2,7 @@
 
 from seneschal.api.context import PersonRef, RequestContext, WorldState
 from seneschal.api.display import (
+    ITEMS,
     AssistantState,
     Capability,
     CharacterInfo,
@@ -103,6 +104,7 @@ from seneschal.api.politeness import without_politeness
 
 __all__ = [
     "DECLINED",
+    "ITEMS",
     "MODULE_API_VERSION",
     "Activity",
     "ActivityFeed",

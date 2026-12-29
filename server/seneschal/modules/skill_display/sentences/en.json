@@ -4,8 +4,9 @@
 			"data": [
 				{
 					"sentences": [
-						"(start|begin) [the] timer [on [the] {display_client:display}]",
-						"(start|begin) that timer [on [the] {display_client:display}]"
+						"[<display_where>] (start|begin|set) [the|that] timer [<display_where>]",
+						"[<display_where>] (start|begin|set) [the|that] {display_offer:offer} timer [<display_where>]",
+						"[<display_where>] (start|begin|set) [the|that] timer for [the] {display_offer:offer} [<display_where>]"
 					],
 					"slots": {
 						"kind": "timer"
@@ -13,10 +14,16 @@
 				},
 				{
 					"sentences": [
-						"(accept|take) [the|that] offer [on [the] {display_client:display}]"
+						"[<display_where>] (start|begin|accept|take) [the|that] {display_offer:offer} [offer] [<display_where>]",
+						"[<display_where>] (accept|take) [the|that] offer [<display_where>]"
 					]
 				}
 			]
 		}
+	},
+	"expansion_rules": {
+		"display_where": "((on|in) [the|my] {display_client:display}|on (this|the) (screen|display|panel|hub|tablet)|here)",
+		"display_item": "([the] {display_item:item}|[the] {display_item_place:item} [<display_thing>]|[the] {display_item_part:item} <display_thing>|the <display_thing> (from|by|with|about|called|for|of|in|on) [the] {display_item_part:item})",
+		"display_thing": "(one|video|clip|film|movie|song|track|album|playlist|recipe|result|book|episode|photo|picture|list|link|page|station|channel|show|app|option|item)"
 	}
 }

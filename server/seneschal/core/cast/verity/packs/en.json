@@ -1213,6 +1213,20 @@
 			"say": "Several of those, on the screen. Which one?"
 		}
 	],
+	"core.display.no_such_item": [
+		{
+			"when": "facts.count == 0",
+			"say": "There's nothing on the screen to choose from."
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "There's only one."
+		},
+		{
+			"when": "facts.count > 1",
+			"say": "There are only {count}."
+		}
+	],
 	"core.display.no_offer": [
 		{
 			"say": "Nothing like that is on offer, I'm afraid."

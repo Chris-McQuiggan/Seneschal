@@ -744,8 +744,8 @@ fills.
   those, such as the other display's. One question at a time per satellite. An answer may bring
   another: which display, then which of the recipes on it.
 - The next turn in that conversation is first matched against the answer's sentences ("the
-  kitchen"; "Sam", "it's Sam"; "the hall one"). A choice may also be answered with its position ("the
-  second one") or with a part of its name that no other has. A valid answer fills in the value and the
+  kitchen"; "Sam", "it's Sam"; "the hall one"). A choice may also be answered with its place ("the
+  second one", "the second video") or with a part of its name that no other has. A valid answer fills in the value and the
   request goes on. Anything else
   drops the pending question and is routed as a new request, so a different request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
@@ -1125,7 +1125,8 @@ client says what it can do.
   a match invokes the command on the client, which checks it against its own rules and returns a
   result. The client decides which commands voice may use; Seneschal never reaches a client any
   other way.
-- **Targeting.** A command goes to the client the request names ("on the kitchen screen"), else
+- **Targeting.** A command goes to the client the request names ("on the kitchen screen", "in the
+  kitchen"), else
   to the client paired with the requesting satellite, else to the client in the request's room.
   With several candidates the character asks. In a room with no display that has the command, the
   request goes on to other tools and Home Assistant, since "turn it up" may be for a speaker there; only
@@ -1141,13 +1142,19 @@ client says what it can do.
   close command with the right target.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without
   reconnecting. The client may at any time add, change or remove commands, mark a command
-  available or not on the current screen, and replace the values of the lists its sentences use
-  (the recipe names on screen, the items of a list it shows, in order, so that "open the second
-  one" works). Seneschal applies each update before the next request; a command not available
+  available or not on the current screen, and replace the values of the lists its sentences use.
+  Seneschal applies each update before the next request; a command not available
   now gets the client's reason in the character's words. Lists keep matching exact where a
   wildcard would guess.
+- **Choosing from the screen.** What is on the screen to choose from is a list of its own, in the
+  order shown. People say one of these as they would to somebody looking at it: by name, by its place
+  ("the second one") or by a part of its name ("the Halfords one"). A name counts however it was
+  written or heard. When several things fit, the character asks which; when there is nothing at that
+  place, it says how many there are.
 - **Offers.** The client publishes actions it has ready, such as a recipe step's timer;
-  `accept_offer` accepts the one that fits ("start the timer"), and the client carries it out.
+  `accept_offer` accepts the one that fits ("start the timer", "start the pasta timer", "start the
+  twelve minute timer"), and the client carries it out. With several open that differ, the character
+  asks which.
 - **Replies.** A result's outcome key is a response-pack key, so what a display does is said in
   the character's words. A client names a key the characters already word (`core.timer.started`) or
   one of its own, which begins with its product's name (`skyhold.not_allowed`), so that no two products

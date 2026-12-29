@@ -26,7 +26,6 @@ from seneschal.modules.skill_display import (
     in_locale,
     render,
     rewrite,
-    spoken,
 )
 from tests.fakes.host import FakeHost
 from tests.test_admin_api import Api
@@ -147,12 +146,12 @@ async def test_declared_commands_are_tools_with_their_sentences(
     assert kitchen.invoked == [surface.Invoke(command="go_home")]
 
 
-async def test_lists_and_positions_on_screen(house: Api, kitchen: Screen) -> None:
+async def test_lists_fill_the_arguments(house: Api, kitchen: Screen) -> None:
     await kitchen.display.set_lists({"recipe": RECIPES})
     kitchen.answer = surface.CommandResult(
         status="done", outcome="testhub.book_opened", facts={"title": "Waffles"}
     )
-    reply = await say(house, "open the second one", "dev-ka")
+    reply = await say(house, "open waffles", "dev-ka")
     assert kitchen.invoked[-1].arguments == {"recipe": "r-waffles"}
     assert reply.outcome_key == "testhub.book_opened"
     assert reply.text == "There we are. Opening Waffles."
@@ -839,18 +838,16 @@ async def test_disabled_commands_are_not_offered(house: Api, kitchen: Screen) ->
 
 
 def test_helpers() -> None:
-    text, used = rewrite("kitchen", "open {recipe} in {where:place}")
+    text, used = rewrite("kitchen", "open {recipe} in {where:place}", "fr")
     assert text == "open {display_kitchen_recipe:recipe} in {display_kitchen_where:place}"
     assert used == [("recipe", "recipe"), ("where", "place")]
+    # In a language Seneschal has words for, with "on the kitchen display" on either side.
+    text, used = rewrite("kitchen", "open {item}", "en-GB")
+    assert text == "[<display_where>] open <display_item> [<display_where>]"
+    assert used == [("item", "item")]
+    assert rewrite("kitchen", "open {item}", "fr")[0] == "open {display_item:item}"
     assert render("Opening {title} at {time}.", {"title": "Soup"}) == "Opening Soup at {time}."
     assert render("For {all}.", {"all": ("a", "b")}) == "For a, b."
-    ways = spoken(
-        (
-            surface.ListValue(value="1", names=("Leek  Soup",)),
-            surface.ListValue(value="2", names=("leek soup", "the first one")),
-        )
-    )
-    assert (ways["leek soup"], ways["the first one"], ways["first"]) == ("1", "2", "1")
     assert in_locale({"en": "x", "de": "y"}, "de-AT") == "y"
     assert in_locale({"fr": "z"}, "de") == "z"
     assert in_locale({}, "en") is None

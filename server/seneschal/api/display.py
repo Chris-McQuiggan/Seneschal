@@ -11,6 +11,7 @@ from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 from seneschal_surface import (
+    ITEMS,
     AssistantState,
     Capability,
     CharacterInfo,
@@ -148,6 +149,7 @@ class SlotLists(Protocol):
 
 
 __all__ = [
+    "ITEMS",
     "AssistantState",
     "Capability",
     "CharacterInfo",

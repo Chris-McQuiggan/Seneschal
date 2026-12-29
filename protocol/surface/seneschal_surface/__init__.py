@@ -19,6 +19,7 @@ from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
 from pydantic import (
+    AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
@@ -70,6 +71,11 @@ CORE_FACTS = frozenset({"display", "room", "display_speech"})
 ARGUMENT = r"^(string|integer|number|boolean)\??$"
 #: A list's name, as a command's sentences use it: `{recipe}`.
 LIST = r"^[a-z][a-z0-9_]{0,31}$"
+#: The list of what is on the screen to choose from, such as what a search found, in the order
+#: shown. `{item}` in a sentence is one of these by its name, by its place ("the second one") or by
+#: a part of its name ("the Halfords one"), and fills the argument of the same name.
+ITEMS = "item"
+_ITEM_AS = re.compile(rf"\{{\s*{ITEMS}\s*:(?!\s*{ITEMS}\s*\}})")
 #: A locale, such as `en` or `en-GB`.
 LOCALE = r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$"
 
@@ -237,7 +243,7 @@ class CommandOutcome(Message):
 class Command(Message):
     """A voice command the client offers (design 12): Seneschal makes it a tool, and its
     sentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the
-    client's lists, filled by `lists.update`."""
+    client's lists, filled by `lists.update`: see [ClientList]."""
 
     id: str = Field(pattern=COMMAND, max_length=64)
     arguments: dict[str, str] = Field(default={}, max_length=16)
@@ -274,6 +280,8 @@ class Command(Message):
                 raise ValueError(f"at most {MAX_SENTENCES} sentences per locale")
             if any(not t.strip() or len(t) > 300 for t in templates):
                 raise ValueError("a sentence is 1 to 300 characters")
+            if any(_ITEM_AS.search(t) for t in templates):
+                raise ValueError(f"{{{ITEMS}}} fills the argument {ITEMS!r} and no other")
         return v
 
 
@@ -324,30 +332,36 @@ class Availability(Message):
         return v
 
 
+def _names(v: tuple[str, ...]) -> tuple[str, ...]:
+    if any(not n.strip() or len(n) > 100 for n in v):
+        raise ValueError("a name is 1 to 100 characters")
+    return v
+
+
+#: The ways people say one thing, the first of which the character says. Accents, punctuation,
+#: what is in brackets and how numbers are written do not matter.
+type Names = Annotated[tuple[str, ...], Field(max_length=8), AfterValidator(_names)]
+
+
 class ListValue(Message):
     """One value of a list: what the command receives, and the ways people say it."""
 
     value: str = Field(min_length=1, max_length=200)
-    names: tuple[str, ...] = Field(min_length=1, max_length=8)
-
-    @field_validator("names")
-    @classmethod
-    def _spoken(cls, v: tuple[str, ...]) -> tuple[str, ...]:
-        if any(not n.strip() or len(n) > 100 for n in v):
-            raise ValueError("a name is 1 to 100 characters")
-        return v
+    names: Names = Field(min_length=1)
 
 
 class ClientList(Message):
-    """A list's values in the order shown, so that "the second one" is the second. A wildcard
-    list takes any words instead, and needs a free-speech upstream STT (design 7.1)."""
+    """A list's values. Those of the list `ITEMS` are what is on the screen to choose from, in
+    the order shown. A wildcard list takes any words instead, and needs a free-speech upstream STT
+    (design 7.1); `ITEMS` cannot be one."""
 
     values: tuple[ListValue, ...] = Field(default=(), max_length=MAX_LIST_VALUES)
     wildcard: bool = False
 
 
 class ListsUpdate(Message):
-    """`lists.update`: lists replaced; lists not named keep their values."""
+    """`lists.update`: lists replaced; lists not named keep their values. With nothing on the
+    screen to choose from, `ITEMS` is sent empty."""
 
     seq: int = Field(ge=0)
     lists: dict[str, ClientList] = Field(default={}, max_length=MAX_LISTS)
@@ -356,6 +370,8 @@ class ListsUpdate(Message):
     @classmethod
     def _names(cls, v: dict[str, ClientList]) -> dict[str, ClientList]:
         _keys(v, LIST, "list")
+        if ITEMS in v and v[ITEMS].wildcard:
+            raise ValueError(f"{ITEMS!r} is what is on the screen: it cannot take any words")
         return v
 
 
@@ -368,10 +384,14 @@ class ContextUpdate(Message):
 
 
 class Offer(Message):
-    """An action the client has ready, such as a recipe step's timer."""
+    """An action the client has ready, such as a recipe step's timer. With several open, its names
+    and duration tell it apart: "start the pasta timer", "start the twelve minute timer"."""
 
     id: str = Field(min_length=1, max_length=64)
     kind: str = Field(pattern=COMMAND, max_length=64)
+    names: Names = ()
+    #: How long it lasts, in seconds.
+    duration: float | None = Field(default=None, gt=0, le=31 * 86400)
 
 
 class OffersUpdate(Message):

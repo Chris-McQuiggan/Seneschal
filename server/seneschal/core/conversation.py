@@ -144,6 +144,12 @@ _CHOICE_LEAD = re.compile(
     r"^(?:(?:it s|its|it is|i mean|i meant|i want|i d like)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?"
 )
 _CHOICE_TAIL = re.compile(r"(?:\s+one)?(?:\s+please)?$")
+#: What people call what they choose: "the second video". Left out of a choice and an answer
+#: only when that does not make two choices the same.
+_CHOICE_THING = re.compile(
+    r"(?:\s+(?:one|video|clip|film|movie|song|track|album|playlist|recipe|result|book|episode|photo"
+    r"|picture|list|link|page|station|channel|show|app|option|item))?(?:\s+please)?$"
+)
 #: The fewest letters that count as a part of a choice's name ("veg", for "Veg curry").
 _CHOICE_PART = 3
 
@@ -731,12 +737,17 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
     """The value of the choice a text names; with `part`, by words that only one has in its
     names ("the veg one"). None when it names none."""
 
-    def bare(words: str) -> str:
-        return _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(words)))
+    def bare(words: str, tail: re.Pattern[str] = _CHOICE_TAIL) -> str:
+        return tail.sub("", _CHOICE_LEAD.sub("", normalise(words)))
 
     said = bare(text)
     if not part:
-        return {bare(spoken): value for spoken, value in ask.choices.items()}.get(said)
+        for spoken, value in ask.choices.items():
+            if bare(spoken) == said:
+                return value
+        said = bare(text, _CHOICE_THING)
+        fits = {v for spoken, v in ask.choices.items() if bare(spoken, _CHOICE_THING) == said}
+        return fits.pop() if len(fits) == 1 else None
     if len(said) < _CHOICE_PART:
         return None
     fits = {value for spoken, value in ask.choices.items() if f" {said} " in f" {bare(spoken)} "}
