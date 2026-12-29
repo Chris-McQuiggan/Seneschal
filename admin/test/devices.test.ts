@@ -60,6 +60,8 @@ const KITCHEN: SatelliteOut = {
 			assistant: select("select.esp_assistant_2", "preferred", pipelines),
 		},
 	],
+	more: "auto",
+	more_ends: true,
 };
 const WYOMING: SatelliteOut = {
 	device_id: "dev-wy",
@@ -76,6 +78,8 @@ const WYOMING: SatelliteOut = {
 			assistant: select("select.wy_assistant", null, pipelines),
 		},
 	],
+	more: "auto",
+	more_ends: false,
 };
 const BARE: SatelliteOut = { ...WYOMING, device_id: "dev-bare", slots: [] };
 const DEVICES: DevicesOut = {
@@ -361,6 +365,55 @@ describe("the Devices page", () => {
 		expect(card(wrapper, "dev-bare").text()).toContain(
 			"No such Admin API path",
 		);
+	});
+
+	it("chooses whether a satellite listens for more, and says what that costs", async () => {
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /satellites": { status: 200, body: DEVICES },
+			...Object.fromEntries(
+				[KITCHEN, WYOMING].map((sat) => [
+					`PUT /satellites/${sat.device_id}/more`,
+					(call: { body: unknown }) => ({
+						status: 200,
+						body: { ...sat, ...(call.body as object) },
+					}),
+				]),
+			),
+		});
+		const { wrapper } = await mountAt("/devices", DevicesView);
+		const more = (device: string) => {
+			const found = selectNamed(wrapper, device, "more");
+			const [automatic] = found.props("items") as { title: string }[];
+			return [found.props("modelValue"), automatic?.title, found.text()];
+		};
+		const choose = async (device: string, option: string) => {
+			selectNamed(wrapper, device, "more").vm.$emit(
+				"update:modelValue",
+				option,
+			);
+			await flushPromises();
+			expect(calls.at(-1)?.body).toEqual({ more: option });
+		};
+		expect(more("dev-esp")).toEqual([
+			"auto",
+			"Automatic: listens for more",
+			expect.stringContaining("Not while something plays"),
+		]);
+		expect(more("dev-wy")).toEqual([
+			"auto",
+			"Automatic: does not listen for more",
+			expect.stringContaining("needs a display beside it"),
+		]);
+		await choose("dev-wy", "on");
+		expect(more("dev-wy")[2]).toContain("up to 15 seconds");
+		await choose("dev-esp", "on");
+		expect(more("dev-esp")[2]).toContain("Any music is turned down");
+		await choose("dev-esp", "off");
+		expect(more("dev-esp")[2]).toContain("before each request");
+		await choose("dev-esp", "auto");
+		expect(more("dev-esp")[0]).toBe("auto");
+		wrapper.unmount();
 	});
 
 	it("says when there are no satellites, and when Home Assistant is away", async () => {

@@ -34,17 +34,20 @@ Approved
 ## User experience
 
 Every satellite and HA's text chat get the character's reply as clean text, spoken in the
-character's voice on satellites, and the satellite keeps listening when the character asked a
-question.
+character's voice on satellites. The satellite keeps listening when the character asked a question,
+and where it is to listen for more ([design 6.5](../seneschal.md#65-asking-back)).
 
 ## Configuration
 
-None.
+None of its own. Whether a satellite listens for more is set on the **Devices** page.
 
 ## Integration
 
 - Renders the reply object to plain text with every cue removed, and returns it in the Wyoming
-  `handled` event with `continue_conversation` when the reply asks something.
+  `handled` event with `continue_conversation` when the reply asks something, or the satellite is to
+  listen for more.
+- A reply with no text makes Home Assistant skip the speech and leaves the satellite idle: what it heard
+  while listening for more was not for the character.
 - A reply whose outcomes are all not speakable (something shown on a display) still returns a
   short spoken acknowledgement from the responder, so the satellite does not fall silent.
 
@@ -67,5 +70,9 @@ None beyond the reply text.
 ## Definition of done
 
 - [x] No cue ever reaches Home Assistant, tested over every cue form.
-- [x] `continue_conversation` is set exactly when the reply asks.
+- [x] `continue_conversation` is set exactly when the reply asks, or the satellite is to listen for more.
+- [x] A satellite listens for more by itself only where its own display can end that and nothing plays
+      there, and never after a conversation is over; tested with a simulated satellite.
+- [x] What nobody understands then is answered with nothing; a request after the wake word is always
+      answered.
 - [x] A reply whose outcomes are all not speakable still gives a short spoken acknowledgement.

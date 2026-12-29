@@ -81,6 +81,11 @@ from seneschal.core.identity import (
     SATELLITE_SAMPLES,
     EnrolmentState,
 )
+from seneschal.core.listening import (
+    LISTENING_SETTINGS,
+    ListeningMode,
+    ListeningSettings,
+)
 from seneschal.core.metrics import MONITORING_SETTINGS, MonitoringSettings
 from seneschal.core.modules import LoadedModule, settings_key
 from seneschal.core.monitoring import MonitoringToken, NewMonitoringToken
@@ -662,6 +667,12 @@ class TimerSatellite(Model):
     device_id: str | None = Field(default=None, max_length=256)
 
 
+class ListenForMore(Model):
+    """Whether a satellite listens for more after a reply."""
+
+    more: ListeningMode
+
+
 class RoomOverride(Model):
     """The area to use for a device in Seneschal's own tools; None follows Home Assistant."""
 
@@ -1207,6 +1218,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/satellites", self.get_satellites)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
+        r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/more", self.put_more)
         r.add_put(f"{PREFIX}/areas/{{area:{_DEVICE}}}/timer-satellite", self.put_timer_satellite)
         r.add_route("*", f"{PREFIX}/{{tail:.*}}", self.not_found)
         r.add_get(CHANGE_PASSWORD_URL, self.change_password)
@@ -3063,6 +3075,22 @@ class AdminApi:
         )
         return reply(result)
 
+    async def put_more(self, request: web.Request) -> web.Response:
+        """Choose whether a satellite listens for more after a reply."""
+        data = await body(request, ListenForMore)
+        device = request.match_info["device"]
+        if device not in self.core.rooms.satellites:
+            raise ApiError(404, "not_found", "No such satellite.")
+        async with self._changing:
+            chosen = dict(self.core.listening.settings.satellites)
+            chosen.pop(device, None)
+            if data.more != "auto":
+                chosen[device] = data.more
+            settings = ListeningSettings(satellites=chosen)
+            await self.core.settings.set(LISTENING_SETTINGS, settings, self._actor(request))
+            self.core.listening.settings = settings
+        return reply(await self.core.satellites.get(device))
+
     async def put_room(self, request: web.Request) -> web.Response:
         data = await body(request, RoomOverride)
         device = request.match_info["device"]
@@ -3265,6 +3293,7 @@ def json_schemas() -> dict[str, Any]:
         DevicesOut,
         Assignment,
         AssignmentResult,
+        ListenForMore,
         RoomOverride,
         TimerSatellite,
         CompanionsOut,

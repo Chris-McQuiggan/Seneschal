@@ -101,6 +101,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 - **Ending a sound.** `core.sound.silence` runs on every client in the room that has it, or on the one
   named, and the first that ended something answers. The tool says `silences`, so the router tries it
   before what only plays, and before "stop" ends a conversation (design 3.3).
+- **What people ask last.** After an action about what is playing or how loud, one that ends a sound, and
+  the screen going off, the satellite does not listen for more (design 6.5): the catalogue says which, and
+  which replies, such as a video that starts. A display's own commands never say so.
 - **Each display's own tools.** Displays of one product declare the same sentences for commands of their
   own, so a request matches each one's tool. Only that of the display it is for runs (`SelectiveTools`): what a character
   may do and who must be known are asked about that one alone. The tools say `shared`, so that

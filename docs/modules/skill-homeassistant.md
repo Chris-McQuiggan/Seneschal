@@ -96,6 +96,8 @@ Optional:
 - **Music** needs nothing of its own. "Play ... in the kitchen" is Home Assistant's
   `HassMediaSearchAndPlay`, which works with any player that can search, Music Assistant's included;
   `media` is the title it found. Pausing, skipping and the volume work the same way.
+- **What people ask last.** After music, its volume and "never mind" the outcome `ends`, so the satellite does
+  not listen for more (design 6.5).
 - **A slow answer**, such as a search of a music service, gives `core.ha.error.timeout` after 10 seconds.
   Home Assistant carries on, so the lines say that it may still happen.
 - **Direct tools** check `control` before calling an action, and return `core.ha.denied` when it allows

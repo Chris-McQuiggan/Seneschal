@@ -2691,6 +2691,28 @@
 			"title": "ListFact",
 			"type": "object"
 		},
+		"ListenForMore": {
+			"additionalProperties": false,
+			"description": "Whether a satellite listens for more after a reply.",
+			"properties": {
+				"more": {
+					"$ref": "#/$defs/ListeningMode"
+				}
+			},
+			"required": [
+				"more"
+			],
+			"title": "ListenForMore",
+			"type": "object"
+		},
+		"ListeningMode": {
+			"enum": [
+				"auto",
+				"on",
+				"off"
+			],
+			"type": "string"
+		},
 		"MeaningIn": {
 			"additionalProperties": false,
 			"properties": {
@@ -4741,6 +4763,13 @@
 						}
 					]
 				},
+				"more": {
+					"$ref": "#/$defs/ListeningMode"
+				},
+				"more_ends": {
+					"title": "More Ends",
+					"type": "boolean"
+				},
 				"name": {
 					"title": "Name",
 					"type": "string"
@@ -4786,7 +4815,9 @@
 				"ha_area",
 				"room_override",
 				"room",
-				"slots"
+				"slots",
+				"more",
+				"more_ends"
 			],
 			"title": "SatelliteOut",
 			"type": "object"

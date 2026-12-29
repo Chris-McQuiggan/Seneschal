@@ -1088,6 +1088,15 @@
 			"say": "I can't tell voices apart just now, I'm afraid."
 		}
 	],
+	"core.ask.called": [
+		{
+			"say": [
+				"Yes?",
+				"Aye, what is it?",
+				"I'm here. What do you need?"
+			]
+		}
+	],
 	"core.ask.cancelled": [
 		{
 			"say": [

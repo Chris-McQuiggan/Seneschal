@@ -37,6 +37,7 @@ from seneschal.api import (
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control, ControlPattern
 from seneschal.modules.skill_homeassistant.understood import (
     ANSWERED_AS_DONE,
+    LAST,
     Understood,
     action,
     answer,
@@ -162,7 +163,9 @@ def outcome_from_response(result: object, found: Understood | None = None) -> Ou
                 )
             return Outcome(key="core.ha.done", facts=facts)
         return Outcome(
-            key=f"core.ha.done.{name}", facts={**facts, **found.facts, **media_facts(response)}
+            key=f"core.ha.done.{name}",
+            facts={**facts, **found.facts, **media_facts(response)},
+            ends=name in LAST,
         )
     if kind in {"action_done", "query_answer"}:
         answered = answer(found, speech) if found else None

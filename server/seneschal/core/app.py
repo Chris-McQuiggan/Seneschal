@@ -42,6 +42,7 @@ from seneschal.api import (
     Reference,
     RequestContext,
     Responder,
+    SatelliteState,
     SentenceEditor,
     SentenceState,
     ServerStates,
@@ -111,6 +112,12 @@ from seneschal.core.ha_setup import HaSetup
 from seneschal.core.holidays import HolidayCalendar
 from seneschal.core.identity import Identity
 from seneschal.core.ledger import TranscriptReach
+from seneschal.core.listening import (
+    LISTENING_SETTINGS,
+    Beside,
+    Listening,
+    ListeningSettings,
+)
 from seneschal.core.metrics import (
     CONTENT_TYPE,
     MONITORING_SETTINGS,
@@ -310,8 +317,15 @@ class Core:
         self.ha = HomeAssistantClient(None)
         self.rooms = Rooms(self.ha)
         self.rooms.on_areas_changed = self._load_sentences
-        self.rooms.on_places_read = lambda: self._spawn(self.displays.tell_places())
+        self.rooms.on_places_read = self._places_read
         self.satellite_states = DomainStates(self.ha, SATELLITES)
+        self.listening = Listening(
+            satellites=lambda: self.rooms.satellites,
+            displays=self.displays.clients,
+            playing=lambda device: self.beside.playing(device),  # noqa: PLW0108 - assigned below
+        )
+        self.beside = Beside(self.ha, self.rooms, self.listening.ends_itself)
+        self.satellite_states.followers.follow(self._satellite_changed)
         #: The weather, and the sun and moon entities, the world's bridges read; and the
         #: calendars and sun entities, for the panel to offer (the Sun integration's entity is
         #: not in the entity registry list Seneschal reads).
@@ -347,7 +361,7 @@ class Core:
             lambda: [e.character for e in self.endpoints],
             former=self.ha_setup.former,
         )
-        self.satellites = Satellites(self.ha, self.rooms, self.pipelines)
+        self.satellites = Satellites(self.ha, self.rooms, self.pipelines, self.listening)
         self.characters = CharacterStore(config.data_dir / "characters")
         self.world = WorldStore(config.data_dir / "world")
         self.conversation = Conversation(
@@ -363,6 +377,8 @@ class Core:
             capture=self.captures.note,
             remember=self.feedback.remember,
             meaning=lambda text: self.phrases.meaning(text),  # noqa: PLW0108 - replaced on a change
+            listening=self.listening,
+            wake_words=self.beside.wake_words,
         )
         self.conversation.activity = self.activity
         self.fallback = FallbackLines(
@@ -390,22 +406,14 @@ class Core:
         await self.db.open()
         await self.secrets.unlock(self.config.key_file)
         await self._seed()
-        self.core_settings = await self.settings.get(CORE_SETTINGS, CoreSettings)
+        await self._read_settings()
         if self.core_settings.announce:
             self.announcer = Announcer(list(self.core_settings.announce_addresses) or None)
-        self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
-        self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
-        self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
-        self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
-        self.phrases = Phrases(await self.settings.get(PHRASE_SETTINGS, PhraseSettings))
-        self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
-        self.captures.settings = await self.settings.get(CAPTURE_SETTINGS, CaptureSettings)
-        self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
-        self.update_settings = await self.settings.get(UPDATE_SETTINGS, UpdateSettings)
         await self._start_export(self.monitoring_settings.otlp_endpoint)
         self.world.load()
         self.rooms.attach()
         self.satellite_states.attach()
+        self.beside.attach()
         self.weather_states.attach()
         self.sky_states.attach()
         self.calendar_states.attach()
@@ -441,6 +449,19 @@ class Core:
         await self._pair_locally()
         await self.refresh_pairings()
         log.info("Seneschal %s started with %d characters", __version__, len(self.endpoints))
+
+    async def _read_settings(self) -> None:
+        self.core_settings = await self.settings.get(CORE_SETTINGS, CoreSettings)
+        self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
+        self.listening.settings = await self.settings.get(LISTENING_SETTINGS, ListeningSettings)
+        self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
+        self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
+        self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
+        self.phrases = Phrases(await self.settings.get(PHRASE_SETTINGS, PhraseSettings))
+        self.apply_retention(await self.settings.get(RETENTION_SETTINGS, RetentionSettings))
+        self.captures.settings = await self.settings.get(CAPTURE_SETTINGS, CaptureSettings)
+        self.monitoring_settings = await self.settings.get(MONITORING_SETTINGS, MonitoringSettings)
+        self.update_settings = await self.settings.get(UPDATE_SETTINGS, UpdateSettings)
 
     async def stop(self) -> None:
         for task in list(self._tasks):
@@ -592,6 +613,17 @@ class Core:
         if change in {"commands", "connection"}:
             for display in self.displays.clients():
                 self._spawn(self._remember_display(display))
+        if change == "connection":
+            self._spawn(self.beside.follow())
+
+    def _places_read(self) -> None:
+        self._spawn(self.displays.tell_places())
+        self._spawn(self.beside.follow())
+
+    def _satellite_changed(self, change: SatelliteState) -> None:
+        for device_id, satellite in self.rooms.satellites.items():
+            if satellite.entity_id == change.entity_id:
+                self.listening.satellite(device_id, change.state)
 
     def _display_place(self, pairing: DisplayPairing) -> surface.Place:
         """Where a display client is, with Home Assistant's names; what Home Assistant does not
@@ -1003,6 +1035,10 @@ class Core:
             assert isinstance(value, RoomSettings)
             self.rooms.set_overrides(value)
 
+        async def listening(value: BaseModel) -> None:
+            assert isinstance(value, ListeningSettings)
+            self.listening.settings = value
+
         async def identity(value: BaseModel) -> None:
             assert isinstance(value, IdentitySettings)
             self.identity_settings = value
@@ -1040,6 +1076,7 @@ class Core:
             CORE_SETTINGS: Section(CoreSettings, core),
             MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
             ROOM_SETTINGS: Section(RoomSettings, rooms),
+            LISTENING_SETTINGS: Section(ListeningSettings, listening),
             IDENTITY_SETTINGS: Section(IdentitySettings, identity),
             PERSON_NEEDS: Section(PersonNeeds, needs),
             WORLD_SETTINGS: Section(WorldSettings, world),

@@ -9,8 +9,9 @@ before the text leaves.
 A request may say who is speaking ("it's Sam"): the claim is accepted unless the voice confidently
 matched someone else (design 7.3). A tool that needs a person and lacks one makes the core ask
 "Who's asking?" and keep the tool call, for one turn, as the conversation's pending question
-(design 6.5). "Never mind" and the like end a conversation. Neither a voice nor a claim
-authorises anything (ADR-006).
+(design 6.5). "Never mind" and the like end a conversation. After any other reply the satellite may
+listen for more (`Listening`), and what nobody understands then was not said to the character.
+Neither a voice nor a claim authorises anything (ADR-006).
 """
 
 from __future__ import annotations
@@ -53,11 +54,12 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
-from seneschal.core.ending import called, ends, without_name
+from seneschal.core.ending import called, ends, only_called, without_name, woken_by
 from seneschal.core.feedback import Exchange, place
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
+from seneschal.core.listening import WAIT_S, Listening, Why
 from seneschal.core.modules import ModuleHost
 from seneschal.core.responder import plain_reply
 from seneschal.core.rooms import Area
@@ -71,12 +73,14 @@ INTENT_MODULE = "core.intent.templates"
 DELEGATE_TOOL = "core.ha.delegate"
 #: The outcome when a request needs a skill or tool the character may not use (design 5.1).
 NOT_PERMITTED = "core.character.not_permitted"
+#: What becomes of words said to someone else while the satellite listened for more.
+OVERHEARD = "core.conversation.overheard"
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
 _NOT_HANDLED = {"core.ha.no_match", "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
 #: understand it either, or has nothing it could be about.
 _NOT_UNDERSTOOD = {"core.ha.no_match", "core.ha.error.no_valid_targets", NOT_PERMITTED}
-#: Those after which a request is tried again without the character's name at its end.
+#: Those after which a request is tried again without the name of whom it is for.
 _NOT_FOLLOWED = {"core.ha.no_match", "core.ha.error.no_valid_targets"}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
@@ -163,6 +167,8 @@ class Reply(BaseModel):
 
     text: str
     continue_conversation: bool = False
+    #: The satellite keeps listening only in case there is more: the reply asks nothing.
+    more: bool = False
     outcome_key: str
 
 
@@ -185,6 +191,8 @@ class Conversation:
         capture: Callable[[str, str, str], None] = lambda _character, _trace, _text: None,
         meaning: Callable[[str], str | None] = lambda _t: None,
         remember: Callable[[str | None, Exchange], None] = lambda _place, _exchange: None,
+        listening: Listening | None = None,
+        wake_words: Callable[[str], Iterable[str]] = lambda _device: (),
     ) -> None:
         self._modules = modules
         #: A character's portrait path for display clients, by its ID.
@@ -210,8 +218,10 @@ class Conversation:
         self._clock = clock
         #: Questions waiting for their answer, by conversation (or device): one each.
         self._pending: dict[str, _Pending] = {}
-        #: Conversations whose last reply kept listening: the character, and when.
-        self._listening: dict[str, tuple[str, float]] = {}
+        #: Which satellites listen for more, and whether a request came from one that did.
+        self._listening = listening if listening is not None else Listening(clock=clock)
+        #: A satellite's wake words, as Home Assistant lists them.
+        self._wake_words = wake_words
         #: Home Assistant's time zone, learnt once connected.
         self.timezone = "UTC"
         #: Requests arriving and answered, for display clients (design 3.3 step 8).
@@ -241,6 +251,7 @@ class Conversation:
                 turn=number,
                 text=said,
                 listening=reply is not None and reply.continue_conversation,
+                wait_s=WAIT_S if reply is not None and reply.more else None,
             )
 
         reply: Reply | None = None
@@ -263,7 +274,9 @@ class Conversation:
                     satellite_id=satellite_id,
                 )
                 if reply.continue_conversation and (key := conversation_id or device_id):
-                    self._listening[key] = (character.id, self._clock())
+                    unheard = reply.more and reply.outcome_key in _NOT_FOLLOWED
+                    why: Why = "again" if unheard else "more" if reply.more else "asked"
+                    self._listening.tell(key, character.id, device_id, why)
                 span.set_attribute("seneschal.outcome", reply.outcome_key)
                 if reply.outcome_key.startswith("core.error."):
                     span.set_status(StatusCode.ERROR)
@@ -291,7 +304,8 @@ class Conversation:
                     turn = await self._speakers.turn(character.id, text, conversation_id, device_id)
                 except Exception:
                     log.exception("the speaker could not be found; treating them as unknown")
-        text = called(text, character.name)
+        heard = text
+        text = self._uncalled(text, character, device_id)
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
@@ -310,17 +324,18 @@ class Conversation:
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
         pending = self._take_pending(key, character, turn)
-        listening = self._take_listening(key, character.id)
+        listening = self._listening.take(key, character.id)
         ask = pending.ask if pending is not None else None
         if pending is not None and ask is not None and (value := _chosen(ask, text)) is not None:
             return await self._fill(pending, ask.argument, value)
         # After the choices, one of which may be such a word; before what else could be an answer.
         meant = self._meaning(text) or text
-        if any(ends(said, character.name, listening=listening) for said in (text, meant)):
+        after = listening is not None
+        if any(ends(said, character.name, listening=after) for said in (text, meant)):
             # Something may be sounding meanwhile: "stop" is for the timer that rings first.
             said = context.model_copy(update={"text": meant})
             quiet = await self._silence(_Request(character, said, turn, key))
-            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled")
+            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
             return self._reply(quiet or cancelled, context)
         if pending is not None and ask is not None:
             value = text.strip() if ask.words else _chosen(ask, text, part=True)
@@ -349,13 +364,51 @@ class Conversation:
             context = context.model_copy(update={"text": claim.text})
         if (meant := self._meaning(context.text)) is not None:
             context = context.model_copy(update={"text": meant})
-        outcome = await self._answer_request(_Request(character, context, turn, key))
-        shorter = without_name(context.text, character.name)
-        if outcome.key in _NOT_FOLLOWED and shorter != context.text:
-            # "Turn on the lights, Isabeau". Not before: "play Isabeau" may be a song.
-            context = context.model_copy(update={"text": shorter})
-            outcome = await self._answer_request(_Request(character, context, turn, key))
+        outcome, context = await self._answer_named(_Request(character, context, turn, key))
+        by_name = heard != text or self._nameless(text, character) != text
+        if listening == "more" and claim is None and not by_name and _unheard(outcome):
+            log.info("nothing took what was said while listening for more; saying nothing")
+            _exchange.get().request = False
+            return Reply(text="", outcome_key=OVERHEARD)
+        if listening == "again" and outcome.key in _NOT_FOLLOWED:
+            outcome = outcome.model_copy(update={"ends": True})  # it may be a television
         return self._reply(outcome, context, before=refused)
+
+    async def _answer_named(self, request: _Request) -> tuple[Outcome, RequestContext]:
+        """The outcome of a request, and the request as it was understood: without the name of whom
+        it is for, when nobody understands it with that ("turn on the lights, Isabeau"). Not before:
+        "play Isabeau" may be a song. A name alone is answered by asking what is wanted."""
+        context = request.context
+        outcome = await self._answer_request(request)
+        shorter = self._nameless(context.text, request.character)
+        if outcome.key in _NOT_FOLLOWED and shorter != context.text:
+            context = context.model_copy(update={"text": shorter})
+            outcome = await self._answer_request(replace(request, context=context))
+        names = self._names(request.character, context.device_id)
+        if outcome.key in _NOT_FOLLOWED and any(only_called(context.text, n) for n in names):
+            outcome = Outcome(key="core.ask.called", continue_conversation=True)
+        return outcome, context
+
+    # Being called by name.
+
+    def _names(self, character: Character, device_id: str | None) -> tuple[str, ...]:
+        """What a character is called on a satellite: its name, and the satellite's wake words,
+        which people say again while it still listens and they cannot wake it."""
+        words = self._wake_words(device_id) if device_id is not None else ()
+        return character.name, *(woken_by(word) for word in words)
+
+    def _uncalled(self, text: str, character: Character, device_id: str | None) -> str:
+        """The text without what the character is called before it."""
+        for name in self._names(character, device_id):
+            text = called(text, name)
+        return text
+
+    def _nameless(self, text: str, character: Character) -> str:
+        """The text without a character's name before or after it. It may be another's: the one
+        that listens answers."""
+        for name in (character.name, *(c.name for c in self._characters())):
+            text = without_name(text, name)
+        return text
 
     async def _answer_request(self, request: _Request) -> Outcome:
         with self._tracer.start_as_current_span("intent") as span:
@@ -384,11 +437,21 @@ class Conversation:
             text = markup.plain(self._words(outcome, context))
             if before is not None:
                 text = f"{markup.plain(self._words(before, context))} {text}".strip()
+        more = self._more(outcome, context)
         return Reply(
             text=text,
-            continue_conversation=outcome.continue_conversation,
+            continue_conversation=outcome.continue_conversation or more,
+            more=more,
             outcome_key=outcome.key,
         )
+
+    def _more(self, outcome: Outcome, context: RequestContext) -> bool:
+        """Whether to listen for more after a reply that asks nothing (design 6.5). Not once the
+        conversation is over, nor after a failure: the next request would fail too."""
+        if outcome.continue_conversation or outcome.ends:
+            return False
+        failed = outcome.severity == "error" and outcome.key not in _NOT_FOLLOWED
+        return not failed and self._listening.keeps(context.device_id)
 
     # Saying who you are (design 7.3).
 
@@ -445,12 +508,6 @@ class Conversation:
         if pending is None or pending.request.character.id != character.id:
             return None
         return replace(pending, request=replace(pending.request, character=character, turn=turn))
-
-    def _take_listening(self, key: str | None, character_id: str) -> bool:
-        """Whether the character's last reply in this conversation kept listening."""
-        now = self._clock()
-        self._listening = {k: v for k, v in self._listening.items() if now - v[1] < PENDING_S}
-        return key is not None and self._listening.pop(key, ("", 0.0))[0] == character_id
 
     async def _answer(self, pending: _Pending, claim: Claim) -> Reply:
         """Go on with the waiting request for the person named; a name nobody has gets the usual
@@ -585,9 +642,10 @@ class Conversation:
         self, calls: tuple[_ToolCall, ...], request: _Request
     ) -> list[tuple[str, Outcome]]:
         """What came of every call that can end a sound: one "stop" ends them all. One that did
-        comes first."""
+        comes first. Whoever wants quiet has no more to ask."""
         tried = [await self._first((c,), request) for c in calls if self._silences(c)]
-        return sorted((t for t in tried if t is not None), key=lambda t: not _did(t[1]))
+        ended = [(t[0], t[1].model_copy(update={"ends": True})) for t in tried if t is not None]
+        return sorted(ended, key=lambda t: not _did(t[1]))
 
     def _silences(self, call: _ToolCall) -> bool:
         spec = self._spec(call[1].tool_id)
@@ -814,6 +872,17 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
         return None
     fits = {value for spoken, value in ask.choices.items() if f" {said} " in f" {bare(spoken)} "}
     return fits.pop() if len(fits) == 1 else None
+
+
+def _unheard(outcome: Outcome) -> bool:
+    """Whether nothing took a request: no tool, and not Home Assistant, or it is not this
+    character's to ask."""
+    if outcome.yields or outcome.key == "core.ha.no_match":
+        return True
+    tool = outcome.facts.get("tool")
+    return (
+        outcome.key == NOT_PERMITTED and isinstance(tool, TextFact) and tool.value == DELEGATE_TOOL
+    )
 
 
 def _did(outcome: Outcome) -> bool:
