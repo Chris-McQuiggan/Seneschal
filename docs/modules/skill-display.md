@@ -57,7 +57,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 
 - **Declarations.** On connecting, a client declares commands (ID, argument schema, sentence
   templates per locale, result outcomes with a neutral line per locale). Command `id` of client
-  `instance` becomes the tool `display.<instance>.<id>`, validated like a declared one; its
+  `instance` becomes the tool `display.<instance>.<id>`, with the instance's name in lower case and
+  `_` for `-`, validated like a declared one; its
   sentences go to `intent.templates`, each also with "on the <display>" after it. A client that
   disconnects keeps its commands for a minute, answering `display.unavailable`, so that a
   reconnect does not send its sentences to Home Assistant meanwhile; then they are removed.

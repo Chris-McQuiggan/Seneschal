@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+import seneschal_surface as surface
 from wyoming.asr import Transcript
 from wyoming.audio import AudioChunk
 from wyoming.client import AsyncTcpClient
@@ -95,7 +96,8 @@ async def test_no_secret_or_voice_leaks(
         "the Home Assistant token": TOKEN,
         "the password": PASSWORD,
         "the session": next(c.value for c in api.http.cookie_jar if c.key == COOKIE),
-        "a display client's token": display["token"],
+        "a display client's pairing code": display["code"],
+        "a display client's token": surface.Pairing.read(display["code"]).token,
         "a monitoring token": monitor["token"],
         "a companion's token": pairing["token"],
         "the backup passphrase": PASSPHRASE,

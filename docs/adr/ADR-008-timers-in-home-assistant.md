@@ -86,8 +86,7 @@ document](../integrations/home-assistant.md#timers) gives the versions):
   room until HA's mobile app timer lists are released.
 - Delegated timer replies start from HA's wording; the character rewords them from HA's response
   as well as it can.
-- Display hubs need work on their side to use HA's timer lists
-  ([the Skyhold proposals](../integrations/skyhold-proposals.md), P2).
+- Display hubs need work on their side to use HA's timer lists.
 
 ## Alternatives Considered
 

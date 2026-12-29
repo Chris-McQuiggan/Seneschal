@@ -660,15 +660,15 @@ export interface DisplayCommandOut {
 	voice: boolean;
 }
 /**
- * A new display client's pairing, with its token: shown this once and never again.
+ * A new display client's pairing, and the code to give it, which holds its token: shown this
+ * once and never again.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "DisplayCreated".
  */
 export interface DisplayCreated {
-	fingerprint: string | null;
+	code: string;
 	pairing: DisplayPairing;
-	token: string;
 }
 /**
  * A display client's pairing as the panel sees it: never its token.
@@ -677,10 +677,12 @@ export interface DisplayCreated {
  * via the `definition` "DisplayPairing".
  */
 export interface DisplayPairing {
+	area_id?: string | null;
 	created_ms: number;
 	id: number;
 	last_used_ms: number | null;
 	name: string;
+	satellite_device_id?: string | null;
 }
 /**
  * How long Seneschal remembers a display client that has not connected.
@@ -699,7 +701,6 @@ export interface DisplayMemory {
  */
 export interface DisplayOut {
 	address: string | null;
-	area_id: string | null;
 	capabilities: string[];
 	commands: DisplayCommandOut[];
 	connected: boolean;
@@ -709,7 +710,6 @@ export interface DisplayOut {
 	name: string | null;
 	pairing: DisplayPairing;
 	refusal: string | null;
-	satellite_device_id: string | null;
 	software: string;
 	voice: DisplayVoice;
 }
@@ -726,11 +726,20 @@ export interface DisplayVoice {
 	disabled_commands?: string[];
 	speaking_offset_ms?: number;
 }
+/**
+ * Where a display client is: with a satellite, or in an area, or not said.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "DisplayPlace".
+ */
+export interface DisplayPlace {
+	area_id?: string | null;
+	satellite_device_id?: string | null;
+}
 export interface DisplaysOut {
 	displays: DisplayOut[];
-	fingerprint: string | null;
 	memory: DisplayMemory;
-	protocol: string;
+	protocols: string[];
 }
 /**
  * Start an enrolment: in the browser, or through a satellite (its device ID). A child's
@@ -1062,7 +1071,10 @@ export interface NewAuthenticatorOut {
 	uri: string;
 }
 export interface NewDisplay {
+	address?: string | null;
+	area_id?: string | null;
 	name: string;
+	satellite_device_id?: string | null;
 }
 export interface NewMonitoringToken {
 	name: string;

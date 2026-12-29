@@ -1,9 +1,9 @@
 """Display clients' connections to the core: the Surface API (design 12; ADR-009, ADR-019).
 
 A display client connects to `surface.PATH` on the core's HTTPS port with its pairing token. The
-core checks the token before the WebSocket opens, then expects `hello`: a client speaking another
-0.x minor version, or a second connection on one pairing, is refused with the reason. Any number
-of clients may be connected, one per pairing.
+core checks the token before the WebSocket opens, then expects `hello`: a client that speaks no
+version the core does, or a second connection on one pairing, is refused with the reason. Any
+number of clients may be connected, one per pairing. Where each one is comes from its pairing.
 """
 
 from __future__ import annotations
@@ -47,6 +47,15 @@ class Refusal(Exception):
         self.code = code
 
 
+class Unwelcome(Exception):
+    """Why the core refuses a client's hello, and what a program needs of the reason."""
+
+    def __init__(self, code: int, message: str, data: dict[str, object] | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.data = data
+
+
 class Display:
     """One connected display client."""
 
@@ -56,11 +65,14 @@ class Display:
         pairing: DisplayPairing,
         hello: surface.Hello,
         address: str,
+        place: surface.Place,
     ) -> None:
         self.ws = ws
         self.pairing = pairing
         self.hello = hello
         self.address = address
+        #: Where it was last told it is.
+        self.place = place
         self.connected_ms = Instant.now().timestamp(unit="millisecond")
         self._ids = itertools.count(1)
         self._pending: dict[int, asyncio.Future[surface.Envelope]] = {}
@@ -88,7 +100,7 @@ class Display:
 
     @property
     def instance(self) -> str:
-        return self.hello.instance
+        return self.hello.key
 
     @property
     def name(self) -> str:
@@ -96,11 +108,11 @@ class Display:
 
     @property
     def satellite_device_id(self) -> str | None:
-        return self.hello.satellite_device_id
+        return self.pairing.satellite_device_id
 
     @property
     def area_id(self) -> str | None:
-        return self.hello.area_id
+        return self.pairing.area_id
 
     @property
     def connected(self) -> bool:
@@ -196,11 +208,14 @@ class Displays:
         pairings: DisplayPairings,
         audit: Callable[[str, str, dict[str, object]], Awaitable[None]],
         portraits: Callable[[str], bytes | None] = lambda _c: None,
+        places: Callable[[DisplayPairing], surface.Place] = lambda _p: surface.Place(),
     ) -> None:
         self._pairings = pairings
         self._audit = audit
         #: A character's portrait by its ID, or None.
         self.portraits = portraits
+        #: Where a pairing's client is, with Home Assistant's names.
+        self.places = places
         self.connected: dict[int, Display] = {}
         #: Requests clients may send after hello, by method; modules add theirs.
         self.handlers: dict[str, Handler] = {}
@@ -272,6 +287,27 @@ class Displays:
             headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
         )
 
+    async def move(self, pairing: DisplayPairing) -> None:
+        """Follow a pairing whose place the administrator changed."""
+        for display in (self.connected.get(pairing.id), self.gone.get(pairing.id)):
+            if display is not None:
+                display.pairing = pairing
+        await self.tell_places()
+
+    async def tell_places(self) -> None:
+        """Tell each client that is now somewhere else, or somewhere with another name. The
+        names people call a client by follow its room, so they are read again."""
+        moved = [
+            (display, place)
+            for display in self.connected.values()
+            if (place := self.places(display.pairing)) != display.place
+        ]
+        for display, place in moved:
+            display.place = place
+        self._changed("lists")
+        for display, place in moved:
+            await display.notify("display.place", place)
+
     async def disconnect(self, pairing_id: int) -> None:
         """Close the connection that uses a pairing, once the pairing is revoked."""
         display = self.connected.get(pairing_id)
@@ -336,22 +372,22 @@ class Displays:
             return None
         if first.type is not WSMsgType.TEXT:
             return None
+        request_id: int | None = None
         try:
             message = surface.parse(first.data)
-            if message.method != "hello" or message.id is None:
+            request_id = message.id
+            if message.method != "hello" or request_id is None:
                 raise surface.SurfaceError("the first message must be the hello request")
-            hello = surface.params(surface.Hello, message)
+            protocol, hello = self._hello(pairing, message)
         except surface.SurfaceError as err:
-            await ws.send_str(surface.error(None, surface.INVALID_REQUEST, str(err)))
+            await ws.send_str(surface.error(request_id, surface.INVALID_REQUEST, str(err)))
             return None
-        refusal = self._refusal(pairing, hello)
-        if refusal is not None:
-            code, reason = refusal
-            self.refusals[pairing.id] = reason
-            log.warning("display client %s was refused: %s", hello.instance, reason)
-            await ws.send_str(surface.error(message.id, code, reason))
+        except Unwelcome as err:
+            self.refusals[pairing.id] = str(err)
+            log.warning("the display client paired as %s was refused: %s", pairing.name, err)
+            await ws.send_str(surface.error(request_id, err.code, str(err), err.data))
             return None
-        display = Display(ws, pairing, hello, address)
+        display = Display(ws, pairing, hello, address, self.places(pairing))
         earlier = self.gone.pop(pairing.id, None)
         if earlier is not None:
             display.carry_over(earlier)
@@ -359,15 +395,18 @@ class Displays:
         self.refusals.pop(pairing.id, None)
         self._changed("connection")
         try:
-            if all(p.id != pairing.id for p in await self._pairings.all()):
+            # The pairing was read before the hello: it may have changed since.
+            current = next((p for p in await self._pairings.all() if p.id == pairing.id), None)
+            if current is None:
                 raise ConnectionError("the pairing was revoked while it connected")
-            welcome = surface.Welcome(protocol=surface.PROTOCOL, core=__version__)
-            await ws.send_str(surface.result(message.id, welcome))
+            display.pairing, display.place = current, self.places(current)
+            welcome = surface.Welcome(protocol=protocol, core=__version__, place=display.place)
+            await ws.send_str(surface.result(request_id, welcome))
             log.info("display client %s connected", hello.instance)
             await self._audit(
                 "display",
                 "display.connect",
-                {"pairing": pairing.id, "instance": hello.instance, "protocol": hello.protocol},
+                {"pairing": pairing.id, "instance": hello.instance, "protocol": protocol},
             )
         except ConnectionError as err:
             log.info("display client %s went before it was welcomed: %s", hello.instance, err)
@@ -378,24 +417,29 @@ class Displays:
             raise
         return display
 
-    def _refusal(self, pairing: DisplayPairing, hello: surface.Hello) -> tuple[int, str] | None:
-        if not surface.compatible(hello.protocol):
-            return (
+    def _hello(
+        self, pairing: DisplayPairing, message: surface.Envelope
+    ) -> tuple[str, surface.Hello]:
+        """The version to use with a client and its hello; raises Unwelcome for one the core
+        refuses. Its versions are read first: only then is it known how to read the rest."""
+        spoken = surface.params(surface.Versions, message).protocols
+        protocol = surface.agree(spoken)
+        if protocol is None:
+            raise Unwelcome(
                 surface.VERSION_MISMATCH,
-                f"Surface API {hello.protocol} cannot be used with this core, which speaks "
-                f"{surface.PROTOCOL}",
+                f"Surface API {', '.join(spoken)} cannot be used with this core, which speaks "
+                f"{', '.join(surface.PROTOCOLS)}",
+                {"protocols": list(surface.PROTOCOLS)},
             )
+        hello = surface.params(surface.Hello, message)
         if pairing.id in self.connected:
-            return surface.ALREADY_CONNECTED, "this pairing is already connected"
-        taken = next(
-            (d for d in self.connected.values() if d.hello.instance == hello.instance), None
-        )
-        if taken is not None:
-            return (
+            raise Unwelcome(surface.ALREADY_CONNECTED, "this pairing is already connected")
+        if any(d.hello.key == hello.key for d in self.connected.values()):
+            raise Unwelcome(
                 surface.ALREADY_CONNECTED,
                 f"another display client is already called {hello.instance}",
             )
-        return None
+        return protocol, hello
 
     async def _on_text(self, display: Display, text: str) -> None:
         try:

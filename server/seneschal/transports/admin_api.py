@@ -69,6 +69,7 @@ from seneschal.core.displays import (
     DisplayError,
     DisplayMemory,
     DisplayPairing,
+    DisplayPlace,
     NewDisplay,
 )
 from seneschal.core.export import HEADERS_SECRET, HeadersError, parse_headers
@@ -561,8 +562,6 @@ class DisplayOut(Model):
     connected: bool
     instance: str | None
     name: str | None
-    satellite_device_id: str | None
-    area_id: str | None
     capabilities: list[str]
     software: str
     address: str | None
@@ -581,17 +580,16 @@ class DisplaysOut(Model):
     displays: list[DisplayOut]
     #: How long a display client that has not connected is remembered.
     memory: DisplayMemory
-    #: The Surface API version this core speaks.
-    protocol: str
-    fingerprint: str | None
+    #: The Surface API versions this core speaks.
+    protocols: list[str]
 
 
 class DisplayCreated(Model):
-    """A new display client's pairing, with its token: shown this once and never again."""
+    """A new display client's pairing, and the code to give it, which holds its token: shown this
+    once and never again."""
 
     pairing: DisplayPairing
-    token: str
-    fingerprint: str | None
+    code: str
 
 
 class MonitoringTokenCreated(Model):
@@ -1288,6 +1286,7 @@ class AdminApi:
         r.add_get(f"{PREFIX}/displays", self.get_displays)
         r.add_post(f"{PREFIX}/displays", self.post_display)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}", self.delete_display)
+        r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/place", self.put_display_place)
         r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/voice", self.put_display_voice)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}/remembered", self.delete_display_remembered)
         r.add_put(f"{PREFIX}/displays/memory", self.put_display_memory)
@@ -1615,7 +1614,7 @@ class AdminApi:
             display = connected or core.displays.gone.get(pairing.id)
             memory = remembered.get(pairing.id)
             hello = display.hello if display else (memory.hello if memory else None)
-            instance = hello.instance if hello else ""
+            instance = hello.key if hello else ""
             off = commands_settings.disabled_commands.get(instance, ())
             voice = DisplayVoice(
                 disabled_commands=list(off),
@@ -1627,8 +1626,6 @@ class AdminApi:
                     connected=connected is not None,
                     instance=hello.instance if hello else None,
                     name=hello.name if hello else None,
-                    satellite_device_id=hello.satellite_device_id if hello else None,
-                    area_id=hello.area_id if hello else None,
                     capabilities=list(hello.capabilities) if hello else [],
                     software=hello.software if hello else "",
                     address=connected.address if connected else None,
@@ -1645,13 +1642,11 @@ class AdminApi:
                     last_seen_ms=memory.seen_ms if memory else None,
                 )
             )
-        cert = core.certificate
         return reply(
             DisplaysOut(
                 displays=out,
                 memory=await core.settings.get(DISPLAY_MEMORY, DisplayMemory),
-                protocol=surface.PROTOCOL,
-                fingerprint=cert.fingerprint if cert else None,
+                protocols=list(surface.PROTOCOLS),
             )
         )
 
@@ -2280,7 +2275,7 @@ class AdminApi:
         for module in (DISPLAY_MODULE, PRESENCE_MODULE):
             if module not in self.core.modules.modules:
                 raise ApiError(503, "module_missing", f"The module {module} is not installed.")
-        instance = hello.instance
+        instance = hello.key
         actor = self._actor(request)
         await self.core.set_display_voice(
             instance, data.disabled_commands, data.speaking_offset_ms, actor
@@ -2310,19 +2305,41 @@ class AdminApi:
         await self.core.forget_old_displays()
         return web.Response(status=204)
 
+    def _known_place(self, place: DisplayPlace) -> None:
+        """Refuse a satellite or an area Home Assistant does not have."""
+        rooms = self.core.rooms
+        device, area = place.satellite_device_id, place.area_id
+        if device is not None and device not in rooms.satellites:
+            raise ApiError(422, "unknown_satellite", "Home Assistant has no such satellite.")
+        if area is not None and area not in rooms.areas:
+            raise ApiError(422, "unknown_area", "Home Assistant has no such area.")
+
     async def post_display(self, request: web.Request) -> web.Response:
         data = await body(request, NewDisplay)
-        pairing, token = await self.core.display_pairings.issue(data.name)
-        await self.core.audit.record(
-            self._actor(request), "display.pair", {"pairing": pairing.id, "name": data.name}
-        )
+        self._known_place(data)
         cert = self.core.certificate
-        return reply(
-            DisplayCreated(
-                pairing=pairing, token=token, fingerprint=cert.fingerprint if cert else None
-            ),
-            status=201,
+        if cert is None:
+            raise ApiError(503, "no_certificate", "Seneschal has no certificate to connect to.")
+        pairing, token = await self.core.display_pairings.issue(data.name, data)
+        await self.core.audit.record(
+            self._actor(request),
+            "display.pair",
+            {"pairing": pairing.id, **data.model_dump(exclude={"address"})},
         )
+        connection = surface.Pairing(
+            url=f"wss://{data.address or request.host}", token=token, fingerprint=cert.fingerprint
+        )
+        return reply(DisplayCreated(pairing=pairing, code=connection.code()), status=201)
+
+    async def put_display_place(self, request: web.Request) -> web.Response:
+        """Where a display is: the satellite beside it, or the area it is in."""
+        data = await body(request, DisplayPlace)
+        self._known_place(data)
+        try:
+            await self.core.place_display(int(request.match_info["id"]), data, self._actor(request))
+        except DisplayError as err:
+            raise ApiError(404, err.code, str(err)) from err
+        return web.Response(status=204)
 
     async def delete_display(self, request: web.Request) -> web.Response:
         try:
@@ -3233,6 +3250,7 @@ def json_schemas() -> dict[str, Any]:
         PairingCreated,
         DisplaysOut,
         NewDisplay,
+        DisplayPlace,
         DisplayCreated,
         DisplayVoice,
         WorldIn,

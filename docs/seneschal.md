@@ -183,10 +183,11 @@ These decide disagreements. In priority order when they conflict:
   Home Assistant's audio agents (section 17).
 - **Display clients.** Connect out to the Surface API with a pairing token (section 12). A display
   hub that is also a satellite (Skyhold can be one) is an ordinary Home Assistant satellite plus
-  a display client that names its satellite device when it pairs.
-- **Satellite deployment.** For a Linux host with a microphone and speaker, such as a display hub,
-  Seneschal ships a compose file that runs Linux Voice Assistant's own image, configured for that
-  use (section 3.6). Any other Home Assistant satellite works as well.
+  a display client that the administrator pairs with that satellite.
+- **Satellite deployment.** For a Linux host with a microphone and speaker, Seneschal ships a compose
+  file that runs Linux Voice Assistant's own image, configured for that use (section 3.6). A display
+  hub that controls its own sound sets up its own instead
+  ([ADR-020](adr/ADR-020-packaging.md)). Any other Home Assistant satellite works as well.
 - **Trainer (v2).** An on-demand process on any machine, fastest with a GPU, that pulls
   wake-word training jobs from the core and uploads the models it trains. It needs no inbound
   port.
@@ -1033,9 +1034,9 @@ timers on its LED ring and rings them. Seneschal stores no timers.
 | HA app (text Assist)            | no      | yes       | no                | Plain text                                                                                                          |
 | Display client, no satellite    | no      | yes       | no                | Results of its own commands                                                                                         |
 
-A display client declares at pairing which HA satellite device is its own, if any. When a reply
-goes to that satellite, the client also receives the character and the assistant's state, and,
-from vx, the performance with the reply's cues. Every other surface gets clean text. This is the
+The administrator says, when pairing a display client, which HA satellite is its own, if any. When
+a reply goes to that satellite, the client also receives the character and the assistant's state,
+and, from vx, the performance with the reply's cues. Every other surface gets clean text. This is the
 rule "cues only reach surfaces that speak and display".
 
 ## 11. Avatar
@@ -1094,9 +1095,12 @@ A display client is anything that shows things and pairs with the Surface API: S
 plugin in its own repository, or any other. Seneschal holds no client-specific knowledge; a
 client says what it can do.
 
-- **Pairing and connection.** The administrator issues a pairing token in the panel. The client
-  connects out over WSS, completes the hello handshake (section 3.7), and declares its instance,
-  its room or satellite device, and its capabilities (`display`, `avatar`, `media`).
+- **Pairing and connection.** The administrator pairs the client in the panel, saying where it
+  is: with a satellite, or in an area. The panel gives one pairing code to paste into the client,
+  which holds the core's address, a token and the certificate's fingerprint. The client connects
+  out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
+  capabilities (`display`, `avatar`, `media`). The core tells it where it is, and again when that
+  changes: a client needs no Home Assistant IDs, and its place is set in one project only.
 - **Commands.** The client declares its voice commands: an ID, an argument schema, sentence
   templates per locale, and the outcomes a result may carry. `skill.display` offers them as tools;
   a match invokes the command on the client, which checks it against its own rules and returns a
@@ -1135,15 +1139,16 @@ client says what it can do.
   upgraded together, and a 0.x change may break. It moves to 1.0 with v1, with the rules of section
   3.7 ([ADR-019](adr/ADR-019-api-versioning.md)).
 
-What Skyhold would need for this is written up in
-[the Skyhold proposals](integrations/skyhold-proposals.md), for Skyhold's own process.
+What a client needs in order to do all this is in
+[the Surface SDK's guide](../protocol/surface/README.md); how it does it is its own project's.
 
 ## 13. Security and privacy
 
 ([ADR-012](adr/ADR-012-security-model.md))
 
 - **Network.** The Surface and Admin APIs are authenticated and run over TLS (a self-signed
-  certificate generated on first start unless one is configured; clients pin it at pairing). Wyoming
+  certificate generated on first start unless one is configured; clients pin it, by the fingerprint
+  in their pairing code). Wyoming
   has no authentication, and a character endpoint does more than transcribe: it acts on what it is
   told. So endpoints bind to a configured address and accept connections only from the configured
   Home Assistant hosts; as a Home Assistant app (v2) they listen only on the internal network HA
@@ -1367,9 +1372,11 @@ It holds up no ADR and not the v1 release.
 5. With a free-speech upstream STT, a display client paired with a room's satellite declares its
    commands; "open the pancake recipe" there invokes the client's command, and "start the timer"
    accepts the client's offer.
-6. A display hub running the satellite deployment, paired with its satellite, shows the answering
-   character's portrait in the `speaking` state while the satellite plays the reply; the same reply
-   in HA's text chat contains no cues.
+6. A display client paired with a satellite has the answering character's portrait, and shows that
+   the character is `speaking` while the satellite plays the reply; the same reply in HA's text chat
+   contains no cues. For this and for criterion 5,
+   [the Surface SDK's example](../protocol/surface/examples/client.mjs) is enough: the release waits
+   for no other project.
 7. The all-local set runs on a small amd64 host with faster-whisper within the targets in
    section 14.3, and the core runs on a Raspberry Pi 4 with speech-to-text and text-to-speech on
    another host. The all-local set on a Raspberry Pi 5 (8 GB) is checked when one is available,

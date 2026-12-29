@@ -4,7 +4,8 @@
 
 Accepted
 
-Date: 2026-12-13; accepted 2026-12-16
+Date: 2026-12-13; accepted 2026-12-16; point 4 amended on 2026-12-28: a display hub that controls
+its own sound sets up its own satellite
 
 ## Context
 
@@ -62,11 +63,12 @@ one household first, and each route is release work to build, test and document.
      settings.
 4. **A satellite deployment (v1).** A second compose file runs Linux Voice Assistant's upstream
    image (Apache-2.0), pinned by digest, as an ordinary Home Assistant satellite on any Linux host
-   with a microphone and speaker, tuned for a display hub: host networking, a fixed device name,
+   with a microphone and speaker: host networking, a fixed device name,
    the host's PipeWire or PulseAudio socket, and noise suppression, with a guide to PipeWire's
-   echo cancellation. Seneschal builds no satellite image and writes no satellite code; a display
-   client such as Skyhold may ship the file in its own image or start it beside itself
-   ([the Skyhold proposals](../integrations/skyhold-proposals.md)).
+   echo cancellation. Seneschal builds no satellite image and writes no satellite code. (Amended
+   2026-12-28.) A display hub that controls its own sound sets up its satellite itself, in its own
+   project: only the hub knows what else it is playing, and what its screen shows of the satellite. To
+   Seneschal it is a satellite like any other.
 5. **Deferred:** a Debian package and a Python package, for running the core outside a container
    (design 15, Future). Developers run the core from a checkout with `uv`.
 6. **Releases** are built in CI on a version tag: wheels and images, with signed checksums (as
@@ -84,7 +86,7 @@ one household first, and each route is release work to build, test and document.
 - The core's image has no ML library, and speaker ID can move to a stronger host without
   reinstalling the core.
 - Upstream speech servers can sit beside the core or on any other host, chosen per server.
-- A display hub becomes a satellite from a tested file, with no satellite code to maintain.
+- A Linux computer becomes a satellite from a tested file, with no satellite code to maintain.
 
 ### Costs
 
@@ -93,6 +95,7 @@ one household first, and each route is release work to build, test and document.
 - Hosts without Docker or Podman are not served until the deferred packages exist.
 - The compose profiles and the satellite deployment track other projects' images and their
   options; a change in Linux Voice Assistant's options needs a Seneschal release.
+- A display hub's project repeats part of the satellite's setup. (Amended 2026-12-28.)
 - The HA app (v2) shares the host with Home Assistant, which leaves less room on a small board
   (spike S9).
 
@@ -118,7 +121,8 @@ Assistant already provides.
 ### Leaving the satellite to each client
 
 Less for Seneschal to test, but every display client would solve the same audio settings, and a
-plain Linux host would have no tested route.
+plain Linux host would have no tested route. (Amended 2026-12-28.) A hub that controls its own sound
+has to solve them anyway, so point 4 leaves it to such a hub, and only to that.
 
 ### An apt repository
 

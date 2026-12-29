@@ -62,7 +62,7 @@
 			"type": "object"
 		},
 		"CharacterInfo": {
-			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite. Sent with each answer, again when that character changes, and to a client\nthat connects.",
+			"description": "`assistant.character`, from the core to avatar clients: the character answering on the\nclient's satellite. Sent with each answer, again when that character changes, and to a client\nthat connects or is moved to another satellite.",
 			"properties": {
 				"accent": {
 					"anyOf": [
@@ -408,21 +408,8 @@
 			"type": "object"
 		},
 		"Hello": {
-			"description": "A client's first message: who it is, where, and what it can do.",
+			"description": "A client's first message: who it is and what it can do. Where it is, the core tells it\n([Welcome]): the administrator says so when pairing it.",
 			"properties": {
-				"area_id": {
-					"anyOf": [
-						{
-							"maxLength": 128,
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"default": null,
-					"title": "Area Id"
-				},
 				"capabilities": {
 					"default": [],
 					"items": {
@@ -438,7 +425,7 @@
 					"type": "array"
 				},
 				"instance": {
-					"pattern": "^[a-z][a-z0-9_]{0,31}$",
+					"pattern": "^[A-Za-z0-9_-]{1,64}$",
 					"title": "Instance",
 					"type": "string"
 				},
@@ -448,23 +435,15 @@
 					"title": "Name",
 					"type": "string"
 				},
-				"protocol": {
-					"pattern": "^\\d+\\.\\d+$",
-					"title": "Protocol",
-					"type": "string"
-				},
-				"satellite_device_id": {
-					"anyOf": [
-						{
-							"maxLength": 128,
-							"type": "string"
-						},
-						{
-							"type": "null"
-						}
-					],
-					"default": null,
-					"title": "Satellite Device Id"
+				"protocols": {
+					"items": {
+						"pattern": "^\\d{1,4}\\.\\d{1,4}$",
+						"type": "string"
+					},
+					"maxItems": 16,
+					"minItems": 1,
+					"title": "Protocols",
+					"type": "array"
 				},
 				"software": {
 					"default": "",
@@ -474,7 +453,7 @@
 				}
 			},
 			"required": [
-				"protocol",
+				"protocols",
 				"instance",
 				"name"
 			],
@@ -553,8 +532,27 @@
 			"title": "ListsUpdate",
 			"type": "object"
 		},
+		"Named": {
+			"description": "Something in Home Assistant: its ID there, and its name for people.",
+			"properties": {
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name"
+			],
+			"title": "Named",
+			"type": "object"
+		},
 		"NoCharacter": {
-			"description": "`assistant.no_character`, from the core to avatar clients: the character last shown for the\nclient's satellite no longer exists. The client shows none until the next\n`assistant.character`.",
+			"description": "`assistant.no_character`, from the core to avatar clients: the character last shown no\nlonger exists, or the client is with another satellite now, on which none has answered yet.\nThe client shows none until the next `assistant.character`.",
 			"properties": {},
 			"title": "NoCharacter",
 			"type": "object"
@@ -606,11 +604,82 @@
 			"title": "OffersUpdate",
 			"type": "object"
 		},
+		"Pairing": {
+			"description": "What a client needs to connect. The panel gives it once, as a pairing code: one line to\npaste into the client, `PAIRING_PREFIX` and then this as JSON in unpadded base64url.",
+			"properties": {
+				"fingerprint": {
+					"pattern": "^([0-9A-F]{2}:){31}[0-9A-F]{2}$",
+					"title": "Fingerprint",
+					"type": "string"
+				},
+				"token": {
+					"maxLength": 256,
+					"minLength": 1,
+					"title": "Token",
+					"type": "string"
+				},
+				"url": {
+					"maxLength": 300,
+					"pattern": "^wss://[^\\s/?#@]+$",
+					"title": "Url",
+					"type": "string"
+				}
+			},
+			"required": [
+				"url",
+				"token",
+				"fingerprint"
+			],
+			"title": "Pairing",
+			"type": "object"
+		},
+		"Place": {
+			"description": "Where a client is, as the administrator set it in Seneschal: in [Welcome], and again as\n`display.place` when it changes. Both are None for a client whose place was not set.",
+			"properties": {
+				"area": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Named"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
+				"satellite": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/Named"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				}
+			},
+			"title": "Place",
+			"type": "object"
+		},
 		"RpcError": {
 			"properties": {
 				"code": {
 					"title": "Code",
 					"type": "integer"
+				},
+				"data": {
+					"anyOf": [
+						{
+							"additionalProperties": true,
+							"type": "object"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Data"
 				},
 				"message": {
 					"maxLength": 1000,
@@ -648,6 +717,13 @@
 					"title": "Core",
 					"type": "string"
 				},
+				"place": {
+					"$ref": "#/$defs/Place",
+					"default": {
+						"area": null,
+						"satellite": null
+					}
+				},
 				"protocol": {
 					"title": "Protocol",
 					"type": "string"
@@ -663,5 +739,5 @@
 	},
 	"$id": "https://raw.githubusercontent.com/Chris-McQuiggan/Seneschal/master/protocol/surface/schema.json",
 	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"title": "Seneschal Surface API 0.1"
+	"title": "Seneschal Surface API 0.2"
 }

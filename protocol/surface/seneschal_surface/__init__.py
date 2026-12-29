@@ -1,25 +1,29 @@
 """The Surface API between Seneschal and display clients (design 12, ADR-009).
 
 At 0.x until Seneschal's v1 release: a client and the core are upgraded together, and the core
-refuses a client of another 0.x minor version (ADR-019). Readers ignore fields they do not know
+refuses a client that speaks no version it does (ADR-019). Readers ignore fields they do not know
 and check the ones they do. `schema.json` beside this package is generated from these models.
 
-A display client connects to the core's WebSocket at `PATH` on its HTTPS port, pinning the
-core's certificate, with its pairing token as `Authorization: Bearer <token>`. Text frames carry
-JSON-RPC 2.0. The client's first message is the `hello` request ([Hello]); the core answers
-[Welcome], or an error and closes.
+A display client is given a pairing code ([Pairing]). It connects to the core's WebSocket at
+`PATH` on its HTTPS port, pinning the core's certificate, with its token as
+`Authorization: Bearer <token>`. Text frames carry JSON-RPC 2.0. The client's first message is the
+`hello` request ([Hello]); the core answers [Welcome], or an error and closes.
 """
 
 from __future__ import annotations
 
+import base64
 import json
 import re
-from typing import Any, Literal
+from collections.abc import Iterable
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 #: The Surface API version these messages are.
-PROTOCOL = "0.1"
+PROTOCOL = "0.2"
+#: The versions the core speaks, newest first; a client lists its own in `hello`.
+PROTOCOLS: tuple[str, ...] = (PROTOCOL,)
 PATH = "/api/surface"
 #: Where a character's portrait is served, over HTTPS with the client's token (design 11).
 PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
@@ -38,8 +42,8 @@ ALREADY_CONNECTED = -32002
 #: An update over the core's limits on size or rate; the client keeps its previous vocabulary.
 OVER_LIMIT = -32003
 
-#: A client's instance name: lower case, so that it can name its tools.
-INSTANCE = r"^[a-z][a-z0-9_]{0,31}$"
+#: A client's own name for itself, such as `kitchen` or `hub-2`.
+INSTANCE = r"^[A-Za-z0-9_-]{1,64}$"
 #: A command's ID, unique within the client: `open_recipe` or `recipes.open`.
 COMMAND = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 #: An outcome's key, which is the key a character's response pack words it under: one Seneschal
@@ -72,30 +76,94 @@ class Message(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
 
-class Hello(Message):
-    """A client's first message: who it is, where, and what it can do."""
+#: What a pairing code starts with, so that a client can tell one from other text.
+PAIRING_PREFIX = "seneschal:"
 
-    #: The Surface API version the client speaks, MAJOR.MINOR.
-    protocol: str = Field(pattern=r"^\d+\.\d+$")
-    #: The client's own name for this instance; its tools are named after it.
+
+class Pairing(Message):
+    """What a client needs to connect. The panel gives it once, as a pairing code: one line to
+    paste into the client, `PAIRING_PREFIX` and then this as JSON in unpadded base64url."""
+
+    #: The core's own address, such as `wss://192.0.2.10:8765`.
+    url: str = Field(pattern=r"^wss://[^\s/?#@]+$", max_length=300)
+    token: str = Field(min_length=1, max_length=256)
+    #: The SHA-256 fingerprint of the core's certificate, `AB:CD:…`.
+    fingerprint: str = Field(pattern=r"^([0-9A-F]{2}:){31}[0-9A-F]{2}$")
+
+    def code(self) -> str:
+        data = self.model_dump_json().encode("utf-8")
+        return PAIRING_PREFIX + base64.urlsafe_b64encode(data).decode("ascii").rstrip("=")
+
+    @classmethod
+    def read(cls, code: str) -> Pairing:
+        """The pairing in a code as someone pasted it, whose spaces and line breaks do not
+        matter; raises SurfaceError if it is no pairing code."""
+        text = "".join(code.split())
+        if not text.startswith(PAIRING_PREFIX):
+            raise SurfaceError(f"a pairing code starts with {PAIRING_PREFIX}")
+        data = text.removeprefix(PAIRING_PREFIX)
+        try:
+            return cls.model_validate_json(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)))
+        except ValueError as err:
+            raise SurfaceError("the pairing code is not complete: copy it again") from err
+
+
+class Versions(Message):
+    """The part of `hello` the core reads first, so that a client of another version is told
+    so whatever else its `hello` holds."""
+
+    #: The Surface API versions the client speaks, MAJOR.MINOR; the core chooses one.
+    protocols: tuple[Annotated[str, Field(pattern=r"^\d{1,4}\.\d{1,4}$")], ...] = Field(
+        min_length=1, max_length=16
+    )
+
+
+class Hello(Versions):
+    """A client's first message: who it is and what it can do. Where it is, the core tells it
+    ([Welcome]): the administrator says so when pairing it."""
+
+    #: The client's own name for this instance. Two connected clients cannot share one.
     instance: str = Field(pattern=INSTANCE)
     #: A name for people, such as "Kitchen display".
     name: str = Field(min_length=1, max_length=64)
-    #: The Home Assistant satellite device that is this display's own, if any (design 10.2).
-    satellite_device_id: str | None = Field(default=None, max_length=128)
-    #: The Home Assistant area the client is in, when it has no satellite of its own.
-    area_id: str | None = Field(default=None, max_length=128)
     capabilities: tuple[Capability, ...] = Field(default=(), max_length=3)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
+
+    @property
+    def key(self) -> str:
+        """The name Seneschal gives this client's tools and settings: its instance name in lower
+        case, with `_` for `-`, after a `d` when it does not start with a letter. Instances that
+        differ only in these are the same."""
+        name = self.instance.lower().replace("-", "_")
+        return name if name[0].isalpha() else f"d{name}"
+
+
+class Named(Message):
+    """Something in Home Assistant: its ID there, and its name for people."""
+
+    id: str
+    name: str
+
+
+class Place(Message):
+    """Where a client is, as the administrator set it in Seneschal: in [Welcome], and again as
+    `display.place` when it changes. Both are None for a client whose place was not set."""
+
+    #: The satellite that is the client's own, whose requests are for it first (design 10.2).
+    satellite: Named | None = None
+    #: The Home Assistant area the client is in: its satellite's, or the one set.
+    area: Named | None = None
 
 
 class Welcome(Message):
     """The core's answer to [Hello]."""
 
+    #: The version both sides now use: one of those the client listed, or lower.
     protocol: str
     #: The core's version.
     core: str
+    place: Place = Place()
 
 
 def _keys(names: dict[str, Any], pattern: str, what: str) -> None:
@@ -289,7 +357,7 @@ class CommandResult(Message):
 class CharacterInfo(Message):
     """`assistant.character`, from the core to avatar clients: the character answering on the
     client's satellite. Sent with each answer, again when that character changes, and to a client
-    that connects."""
+    that connects or is moved to another satellite."""
 
     id: str
     name: str
@@ -301,9 +369,9 @@ class CharacterInfo(Message):
 
 
 class NoCharacter(Message):
-    """`assistant.no_character`, from the core to avatar clients: the character last shown for the
-    client's satellite no longer exists. The client shows none until the next
-    `assistant.character`."""
+    """`assistant.no_character`, from the core to avatar clients: the character last shown no
+    longer exists, or the client is with another satellite now, on which none has answered yet.
+    The client shows none until the next `assistant.character`."""
 
 
 class AssistantState(Message):
@@ -317,6 +385,9 @@ class AssistantState(Message):
 class RpcError(Message):
     code: int
     message: str = Field(max_length=1000)
+    #: What a program needs of the reason: `protocols`, the versions the core speaks, with
+    #: `VERSION_MISMATCH`.
+    data: dict[str, Any] | None = None
 
 
 class Envelope(Message):
@@ -335,11 +406,21 @@ class SurfaceError(ValueError):
     """A frame that does not follow the Surface API."""
 
 
-def compatible(theirs: str, ours: str = PROTOCOL) -> bool:
-    """Whether two Surface API versions can talk: during 0.x, the same minor version; from 1.0,
-    the same major version (ADR-019)."""
-    a, b = theirs.split("."), ours.split(".")
-    return a == b if b[0] == "0" else a[0] == b[0]
+def agree(theirs: Iterable[str], ours: Iterable[str] = PROTOCOLS) -> str | None:
+    """The version two sides speaking these versions use, or None: during 0.x, one both name;
+    from 1.0, the highest major both speak, at the lower of its two minors (ADR-019)."""
+
+    def parts(versions: Iterable[str]) -> list[tuple[int, int]]:
+        split = (v.split(".") for v in versions)
+        return [(int(major), int(minor)) for major, minor in split]
+
+    common = [
+        (major, min(minor, our_minor))
+        for major, minor in parts(theirs)
+        for our_major, our_minor in parts(ours)
+        if major == our_major and (major > 0 or minor == our_minor)
+    ]
+    return "{}.{}".format(*max(common)) if common else None
 
 
 def parse(text: str) -> Envelope:
@@ -380,16 +461,19 @@ def result(id_: int, message: Message | None = None) -> str:
     return json.dumps({"jsonrpc": "2.0", "id": id_, "result": _dump(message) or {}})
 
 
-def error(id_: int | None, code: int, message: str) -> str:
-    return json.dumps(
-        {"jsonrpc": "2.0", "id": id_, "error": {"code": code, "message": message[:1000]}}
-    )
+def error(id_: int | None, code: int, message: str, data: dict[str, Any] | None = None) -> str:
+    said: dict[str, Any] = {"code": code, "message": message[:1000]}
+    if data is not None:
+        said["data"] = data
+    return json.dumps({"jsonrpc": "2.0", "id": id_, "error": said})
 
 
 #: Every message, by name, for `schema.json`.
 MESSAGES: tuple[type[Message], ...] = (
+    Pairing,
     Hello,
     Welcome,
+    Place,
     CommandsUpdate,
     Availability,
     ListsUpdate,

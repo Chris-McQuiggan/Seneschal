@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Display clients (design 12, ADR-009): what each paired client said of itself when it last
-// connected, pairing a new one, and revoking one. A new pairing's token is shown once, here.
+// connected, where each is, pairing a new one, and revoking one. A new pairing's code, which
+// holds its token, is shown once, here.
 // A client's voice commands can be switched off for voice, and the delay before it shows the
 // assistant speaking set, while it is connected or Seneschal remembers it; a remembered client
 // that is offline can be forgotten, and is forgotten after the days the administrator sets.
@@ -9,9 +10,12 @@ import { computed, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type {
+	DevicesOut,
 	DisplayCreated,
 	DisplayMemory,
 	DisplayOut,
+	DisplayPairing,
+	DisplayPlace,
 	DisplaysOut,
 	DisplayVoice,
 	NewDisplay,
@@ -22,6 +26,69 @@ const { t } = useI18n();
 const data = ref<DisplaysOut | null>(null);
 const name = ref("");
 const created = ref<DisplayCreated | null>(null);
+/** Home Assistant's satellites and areas, to say where a display is; null while it is away. */
+const places = ref<Pick<DevicesOut, "satellites" | "areas"> | null>(null);
+/** Where the new display is, as `placeOf` writes it. */
+const place = ref("");
+/** Seneschal's own address, for the pairing code: the one this page was opened at, unless that is
+ * a reverse proxy's. */
+const address = ref(window.location.host);
+const copied = ref(false);
+const canCopy = computed(() => navigator.clipboard !== undefined);
+const SATELLITE = "satellite:";
+const AREA = "area:";
+const placeItems = computed(() => [
+	{ title: t("displays.nowhere"), value: "" },
+	...(places.value?.satellites ?? []).map((s) => ({
+		title: t("displays.satellite", { device: s.name }),
+		value: SATELLITE + s.device_id,
+	})),
+	...(places.value?.areas ?? []).map((a) => ({
+		title: t("displays.area", { area: a.name }),
+		value: AREA + a.id,
+	})),
+]);
+
+/** A display's place as one value of the list: its satellite, its area, or neither. */
+function placeOf(pairing: DisplayPairing): string {
+	if (pairing.satellite_device_id)
+		return SATELLITE + pairing.satellite_device_id;
+	return pairing.area_id ? AREA + pairing.area_id : "";
+}
+
+function placeBody(value: string): DisplayPlace {
+	return {
+		satellite_device_id: value.startsWith(SATELLITE)
+			? value.slice(SATELLITE.length)
+			: null,
+		area_id: value.startsWith(AREA) ? value.slice(AREA.length) : null,
+	};
+}
+
+/** The places to choose from for a display, with its own when Home Assistant lacks it. */
+function itemsFor(display: DisplayOut): { title: string; value: string }[] {
+	const own = placeOf(display.pairing);
+	if (placeItems.value.some((i) => i.value === own)) return placeItems.value;
+	const { satellite_device_id: device, area_id: area } = display.pairing;
+	const title = device
+		? t("displays.satelliteGone", { device })
+		: t("displays.areaGone", { area: area ?? "" });
+	return [{ title, value: own }, ...placeItems.value];
+}
+
+async function move(display: DisplayOut, value: string): Promise<void> {
+	error.value = "";
+	try {
+		await api<null>(
+			"PUT",
+			`/displays/${display.pairing.id}/place`,
+			placeBody(value),
+		);
+		await load();
+	} catch (err) {
+		error.value = message(err);
+	}
+}
 const error = ref("");
 const busy = ref(false);
 /** The voice settings being edited, by pairing ID. */
@@ -79,17 +146,14 @@ async function saveVoice(display: DisplayOut): Promise<void> {
 	}
 }
 
-/** What the client needs, ready to paste into its configuration. */
-const settings = computed(() => {
-	const c = created.value;
-	if (!c) return "";
-	return [
-		`core_url: wss://${window.location.host}`,
-		`token: ${c.token}`,
-		`fingerprint: ${c.fingerprint ?? ""}`,
-		`protocol: ${data.value?.protocol ?? ""}`,
-	].join("\n");
-});
+async function copy(code: string): Promise<void> {
+	try {
+		await navigator.clipboard.writeText(code);
+		copied.value = true;
+	} catch (err) {
+		error.value = message(err);
+	}
+}
 
 function message(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -109,11 +173,11 @@ function state(display: DisplayOut): string {
 	});
 }
 
+/** Where a display is, in words, while Home Assistant's names cannot be read to choose from. */
 function where(display: DisplayOut): string {
-	if (display.satellite_device_id)
-		return t("displays.satellite", { device: display.satellite_device_id });
-	if (display.area_id) return t("displays.area", { area: display.area_id });
-	return display.connected ? t("displays.nowhere") : "";
+	const { satellite_device_id: device, area_id: area } = display.pairing;
+	if (device) return t("displays.satellite", { device });
+	return area ? t("displays.area", { area }) : t("displays.nowhere");
 }
 
 async function forget(display: DisplayOut): Promise<void> {
@@ -199,10 +263,16 @@ async function load(saved: number | null = null): Promise<void> {
 async function pair(): Promise<void> {
 	busy.value = true;
 	error.value = "";
-	const body: NewDisplay = { name: name.value.trim() };
+	const body: NewDisplay = {
+		name: name.value.trim(),
+		address: address.value.trim() || null,
+		...placeBody(place.value),
+	};
 	try {
 		created.value = await api<DisplayCreated>("POST", "/displays", body);
+		copied.value = false;
 		name.value = "";
+		place.value = "";
 		await load();
 	} catch (err) {
 		error.value = message(err);
@@ -224,7 +294,14 @@ async function revoke(display: DisplayOut): Promise<void> {
 	}
 }
 
-onMounted(() => load());
+onMounted(async () => {
+	await load();
+	try {
+		places.value = await api<DevicesOut>("GET", "/satellites");
+	} catch {
+		// Home Assistant is away: a display can still be paired, without saying where it is.
+	}
+});
 </script>
 
 <template>
@@ -272,7 +349,20 @@ onMounted(() => load());
 					>
 						{{ state(display) }}
 					</td>
-					<td>{{ where(display) }}</td>
+					<td>
+						<v-select
+							v-if="places"
+							:model-value="placeOf(display.pairing)"
+							:items="itemsFor(display)"
+							:aria-label="t('displays.where')"
+							density="compact"
+							variant="plain"
+							hide-details
+							data-test="where"
+							@update:model-value="move(display, $event)"
+						/>
+						<template v-else>{{ where(display) }}</template>
+					</td>
 					<td>
 						<v-chip
 							v-for="capability in display.capabilities"
@@ -386,18 +476,38 @@ onMounted(() => load());
 
 		<v-card :title="t('displays.pairTitle')">
 			<v-card-text>
-				<v-form class="d-flex align-start ga-4" @submit.prevent="pair">
+				<v-form @submit.prevent="pair">
 					<v-text-field
 						v-model="name"
 						:label="t('common.name')"
 						:hint="t('displays.nameHint')"
 						persistent-hint
 						maxlength="64"
+						class="mb-4"
+						data-test="name"
+					/>
+					<v-select
+						v-if="places"
+						v-model="place"
+						:items="placeItems"
+						:label="t('displays.where')"
+						:hint="t('displays.placeHint')"
+						persistent-hint
+						class="mb-4"
+						data-test="place"
+					/>
+					<v-text-field
+						v-model="address"
+						:label="t('displays.address')"
+						:hint="t('displays.addressHint')"
+						persistent-hint
+						maxlength="255"
+						class="mb-4"
+						data-test="address"
 					/>
 					<v-btn
 						type="submit"
 						color="primary"
-						class="mt-2"
 						:loading="busy"
 						:disabled="!name.trim()"
 					>
@@ -414,7 +524,10 @@ onMounted(() => load());
 					<pre
 						class="text-body-2 pa-2"
 						style="white-space: pre-wrap; word-break: break-all"
-						>{{ settings }}</pre>
+						>{{ created.code }}</pre>
+					<v-btn v-if="canCopy" variant="text" @click="copy(created.code)">
+						{{ copied ? t("displays.copied") : t("displays.copy") }}
+					</v-btn>
 				</div>
 			</v-card-text>
 		</v-card>

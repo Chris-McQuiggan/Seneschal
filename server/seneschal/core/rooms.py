@@ -155,6 +155,9 @@ class Rooms:
         self._stale = False
         #: Called when the areas' names change, so sentences naming rooms can follow.
         self.on_areas_changed: Callable[[], None] = lambda: None
+        #: Called when the registries were read or a room was set, so any device may be in
+        #: another room, or have another name.
+        self.on_places_read: Callable[[], None] = lambda: None
 
     def attach(self) -> None:
         """List the registries, and follow their changes, on every connection."""
@@ -243,10 +246,17 @@ class Rooms:
                 self.on_areas_changed()
             except Exception:
                 log.exception("following the areas' new names failed")
+        self._places_read()
         log.info(
             "rooms: %d areas, %d devices with an area", len(self.areas), len(self._device_area)
         )
         return True
+
+    def _places_read(self) -> None:
+        try:
+            self.on_places_read()
+        except Exception:
+            log.exception("following where devices are failed")
 
     def room_for(self, device_id: str | None, satellite_id: str | None) -> Area | None:
         """The area of the requesting device; else of its satellite entity, or that entity's
@@ -291,6 +301,7 @@ class Rooms:
 
     def set_overrides(self, settings: RoomSettings) -> None:
         self.overrides = dict(settings.overrides)
+        self._places_read()
 
     def health(self) -> Health:
         missing = sorted(a for a in self.overrides.values() if self._loaded and a not in self.areas)

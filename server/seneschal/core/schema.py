@@ -188,4 +188,10 @@ MIGRATIONS: tuple[str, ...] = (
     ) STRICT;
     CREATE INDEX feedback_at ON feedback (at_ms);
     """,
+    # 13: where each display client is, as the administrator sets it: Home Assistant's device ID
+    # of its own satellite, or an area ID (design 12, ADR-009).
+    """
+    ALTER TABLE display_pairings ADD COLUMN satellite_device_id TEXT;
+    ALTER TABLE display_pairings ADD COLUMN area_id TEXT;
+    """,
 )
