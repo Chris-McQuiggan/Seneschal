@@ -38,6 +38,7 @@ from seneschal.api import (
     RingChecker,
     Rings,
     ServerStates,
+    SettingChoices,
     Voice,
     VoiceCheck,
     VoiceOption,
@@ -1004,6 +1005,13 @@ class ModuleSettingsOut(Model):
     module: ModuleOut
 
 
+class SettingChoiceOut(Model):
+    """What a setting of the format `module-choice` may be."""
+
+    value: str
+    name: str
+
+
 class ModuleSettingsIn(Model):
     value: dict[str, Any]
 
@@ -1336,6 +1344,10 @@ class AdminApi:
         r.add_get(f"{PREFIX}/calls/devices", self.get_alert_devices)
         r.add_post(f"{PREFIX}/calls/test", self.post_alert_test)
         r.add_get(f"{PREFIX}/music/players", self.get_music_players)
+        r.add_get(
+            f"{PREFIX}/modules/{{id:{_DEVICE}}}/settings/{{field:[a-z][a-z0-9_]{{0,63}}}}/choices",
+            self.get_setting_choices,
+        )
 
     def _add_people(self, r: web.UrlDispatcher) -> None:
         person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
@@ -2145,6 +2157,16 @@ class AdminApi:
     async def get_module_settings(self, request: web.Request) -> web.Response:
         loaded, model = self._settings_module(request)
         return reply(await self._module_settings_out(loaded, model))
+
+    async def get_setting_choices(self, request: web.Request) -> web.Response:
+        module = self.core.modules.instance(request.match_info["id"])
+        if not isinstance(module, SettingChoices):
+            raise ApiError(409, "no_choices", "The module is off, or does not say.")
+        try:
+            found = await module.setting_choices(request.match_info["field"])
+        except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            raise ApiError(502, "ha_unavailable", f"Home Assistant did not answer: {err}") from err
+        return reply([SettingChoiceOut(value=c.value, name=c.name) for c in found])
 
     async def put_module_settings(self, request: web.Request) -> web.Response:
         """Store a module's settings and restart it with them. Settings that do not validate
@@ -3445,6 +3467,7 @@ def json_schemas() -> dict[str, Any]:
         NotifierOut,
         AlertDeviceOut,
         MusicPlayerOut,
+        SettingChoiceOut,
         AlertTestIn,
         MonitoringSettings,
         MonitoringOut,

@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict
 from whenever import Instant, TimeDelta
 
 from seneschal.api import (
+    AgendaFact,
+    AgendaItem,
     CountFact,
     DateFact,
     DurationFact,
@@ -266,6 +268,10 @@ def sample_fact(name: str, spec: FactSpec, now: Instant, timezone: str) -> Fact:
             return SAMPLE_ROOM
         case "list":
             return ListFact(items=("the kitchen light", "the hall light"))
+        case "agenda":
+            today = now.to_tz(timezone).date()  # pyright: ignore[reportUnknownMemberType]
+            days = ((today, "the first thing"), (today.add(days=1), "the second"))
+            return AgendaFact(items=tuple(AgendaItem(iso=d.format_iso(), name=n) for d, n in days))
 
 
 def sample_facts(

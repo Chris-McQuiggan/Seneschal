@@ -13,6 +13,8 @@ import pytest
 from whenever import Instant
 
 from seneschal.api import (
+    AgendaFact,
+    AgendaItem,
     CountFact,
     DateFact,
     DurationFact,
@@ -59,6 +61,7 @@ FACTS: dict[str, Fact] = {
     "count": CountFact(value=3),
     "level": NumberFact(value="21.5"),
     "names": ListFact(items=("lamp", "fan")),
+    "agenda": AgendaFact(items=(AgendaItem(iso="2026-12-16", name="Soup", slot="lunch"),)),
     "said": TextFact(value="hello"),
     "when": InstantFact(epoch_ms=0),
 }
@@ -101,6 +104,8 @@ def check(source: str) -> bool:
         ("facts.room.nothing == none", True),
         ("facts.room.name.more == none", True),
         ("facts.names.items == facts.names", True),
+        ("'Soup' in facts.agenda and 'lunch' not in facts.agenda", True),
+        ("facts.agenda.items == facts.agenda", True),
         ("facts.count.unit == None", True),
         ("'b' > 'a'", True),
         ("'b' > 3", False),
@@ -217,6 +222,103 @@ def test_instant_relative() -> None:
     assert fmt.instant(at(16, 15), zone).startswith(("at", "on", "tomorrow", "yesterday"))
 
 
+def agenda(*items: tuple[str, str, str | None]) -> AgendaFact:
+    """What there is on days of December 2026, each as its day, its name and what it is for."""
+    return AgendaFact(
+        items=tuple(AgendaItem(iso=f"2026-12-{day}", name=n, slot=s) for day, n, s in items)
+    )
+
+
+@pytest.mark.parametrize(
+    ("iso", "said"),
+    [
+        ("2026-12-16", "today"),
+        ("2026-12-17", "tomorrow"),
+        ("2026-12-15", "yesterday"),
+        ("2026-12-18", "Friday"),
+        ("2026-12-22", "Tuesday"),
+        ("2026-12-23", "Wednesday the 23rd of December"),
+        ("2026-12-14", "Monday the 14th of December"),
+        ("2027-01-02", "Saturday the 2nd of January 2027"),
+    ],
+)
+def test_a_day_that_is_near_is_said_by_name(iso: str, said: str) -> None:
+    zone = "Europe/London"
+    day = DateFact(iso=iso)
+    assert fmt.fact(day, zone, NOW, "relative") == said
+    # "On" is said only before a day without a word of its own.
+    own = said in {"today", "tomorrow", "yesterday"}
+    facts = {"date": day}
+    line = fmt.render("Nothing on {date:relative}.", facts, zone, NOW)
+    assert line == (f"Nothing {said}." if own else f"Nothing on {said}.")
+    line = fmt.render("On {date:relative}: soup.", facts, zone, NOW)
+    assert line == (f"{said.capitalize()}: soup." if own else f"On {said}: soup.")
+    # It ends no other word, and the other formats keep it.
+    assert fmt.render("Upon {date:relative}", facts, zone, NOW) == f"Upon {said}"
+    assert fmt.render("on {date:day}", facts, zone, NOW).startswith("on ")
+
+
+def test_an_instants_day_is_the_households() -> None:
+    late = InstantFact(epoch_ms=at(16, 23))
+    assert fmt.fact(late, "Europe/London", NOW, "relative") == "today"
+    assert fmt.fact(late, "Asia/Tokyo", NOW, "relative") == "tomorrow"
+
+
+@pytest.mark.parametrize(
+    ("items", "said"),
+    [
+        ([("16", "Soup", None)], "Soup"),
+        ([("16", "Soup", None), ("16", "Garlic bread", "side")], "Soup and Garlic bread as a side"),
+        (
+            [("16", "Leftovers", "lunch"), ("16", "Pie", "dinner")],
+            "Leftovers for lunch and Pie for dinner",
+        ),
+        # What several names share is clear.
+        (
+            [("16", "Leftovers", "lunch"), ("16", "Pie", "dinner"), ("16", "Peas", "dinner")],
+            "Leftovers for lunch, and Pie and Peas for dinner",
+        ),
+        (
+            [
+                ("16", "Toast", "breakfast"),
+                ("16", "Nuts", "snack"),
+                ("16", "Pie", "dinner"),
+                ("16", "Lemonade", "drink"),
+            ],
+            "Toast for breakfast, Nuts as a snack, Pie for dinner and Lemonade to drink",
+        ),
+        (
+            [
+                ("16", "Soup", None),
+                ("17", "Pie", None),
+                ("18", "Eggs", "lunch"),
+                ("18", "Pasta", None),
+            ],
+            "today, Soup; tomorrow, Pie; and on Friday, Eggs for lunch and Pasta",
+        ),
+        (
+            [("17", "Pie", None), ("30", "Soup", None)],
+            "tomorrow, Pie; and on Wednesday the 30th of December, Soup",
+        ),
+        ([], ""),
+    ],
+)
+def test_an_agenda_is_said_by_day(items: list[tuple[str, str, str | None]], said: str) -> None:
+    assert fmt.fact(agenda(*items), "Europe/London", NOW) == said
+
+
+def test_an_agenda_whose_line_says_which_week() -> None:
+    def said(*items: tuple[str, str, str | None]) -> str:
+        return fmt.render("{plan:day}", {"plan": agenda(*items)}, "Europe/London", NOW)
+
+    assert said(("22", "Soup", None)) == "on Tuesday, Soup"
+    assert said(("16", "Soup", None)) == "today, Soup"
+    assert (
+        said(("17", "Pie", None), ("23", "Soup", "lunch"))
+        == "tomorrow, Pie; and on Wednesday, Soup for lunch"
+    )
+
+
 def test_fact_formatting() -> None:
     zone = "UTC"
     assert fmt.fact(TextFact(value="hi"), zone) == "hi"
@@ -265,6 +367,10 @@ def test_fact_formatting() -> None:
         ("The {room} lights are on.", ["Upstairs"], "The Upstairs lights are on."),
         ("The {room} lights are on.", ["Bedroom 2"], "The Bedroom 2 lights are on."),
         ("The {room} lights are on.", ["Sam's bedroom"], "Sam's bedroom lights are on."),
+        # A time that is its own name.
+        ("Nothing for the {room}.", ["next week"], "Nothing for next week."),
+        ("Nothing for the {room}.", ["week"], "Nothing for the week."),
+        ("Nothing for the {room}.", ["next few days"], "Nothing for the next few days."),
         # A sentence still starts with a capital.
         ("[nod] The {room}, then.", ["outside"], "[nod] Outside, then."),
         ("The {room}, then.", ["mum's room"], "Mum's room, then."),

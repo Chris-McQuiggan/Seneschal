@@ -61,8 +61,13 @@ Optional:
   and an outcome's own `person` fact comes first. `{sunrise}` and `{sunset}` are the world's next
   sunrise and sunset in the same way (`The sun sets at {sunset:time}.`), used only while Home
   Assistant's Sun integration reports them. `{name:time}`, `{name:date}` and `{name:day}` say
-  only the clock time, the date or the day of the week of an instant or a date, and `{name:or}` says a
-  list as a choice ("the hall or the kitchen"). A key with no usable
+  only the clock time, the date or the day of the week of an instant or a date. `{name:relative}` says
+  its day as people name one that is near: "today", "tomorrow", "Friday", and the date of one that is a
+  week or more away; "on" before it is said only where the day wants it. `{name:or}` says a
+  list as a choice ("the hall or the kitchen"). An agenda, such as a week's meals, says each thing with
+  what it is for, and each day when there are several ("today, Soup; and on Friday, Pancakes for lunch");
+  `{name:day}` says the day of a single one too, and later days by their names alone, for a line that
+  says which week it is about. A key with no usable
   line falls back to its parent key (`core.ha.error.timeout` to `core.ha.error`), then to `_default`
   where the plain responder would only say "Done.". Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
@@ -71,7 +76,8 @@ Optional:
   comparisons,
   `and`, `or`, `not`, `in`, attribute access and literals. No calls, loops or assignment. Parsed
   when the pack loads; errors are shown in the panel. In a comparison a fact stands for its value: a
-  duration in seconds, an instant in epoch milliseconds, a room by its area ID, a list by its items;
+  duration in seconds, an instant in epoch milliseconds, a room by its area ID, a list by its items,
+  an agenda by its names;
   `facts.room.name` reaches a field. `context` offers `room`, `language`, `character`, `satellite`
   and `device`; `person` is the person's ID, with `name` and `source`. `world` (design 5.5) offers
   today's real days, days off and world events as lists of calendar IDs (`world.days`,

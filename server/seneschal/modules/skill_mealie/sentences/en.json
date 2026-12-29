@@ -1,0 +1,329 @@
+{
+	"intents": {
+		"core.meals.planned": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is|what are) [planned] for {meals_meal:meal} [<meals_when>]",
+						"(what's|what is) [for] {meals_day:day}'s {meals_meal:meal}",
+						"what (do we have|have we got) [planned] for {meals_meal:meal} [<meals_when>]",
+						"what (are we|am i) (having|eating|cooking|making) for {meals_meal:meal} [<meals_when>]",
+						"what (are we|am i) (having|eating|cooking) [<meals_when>]",
+						"what (are we|am i) (having|eating|cooking) <meals_when> for {meals_meal:meal}",
+						"(what's|what is) (cooking|to eat|there to eat) [<meals_when>]",
+						"(what's|what is) on <meals_the_plan> [<meals_when>]",
+						"(what's|what is) on <meals_the_plan> for {meals_meal:meal} [<meals_when>]",
+						"(what's|what is) <meals_the_plan> [<meals_when>]",
+						"what meals (are planned|do we have planned|have we got planned|have we planned) [<meals_when>]",
+						"(read|tell) [me|us] [out] <meals_the_plan> [<meals_when>]",
+						"(is|is there|have we got|do we have) anything planned for {meals_meal:meal} [<meals_when>]",
+						"(is|is there|have we got|do we have) anything on <meals_the_plan> [<meals_when>]"
+					]
+				}
+			]
+		},
+		"core.meals.plan": {
+			"data": [
+				{
+					"metadata": {
+						"without": {
+							"recipe": [
+								"company",
+								"friends",
+								"guests",
+								"people",
+								"visitors"
+							]
+						}
+					},
+					"sentences": [
+						"plan {meals_recipe:recipe} for {meals_meal:meal} [<meals_on>]",
+						"plan {meals_recipe:recipe} (for|on) {meals_day:day}",
+						"plan {meals_recipe:recipe} (for|on) {meals_day:day}['s] {meals_meal:meal}",
+						"(add|put|write) {meals_recipe:recipe} (to|on|onto|in|into) <meals_the_plan> [<meals_on>]",
+						"(add|put|write) {meals_recipe:recipe} (to|on|onto|in|into) <meals_the_plan> for {meals_meal:meal} [<meals_on>]",
+						"(add|put|write) {meals_recipe:recipe} (to|on|onto|in|into) <meals_the_plan> (for|on) {meals_day:day}['s] {meals_meal:meal}",
+						"(add|put|write) {meals_recipe:recipe} down for {meals_meal:meal} [<meals_on>]",
+						"(have|make|cook|schedule) {meals_recipe:recipe} for {meals_meal:meal} [<meals_on>]",
+						"(we're|we are|i'm|i am) (having|making|cooking) {meals_recipe:recipe} for {meals_meal:meal} [<meals_on>]"
+					]
+				}
+			]
+		},
+		"core.recipes.find": {
+			"data": [
+				{
+					"sentences": [
+						"<meals_have> (a|any|the|some) recipe[s] for {meals_recipe:recipe}",
+						"<meals_have> (a|any|some) {meals_recipe:recipe} recipe[s]",
+						"<meals_look> [me|us] [a|any|the|some] recipe[s] for {meals_recipe:recipe}",
+						"<meals_look> [me|us] (a|any|the|some) {meals_recipe:recipe} recipe[s]",
+						"what recipes <meals_there> for {meals_recipe:recipe}",
+						"what {meals_recipe:recipe} recipes <meals_there>",
+						"search [the|my|our] (recipes|recipe book) for {meals_recipe:recipe}"
+					]
+				},
+				{
+					"sentences": [
+						"<meals_have> (a|any|some) recipe[s] <meals_with> {meals_thing:ingredient}",
+						"<meals_look> [me|us] [a|any|some] recipe[s] <meals_with> {meals_thing:ingredient}",
+						"<meals_look> [me|us] something [to (cook|make|eat)] with {meals_thing:ingredient}",
+						"what (can|could|should|shall) (i|we) (cook|make|bake) with {meals_thing:ingredient}",
+						"what recipes <meals_there> <meals_with> {meals_thing:ingredient}",
+						"what recipes (use|have|contain|need) {meals_thing:ingredient}"
+					]
+				}
+			]
+		},
+		"core.recipes.ingredients": {
+			"data": [
+				{
+					"sentences": [
+						"what [ingredients] do (i|we) need [to (buy|get)] (for|to make|to cook|to bake) {meals_recipe:recipe}",
+						"what ingredients (are|are there) (for|in) {meals_recipe:recipe}",
+						"<meals_the_ingredients> (for|of|in) {meals_recipe:recipe}",
+						"what goes (in|into) {meals_recipe:recipe}",
+						"what [ingredients] do (i|we) need [to (buy|get)] for {meals_meal:meal} [<meals_on>]",
+						"what [ingredients] do (i|we) need [to (buy|get)] for {meals_day:day}'s {meals_meal:meal}",
+						"<meals_the_ingredients> (for|of|in) {meals_meal:meal} [<meals_on>]",
+						"<meals_the_ingredients> (for|of|in) {meals_day:day}'s {meals_meal:meal}",
+						"<meals_the_ingredients>",
+						"what ingredients do (i|we) need"
+					]
+				},
+				{
+					"slots": {
+						"recipe": "it"
+					},
+					"sentences": [
+						"what do (i|we) need [to (buy|get)]"
+					]
+				},
+				{
+					"slots": {
+						"maybe": "yes"
+					},
+					"sentences": [
+						"(what's|what is) in {meals_recipe:recipe}"
+					]
+				}
+			]
+		},
+		"core.recipes.add_to_list": {
+			"data": [
+				{
+					"sentences": [
+						"(add|put|write) [all] [the|my] ingredients (for|of|from) {meals_recipe:recipe} <meals_on_list>",
+						"(add|put|write) [all] [the] {meals_recipe:recipe} ingredients <meals_on_list>",
+						"(add|put|write) (everything|all|what) (i|we) need [to buy] (for|to make|to cook) {meals_recipe:recipe} <meals_on_list>",
+						"(add|put|write) everything for {meals_recipe:recipe} <meals_on_list>",
+						"<meals_make_list> for {meals_recipe:recipe}",
+						"(add|put|write) <meals_all_for> {meals_meal:meal} [<meals_when>] <meals_on_list>",
+						"(add|put|write) <meals_all_for> {meals_day:day}'s ({meals_meal:meal}|meals) <meals_on_list>",
+						"(add|put|write) <meals_all_for> <meals_these_days> <meals_on_list>",
+						"<meals_make_list> for {meals_meal:meal} [<meals_when>]",
+						"<meals_make_list> for {meals_day:day}'s ({meals_meal:meal}|meals)",
+						"<meals_make_list> for <meals_these_days>",
+						"(add|put|write) (everything|[all] [the|its|their] ingredients) <meals_on_list>"
+					]
+				},
+				{
+					"slots": {
+						"recipe": "it"
+					},
+					"sentences": [
+						"(add|put|write) (it|that|this|them|these|those|all of it|all of that|all of them|everything i need|everything we need) <meals_on_list>"
+					]
+				},
+				{
+					"slots": {
+						"first": "ask"
+					},
+					"sentences": [
+						"what [food|ingredients|shopping] do (i|we) need [to (buy|get)] for {meals_span:day}'s (meals|dinners|food)",
+						"what (food|ingredients|shopping) do (i|we) need [to (buy|get)] for {meals_span:day}",
+						"what do (i|we) need to (buy|get) for {meals_span:day}"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"meals_recipe": {
+			"wildcard": true
+		},
+		"meals_thing": {
+			"wildcard": true
+		},
+		"meals_day": {
+			"values": [
+				{
+					"in": "today",
+					"out": "today"
+				},
+				{
+					"in": "(tonight|this evening)",
+					"out": "today/night"
+				},
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "tomorrow (night|evening)",
+					"out": "tomorrow/night"
+				},
+				{
+					"in": "[the ]day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "[this ]monday",
+					"out": "monday"
+				},
+				{
+					"in": "[this ]monday (night|evening)",
+					"out": "monday/night"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "[this ]tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "[this ]tuesday (night|evening)",
+					"out": "tuesday/night"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "[this ]wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "[this ]wednesday (night|evening)",
+					"out": "wednesday/night"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "[this ]thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "[this ]thursday (night|evening)",
+					"out": "thursday/night"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "[this ]friday",
+					"out": "friday"
+				},
+				{
+					"in": "[this ]friday (night|evening)",
+					"out": "friday/night"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "[this ]saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "[this ]saturday (night|evening)",
+					"out": "saturday/night"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "[this ]sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "[this ]sunday (night|evening)",
+					"out": "sunday/night"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				}
+			]
+		},
+		"meals_span": {
+			"values": [
+				{
+					"in": "(this week|the week|the week ahead|the coming week|the rest of the week|all week)",
+					"out": "week"
+				},
+				{
+					"in": "next week",
+					"out": "next-week"
+				},
+				{
+					"in": "(this weekend|the weekend|the coming weekend)",
+					"out": "weekend"
+				},
+				{
+					"in": "[the ](next|coming) (few|couple of) days",
+					"out": "days"
+				}
+			]
+		},
+		"meals_meal": {
+			"values": [
+				{
+					"in": "breakfast",
+					"out": "breakfast"
+				},
+				{
+					"in": "lunch",
+					"out": "lunch"
+				},
+				{
+					"in": "dinner",
+					"out": "dinner"
+				},
+				{
+					"in": "(tea|supper)",
+					"out": "dinner"
+				},
+				{
+					"in": "[a ]snack[s]",
+					"out": "snack"
+				},
+				{
+					"in": "(dessert|pudding|afters)",
+					"out": "dessert"
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"meals_on": "[(on|for) ]{meals_day:day}",
+		"meals_when": "[(on|for|at|over) ]({meals_day:day}|{meals_span:day})",
+		"meals_the_plan": "[the|my|our] (meal plan|menu)",
+		"meals_have": "(do (we|you|i) have|have (we|you|i) got|is there|are there|do you know)",
+		"meals_there": "(do we have|have we got|are there)",
+		"meals_look": "(find|look up|look for|search for|get|give)",
+		"meals_with": "(with|using|containing|that (use|uses|have|has|need|needs))",
+		"meals_the_ingredients": "(what're|what are|what were|read|tell|give) [me|us] [out] [all] the ingredients",
+		"meals_all_for": "([all] [the] ingredients (for|of)|(everything|all|what) [(i|we) need [to buy]] for)",
+		"meals_these_days": "{meals_span:day}['s (meals|dinners|food)]",
+		"meals_make_list": "(make|write|create|start) [me|us] [a|the] shopping list",
+		"meals_on_list": "(to|on|onto) [the|my|our] [shopping|grocery] list"
+	}
+}

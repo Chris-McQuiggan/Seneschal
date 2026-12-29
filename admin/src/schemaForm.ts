@@ -9,6 +9,9 @@ type Schema = Record<string, unknown>;
 export type FieldKind =
 	"boolean" | "integer" | "number" | "text" | "choice" | "lines" | "json";
 
+/** The format of a setting whose choices the running module gives. */
+export const MODULE_CHOICE = "module-choice";
+
 export interface Field {
 	name: string;
 	kind: FieldKind;

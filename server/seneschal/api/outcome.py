@@ -14,6 +14,7 @@ from whenever import Date, Instant, TimeDelta
 
 #: An outcome's key.
 _KEY = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
+_DATE = r"^\d{4}-\d{2}-\d{2}$"
 
 
 class _Fact(BaseModel):
@@ -75,7 +76,7 @@ class DateFact(_Fact):
     """A calendar date in the household's time zone, as an ISO date."""
 
     type: Literal["date"] = "date"
-    iso: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    iso: str = Field(pattern=_DATE)
 
     @classmethod
     def of(cls, date: Date) -> DateFact:
@@ -100,8 +101,38 @@ class ListFact(_Fact):
     items: tuple[str, ...]
 
 
+class AgendaItem(BaseModel):
+    """Something on a day of an `AgendaFact`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: The day, as an ISO date.
+    iso: str = Field(pattern=_DATE)
+    name: str
+    #: What it is there for, such as "lunch"; None when that goes without saying.
+    slot: str | None = None
+
+    def date(self) -> Date:
+        return Date.parse_iso(self.iso)
+
+
+class AgendaFact(_Fact):
+    """What there is on one or more days, in order, such as a week's meals."""
+
+    type: Literal["agenda"] = "agenda"
+    items: tuple[AgendaItem, ...]
+
+
 Fact = Annotated[
-    TextFact | CountFact | NumberFact | DurationFact | InstantFact | DateFact | RoomFact | ListFact,
+    TextFact
+    | CountFact
+    | NumberFact
+    | DurationFact
+    | InstantFact
+    | DateFact
+    | RoomFact
+    | ListFact
+    | AgendaFact,
     Field(discriminator="type"),
 ]
 

@@ -1783,6 +1783,198 @@
 			]
 		}
 	],
+	"core.meals.added": [
+		{
+			"when": "facts.beside == none and facts.date == none",
+			"say": "[nod] {recipe} for {meal}! I'm hungry already!"
+		},
+		{
+			"when": "facts.beside == none and facts.date != none",
+			"say": "[nod] {recipe} for {meal} on {date:relative}! I can't wait!"
+		},
+		{
+			"when": "facts.beside != none and facts.date == none",
+			"say": "[nod] {recipe} and {beside} for {meal}! What a feast!"
+		},
+		{
+			"when": "facts.beside != none and facts.date != none",
+			"say": "[nod] {recipe} and {beside} for {meal} on {date:relative}! What a feast!"
+		}
+	],
+	"core.meals.ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Here's what we're eating: {meals:day}! Yum!"
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Here's what's for {meal}: {meals:day}! Yum!"
+		}
+	],
+	"core.meals.already": [
+		{
+			"when": "facts.date == none",
+			"say": "We're already having {recipe} for {meal}! Hooray!"
+		},
+		{
+			"when": "facts.date != none",
+			"say": "We're already having {recipe} for {meal} on {date:relative}! Hooray!"
+		}
+	],
+	"core.meals.no_recipe": [
+		{
+			"when": "facts.like == none",
+			"say": "I looked everywhere! No recipe for {recipe}! Shall I put it on the plan anyway?"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe for {recipe}! I only found {like}! Shall I put {recipe} on the plan anyway?"
+		}
+	],
+	"core.meals.nothing_ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Nothing's planned for the {span}! Can it be cake every day?"
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Nothing's planned for {meal} over the {span}!"
+		}
+	],
+	"core.meals.nothing_planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Nothing's planned today! Can it be cake?"
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "Nothing's planned for {date:relative}!"
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": "Nothing's planned for {meal}! Can it be cake?"
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "Nothing's planned for {meal} on {date:relative}!"
+		}
+	],
+	"core.meals.planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Today it's {meals}!"
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "On {date:relative} it's {meals}!"
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": [
+				"For {meal} it's {meals}! Yum!",
+				"Ooh, {meal}! It's {meals}!"
+			]
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "For {meal} on {date:relative} it's {meals}! Yum!"
+		}
+	],
+	"core.meals.which_day": [
+		{
+			"say": "Ooh, for which day?"
+		}
+	],
+	"core.recipes.adding": [
+		{
+			"say": "[nod] That's {count} things! I'm writing them on the shopping list as fast as I can!"
+		}
+	],
+	"core.recipes.failed": [
+		{
+			"say": "Uh-oh, I can't get the recipe book open! Try again?"
+		}
+	],
+	"core.recipes.for_which": [
+		{
+			"say": "Ooh, for which recipe?"
+		}
+	],
+	"core.recipes.found": [
+		{
+			"when": "facts.more == none",
+			"say": "I found {recipes}!"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "I found {recipes}, and {more} more!"
+		}
+	],
+	"core.recipes.ingredients": [
+		{
+			"say": "For {recipes} we need {ingredients}!"
+		}
+	],
+	"core.recipes.no_ingredients": [
+		{
+			"say": "I found {recipes}, but it doesn't say what goes in!"
+		}
+	],
+	"core.recipes.no_list": [
+		{
+			"when": "facts.several != none",
+			"say": "There are lots of shopping lists! Nobody told me which one!"
+		},
+		{
+			"when": "facts.several == none",
+			"say": "I can't find a shopping list!"
+		}
+	],
+	"core.recipes.not_found": [
+		{
+			"when": "facts.like == none",
+			"say": "I looked everywhere! No recipe for {recipe}!"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe for {recipe}! But I found {like}!"
+		}
+	],
+	"core.recipes.on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "[nod] Everything for {recipes} is on the shopping list!"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "[nod] All {count} things are on the shopping list!"
+		}
+	],
+	"core.recipes.partly_on_list": [
+		{
+			"say": "Uh-oh! Only {count} of the {total} things for {recipes} got onto the shopping list!"
+		}
+	],
+	"core.recipes.put_on_list": [
+		{
+			"say": "That's {count} things to get! Shall I put them on the shopping list?"
+		}
+	],
+	"core.recipes.similar": [
+		{
+			"say": "No recipe for {recipe}! Do you mean {recipes:or}?"
+		}
+	],
+	"core.recipes.which": [
+		{
+			"when": "facts.more == none",
+			"say": "Ooh, which one? {recipes:or}?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "Ooh, which one? {recipes}? And there are {more} more!"
+		}
+	],
 	"core.music.playing": [
 		{
 			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",

@@ -8,6 +8,7 @@ from importlib.metadata import entry_points
 from whenever import Instant
 
 from seneschal.api import (
+    AgendaFact,
     DateFact,
     DurationFact,
     FactSpec,
@@ -78,6 +79,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_feedback import FeedbackSkill
     from seneschal.modules.skill_homeassistant import HomeAssistantSkill
     from seneschal.modules.skill_maths import MathsSkill
+    from seneschal.modules.skill_mealie import MealieSkill
     from seneschal.modules.skill_music_assistant import MusicSkill
     from seneschal.modules.skill_random import RandomSkill
     from seneschal.modules.skill_timers import TimersSkill
@@ -90,6 +92,7 @@ def test_every_built_in_outcome_is_declared() -> None:
         FeedbackSkill,
         HomeAssistantSkill,
         MathsSkill,
+        MealieSkill,
         MusicSkill,
         RandomSkill,
         TimersSkill,
@@ -109,6 +112,7 @@ def test_sample_facts_by_type_and_example() -> None:
         "date": FactSpec(type="date"),
         "room": FactSpec(type="room"),
         "list": FactSpec(type="list"),
+        "agenda": FactSpec(type="agenda"),
         "maybe": FactSpec(type="count", optional=True),
     }
     entry = CatalogueEntry(key="a.b", source="test", facts=specs)
@@ -121,6 +125,8 @@ def test_sample_facts_by_type_and_example() -> None:
     assert facts["date"] == DateFact(iso="2026-12-17")
     assert facts["room"] == SAMPLE_ROOM
     assert isinstance(facts["list"], ListFact)
+    assert isinstance(facts["agenda"], AgendaFact)
+    assert [item.iso for item in facts["agenda"].items] == ["2026-12-17", "2026-12-18"]
     assert "maybe" in facts
     assert "maybe" not in sample_facts(entry, NOW, "UTC", optional=False)
     assert sample_facts(None, NOW, "UTC") == {}

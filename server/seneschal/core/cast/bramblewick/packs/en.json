@@ -1784,6 +1784,203 @@
 			]
 		}
 	],
+	"core.meals.added": [
+		{
+			"when": "facts.beside == none and facts.date == none",
+			"say": "[nod] {recipe} for {meal}. Planted."
+		},
+		{
+			"when": "facts.beside == none and facts.date != none",
+			"say": "[nod] {recipe} for {meal} on {date:relative}. Planted."
+		},
+		{
+			"when": "facts.beside != none and facts.date == none",
+			"say": "[nod] {recipe} for {meal}, next to {beside}. Planted."
+		},
+		{
+			"when": "facts.beside != none and facts.date != none",
+			"say": "[nod] {recipe} for {meal} on {date:relative}, next to {beside}. Planted."
+		}
+	],
+	"core.meals.ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Down for the {span}: {meals:day}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Down for {meal}: {meals:day}."
+		}
+	],
+	"core.meals.already": [
+		{
+			"when": "facts.date == none",
+			"say": "Already got {recipe} down for {meal}."
+		},
+		{
+			"when": "facts.date != none",
+			"say": "Already got {recipe} down for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.no_recipe": [
+		{
+			"when": "facts.like == none",
+			"say": "Dug through the lot. No recipe for {recipe}. Put it down anyway?"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe for {recipe}. There's {like}. Put {recipe} down anyway?"
+		}
+	],
+	"core.meals.nothing_ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "Nothing down for the {span}. There's always turnips."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "Nothing down for {meal} over the {span}."
+		}
+	],
+	"core.meals.nothing_planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Nothing down for today. There's always turnips."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "Nothing down for {date:relative}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": "Nothing down for {meal}. There's always turnips."
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "Nothing down for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Today it's {meals}."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "On {date:relative} it's {meals}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": [
+				"For {meal} it's {meals}.",
+				"For {meal} it's {meals}. Hope there's veg."
+			]
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "For {meal} on {date:relative} it's {meals}."
+		}
+	],
+	"core.meals.which_day": [
+		{
+			"say": "What day do you want it?"
+		}
+	],
+	"core.recipes.adding": [
+		{
+			"say": "[nod] {count} bits to write down. I'm at it. Give us a minute."
+		}
+	],
+	"core.recipes.failed": [
+		{
+			"say": "Can't get at the recipes. Try again in a bit."
+		}
+	],
+	"core.recipes.for_which": [
+		{
+			"say": "The bits for which recipe?"
+		}
+	],
+	"core.recipes.found": [
+		{
+			"when": "facts.more == none",
+			"say": "There's {recipes}."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "There's {recipes}, and {more} more besides."
+		}
+	],
+	"core.recipes.ingredients": [
+		{
+			"say": "For {recipes} you want {ingredients}."
+		}
+	],
+	"core.recipes.no_ingredients": [
+		{
+			"say": "Got {recipes}, but it doesn't say what goes in."
+		}
+	],
+	"core.recipes.no_list": [
+		{
+			"when": "facts.several != none",
+			"say": "There's more than one shopping list. Nobody's said which."
+		},
+		{
+			"when": "facts.several == none",
+			"say": "No shopping list to put it on."
+		}
+	],
+	"core.recipes.not_found": [
+		{
+			"when": "facts.like == none",
+			"say": "Dug through the lot. No recipe for {recipe}."
+		},
+		{
+			"when": "facts.like != none",
+			"say": "No recipe for {recipe}. Closest I've got is {like}."
+		}
+	],
+	"core.recipes.on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "[nod] All the bits for {recipes} are on the list."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "[nod] All {count} bits are on the list. That's the lot."
+		}
+	],
+	"core.recipes.partly_on_list": [
+		{
+			"say": "Got {count} of the {total} bits for {recipes} on the list. The rest wouldn't take."
+		}
+	],
+	"core.recipes.put_on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "That's {count} bits to get, for {recipes}. Stick them on the list?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "That's {count} bits to get, for {recipes}, and {more} more. Stick them on the list?"
+		}
+	],
+	"core.recipes.similar": [
+		{
+			"say": "No recipe for {recipe}. You mean {recipes:or}?"
+		}
+	],
+	"core.recipes.which": [
+		{
+			"when": "facts.more == none",
+			"say": "Which one: {recipes:or}?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "Which one: {recipes}? There's {more} more and all."
+		}
+	],
 	"core.music.playing": [
 		{
 			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",

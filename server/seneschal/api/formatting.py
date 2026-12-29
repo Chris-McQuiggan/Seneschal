@@ -8,12 +8,14 @@ Other locales fall back to English until their formatter exists (a second langua
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
 
 from whenever import Date, Instant, TimeZoneNotFoundError, ZonedDateTime
 
 from seneschal.api.outcome import (
+    AgendaFact,
+    AgendaItem,
     CountFact,
     DateFact,
     DurationFact,
@@ -136,7 +138,9 @@ def _in_zone(moment: Instant, zone: str) -> ZonedDateTime:
 
 
 #: Format specs a placeholder may name, as `{name:spec}`.
-SPECS = frozenset({"time", "date", "day", "or"})
+SPECS = frozenset({"time", "date", "day", "relative", "or"})
+#: A day by how far off it is, where it has a word of its own.
+_NEAR = {-1: "yesterday", 0: "today", 1: "tomorrow"}
 
 
 def ordinal(n: int) -> str:
@@ -150,6 +154,43 @@ def date(day: Date, today: Date | None = None) -> str:
     if today is not None and day.year != today.year:
         words += f" {day.year}"
     return words
+
+
+def relative(day: Date, today: Date) -> str:
+    """A day as people name one that is near: "today", "tomorrow", "Friday". One a week or more
+    away, or past, is said as `date` says it."""
+    away = int(today.until(day, total="days"))
+    if away in _NEAR:
+        return _NEAR[away]
+    return day.day_of_week().name.title() if 0 < away < 7 else date(day, today)
+
+
+#: What a thing in an agenda is there for, where "for" does not say it.
+_THERE_FOR = {"side": "as a side", "snack": "as a snack", "drink": "to drink"}
+
+
+def agenda(items: Sequence[AgendaItem], today: Date, spec: str | None = None) -> str:
+    """ "Leftovers for lunch and Chicken pie for dinner"; with more than one day, each after its
+    day: "today, Pancakes; and on Friday, Tomato soup". With `day` the only one is said too, and
+    a later day by its name alone, for a line that says which week it is about."""
+    days: dict[Date, dict[str | None, list[str]]] = {}
+    for item in items:
+        days.setdefault(item.date(), {}).setdefault(item.slot, []).append(item.name)
+    said: list[str] = []
+    for day, slots in days.items():
+        each = [
+            _join(names) + (f" {_THERE_FOR.get(slot, f'for {slot}')}" if slot else "")
+            for slot, names in slots.items()
+        ]
+        clear = any(len(names) > 1 for names in slots.values())
+        words = f"{', '.join(each[:-1])}, and {each[-1]}" if clear and each[1:] else _join(each)
+        if len(days) > 1 or spec == "day":
+            when = relative(day, today)
+            if when not in _NEAR.values():
+                when = f"on {day.day_of_week().name.title() if spec == 'day' else when}"
+            words = f"{when}, {words}"
+        said.append(words)
+    return f"{'; '.join(said[:-1])}; and {said[-1]}" if said[1:] else "".join(said)
 
 
 def _zoned(
@@ -167,7 +208,8 @@ def instant(
     epoch_ms: int, timezone: str, now: Instant | None = None, spec: str | None = None
 ) -> str:
     """An instant in the household's time zone: relative to now by default; `time` gives the
-    clock time alone, `date` the date and `day` the day of the week."""
+    clock time alone, `date` the date, `day` the day of the week and `relative` the day as people
+    name one that is near."""
     local, today = _zoned(epoch_ms, timezone, now)
     if spec == "time":
         return clock(local.hour, local.minute)
@@ -175,6 +217,8 @@ def instant(
         return date(local.date(), today.date())
     if spec == "day":
         return local.date().day_of_week().name.title()
+    if spec == "relative":
+        return relative(local.date(), today.date())
     at = clock(local.hour, local.minute)
     days = int(today.date().until(local.date(), total="days"))
     if days == 0:
@@ -221,15 +265,21 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
         case DateFact():
             if spec == "day":
                 return value.date().day_of_week().name.title()
-            return date(value.date(), _zoned(0, timezone, now)[1].date())
+            today = _zoned(0, timezone, now)[1].date()
+            return (relative if spec == "relative" else date)(value.date(), today)
         case RoomFact(name=name):
             return name
         case ListFact(items=items):
             return _join(list(items), "or" if spec == "or" else "and")
+        case AgendaFact(items=items):
+            return agenda(items, _zoned(0, timezone, now)[1].date(), spec)
 
 
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")
 
+
+#: What a line says before a day that has no word of its own: "on Friday", but "tomorrow".
+_ON_DAY = re.compile(r"\bon $", re.IGNORECASE)
 
 #: What a line can say before a name: "the", "in the" or "to the".
 _THE = re.compile(r"(?:\b(in|to) )?\b(the) $", re.IGNORECASE)
@@ -252,6 +302,8 @@ _SOMEONE = re.compile(
 #: "Bedroom 2", "Bedroom two", "Studio B".
 _NUMBERED = re.compile(r"\S (?:\d+|[A-Z]|(?i:one|two|three|four|five|six|seven|eight|nine|ten))$")
 _WHERE = re.compile(r"(?:up|down)stairs|(?:in|out)(?:side|doors)|everywhere", re.IGNORECASE)
+#: Times that are their own names: "for next week".
+_WHEN = re.compile(r"(?:this|next|last) (?:week|weekend|month|year)", re.IGNORECASE)
 
 #: Places people are on and not in: "on the landing", "on the first floor", "on level 2".
 _ON = re.compile(
@@ -266,7 +318,7 @@ _NOUN = re.compile(r" (?:\{|(?:alarm|display|light|list|result|screen|timer)s?\b
 
 def _the(name: str, noun: bool) -> str:
     """A name as people say it after "the": "the kitchen", "Sam's bedroom", "bedroom 2"."""
-    if _OWN_ARTICLE.match(name):
+    if _OWN_ARTICLE.match(name) or _WHEN.fullmatch(name):
         return name
     if owner := _OWNER.search(name):
         return f"the {name}" if _SOMEONE.fullmatch(owner.group(1)) else name
@@ -301,7 +353,9 @@ def _after_the(said: re.Match[str], names: list[str], last: str, rest: str) -> s
 def render(line: str, facts: Mapping[str, Fact], timezone: str, now: Instant | None = None) -> str:
     """Fill `{name}` and `{name:spec}` placeholders from facts; `{{` and `}}` are braces.
     "the" before a name is said only where the name wants it: "in the {room}" gives "in the
-    kitchen", "in Sam's bedroom" or "upstairs". Raises KeyError for a placeholder with no fact."""
+    kitchen", "in Sam's bedroom" or "upstairs"; and "on" only before a day that wants it: "on
+    {date:relative}" gives "on Friday" or "tomorrow". Raises KeyError for a placeholder with no
+    fact."""
     said = ""
     end = 0
     for m in PLACEHOLDER.finditer(line):
@@ -315,8 +369,12 @@ def render(line: str, facts: Mapping[str, Fact], timezone: str, now: Instant | N
         if names and (the := _THE.search(said)):
             last = "or" if m.group(2) == "or" else "and"
             said = said[: the.start()] + _after_the(the, names, last, line[end:])
-        else:
-            said += fact(value, timezone, now, m.group(2))
+            continue
+        words = fact(value, timezone, now, m.group(2))
+        if m.group(2) == "relative" and words in _NEAR.values() and (on := _ON_DAY.search(said)):
+            said = said[: on.start()]
+            words = words.capitalize() if on.group(0)[0] == "O" else words
+        said += words
     return said + line[end:]
 
 

@@ -1784,6 +1784,203 @@
 			]
 		}
 	],
+	"core.meals.added": [
+		{
+			"when": "facts.beside == none and facts.date == none",
+			"say": "[nod] {recipe}, entered for {meal}."
+		},
+		{
+			"when": "facts.beside == none and facts.date != none",
+			"say": "[nod] {recipe}, entered for {meal} on {date:relative}."
+		},
+		{
+			"when": "facts.beside != none and facts.date == none",
+			"say": "[nod] {recipe}, entered for {meal} beneath {beside}."
+		},
+		{
+			"when": "facts.beside != none and facts.date != none",
+			"say": "[nod] {recipe}, entered for {meal} on {date:relative}, beneath {beside}."
+		}
+	],
+	"core.meals.ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "The entries for the {span}: {meals:day}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "The entries for {meal}: {meals:day}."
+		}
+	],
+	"core.meals.already": [
+		{
+			"when": "facts.date == none",
+			"say": "The plan already records {recipe} for {meal}."
+		},
+		{
+			"when": "facts.date != none",
+			"say": "The plan already records {recipe} for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.no_recipe": [
+		{
+			"when": "facts.like == none",
+			"say": "The cookery shelf has nothing under {recipe}. Shall I enter it in the plan regardless?"
+		},
+		{
+			"when": "facts.like != none",
+			"say": "The cookery shelf has nothing under {recipe}. Nearest to it: {like}. Shall I enter {recipe} in the plan regardless?"
+		}
+	],
+	"core.meals.nothing_ahead": [
+		{
+			"when": "facts.meal == none",
+			"say": "The plan has no entries for the {span}."
+		},
+		{
+			"when": "facts.meal != none",
+			"say": "The plan has no entry for {meal} over the {span}."
+		}
+	],
+	"core.meals.nothing_planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "The plan has no entries for today."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "The plan has no entries for {date:relative}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": "The plan has no entry for {meal}."
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "The plan has no entry for {meal} on {date:relative}."
+		}
+	],
+	"core.meals.planned": [
+		{
+			"when": "facts.meal == none and facts.date == none",
+			"say": "Today's entries: {meals}."
+		},
+		{
+			"when": "facts.meal == none and facts.date != none",
+			"say": "The entries for {date:relative}: {meals}."
+		},
+		{
+			"when": "facts.meal != none and facts.date == none",
+			"say": [
+				"For {meal}, the plan records {meals}.",
+				"Entered for {meal}: {meals}."
+			]
+		},
+		{
+			"when": "facts.meal != none and facts.date != none",
+			"say": "For {meal} on {date:relative}, the plan records {meals}."
+		}
+	],
+	"core.meals.which_day": [
+		{
+			"say": "Under which day shall I enter it?"
+		}
+	],
+	"core.recipes.adding": [
+		{
+			"say": "[nod] There are {count} ingredients to enter on the shopping list. I am writing them now."
+		}
+	],
+	"core.recipes.failed": [
+		{
+			"say": "The cookery shelf is out of reach at present."
+		}
+	],
+	"core.recipes.for_which": [
+		{
+			"say": "The ingredients of which recipe?"
+		}
+	],
+	"core.recipes.found": [
+		{
+			"when": "facts.more == none",
+			"say": "The cookery shelf offers {recipes}."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "The cookery shelf offers {recipes}, and {more} more."
+		}
+	],
+	"core.recipes.ingredients": [
+		{
+			"say": "For {recipes}, the page calls for {ingredients}."
+		}
+	],
+	"core.recipes.no_ingredients": [
+		{
+			"say": "The ingredients of {recipes} were never recorded."
+		}
+	],
+	"core.recipes.no_list": [
+		{
+			"when": "facts.several != none",
+			"say": "There are several shopping lists, and none is marked as the one to use."
+		},
+		{
+			"when": "facts.several == none",
+			"say": "I have no shopping list to write in."
+		}
+	],
+	"core.recipes.not_found": [
+		{
+			"when": "facts.like == none",
+			"say": "The cookery shelf has nothing under {recipe}."
+		},
+		{
+			"when": "facts.like != none",
+			"say": "The cookery shelf has nothing under {recipe}. Nearest to it: {like}."
+		}
+	],
+	"core.recipes.on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "[nod] The ingredients of {recipes} are entered on the shopping list."
+		},
+		{
+			"when": "facts.more != none",
+			"say": "[nod] All {count} ingredients are entered on the shopping list."
+		}
+	],
+	"core.recipes.partly_on_list": [
+		{
+			"say": "I entered {count} of the {total} ingredients of {recipes} on the shopping list. The others are missing."
+		}
+	],
+	"core.recipes.put_on_list": [
+		{
+			"when": "facts.more == none",
+			"say": "In all, {count} ingredients, for {recipes}. Shall I enter them on the shopping list?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "In all, {count} ingredients, for {recipes}, and {more} more. Shall I enter them on the shopping list?"
+		}
+	],
+	"core.recipes.similar": [
+		{
+			"say": "The cookery shelf has nothing under {recipe}. Did you mean {recipes:or}?"
+		}
+	],
+	"core.recipes.which": [
+		{
+			"when": "facts.more == none",
+			"say": "Which volume: {recipes:or}?"
+		},
+		{
+			"when": "facts.more != none",
+			"say": "Which volume: {recipes}? There are {more} more."
+		}
+	],
 	"core.music.playing": [
 		{
 			"when": "facts.shuffled == none and facts.similar == none and facts.artist != none and facts.room == none and facts.speaker == none",

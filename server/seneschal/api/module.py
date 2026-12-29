@@ -558,6 +558,26 @@ class MusicPlayers(Protocol):
         ...
 
 
+class SettingChoice(BaseModel):
+    """A value a setting may have, with the name people know it by."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    value: str
+    name: str
+
+
+@runtime_checkable
+class SettingChoices(Protocol):
+    """A module that knows what some of its settings may be, such as one of Home Assistant's
+    lists. Such a setting has the format `module-choice` in the settings' JSON Schema. Optional."""
+
+    async def setting_choices(self, field: str) -> Sequence[SettingChoice]:
+        """What a setting may be, by name. Raises `HomeAssistantError` or
+        `HomeAssistantUnavailable`."""
+        ...
+
+
 class AlertDevice(BaseModel):
     """Something in Home Assistant that can be told of an alert."""
 

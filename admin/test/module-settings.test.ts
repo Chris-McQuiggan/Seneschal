@@ -1,5 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VSelect } from "vuetify/components";
 import type { ModuleOut } from "../src/api/types";
 import { guardedAllowed } from "../src/controlPatterns";
 import { DraftError, fieldsOf, fromDraft, toDraft } from "../src/schemaForm";
@@ -315,6 +316,69 @@ describe("a module's settings on the Modules page", () => {
 			value: { servers: ["tcp://new.example:1"], connect_timeout_ms: 1000 },
 		});
 	});
+
+	it.each([
+		[
+			{ status: 200, body: [{ value: "todo.food", name: "Food" }] },
+			[
+				["Default", ""],
+				["Food", "todo.food"],
+				["todo.gone", "todo.gone"],
+			],
+		],
+		[
+			{ status: 409, body: { error: { code: "no_choices", message: "" } } },
+			[
+				["Default", ""],
+				["todo.gone", "todo.gone"],
+			],
+		],
+	])(
+		"offers what the module says a setting may be: %o",
+		async (answer, items) => {
+			const stored = {
+				value: { shopping_list: "todo.gone" },
+				json_schema: {
+					properties: {
+						shopping_list: {
+							anyOf: [{ type: "string" }, { type: "null" }],
+							format: "module-choice",
+						},
+					},
+				},
+				module: module("core.skill.mealie"),
+			};
+			const calls = fakeCore({
+				...SIGNED_IN,
+				"GET /modules": { status: 200, body: [module("core.skill.mealie")] },
+				"GET /modules/core.skill.mealie/settings": {
+					status: 200,
+					body: stored,
+				},
+				"GET /modules/core.skill.mealie/settings/shopping_list/choices": answer,
+				"PUT /modules/core.skill.mealie/settings": {
+					status: 200,
+					body: stored,
+				},
+			});
+			const { wrapper } = await mountAt("/modules", ModulesView);
+			await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+			await flushPromises();
+			const select = wrapper.findComponent(VSelect);
+			expect(select.props("label")).toContain("Shopping list");
+			expect(
+				(select.props("items") as { title: string; value: string }[]).map(
+					(i) => [i.title, i.value],
+				),
+			).toEqual(items);
+			select.vm.$emit("update:modelValue", "");
+			await wrapper.find('[data-test="settings-form"] form').trigger("submit");
+			await flushPromises();
+			expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+				value: { shopping_list: null },
+			});
+		},
+	);
 
 	it("warns while the patterns allow what is denied by default", async () => {
 		const { wrapper } = await openSettings({

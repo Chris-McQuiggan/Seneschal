@@ -381,6 +381,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   2.11.3 and the development version of Home Assistant 2027.1: three silent speakers, two groups, two
   users and a small library of files. Not tried with a streaming service, real speakers or speech.
 
+- Mealie (v2), `core.skill.mealie`: what is planned to eat today or this week, planning a recipe or a meal
+  without one, finding recipes by name or by what is in them, reading out what a recipe or a planned
+  meal needs, and putting that, or a whole week's, on the shopping list, in the character's words. It
+  knows "it" for what was last spoken of, and asks about names that are only similar. It is off until
+  switched on; its list is chosen on the **Modules** page. "Add milk to the shopping list" stays with
+  Home Assistant, which needs a list of that name. Tried by text with Mealie 3.33.0; not with a large
+  cookbook or speech.
+
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
   reference client. The panel's **Display clients** page pairs a display with a satellite or an
@@ -611,7 +619,7 @@ confirmed before relying on them.
 
 - **To v2:** the Home Assistant app; importing and training wake words, with sample recording;
   TOTP and passkeys for administrators (built,
-  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills (Music Assistant built); ringing
+  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills (Music Assistant and Mealie built); ringing
   timers in several rooms (built); the LLM.
 - **To vx:** avatar performances, with speech synthesised at reply time, the speech cache and
   Seneschal's own Piper server (`tts.piper`,
