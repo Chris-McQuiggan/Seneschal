@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from seneschal.api import SentenceEditor, ToolSpec
+from seneschal.api import ToolSpec
 from tests.test_admin_api import Api
 from tests.test_intents_and_clock import CTX, EXTRA, EXTRA_TOOLS, recognizer
 from tests.test_people import World, world
@@ -137,18 +137,30 @@ async def test_trying_a_sentence_hears_who_is_speaking(world: World) -> None:
     }
 
 
-def test_the_best_match_is_the_one_recognised() -> None:
+def test_every_tool_a_text_matches_is_given_best_first() -> None:
     more = json.dumps({"intents": {"test.say": {"data": [{"sentences": ["convert {words}"]}]}}})
     r, _ = recognizer({"x": {"en": EXTRA}, "y": {"en": more}}, EXTRA_TOOLS)
-    assert isinstance(r, SentenceEditor)
-    found = r.matches("convert 2 grams", CTX)
+    found = r.recognize("convert 2 grams", CTX)
     assert [m.tool_id for m in found] == ["test.convert", "test.say"]
-    assert found[0] == r.recognize("convert 2 grams", CTX)
-    assert r.matches(" ", CTX) == ()
+    assert found[1].arguments == {"words": "2 grams"}
+    assert r.recognize(" ", CTX) == ()
+    # One whose arguments do not fit is no match.
     unfit = {**EXTRA_TOOLS, "test.convert": ToolSpec(id="test.convert", arguments={})}
     r, _ = recognizer({"x": {"en": EXTRA}, "y": {"en": more}}, unfit)
-    assert r.recognize("convert 2 grams", CTX) is None
-    assert r.matches("convert 2 grams", CTX) == ()
+    assert [m.tool_id for m in r.recognize("convert 2 grams", CTX)] == ["test.say"]
+
+
+def test_only_tools_that_pass_requests_on_share_sentences() -> None:
+    def say(tool: str) -> str:
+        return json.dumps({"intents": {tool: {"data": [{"sentences": ["go home"]}]}}})
+
+    sources = {"one": {"en": say("test.one")}, "two": {"en": say("test.two")}}
+    alone = {t: ToolSpec(id=t) for t in ("test.one", "test.two")}
+    _, problems = recognizer(sources, alone)
+    assert problems == ("en: 'go home' is a sentence of test.one and test.two",)
+    r, problems = recognizer(sources, {**alone, "test.two": ToolSpec(id="test.two", shared=True)})
+    assert problems == ()
+    assert {m.tool_id for m in r.recognize("go home", CTX)} == {"test.one", "test.two"}
 
 
 def test_a_rule_that_names_itself_ends() -> None:

@@ -108,10 +108,10 @@ async def test_requests_for_a_skill_switched_off_go_to_home_assistant(api: Api) 
     context = RequestContext(
         character_id="isabeau", language="en", text="what is two plus two", timezone="UTC"
     )
-    match = api.core.conversation._match  # pyright: ignore[reportPrivateUsage]
-    assert match(context) is not None
+    matches = api.core.conversation._matches  # pyright: ignore[reportPrivateUsage]
+    assert matches(context)
     await api.call("PUT", "/api/admin/modules/skill.maths/enabled", {"enabled": False})
-    assert match(context) is None
+    assert not matches(context)
 
 
 async def test_switching_needs_a_known_module_and_a_boolean(api: Api) -> None:

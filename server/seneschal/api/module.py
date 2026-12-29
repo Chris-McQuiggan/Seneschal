@@ -431,6 +431,20 @@ class Skill(Protocol):
 
 
 @runtime_checkable
+class SelectiveTools(Protocol):
+    """A skill some of whose tools are for one place only, such as one display's. Optional: the
+    core asks before it looks at whether the character may use the tool or who is speaking, so
+    that nobody is refused, or asked who they are, for a tool their request is not for."""
+
+    def not_for(
+        self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
+    ) -> Outcome | None:
+        """None when the request is for this tool, as its words say; else what to say if nothing
+        else understands it."""
+        ...
+
+
+@runtime_checkable
 class Responder(Protocol):
     """A module of kind `responder`: words outcomes in a character's voice (design 6.2).
 
@@ -482,7 +496,8 @@ class IntentRecognizer(Protocol):
     """A module of kind `intent`: matches a transcript to one of the running tools.
 
     The core hands over every sentence source as text, keyed by source name and then by locale,
-    with the specs of the tools that are running; a match names one of those tools.
+    with the specs of the tools that are running; a match names one of those tools. The core tries
+    the matches in turn until one answers, since a tool may pass a request on.
     """
 
     def load_sentences(
@@ -491,7 +506,9 @@ class IntentRecognizer(Protocol):
         """Replace all sentences; returns the problems found, empty when all is well."""
         ...
 
-    def recognize(self, text: str, context: RequestContext) -> IntentMatch | None: ...
+    def recognize(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
+        """Each tool whose sentences the text matches, once, best first."""
+        ...
 
 
 @runtime_checkable
@@ -499,8 +516,8 @@ class LastResortRecognizer(Protocol):
     """An `intent` module that matches the sentences of `last_resort` tools apart from the
     others. Optional: without one, those tools are never called."""
 
-    def recognize_last(self, text: str, context: RequestContext) -> IntentMatch | None:
-        """The last-resort tool the text matches, which `recognize` leaves out."""
+    def recognize_last(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
+        """The last-resort tools the text matches, best first, which `recognize` leaves out."""
         ...
 
 
@@ -516,17 +533,12 @@ class SentenceState(BaseModel):
 
 @runtime_checkable
 class SentenceEditor(Protocol):
-    """An `intent` module whose sentences the panel can check before saving and try out.
-    Optional."""
+    """An `intent` module whose sentences the panel can check before saving. Optional."""
 
     def sentence_state(self) -> SentenceState: ...
 
     def sentence_problem(self, tool: ToolSpec, locale: str, sentence: str) -> str | None:
         """Why the sentence cannot call the tool, or None when it can."""
-        ...
-
-    def matches(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
-        """Each tool whose sentences match, best first: `recognize` gives the first."""
         ...
 
 

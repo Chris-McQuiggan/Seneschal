@@ -19,7 +19,7 @@ import re
 from collections.abc import Mapping
 from typing import Any, cast
 
-from hassil import Intents, recognize_best
+from hassil import Intents
 from hassil.expression import Expression, Group, ListReference, RuleReference
 from hassil.intents import SlotList as HassilSlotList
 from hassil.intents import TextSlotList, WildcardSlotList
@@ -192,7 +192,8 @@ def _used_lists(data: Mapping[str, Any]) -> set[str]:
 
 
 def _repeated(intents: Mapping[str, Any], where: str) -> list[str]:
-    """The sentences that two tools share, word for word: only one of them can be called."""
+    """The sentences that two of the tools share, word for word, when neither passes on what is
+    not for it: only one of them is ever called."""
     owners: dict[str, str] = {}
     problems: list[str] = []
     for tool, intent in sorted(intents.items()):
@@ -279,7 +280,8 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             for tool, intent in intents.items():
                 if tool in usable:
                     groups[tools[tool].last_resort][tool] = intent
-            problems.extend(_repeated(groups[False], locale))
+            alone = {t: i for t, i in groups[False].items() if not tools[t].shared}
+            problems.extend(_repeated(alone, locale))
             data["intents"] = {**groups[False], **groups[True]}
             try:
                 compiled[locale] = Intents.from_dict({**data, "intents": groups[False]})
@@ -312,19 +314,30 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         intents = self._last if last else self._intents
         return intents.get(tag) or intents.get(tag.split("-")[0])
 
-    def recognize(self, text: str, context: RequestContext) -> IntentMatch | None:
+    def recognize(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
         return self._recognize(self._locale(context.language), text)
 
-    def recognize_last(self, text: str, context: RequestContext) -> IntentMatch | None:
+    def recognize_last(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
         return self._recognize(self._locale(context.language, last=True), text)
 
-    def _recognize(self, intents: Intents | None, text: str) -> IntentMatch | None:
+    def _recognize(self, intents: Intents | None, text: str) -> tuple[IntentMatch, ...]:
+        """Each tool's best sentence whose arguments fit, the best tool first."""
         if intents is None or not text.strip():
-            return None
-        result = recognize_best(text, intents, slot_lists={**self._missing, **self._lists})
-        if result is None:
-            return None
-        return self._call(result)
+            return ()
+        ranked = recognize_ranked(text, intents, slot_lists={**self._missing, **self._lists})
+        found: dict[str, IntentMatch] = {}
+        unfit: set[str] = set()
+        for result in ranked:
+            tool = result.intent.name
+            if tool in found:
+                continue
+            if (call := self._call(result)) is not None:
+                found[tool] = call
+            else:
+                unfit.add(tool)
+        for tool in sorted(unfit - found.keys()):
+            self.host.logger.info("sentence for %s matched with unfit arguments", tool)
+        return tuple(found.values())
 
     def _call(self, result: RecognizeResult) -> IntentMatch | None:
         """The tool call a matched sentence gives, when its arguments fit."""
@@ -333,10 +346,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             return None
         slots: dict[str, object] = {k: e.value for k, e in result.entities.items()}
         arguments = fit_arguments(spec, slots)
-        if arguments is None:
-            self.host.logger.info("sentence for %s matched with unfit arguments", spec.id)
-            return None
-        return IntentMatch(tool_id=spec.id, arguments=arguments)
+        return None if arguments is None else IntentMatch(tool_id=spec.id, arguments=arguments)
 
     # For the panel.
 
@@ -344,19 +354,6 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         return SentenceState(
             problems=self._problems, disabled_tools=tuple(self.settings.disabled_tools)
         )
-
-    def matches(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
-        intents = self._locale(context.language)
-        if intents is None or not text.strip():
-            return ()
-        ranked = recognize_ranked(text, intents, slot_lists={**self._missing, **self._lists})
-        found: dict[str, IntentMatch | None] = {}
-        for result in ranked:
-            if result.intent.name not in found:
-                found[result.intent.name] = self._call(result)
-        calls = list(found.values())
-        # The best sentence's arguments may not fit: then nothing is called.
-        return tuple(c for c in calls if c is not None) if calls and calls[0] else ()
 
     def sentence_problem(self, tool: ToolSpec, locale: str, sentence: str) -> str | None:
         try:

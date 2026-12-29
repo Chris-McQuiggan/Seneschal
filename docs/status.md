@@ -366,9 +366,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - Display voice commands (`skill.display`): each client's declared commands become tools with its
   sentences, aimed at the client named, else the one with the requesting satellite, else the one
   in the room. The client's lists match at run time, by name or position ("open the second one");
-  an unavailable command gets the client's reason; context fills "close that"; "start the timer"
+  an unavailable command gets the client's reason or outcome, and so does a refusal; context fills "close that"; "start the timer"
   accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
-  characters already word, or its own, which the Responses page offers for wording. Stale updates
+  characters already word, or its own, which the Responses page offers for wording. Every shipped
+  character words what any display may do: apps, lists, recipes and their steps, searches, videos and
+  silencing an alert. A request tries every tool its words match, best first: in a room with no display
+  that has the command, and for "stop" with nothing playing on the display, it goes on to the other tools
+  and Home Assistant, and only when nothing understands it does the character say so. A display may ask which
+  of several things was meant, answered by name, part of a name or position. Stale updates
   are dropped and limits enforced. A client
   that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
   reference client. When several displays could, the character asks which, and the answer ("the

@@ -28,10 +28,10 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                            |
-| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens |
-| 0.1     | The first version                                                                                                                                                                  |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions and no longer says where the client is: `welcome` and `display.place` tell it. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`) |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Connecting
 
@@ -114,15 +114,74 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 | Method                  | From   | What                                                             |
 | ----------------------- | ------ | ---------------------------------------------------------------- |
 | `commands.update`       | client | Commands added, changed or removed, or (`replace`) the whole set |
-| `commands.availability` | client | The commands not available now, with the reason by locale        |
+| `commands.availability` | client | The commands not available now, and why                          |
 | `lists.update`          | client | A list's values in the order shown, or a wildcard list           |
 | `context.update`        | client | What is on screen, as argument values ("close that")             |
 | `offers.update`         | client | The actions ready now, such as a recipe step's timer             |
-| `command.invoke`        | core   | Run a command; the client answers done, shown or refused         |
-| `offer.accept`          | core   | Carry out an offer; the same answers                             |
+| `command.invoke`        | core   | Run a command; the client answers as below                       |
+| `offer.accept`          | core   | Carry out an offer; the client answers as below                  |
 
 A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists.
 The client checks every `command.invoke` against its own rules: Seneschal only asks.
+
+A request made in a room whose display lacks the command, or that has no display, goes on to
+Seneschal's other tools and Home Assistant. So a client may offer "pause" and "turn it up" without
+taking them from other rooms. A request that names what only one display has in its lists goes to
+that one. When several could be meant, the character asks which.
+
+The client answers `command.invoke` with one of these as `status`, within 5 s:
+
+| `status`  | When                                       | What the character says                                                            |
+| --------- | ------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `done`    | It did it                                  | The outcome named, with its facts; otherwise a word or two                         |
+| `shown`   | It did it, and the screen shows the result | A short acknowledgement                                                            |
+| `refused` | It will not or cannot                      | [The outcome named, or the reason](#saying-no)                                     |
+| `passed`  | The request was not for it after all       | [What else understands the request](#passing-a-request-on); failing that, as above |
+| `ask`     | Several things fit                         | [Which one?](#asking-which-one)                                                    |
+
+A client that needs longer than that, such as to search, answers `shown` and goes on.
+
+### Passing a request on
+
+Some words are meant for whatever is making a noise or lies open: "stop", "pause", "next", "go back".
+A client that has nothing to do with such a request passes it on: Seneschal then tries its other tools
+that understand the words, such as a ringing timer's, and then Home Assistant. What the client answers
+is said only if none of them understands it.
+
+- With `"passes": true` a command does so by itself while it is not available and while the client is
+  not connected. That suits a client that says what is available as its screen changes.
+- `{"status": "passed"}` does so for one request, whether the command says `passes` or not.
+
+A refusal goes no further. For "next" on the last video, `refused` says that there is no more, where
+`passed` would have a speaker in the room skip instead.
+
+Leave `passes` out for words that can only be meant for this display: that it is not available is then
+said at once.
+
+### Asking which one
+
+When a request fits several things, the client asks:
+
+```json
+{
+  "status": "ask",
+  "argument": "recipe",
+  "choices": [
+    {"value": "r7", "names": ["Beef lasagne"]},
+    {"value": "r9", "names": ["Vegetable lasagne", "Veg lasagne"]}
+  ]
+}
+```
+
+The character asks "Which would you like: Beef lasagne or Vegetable lasagne?", and Seneschal invokes
+the command again with the answer's `value` as the argument, and the others as they were. The person
+may answer with any of a choice's names, with a part that only one of them has ("the beef one"), or with its
+position ("the second one"). Anything else is a request of its own.
+
+There may be 2 to 10 choices. The character reads out up to three; when there are more it says that they
+are on the screen, so the client shows them, in that order. `argument` is one of the command's `string`
+arguments. The client may name an outcome of its own for the question, and may ask again after an answer. An
+offer cannot ask.
 
 ## Replies
 
@@ -130,17 +189,66 @@ A command declares the outcomes its result may name, and each outcome's key is t
 characters' response packs word it under. So that what the display does is said in the
 character's own words:
 
-- name a key the characters already word where one fits, such as `timer.started` (facts
-  `duration`, in seconds, and `name`) for a timer the client starts;
-- otherwise use a key of the client's own, such as `recipe.opened` or `media.paused`, with a
-  neutral line per locale. Seneschal's Responses page offers it, with its facts, so that the
-  administrator can word it for each character; until then the character says the neutral line.
+- name a key the characters already word where one fits, such as those below, or `timer.started`
+  (facts `duration`, in seconds, and `name`) for a timer the client starts;
+- otherwise use a key of the client's own, which begins with its namespace, such as
+  `skyhold.not_allowed`, with a neutral line per locale.
 
-The core adds `display`, the client's name, and `room`, its room when known. An offer's result
+**No character needs a line for a client's own key.** It says its general line for what happened, with
+the client's words in it: for "That is not open to voice.", one says "Kitchen display declines, I'm
+afraid: That is not open to voice." So write neutral lines as whole, plain sentences. Seneschal's Responses
+page also offers the client's own keys, with their facts, to an administrator who wants a character to
+have its own words for one.
+
+The namespace is the product's name, given in `hello` as `namespace` and the same for every display that
+runs it. It keeps one product's keys apart from another's, and from any that Seneschal adds later. A key
+that is neither Seneschal's nor in the namespace is answered in the same way, but not offered for wording.
+Only keys need it: a command's ID is already apart, since Seneschal puts the display's instance name
+before it.
+
+Give a neutral line for every key, those below included: a character that an administrator wrote may have
+no line of its own.
+
+| Key                                     | Facts                                                    | Said when                               |
+| --------------------------------------- | -------------------------------------------------------- | --------------------------------------- |
+| `app.opened`, `app.closed`              | `app`                                                    | An app was opened or closed             |
+| `app.unknown`                           | `app`                                                    | There is no such app                    |
+| `list.opened`                           | `list`                                                   | A list was opened                       |
+| `media.stopped`                         |                                                          | What was playing stopped                |
+| `recipe.opened`                         | `recipe`                                                 | A recipe was opened                     |
+| `recipe.step`                           | `recipe`, `step` and `steps` (counts), `text`            | A step is read out, as `text` gives it  |
+| `recipe.first_step`, `recipe.last_step` | `recipe`                                                 | There is no step before, or after       |
+| `recipe.none_open`                      |                                                          | It was about a recipe, and none is open |
+| `search.shown`                          | `app`, `query`, `count` (a count, left out when unknown) | What was found is on the screen         |
+| `search.nothing`                        | `app`, `query`                                           | Nothing was found                       |
+| `sound.silenced`                        |                                                          | An alert went quiet and is still shown  |
+| `video.playing`                         | `title`                                                  | A video started                         |
+
+Facts are `text` unless said otherwise. The core adds `display`, the client's name, and `room`, its
+room when known. An offer's result
 may name an outcome declared on any of the client's commands.
 
 ```json
 {"key": "timer.started", "facts": {"duration": "duration", "name": "text"}}
+```
+
+### Saying no
+
+A refusal is worded in the same way. `status` is `refused`, and `outcome` names one of the command's
+outcomes, with its facts. `commands.availability` does the same for a command that cannot be used now,
+in `outcomes`. In both, `reason` or `unavailable` holds the reason in plain words by locale, for a
+character that has none:
+
+```json
+{"status": "refused", "outcome": "recipe.last_step", "facts": {"recipe": "Pancakes"}}
+```
+
+```json
+{
+  "seq": 4,
+  "unavailable": {"recipe_step": {"en": "No recipe is open."}},
+  "outcomes": {"recipe_step": {"outcome": "recipe.none_open"}}
+}
 ```
 
 ## The assistant's presence

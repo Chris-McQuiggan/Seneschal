@@ -73,13 +73,14 @@ sentences as `sentences/<locale>.json` in its package.
 - **Wildcards:** a template may take free text where a client's command needs it ("open the
   {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
   (design 7.1).
-- **Result:** a tool ID and arguments, validated against the tool's argument schema. When two
-  templates match, the more specific one wins. The panel reports a sentence that two tools share,
-  and trying a sentence names every tool it matches. In v1 an argument
+- **Result:** each tool the text matches, the most specific sentence first, with arguments
+  validated against the tool's argument schema. The core tries them in turn until one answers, since
+  a tool may pass a request on. The panel reports a sentence that two tools share when neither says it
+  passes requests on (`shared`), and trying a sentence names every tool it matches. In v1 an argument
   schema maps each argument to `string`, `integer`, `number` or `boolean`, with a trailing `?`
   for one that may be left out; slots that do not fit are not a match, so the request goes to
   Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
-  the request then goes to Home Assistant too.
+  the request then goes to the next tool it matches, or to Home Assistant.
 - **Last resort:** sentences of a tool whose manifest says `last_resort` are compiled apart and
   tried only when Home Assistant did not understand the request or cannot be reached. The
   character's name before or after them is left out ("thanks, Isabeau").

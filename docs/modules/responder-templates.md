@@ -61,7 +61,8 @@ Optional:
   and an outcome's own `person` fact comes first. `{sunrise}` and `{sunset}` are the world's next
   sunrise and sunset in the same way (`The sun sets at {sunset:time}.`), used only while Home
   Assistant's Sun integration reports them. `{name:time}`, `{name:date}` and `{name:day}` say
-  only the clock time, the date or the day of the week of an instant or a date. A key with no usable
+  only the clock time, the date or the day of the week of an instant or a date, and `{name:or}` says a
+  list as a choice ("the hall or the kitchen"). A key with no usable
   line falls back to its parent key (`ha.error.timeout` to `ha.error`), then to `_default`. Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
   6.3).

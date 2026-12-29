@@ -321,7 +321,7 @@ describe("the Phrases page", () => {
 		expect(result).toContain("Sam is taken to be speaking.");
 		expect(result).toContain("This runs timers.start.");
 		expect(result).toContain("minutes: 10");
-		expect(result).toContain("less well: clock.time");
+		expect(result).toContain("tried next: clock.time");
 		answer = tried({ meaning: COSY.means, home_assistant: says() });
 		await wrapper.get('[data-test="example"]').trigger("click");
 		await flushPromises();

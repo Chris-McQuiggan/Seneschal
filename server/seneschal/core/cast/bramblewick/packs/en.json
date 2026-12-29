@@ -1159,6 +1159,11 @@
 			]
 		}
 	],
+	"display.said": [
+		{
+			"say": "There you go. {display_speech}"
+		}
+	],
 	"display.shown": [
 		{
 			"say": [
@@ -1195,7 +1200,17 @@
 	],
 	"display.ambiguous": [
 		{
-			"say": "Which display: {displays}?"
+			"say": "Which display: {displays:or}?"
+		}
+	],
+	"display.which": [
+		{
+			"when": "facts.choices != none",
+			"say": "Which one: {choices:or}?"
+		},
+		{
+			"when": "facts.choices == none",
+			"say": "There's a few of those, up on the screen. Which one?"
 		}
 	],
 	"display.no_offer": [
@@ -1211,6 +1226,99 @@
 		{
 			"when": "facts.display == none",
 			"say": "The display isn't answering, I'm afraid."
+		}
+	],
+	"app.opened": [
+		{
+			"say": [
+				"[nod] {app}'s up on the screen.",
+				"{app} is open."
+			]
+		}
+	],
+	"app.closed": [
+		{
+			"say": [
+				"[nod] {app}'s put away.",
+				"{app} is closed."
+			]
+		}
+	],
+	"app.unknown": [
+		{
+			"say": "There's no {app} on that screen, I'm afraid."
+		}
+	],
+	"list.opened": [
+		{
+			"say": "[nod] The {list} list's on the screen."
+		}
+	],
+	"media.stopped": [
+		{
+			"say": [
+				"[nod] Stopped.",
+				"That's it stopped."
+			]
+		}
+	],
+	"recipe.opened": [
+		{
+			"say": [
+				"[nod] {recipe}, up on the screen.",
+				"{recipe} is open. Good choice."
+			]
+		}
+	],
+	"recipe.step": [
+		{
+			"say": "Step {step} of {steps}: {text}"
+		}
+	],
+	"recipe.first_step": [
+		{
+			"say": "That's the first step of {recipe}. Nothing before it."
+		}
+	],
+	"recipe.last_step": [
+		{
+			"say": "That's the last step of {recipe}. Tuck in."
+		}
+	],
+	"recipe.none_open": [
+		{
+			"say": "There's no recipe open on the screen."
+		}
+	],
+	"search.shown": [
+		{
+			"when": "facts.count != none",
+			"say": "Turned up {count} for {query} in {app}. They're on the screen."
+		},
+		{
+			"when": "facts.count == none",
+			"say": "Here's what {app} has for {query}."
+		}
+	],
+	"search.nothing": [
+		{
+			"say": "Nothing came up in {app} for {query}."
+		}
+	],
+	"sound.silenced": [
+		{
+			"say": [
+				"[nod] That's it quiet. It's still on the screen.",
+				"Quiet now. Have a look at the screen."
+			]
+		}
+	],
+	"video.playing": [
+		{
+			"say": [
+				"[nod] Playing {title}.",
+				"{title}, coming up."
+			]
 		}
 	]
 }

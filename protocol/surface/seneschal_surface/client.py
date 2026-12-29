@@ -31,6 +31,7 @@ from seneschal_surface import (
     Offer,
     OffersUpdate,
     Pairing,
+    Said,
     SurfaceError,
     Value,
     Welcome,
@@ -139,12 +140,19 @@ class SurfaceClient:
         )
         await self.call("commands.update", update)
 
-    async def set_availability(self, unavailable: Mapping[str, Mapping[str, str]]) -> None:
-        """`commands.availability`: the commands not available now, with reasons by locale."""
-        reasons = {k: dict(v) for k, v in unavailable.items()}
-        await self.call(
-            "commands.availability", Availability(seq=next(self._seq), unavailable=reasons)
+    async def set_availability(
+        self,
+        unavailable: Mapping[str, Mapping[str, str]],
+        outcomes: Mapping[str, Said] | None = None,
+    ) -> None:
+        """`commands.availability`: the commands not available now, with reasons by locale, and
+        for any of them the outcome to answer with instead."""
+        update = Availability(
+            seq=next(self._seq),
+            unavailable={k: dict(v) for k, v in unavailable.items()},
+            outcomes=dict(outcomes or {}),
         )
+        await self.call("commands.availability", update)
 
     async def set_lists(self, lists: Mapping[str, ClientList]) -> None:
         """`lists.update`: replace these lists' values, in the order shown."""

@@ -1159,6 +1159,11 @@
 			]
 		}
 	],
+	"display.said": [
+		{
+			"say": "There we are. {display_speech}"
+		}
+	],
 	"display.shown": [
 		{
 			"say": [
@@ -1195,7 +1200,17 @@
 	],
 	"display.ambiguous": [
 		{
-			"say": "Which display would you like: {displays}?"
+			"say": "Which display would you like: {displays:or}?"
+		}
+	],
+	"display.which": [
+		{
+			"when": "facts.choices != none",
+			"say": "Which would you prefer: {choices:or}?"
+		},
+		{
+			"when": "facts.choices == none",
+			"say": "There are several, on the screen. Which would you prefer?"
 		}
 	],
 	"display.no_offer": [
@@ -1211,6 +1226,99 @@
 		{
 			"when": "facts.display == none",
 			"say": "I'm afraid the display isn't answering."
+		}
+	],
+	"app.opened": [
+		{
+			"say": [
+				"[nod] {app} is before you.",
+				"{app}, open on the screen."
+			]
+		}
+	],
+	"app.closed": [
+		{
+			"say": [
+				"[nod] {app} is closed, like a finished chapter.",
+				"{app} is closed."
+			]
+		}
+	],
+	"app.unknown": [
+		{
+			"say": "I can find no {app} on that screen, I'm afraid."
+		}
+	],
+	"list.opened": [
+		{
+			"say": "[nod] The {list} list, laid open on the screen."
+		}
+	],
+	"media.stopped": [
+		{
+			"say": [
+				"[nod] Stopped.",
+				"The end, for now."
+			]
+		}
+	],
+	"recipe.opened": [
+		{
+			"say": [
+				"[nod] {recipe}, open at the right page.",
+				"{recipe} is on the screen."
+			]
+		}
+	],
+	"recipe.step": [
+		{
+			"say": "Step {step} of {steps}: {text}"
+		}
+	],
+	"recipe.first_step": [
+		{
+			"say": "{recipe} begins there. There is no earlier step."
+		}
+	],
+	"recipe.last_step": [
+		{
+			"say": "That was the last step of {recipe}. A satisfying ending, I hope."
+		}
+	],
+	"recipe.none_open": [
+		{
+			"say": "No recipe is open on the screen at present."
+		}
+	],
+	"search.shown": [
+		{
+			"when": "facts.count != none",
+			"say": "{app} lists {count} for {query}. They're on the screen."
+		},
+		{
+			"when": "facts.count == none",
+			"say": "What {app} has on {query} is on the screen."
+		}
+	],
+	"search.nothing": [
+		{
+			"say": "{app} is silent on {query}, I'm afraid."
+		}
+	],
+	"sound.silenced": [
+		{
+			"say": [
+				"[nod] Quiet again. It's still on the screen.",
+				"Hushed. The screen still has it."
+			]
+		}
+	],
+	"video.playing": [
+		{
+			"say": [
+				"[nod] Playing {title}.",
+				"{title}. The curtain rises."
+			]
 		}
 	]
 }
