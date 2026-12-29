@@ -1280,6 +1280,11 @@
 			"say": "Nothing is open."
 		}
 	],
+	"core.app.not_open": [
+		{
+			"say": "{app} isn't open."
+		}
+	],
 	"core.app.unknown": [
 		{
 			"say": "That screen has no {app}, I'm afraid."
@@ -1311,6 +1316,21 @@
 	"core.media.nothing_playing": [
 		{
 			"say": "Nothing is playing."
+		}
+	],
+	"core.media.nothing_paused": [
+		{
+			"say": "Nothing is paused."
+		}
+	],
+	"core.media.cannot_skip": [
+		{
+			"say": "This one can't be skipped."
+		}
+	],
+	"core.volume.not_muted": [
+		{
+			"say": "It isn't muted."
 		}
 	],
 	"core.recipe.opened": [
@@ -1402,6 +1422,19 @@
 				"[nod] Silenced. It's still on the screen.",
 				"Sound off. The screen still has it."
 			]
+		}
+	],
+	"core.sound.stopped": [
+		{
+			"say": [
+				"[nod] Silenced.",
+				"Sound off."
+			]
+		}
+	],
+	"core.sound.nothing_sounding": [
+		{
+			"say": "Nothing is making a sound."
 		}
 	],
 	"core.video.playing": [

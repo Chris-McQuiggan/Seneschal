@@ -165,6 +165,10 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   [SDK's guide](../../protocol/surface/README.md#replies)): every shipped character has lines for each, and a
   result names one without declaring it. For anything else a client declares a key of its own, which
   begins with the namespace it gives in `hello`, such as `skyhold.not_allowed`.
+- **What a display did is said as of a speaker.** A client that paused, skipped or changed the volume and
+  names no outcome gets the one that a speaker gets (`core.ha.done.paused`), so a line written for one is
+  said of both. The same goes for a sound that ended (`core.sound.stopped`). Anything else without an
+  outcome is `core.display.done`.
 - **A client's own keys need no line in any character.** The character says its general line for what
   happened, with the client's neutral line or reason in it (`display_speech`, with its facts in place):
   `core.display.said` when done, `core.display.refused` when refused, `core.display.not_here` when not available now. The
