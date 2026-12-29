@@ -390,6 +390,7 @@ class Core:
             speakers=self.identity,
             needs=lambda: self.person_needs.tools,
             areas=lambda: spoken_names(self.rooms.areas.values()),
+            floors=lambda: spoken_names(self.rooms.floors.values()),
             world=self._world_state,
             tracer=self.tracing.tracer,
             portrait=self.portrait_path,
@@ -876,14 +877,18 @@ class Core:
         if person is None and self._asks_again(text, matches):
             return TriedSentence(None, meaning, matches, None, silent=False, again=True)
         found, silent = None, False
+        asked = None if matches else self.conversation.plainly(text)
+        if asked and isinstance(module, IntentRecognizer) and module.recognize(asked, context):
+            return await self.try_sentence(asked, locale)
         if not matches and text.strip():
             found = await understand(self.ha, [text], locale)
             silent = found is None
         last = None if matches else self._last_resort(text, context)
-        shorter = self._to_a_character(text, without_name)
-        if silent and last is None and shorter != text:
-            return await self.try_sentence(shorter, locale)
         home = found[0] if found else None
+        if not matches and home is None and last is None:
+            shorter = self._to_a_character(text, without_name)
+            if shorter != text or asked:
+                return await self.try_sentence(asked or shorter, locale)
         return TriedSentence(person, meaning, matches, home, silent, ending, last)
 
     def _to_a_character(self, text: str, without: Callable[[str, str], str]) -> str:

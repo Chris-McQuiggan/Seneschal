@@ -171,8 +171,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - `core.skill.random`: a coin, up to 20 dice of up to 1,000 sides, a whole number between two others, or
   one of the things someone names, drawn with the system's secure randomness. English; not tried on
   a satellite, where speech-to-text decides whether "3d6" and the commas between choices arrive.
-- Politeness and the character's name around any request: "Isabeau, could you tell me the time, please?"
-  is "tell me the time" to every sentence, display command and phrase. English only.
+- A greeting, politeness and the character's name around any request: "Good morning, Isabeau, could you tell
+  me the time, please?". So may its reason be: "it's dark in the kitchen, turn on the lights", "we're out of milk,
+  add it to the shopping list". English only; tried with a Home Assistant development version with invented
+  devices.
 - `core.skill.chat`: 29 kinds of small talk, tried only after Home Assistant did not understand the
   request or could not be reached, in each shipped character's own lines, and up to 200 entries of
   the administrator's own from the **Phrases** page. English. That a household's sentence trigger

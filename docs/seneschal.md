@@ -233,8 +233,9 @@ over to the core.
    name the request says, section 7.3), surfaces (the satellite and any display client paired to it,
    section 10.2), conversation, locale and the world's state for the day (section 5.5).
 5. The **router** asks the `intent` modules for matches. A match names a tool and its arguments.
-   Words of politeness around the request ("could you … for me, please") and the character's name do not
-   count, so no sentence has to allow for them.
+   A greeting, thanks and words of politeness around the request ("good morning, could you … for me,
+   please") and the character's name do not count, nor does a reason given with it ("it's dark in here, turn
+   on the lights"), so no sentence has to allow for them.
    They are tried in turn, best first, until one answers: a tool passes on a request it has nothing to
    do with, so "stop" is for the video on the display or the music on a speaker, whichever there is.
    Tools that end a sound, such as an alarm's, come before the others, and one request reaches all of them
