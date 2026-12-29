@@ -18,10 +18,12 @@ from seneschal_surface import (
     Command,
     CommandOutcome,
     CommandResult,
+    FactValue,
     ListValue,
     Message,
     NoCharacter,
     Offer,
+    Said,
     Value,
 )
 
@@ -40,6 +42,11 @@ class DisplayClient(Protocol):
 
     @property
     def name(self) -> str: ...
+
+    @property
+    def namespace(self) -> str | None:
+        """What the client's own outcome keys begin with; None when it has none."""
+        ...
 
     @property
     def satellite_device_id(self) -> str | None: ...
@@ -64,6 +71,11 @@ class DisplayClient(Protocol):
     @property
     def unavailable(self) -> Mapping[str, Mapping[str, str]]:
         """Commands not available on the screen now, with the client's reason by locale."""
+        ...
+
+    @property
+    def unavailable_outcomes(self) -> Mapping[str, Said]:
+        """What to say for some of those instead of the reason."""
         ...
 
     @property
@@ -143,11 +155,13 @@ __all__ = [
     "DisplayClient",
     "DisplayClients",
     "DisplayUnavailable",
+    "FactValue",
     "ListValue",
     "Message",
     "NoCharacter",
     "Offer",
     "RuntimeTools",
+    "Said",
     "SlotList",
     "SlotLists",
     "Value",

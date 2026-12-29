@@ -185,8 +185,7 @@ async def test_pick() -> None:
 
 async def test_a_spoken_choice_keeps_its_commas(recognizer: TemplateIntents) -> None:
     said = "Pick between fish and chips, curry, or pasta."
-    match = recognizer.recognize(said, CTX)
-    assert match is not None
+    match, *_ = recognizer.recognize(said, CTX)
     o = await skill().run(match.tool_id, match.arguments, CTX.model_copy(update={"text": said}))
     choice, others = o.facts["choice"], o.facts["others"]
     assert isinstance(choice, TextFact)
@@ -255,11 +254,10 @@ def recognizer() -> TemplateIntents:
 def test_spoken_requests(
     recognizer: TemplateIntents, said: str, tool: str, arguments: dict[str, object]
 ) -> None:
-    match = recognizer.recognize(said, CTX)
-    assert match is not None
+    match, *_ = recognizer.recognize(said, CTX)
     assert (match.tool_id, match.arguments) == (f"random.{tool}", arguments)
 
 
 @pytest.mark.parametrize("said", ["pick a song", "roll the blinds down", "pick up the phone"])
 def test_other_requests_are_left_alone(recognizer: TemplateIntents, said: str) -> None:
-    assert recognizer.recognize(said, CTX) is None
+    assert not recognizer.recognize(said, CTX)

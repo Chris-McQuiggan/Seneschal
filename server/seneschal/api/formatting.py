@@ -90,10 +90,10 @@ def _unit(n: int, singular: str) -> str:
     return f"{number_words(n)} {singular}{'' if n == 1 else 's'}"
 
 
-def _join(parts: list[str]) -> str:
+def _join(parts: list[str], last: str = "and") -> str:
     if len(parts) <= 1:
         return "".join(parts)
-    return ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"{', '.join(parts[:-1])} {last} {parts[-1]}"
 
 
 def duration(ms: int) -> str:
@@ -136,7 +136,7 @@ def _in_zone(moment: Instant, zone: str) -> ZonedDateTime:
 
 
 #: Format specs a placeholder may name, as `{name:spec}`.
-SPECS = frozenset({"time", "date", "day"})
+SPECS = frozenset({"time", "date", "day", "or"})
 
 
 def ordinal(n: int) -> str:
@@ -225,7 +225,7 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
         case RoomFact(name=name):
             return name
         case ListFact(items=items):
-            return _join(list(items))
+            return _join(list(items), "or" if spec == "or" else "and")
 
 
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")

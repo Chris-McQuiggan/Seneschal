@@ -33,7 +33,7 @@ from seneschal.api import (
     RequestContext,
     formatting,
 )
-from seneschal.api.outcome import DateFact, Fact, InstantFact, TextFact
+from seneschal.api.outcome import DateFact, Fact, InstantFact, ListFact, TextFact
 from seneschal.modules.responder_templates import conditions
 
 KEY = re.compile(r"^(_default|[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+)$")
@@ -81,11 +81,14 @@ def _placeholders(line: str) -> frozenset[str]:
 
 
 def _specs(fact: Fact) -> tuple[str | None, ...]:
-    """The placeholder formats a fact offers: none, and for times and dates their parts."""
+    """The placeholder formats a fact offers: none; for times and dates also their parts, and
+    for a list its items as a choice."""
     if isinstance(fact, InstantFact):
         return (None, "time", "date", "day")
     if isinstance(fact, DateFact):
         return (None, "date", "day")
+    if isinstance(fact, ListFact):
+        return (None, "or")
     return (None,)
 
 
@@ -206,10 +209,10 @@ def _own_speech(outcome: Outcome) -> bool:
     )
 
 
-def _fallback_keys(key: str) -> list[str]:
-    parts = key.split(".")
+def _fallback_keys(outcome: Outcome) -> list[str]:
+    parts = outcome.key.split(".")
     keys = [".".join(parts[:i]) for i in range(len(parts), 1, -1)]
-    return [*keys, "_default"]
+    return [*keys, *([outcome.like] if outcome.like else []), "_default"]
 
 
 def _locale_candidates(language: str) -> list[str]:
@@ -386,7 +389,7 @@ class TemplateResponder(Module[ResponderTemplatesSettings]):
         locale, pack = found or ("", empty)
         everyone = shared[1] if shared else empty
         outcome = _with_context(outcome, context)
-        for key in _fallback_keys(outcome.key):
+        for key in _fallback_keys(outcome):
             if key == "_default" and _own_speech(outcome):
                 # Whatever did the work said something: better than the pack's catch-all.
                 return None

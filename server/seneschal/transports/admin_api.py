@@ -888,7 +888,8 @@ class SentenceTryOut(Model):
     person: str | None
     #: What it is treated as, when it is one of the administrator's phrases.
     meaning: str | None
-    #: The tools it matches: the first is the one called, and none means Home Assistant is asked.
+    #: The tools it matches, in the order they are tried until one answers; none means that Home
+    #: Assistant is asked.
     matches: list[SentenceMatchOut]
     #: Null when a tool matches, or when it always ends the conversation.
     home_assistant: HomeAssistantSaysOut | None

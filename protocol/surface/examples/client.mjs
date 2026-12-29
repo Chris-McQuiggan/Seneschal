@@ -208,6 +208,8 @@ async function main() {
 		{
 			instance: "example",
 			name: "Example display",
+			// The product's name: outcome keys of its own would begin with `example.`.
+			namespace: "example",
 			capabilities: ["display", "avatar"],
 		},
 		// A real client connects again, waiting a little longer each time.

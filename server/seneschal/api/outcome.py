@@ -108,7 +108,8 @@ Fact = Annotated[
 Severity = Literal["info", "warning", "error"]
 
 #: The outcome key a tool returns to decline a request a wildcard sentence matched ("what's the
-#: temperature in the kitchen" is not arithmetic): the router then passes it to Home Assistant.
+#: temperature in the kitchen" is not arithmetic): the router then passes it on to the next tool
+#: it matches, or to Home Assistant.
 DECLINED = "router.declined"
 
 
@@ -122,7 +123,7 @@ class Ask(BaseModel):
 
     argument: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     #: The ways people may say each choice, to its value.
-    choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=50)
+    choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=200)
     words: bool = False
     #: The outcome when the answer is "never mind".
     cancelled: str = Field(default="ask.cancelled", pattern=_KEY)
@@ -146,5 +147,12 @@ class Outcome(BaseModel):
     #: another outcome in the reply speaks.
     speakable: bool = True
     continue_conversation: bool = False
+    #: True when the tool did nothing and the request may be for something else: the core tries
+    #: the other tools it matches and Home Assistant, as for `DECLINED`, and says this only if
+    #: none of them understands it.
+    yields: bool = False
+    #: The general outcome it is a case of, such as `display.refused`: a character with no line for
+    #: `key` says its line for this one, so none needs a line for one product's outcomes.
+    like: str | None = Field(default=None, pattern=_KEY)
     #: Set when the outcome asks the person to choose; see `Ask`.
     ask: Ask | None = None

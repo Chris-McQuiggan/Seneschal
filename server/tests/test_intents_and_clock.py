@@ -90,41 +90,38 @@ def recognizer(
 def test_clock_sentences(text: str, tool: str | None) -> None:
     r, problems = recognizer()
     assert problems == ()
-    match = r.recognize(text, CTX.model_copy(update={"text": text}))
-    assert (match.tool_id if match else None) == tool
+    matches = r.recognize(text, CTX.model_copy(update={"text": text}))
+    assert [m.tool_id for m in matches] == ([] if tool is None else [tool])
 
 
 def test_slots_become_validated_arguments() -> None:
     r, _ = recognizer()
     assert isinstance(r, IntentRecognizer)
-    m = r.recognize("convert 200 grams", CTX)
-    assert m is not None
+    m, *_ = r.recognize("convert 200 grams", CTX)
     assert m.arguments == {"n": 200, "unit": "grams"}
-    m = r.recognize("convert two hundred grams please", CTX)
-    assert m is not None
+    m, *_ = r.recognize("convert two hundred grams please", CTX)
     assert m.arguments == {"n": 200, "unit": "grams"}
-    w = r.recognize("say the pancake recipe", CTX)
-    assert w is not None
+    w, *_ = r.recognize("say the pancake recipe", CTX)
     assert w.arguments == {"words": "the pancake recipe"}
 
 
 def test_unfit_arguments_are_not_matched() -> None:
     tools = {**EXTRA_TOOLS, "test.convert": ToolSpec(id="test.convert", arguments={"n": "string"})}
     r, _ = recognizer({"x": {"en": EXTRA}}, tools)
-    assert r.recognize("convert 200 grams", CTX) is None
+    assert not r.recognize("convert 200 grams", CTX)
 
 
 def test_disabled_or_missing_tools_are_not_matched() -> None:
     r, _ = recognizer(disabled_tools=("clock.time",))
-    assert r.recognize("what time is it", CTX) is None
+    assert not r.recognize("what time is it", CTX)
     r, _ = recognizer(tools=EXTRA_TOOLS)
-    assert r.recognize("what time is it", CTX) is None
+    assert not r.recognize("what time is it", CTX)
 
 
 def test_locales() -> None:
     r, _ = recognizer()
     assert r.recognize("what time is it", CTX.model_copy(update={"language": "en-GB"}))
-    assert r.recognize("what time is it", CTX.model_copy(update={"language": "fr"})) is None
+    assert not r.recognize("what time is it", CTX.model_copy(update={"language": "fr"}))
 
 
 def test_problems_leave_the_source_out() -> None:
@@ -144,21 +141,21 @@ def test_problems_leave_the_source_out() -> None:
     assert any(p.startswith("bad json (en): not valid JSON") for p in problems)
     assert any("already defined differently" in p for p in problems)
     assert r.health().state == "degraded"
-    assert r.recognize("what time is it", CTX) is not None
+    assert r.recognize("what time is it", CTX)
 
 
 def test_intents_from_several_sources_merge() -> None:
     more = json.dumps({"intents": {"clock.time": {"data": [{"sentences": ["time check"]}]}}})
     r, problems = recognizer({"clock": {"en": CLOCK_SENTENCES}, "custom": {"en": more}})
     assert problems == ()
-    assert r.recognize("time check", CTX) is not None
-    assert r.recognize("what time is it", CTX) is not None
+    assert r.recognize("time check", CTX)
+    assert r.recognize("what time is it", CTX)
 
 
 def test_no_sentences_is_down() -> None:
     r, _ = recognizer({}, {})
     assert r.health().state == "down"
-    assert r.recognize("what time is it", CTX) is None
+    assert not r.recognize("what time is it", CTX)
     assert TemplateIntents.manifest().kinds == ("intent",)
 
 

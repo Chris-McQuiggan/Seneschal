@@ -18,7 +18,14 @@ import re
 from collections.abc import Iterable
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 #: The Surface API version these messages are.
 PROTOCOL = "0.2"
@@ -46,9 +53,13 @@ OVER_LIMIT = -32003
 INSTANCE = r"^[A-Za-z0-9_-]{1,64}$"
 #: A command's ID, unique within the client: `open_recipe` or `recipes.open`.
 COMMAND = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
+#: The first part of the outcome keys that are a client's own: `skyhold` in `skyhold.failed`.
+NAMESPACE = r"^[a-z][a-z0-9_]{0,31}$"
+#: Namespaces no client may use.
+RESERVED_NAMESPACES = frozenset({"core", "seneschal"})
 #: An outcome's key, which is the key a character's response pack words it under: one Seneschal
-#: already has lines for (`timer.started`), or one of the client's own (`recipe.opened`), which
-#: an administrator words on the panel's Responses page.
+#: already has lines for (`timer.started`), or one of the client's own, which begins with its
+#: namespace (`skyhold.failed`) and which an administrator words on the panel's Responses page.
 OUTCOME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
 #: Facts the core gives every outcome from a client itself.
 CORE_FACTS = frozenset({"display", "room", "display_speech"})
@@ -70,6 +81,13 @@ UPDATE_BURST = 20
 UPDATE_RATE = 10.0
 
 type Value = str | int | float | bool
+#: A fact's value: a `list` fact is several texts.
+type FactValue = Value | tuple[str, ...]
+
+#: The most texts in a `list` fact.
+MAX_FACT_ITEMS = 100
+#: The most things a client may ask someone to choose between.
+MAX_CHOICES = 10
 
 
 class Message(BaseModel):
@@ -129,6 +147,16 @@ class Hello(Versions):
     capabilities: tuple[Capability, ...] = Field(default=(), max_length=3)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
+    #: The product's name, the same for every instance of it: the client's own outcome keys begin
+    #: with it, so that they cannot be another product's or Seneschal's.
+    namespace: str | None = Field(default=None, pattern=NAMESPACE)
+
+    @field_validator("namespace")
+    @classmethod
+    def _namespace(cls, v: str | None) -> str | None:
+        if v in RESERVED_NAMESPACES:
+            raise ValueError(f"the namespace {v!r} is Seneschal's")
+        return v
 
     @property
     def key(self) -> str:
@@ -175,11 +203,12 @@ def _keys(names: dict[str, Any], pattern: str, what: str) -> None:
 class CommandOutcome(Message):
     """An outcome a command's result may carry: its key in the characters' response packs
     (`OUTCOME`), its facts' types, and a neutral line per locale that the character says when
-    its pack has no line for the key (`{fact}` for a fact). A `duration` fact is sent in seconds.
-    The core adds `display`, the client's name, and `room`, its room when known."""
+    its pack has no line for the key (`{fact}` for a fact). A `duration` fact is sent in seconds,
+    and a `list` fact as an array of texts, such as a recipe's ingredients. The core
+    adds `display`, the client's name, and `room`, its room when known."""
 
     key: str = Field(pattern=OUTCOME, max_length=64)
-    facts: dict[str, Literal["text", "count", "number", "duration"]] = Field(
+    facts: dict[str, Literal["text", "count", "number", "duration", "list"]] = Field(
         default={}, max_length=16
     )
     lines: dict[str, str] = Field(default={}, max_length=16)
@@ -214,6 +243,10 @@ class Command(Message):
     outcomes: tuple[CommandOutcome, ...] = Field(default=(), max_length=16)
     #: What it does, for the panel.
     description: str = Field(default="", max_length=200)
+    #: True when its words may be meant for something else, such as "stop" or "next". While the
+    #: command is not available or the client has gone, the request then goes on to whatever else
+    #: could answer it, and why it is not available is said only if nothing does.
+    passes: bool = False
 
     @field_validator("arguments")
     @classmethod
@@ -248,12 +281,32 @@ class CommandsUpdate(Message):
     replace: bool = False
 
 
+def _checked_facts(facts: dict[str, FactValue]) -> dict[str, FactValue]:
+    if any(isinstance(v, tuple) and len(v) > MAX_FACT_ITEMS for v in facts.values()):
+        raise ValueError(f"a list has at most {MAX_FACT_ITEMS} items")
+    return facts
+
+
+class Said(Message):
+    """An outcome one of the client's commands declared, with its facts."""
+
+    outcome: str = Field(pattern=OUTCOME, max_length=64)
+    facts: dict[str, FactValue] = Field(default={}, max_length=16)
+
+    @field_validator("facts")
+    @classmethod
+    def _facts(cls, v: dict[str, FactValue]) -> dict[str, FactValue]:
+        return _checked_facts(v)
+
+
 class Availability(Message):
     """`commands.availability`: the commands not available on the screen now, each with the
-    client's reason by locale. Replaces the previous set."""
+    client's reason by locale. Replaces the previous set. A command also in `outcomes` is
+    answered with that outcome, in the character's own words, instead of the reason."""
 
     seq: int = Field(ge=0)
     unavailable: dict[str, dict[str, str]] = Field(default={}, max_length=MAX_COMMANDS)
+    outcomes: dict[str, Said] = Field(default={}, max_length=MAX_COMMANDS)
 
     @field_validator("unavailable")
     @classmethod
@@ -336,14 +389,34 @@ class AcceptOffer(Message):
 
 
 class CommandResult(Message):
-    """A client's answer to `command.invoke` or `offer.accept`: done, with an outcome it
-    declared and its facts; shown, with nothing to say; or refused, with its reason by locale.
+    """A client's answer to `command.invoke` or `offer.accept`:
+
+    - `done`, with an outcome it declared and its facts;
+    - `shown`, with nothing to say;
+    - `refused`, with such an outcome (`recipe.none_open`), its reason by locale, or both: the
+      reason is then for a character with no words for the outcome. The request goes no further;
+    - `passed`, when the request was not for it after all, such as "stop" with nothing playing: it
+      goes on to whatever else could answer it, and the outcome or reason, if the client gives
+      one, is said only if nothing does;
+    - `ask`, when several things fit: the character asks which of `choices` is meant, and the core
+      invokes the command again with the value of the one chosen as `argument`. An offer cannot ask.
+
     An offer's result may name an outcome declared on any of the client's commands."""
 
-    status: Literal["done", "shown", "refused"]
+    status: Literal["done", "shown", "refused", "passed", "ask"]
     outcome: str | None = Field(default=None, pattern=COMMAND, max_length=64)
-    facts: dict[str, Value] = Field(default={}, max_length=16)
+    facts: dict[str, FactValue] = Field(default={}, max_length=16)
     reason: dict[str, str] = Field(default={}, max_length=16)
+    #: With `ask`: the command's `string` argument that the answer gives.
+    argument: str | None = Field(default=None, pattern=LIST)
+    #: With `ask`: what may be meant, in the order shown. A person may answer with any of a
+    #: choice's names or its position; the first name is the one the character says.
+    choices: tuple[ListValue, ...] = Field(default=(), max_length=MAX_CHOICES)
+
+    @field_validator("facts")
+    @classmethod
+    def _facts(cls, v: dict[str, FactValue]) -> dict[str, FactValue]:
+        return _checked_facts(v)
 
     @field_validator("reason")
     @classmethod
@@ -352,6 +425,14 @@ class CommandResult(Message):
         if any(len(r) > 300 for r in v.values()):
             raise ValueError("a reason is at most 300 characters")
         return v
+
+    @model_validator(mode="after")
+    def _question(self) -> CommandResult:
+        if self.status == "ask" and (
+            self.argument is None or len({c.value for c in self.choices}) < 2
+        ):
+            raise ValueError("a question names an argument and at least two choices")
+        return self
 
 
 class CharacterInfo(Message):

@@ -80,6 +80,7 @@ class Display:
         self.revision = 0
         self.commands: dict[str, surface.Command] = {}
         self.unavailable: Mapping[str, Mapping[str, str]] = {}
+        self.unavailable_outcomes: Mapping[str, surface.Said] = {}
         self.lists: dict[str, surface.ClientList] = {}
         self.context: Mapping[str, surface.Value] = {}
         self.offers: Sequence[surface.Offer] = ()
@@ -94,6 +95,7 @@ class Display:
         self.revision = earlier.revision + 1
         self.commands = dict(earlier.commands)
         self.unavailable = earlier.unavailable
+        self.unavailable_outcomes = earlier.unavailable_outcomes
         self.lists = dict(earlier.lists)
 
     # The DisplayClient protocol (seneschal.api).
@@ -105,6 +107,10 @@ class Display:
     @property
     def name(self) -> str:
         return self.hello.name
+
+    @property
+    def namespace(self) -> str | None:
+        return self.hello.namespace
 
     @property
     def satellite_device_id(self) -> str | None:
@@ -507,6 +513,7 @@ class Displays:
         update = self._admit(display, surface.Availability, message)
         if update is not None:
             display.unavailable = update.unavailable
+            display.unavailable_outcomes = update.outcomes
             display.seqs["commands.availability"] = update.seq
             self._changed("state")
 

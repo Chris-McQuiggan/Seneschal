@@ -488,8 +488,7 @@ def test_sentence_file_is_valid_json() -> None:
 def test_spoken_requests_match(text: str, tool: str, arguments: dict[str, str] | None) -> None:
     r = TemplateIntents(FakeHost(), IntentTemplatesSettings())
     assert r.load_sentences(SENTENCES, TOOLS) == ()
-    match = r.recognize(text, CTX)
-    assert match is not None
+    match, *_ = r.recognize(text, CTX)
     assert match.tool_id == tool
     if arguments is not None:
         assert match.arguments == arguments
@@ -506,8 +505,7 @@ async def test_spoken_requests_answer() -> None:
         "What is two and a half cups in millilitres?": ("to", "625"),
     }
     for text, (fact, value) in cases.items():
-        match = r.recognize(text, CTX)
-        assert match is not None, text
+        match, *_ = r.recognize(text, CTX)
         o = await skill.run(match.tool_id, match.arguments, CTX)
         got = o.facts[fact]
         assert isinstance(got, NumberFact)

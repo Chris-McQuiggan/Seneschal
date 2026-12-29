@@ -1158,6 +1158,11 @@
 			]
 		}
 	],
+	"display.said": [
+		{
+			"say": "There you go! {display_speech}"
+		}
+	],
 	"display.shown": [
 		{
 			"say": [
@@ -1194,7 +1199,17 @@
 	],
 	"display.ambiguous": [
 		{
-			"say": "Which display: {displays}?"
+			"say": "Which display: {displays:or}?"
+		}
+	],
+	"display.which": [
+		{
+			"when": "facts.choices != none",
+			"say": "Ooh, which one: {choices:or}?"
+		},
+		{
+			"when": "facts.choices == none",
+			"say": "Ooh, there's lots of them, up on the screen! Which one?"
 		}
 	],
 	"display.no_offer": [
@@ -1210,6 +1225,99 @@
 		{
 			"when": "facts.display == none",
 			"say": "The display isn't answering!"
+		}
+	],
+	"app.opened": [
+		{
+			"say": [
+				"[nod] {app}, open!",
+				"Ta-da! {app}!"
+			]
+		}
+	],
+	"app.closed": [
+		{
+			"say": [
+				"[nod] {app}, all shut!",
+				"{app} is closed!"
+			]
+		}
+	],
+	"app.unknown": [
+		{
+			"say": "I looked everywhere, and there's no {app} on that screen!"
+		}
+	],
+	"list.opened": [
+		{
+			"say": "[nod] The {list} list, on the screen!"
+		}
+	],
+	"media.stopped": [
+		{
+			"say": [
+				"[nod] Stopped!",
+				"All stopped!"
+			]
+		}
+	],
+	"recipe.opened": [
+		{
+			"say": [
+				"[nod] {recipe}, on the screen!",
+				"{recipe}! Can I lick the spoon?"
+			]
+		}
+	],
+	"recipe.step": [
+		{
+			"say": "Step {step} of {steps}: {text}"
+		}
+	],
+	"recipe.first_step": [
+		{
+			"say": "That's the very first step of {recipe}!"
+		}
+	],
+	"recipe.last_step": [
+		{
+			"say": "That was the last step of {recipe}! Is it eating time?"
+		}
+	],
+	"recipe.none_open": [
+		{
+			"say": "There's no recipe open on the screen!"
+		}
+	],
+	"search.shown": [
+		{
+			"when": "facts.count != none",
+			"say": "I found {count} for {query} in {app}! They're on the screen!"
+		},
+		{
+			"when": "facts.count == none",
+			"say": "Look what {app} has for {query}!"
+		}
+	],
+	"search.nothing": [
+		{
+			"say": "{app} hasn't got anything for {query}, sorry!"
+		}
+	],
+	"sound.silenced": [
+		{
+			"say": [
+				"[nod] Shh! It's still on the screen!",
+				"All quiet! Look at the screen!"
+			]
+		}
+	],
+	"video.playing": [
+		{
+			"say": [
+				"[nod] Playing {title}!",
+				"{title}! Shuffle up!"
+			]
 		}
 	]
 }

@@ -231,11 +231,14 @@ over to the core.
    registries, section 8), person (from the ledger, waiting up to 300 ms for a pending match, or a
    name the request says, section 7.3), surfaces (the satellite and any display client paired to it,
    section 10.2), conversation, locale and the world's state for the day (section 5.5).
-5. The **router** asks the `intent` modules for a match. A match names a tool and its arguments.
-   With no match, the text goes to Home Assistant's built-in agent with the same device and
-   satellite (section 9.1). If that agent does not understand it either, or cannot be reached, the
-   tools that ask to be tried last are matched: small talk, which so never takes over a household's
-   automation on "good night".
+5. The **router** asks the `intent` modules for matches. A match names a tool and its arguments.
+   They are tried in turn, best first, until one answers: a tool passes on a request it has nothing to
+   do with, so "stop" silences a ringing timer or pauses the video on the display, whichever there is.
+   When none matches or all pass it on, the text goes to Home Assistant's built-in agent with the same
+   device and satellite (section 9.1). If that agent does not understand it either, or cannot be
+   reached, the tools that ask to be tried last are matched: small talk, which so never takes over a
+   household's automation on "good night". Only when nothing understands the request does the character say
+   what a tool that passed it on had to say of it, such as that nothing is playing.
 6. The tool runs and returns an **outcome**. If it needs a room or a person the context lacks,
    the core asks instead and keeps the tool call for the answer (section 6.5).
 7. The character's **responder** turns the outcome into reply markup.
@@ -724,17 +727,21 @@ first upstream TTS server that has the character's voice, streaming the audio ba
 
 When a tool needs something the request context lacks and the household can supply in a word, the
 core asks for it instead of failing: a room (section 8) or the person (section 7.3). A tool may
-also ask the person to choose between a few things it names, such as which of two displays
-(section 12): its outcome carries the choices and the argument the answer fills.
+also ask the person to choose between a few things it names, such as which of two displays, or
+which of the recipes on one (section 12): its outcome carries the choices and the argument the answer
+fills.
 
 - The core returns a question outcome (`ask.room`, `ask.person`, or `ask.person_between` with the
   two closest people as facts), which the character's responder words like any other line, and
   answers with `continue_conversation` so that the satellite keeps listening.
 - The tool call and its arguments wait in memory as the satellite's **pending question**, for
-  30 seconds and one turn. One question at a time per satellite; a request is asked about at most
-  once for each missing value, so it never loops.
+  30 seconds and one turn, with the other tools the request matched: the answer may be for one of
+  those, such as the other display's. One question at a time per satellite. An answer may bring
+  another: which display, then which of the recipes on it.
 - The next turn in that conversation is first matched against the answer's sentences ("the
-  kitchen"; "Sam", "it's Sam"; "the hall one"). A valid answer fills in the value and the tool runs. Anything else
+  kitchen"; "Sam", "it's Sam"; "the hall one"). A choice may also be answered with its position ("the
+  second one") or with a part of its name that no other has. A valid answer fills in the value and the
+  request goes on. Anything else
   drops the pending question and is routed as a new request, so a different request just works. A wrong answer ("the attic", a name not enrolled) gets the tool's usual
   error.
 - **A question whose answer is any words** ("What should I have done?", `skill.feedback`) takes the
@@ -926,8 +933,8 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
 
 `skill.homeassistant` has two paths:
 
-1. **Delegation.** Text the intent modules did not match goes to HA's built-in agent through the
-   WebSocket command `conversation/process`, with `agent_id: conversation.home_assistant`, the
+1. **Delegation.** Text that no tool matches, or that those it matches pass on, goes to HA's
+   built-in agent through the WebSocket command `conversation/process`, with `agent_id: conversation.home_assistant`, the
    language, and the request's device ID and satellite ID, so HA's own sentence matching, entity
    exposure and area and floor awareness apply. HA's response type, targets and speech
    come back and become an outcome (`ha.done.*`, `ha.query_answer`, `ha.no_match`, `ha.error.*`)
@@ -1115,7 +1122,12 @@ client says what it can do.
   other way.
 - **Targeting.** A command goes to the client the request names ("on the kitchen screen"), else
   to the client paired with the requesting satellite, else to the client in the request's room.
-  With several candidates the character asks.
+  With several candidates the character asks. In a room with no display that has the command, the
+  request goes on to other tools and Home Assistant, since "turn it up" may be for a speaker there; only
+  when nothing understands it does the character say that no display here can do it. A display may
+  pass a request on in the same way: "stop" with nothing playing on it.
+- **Questions.** A client may answer that several things fit, and name them. The character asks which
+  (section 6.5), and the command is invoked again with the one chosen.
 - **Context.** The client reports what it is showing, so that "close that" resolves to its own
   close command with the right target.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without
@@ -1123,15 +1135,19 @@ client says what it can do.
   available or not on the current screen, and replace the values of the lists its sentences use
   (the recipe names on screen, the items of a list it shows, in order, so that "open the second
   one" works). Seneschal applies each update before the next request; a command not available
-  now gets the client's refusal in the character's words. Lists keep matching exact where a
+  now gets the client's reason in the character's words. Lists keep matching exact where a
   wildcard would guess.
 - **Offers.** The client publishes actions it has ready, such as a recipe step's timer;
   `accept_offer` accepts the one that fits ("start the timer"), and the client carries it out.
 - **Replies.** A result's outcome key is a response-pack key, so what a display does is said in
   the character's words. A client names a key the characters already word (`timer.started`) or
-  one of its own (`media.paused`), which the panel's Responses page offers for an administrator
-  to word; until then the character says the client's neutral line. Seneschal keeps no list of
-  them, so a new client needs no change to Seneschal.
+  one of its own, which begins with its product's name (`skyhold.not_allowed`), so that no two products
+  meet in one key. No character needs a line for those: it says its general line, such as
+  that a display declines, with the client's words in it. The panel's Responses page offers them all the
+  same, for an administrator who wants more. The shipped characters have lines for what any
+  display may do: opening and closing apps, lists and recipes, reading a recipe's steps, searching,
+  playing a video, and silencing an alert. A refusal, and a command that is not available, may name
+  an outcome in the same way. A new client needs no change to Seneschal.
 - **Assistant presence.** Avatar-capable clients receive the character, its state and its files,
   and performances from vx (section 11). Clients with the `media` capability can duck their media
   while the satellite listens or speaks.

@@ -95,7 +95,9 @@ async def test_the_node_example_does_all_a_display_does(
     await node.until("state idle")
     reply = await say(home, "open the pancake recipe", "dev-ka")
     assert reply.outcome_key == "recipe.opened"
-    assert reply.text == "Pancakes is on the screen."
+    # In the character's words, rather than the display's own line.
+    assert "Pancakes" in reply.text
+    assert reply.text != "Pancakes is on the screen."
     await node.until('invoke open_recipe {"recipe":"r1"}')
     portrait = home.core.characters.portrait("isabeau")
     assert portrait is not None

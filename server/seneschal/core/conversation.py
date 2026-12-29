@@ -1,6 +1,7 @@
 """One conversation request, from text to reply (design 3.3, steps 4 to 9).
 
-The router asks the intent module for a match: a matched sentence runs that tool; anything else
+The router asks the intent module which tools the request's words match, and tries them in turn,
+best first: a tool may find that the request is not for it and pass it on. What no tool answers
 goes to Home Assistant's own agent through `skill.homeassistant`. The character's response packs
 word the outcome, and the plain responder answers where they have no line. Cues are removed
 before the text leaves.
@@ -19,7 +20,7 @@ import re
 import time
 from collections.abc import Callable, Iterable, Mapping
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, Protocol
 
 from opentelemetry import trace
@@ -42,6 +43,7 @@ from seneschal.api import (
     PersonRef,
     RequestContext,
     Responder,
+    SelectiveTools,
     Skill,
     TextFact,
     ToolSpec,
@@ -69,6 +71,9 @@ DELEGATE_TOOL = "ha.delegate"
 NOT_PERMITTED = "character.not_permitted"
 #: Outcomes of Home Assistant's that leave a request to the last-resort tools.
 _NOT_HANDLED = {"ha.no_match", "ha.unavailable", NOT_PERMITTED}
+#: Those after which a tool that passed the request on says why: Home Assistant did not
+#: understand it either, or has nothing it could be about.
+_NOT_UNDERSTOOD = {"ha.no_match", "ha.error.no_valid_targets", NOT_PERMITTED}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
 #: The request being answered, filled in on the way: each request has a context of its own.
@@ -98,15 +103,28 @@ class Speakers(Protocol):
         ...
 
 
+type _ToolCall = tuple[Skill, IntentMatch]
+
+
+@dataclass(frozen=True)
+class _Request:
+    """A request on its way to a reply."""
+
+    character: Character
+    context: RequestContext
+    turn: Turn
+    #: What its follow-ups are known by: the conversation, else the device.
+    key: str | None
+
+
 @dataclass(frozen=True)
 class _Pending:
-    """A tool call waiting for a value the household can give in a word (design 6.5): who is
-    speaking, or the room (filled in as the tool's `room` argument)."""
+    """A request waiting for a value the household can give in a word (design 6.5): who is
+    speaking, the room (filled in as the tool's `room` argument), or which of several things."""
 
-    skill: Skill
-    match: IntentMatch
-    context: RequestContext
-    character_id: str
+    request: _Request
+    #: The tool call that asked, then the others the request matched, which are next in turn.
+    calls: tuple[_ToolCall, ...]
     at: float
     need: Literal["person", "room", "choice"] = "person"
     #: For `choice`: the question the tool's outcome asked.
@@ -120,8 +138,12 @@ _ROOM_LEAD = re.compile(r"^(?:(?:it s|its|it is)\s+)?(?:in\s+)?(?:the\s+)?")
 #: An answer that names a room nobody has is at most this many words.
 _ROOM_WORDS = 3
 #: Words around a choice given as an answer ("the kitchen one", "on the hall display").
-_CHOICE_LEAD = re.compile(r"^(?:(?:it s|its|it is)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?")
-_CHOICE_TAIL = re.compile(r"\s+(?:one|please)$")
+_CHOICE_LEAD = re.compile(
+    r"^(?:(?:it s|its|it is|i mean|i meant|i want|i d like)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?"
+)
+_CHOICE_TAIL = re.compile(r"(?:\s+one)?(?:\s+please)?$")
+#: The fewest letters that count as a part of a choice's name ("veg", for "Veg curry").
+_CHOICE_PART = 3
 
 
 class Reply(BaseModel):
@@ -269,35 +291,31 @@ class Conversation:
             _exchange.get().request = False
             return self._reply(turn.outcome, context)
         key = conversation_id or device_id
-        pending = self._take_pending(key, character.id)
+        pending = self._take_pending(key, character, turn)
         listening = self._take_listening(key, character.id)
-        words = pending is not None and pending.ask is not None and pending.ask.words
-        if pending is not None and pending.need == "choice" and not words:
-            answered = await self._answer_choice(pending, text)
-            if answered is not None:
-                return answered
-            pending = None
-            log.info("a pending question was not answered; routing the request afresh")
-        # After the choices, one of which may be such a word.
+        ask = pending.ask if pending is not None else None
+        if pending is not None and ask is not None and (value := _chosen(ask, text)) is not None:
+            return await self._fill(pending, ask.argument, value)
+        # After the choices, one of which may be such a word; before what else could be an answer.
         if any(
             ends(said, character.name, listening=listening)
             for said in (text, self._meaning(text))
             if said is not None
         ):
-            cancelled = pending.ask.cancelled if pending and pending.ask else "ask.cancelled"
-            return self._reply(Outcome(key=cancelled), context)
-        if pending is not None and words:
-            return await self._answer_words(pending, text)
-        if pending is not None and pending.need == "room":
-            answered = await self._answer_room(pending, text, key)
+            return self._reply(Outcome(key=ask.cancelled if ask else "ask.cancelled"), context)
+        if pending is not None and ask is not None:
+            value = text.strip() if ask.words else _chosen(ask, text, part=True)
+            if value is not None:
+                return await self._fill(pending, ask.argument, value)
+        elif pending is not None and pending.need == "room":
+            answered = await self._answer_room(pending, text)
             if answered is not None:
                 return answered
-            pending = None
-            log.info("a pending question was not answered; routing the request afresh")
-        claim = await self._claim(text, context, answer=pending is not None)
+        asked_who = pending is not None and pending.need == "person"
+        claim = await self._claim(text, context, answer=asked_who)
         if pending is not None:
-            if claim is not None and not claim.text:
-                return await self._answer(pending, claim, turn, key)
+            if asked_who and claim is not None and not claim.text:
+                return await self._answer(pending, claim)
             log.info("a pending question was not answered; routing the request afresh")
         refused: Outcome | None = None
         if claim is not None and claim.person_id is not None:
@@ -312,7 +330,10 @@ class Conversation:
             context = context.model_copy(update={"text": claim.text})
         if (meant := self._meaning(context.text)) is not None:
             context = context.model_copy(update={"text": meant})
-        outcome = await self._route(character, context, turn, key)
+        with self._tracer.start_as_current_span("intent") as span:
+            calls = self._matches(context)
+            span.set_attribute("seneschal.route", "tool" if calls else "delegate")
+        outcome = await self._route(calls, _Request(character, context, turn, key))
         return self._reply(outcome, context, before=refused)
 
     def _world_now(self) -> WorldState | None:
@@ -386,16 +407,17 @@ class Conversation:
 
     # Asking back (design 6.5).
 
-    def _take_pending(self, key: str | None, character_id: str) -> _Pending | None:
-        """The conversation's question, if one waits: it lasts one turn either way."""
+    def _take_pending(self, key: str | None, character: Character, turn: Turn) -> _Pending | None:
+        """The conversation's question, if one waits, with who may be answering it: it lasts one
+        turn either way."""
         now = self._clock()
         self._pending = {k: v for k, v in self._pending.items() if now - v.at < PENDING_S}
         if key is None:
             return None
         pending = self._pending.pop(key, None)
-        if pending is None or pending.character_id != character_id:
+        if pending is None or pending.request.character.id != character.id:
             return None
-        return pending
+        return replace(pending, request=replace(pending.request, character=character, turn=turn))
 
     def _take_listening(self, key: str | None, character_id: str) -> bool:
         """Whether the character's last reply in this conversation kept listening."""
@@ -403,22 +425,19 @@ class Conversation:
         self._listening = {k: v for k, v in self._listening.items() if now - v[1] < PENDING_S}
         return key is not None and self._listening.pop(key, ("", 0.0))[0] == character_id
 
-    async def _answer(self, pending: _Pending, claim: Claim, turn: Turn, key: str | None) -> Reply:
-        """Run the waiting tool call for the person named; a name nobody has gets the tool's
-        usual reply for a missing person."""
-        context = pending.context
+    async def _answer(self, pending: _Pending, claim: Claim) -> Reply:
+        """Go on with the waiting request for the person named; a name nobody has gets the usual
+        reply for a missing person."""
+        request = pending.request
         _answered(pending)
         if claim.person_id is None:
-            return self._reply(Outcome(key="person.unknown", severity="warning"), context)
-        context, refused = await self._apply_claim(claim, turn, context)
-        outcome = await self._call(pending.skill, pending.match, context)
-        if outcome.key == DECLINED:
-            outcome = Outcome(key="error.internal", severity="error")
-        outcome = self._asking(outcome, pending.skill, pending.match, context, key)
+            return self._reply(Outcome(key="person.unknown", severity="warning"), request.context)
+        context, refused = await self._apply_claim(claim, request.turn, request.context)
+        outcome = await self._route(pending.calls, replace(request, context=context))
         return self._reply(outcome, context, before=refused)
 
-    async def _answer_room(self, pending: _Pending, text: str, key: str | None) -> Reply | None:
-        """Run the waiting tool call in the room named; None when the text is not an answer."""
+    async def _answer_room(self, pending: _Pending, text: str) -> Reply | None:
+        """Go on with the waiting request in the room named; None when the text is no answer."""
         said = _ROOM_LEAD.sub("", normalise(text))
         areas = {normalise(name): area_id for name, area_id in self._areas().items()}
         area_id = areas.get(said)
@@ -429,57 +448,33 @@ class Conversation:
             outcome = Outcome(
                 key="room.unknown", severity="warning", facts={"room": TextFact(value=said)}
             )
-            return self._reply(outcome, pending.context)
-        _answered(pending)
-        arguments = {**pending.match.arguments, "room": area_id}
-        match = pending.match.model_copy(update={"arguments": arguments})
-        outcome = await self._call(pending.skill, match, pending.context)
-        if outcome.key in {DECLINED, "ask.room"}:
-            outcome = Outcome(key="error.internal", severity="error")
-        outcome = self._asking(outcome, pending.skill, match, pending.context, key)
-        return self._reply(outcome, pending.context)
-
-    async def _answer_choice(self, pending: _Pending, text: str) -> Reply | None:
-        """Run the waiting tool call with the choice named; None when the text names none."""
-        ask = pending.ask
-        if ask is None:
-            return None
-        said = _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(text)))
-        choices = {
-            _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(spoken))): value
-            for spoken, value in ask.choices.items()
-        }
-        value = choices.get(said)
-        if value is None:
-            return None
-        return await self._fill(pending, ask.argument, value)
-
-    async def _answer_words(self, pending: _Pending, text: str) -> Reply:
-        """Run the waiting tool call with what was said, whatever it was."""
-        assert pending.ask is not None
-        return await self._fill(pending, pending.ask.argument, text.strip())
+            return self._reply(outcome, pending.request.context)
+        return await self._fill(pending, "room", area_id)
 
     async def _fill(self, pending: _Pending, argument: str, value: str) -> Reply:
-        """Run the waiting tool call with its question answered."""
+        """Go on with the waiting request, the answer filled in as the tools' argument. Only
+        those that take it are tried, and Home Assistant is not asked: it would hear the request
+        without the answer."""
         _answered(pending)
-        arguments = {**pending.match.arguments, argument: value}
-        match = pending.match.model_copy(update={"arguments": arguments})
-        outcome = await self._call(pending.skill, match, pending.context)
-        if outcome.key == DECLINED or outcome.ask is not None:
-            outcome = Outcome(key="error.internal", severity="error")
-        return self._reply(outcome, pending.context)
+        calls: list[_ToolCall] = []
+        for n, (skill, match) in enumerate(pending.calls):
+            spec = self._spec(match.tool_id)
+            if n == 0 or (spec is not None and argument in spec.arguments):
+                arguments = {**match.arguments, argument: value}
+                calls.append((skill, match.model_copy(update={"arguments": arguments})))
+        tried = await self._try(tuple(calls), pending.request)
+        outcome = Outcome(key="error.internal", severity="error")
+        if tried is not None:
+            tool, outcome = tried
+            _note_tool(tool)
+        return self._reply(outcome, pending.request.context)
 
-    def _needs(
-        self,
-        spec: ToolSpec | None,
-        context: RequestContext,
-        turn: Turn,
-    ) -> Outcome | None:
+    def _needs(self, spec: ToolSpec | None, request: _Request) -> Outcome | None:
         """What to say instead of running a tool that needs a person it lacks; None to run it."""
         if spec is None:
             return None
         need = self._person_needs().get(spec.id, spec.person)
-        person = context.person
+        person, turn = request.context.person, request.turn
         if need == "none" or (need == "any" and person is not None):
             return None
         if need == "voice":
@@ -522,53 +517,81 @@ class Conversation:
                 return line
         return plain_reply(outcome, context.timezone)
 
-    async def _route(
-        self, character: Character, context: RequestContext, turn: Turn, key: str | None
-    ) -> Outcome:
-        with self._tracer.start_as_current_span("intent") as span:
-            call = self._match(context)
-            span.set_attribute("seneschal.route", "delegate" if call is None else "tool")
-        if call is None:
-            return await self._delegate_or_last(character, context)
-        return await self._run(call, character, context, turn, key)
+    async def _route(self, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
+        """The outcome of the first of a request's tool calls to answer it, else what Home
+        Assistant or a last-resort tool makes of it. When they do not understand it either, what
+        a tool that passed it on says of it."""
+        tried = await self._try(calls, request)
+        if tried is None or tried[1].yields:
+            other = await self._delegate_or_last(request.character, request.context)
+            if tried is None or other.key not in _NOT_UNDERSTOOD:
+                return other
+        tool, outcome = tried
+        _note_tool(tool)
+        return outcome
 
-    async def _run(
-        self,
-        call: tuple[Skill, IntentMatch],
-        character: Character,
-        context: RequestContext,
-        turn: Turn,
-        key: str | None,
-    ) -> Outcome:
-        skill, match = call
-        owner = self._owner(match.tool_id)
-        if not character.permissions.allows(owner, match.tool_id):
-            return self._not_permitted(character, owner, match.tool_id)
-        instead = self._needs(self._spec(match.tool_id), context, turn)
+    async def _try(
+        self, calls: tuple[_ToolCall, ...], request: _Request
+    ) -> tuple[str, Outcome] | None:
+        """The first of the calls to answer the request, as its tool and outcome. When none does,
+        that the character may not use one of them, if so; else an outcome that `yields`, from
+        the first that ran or, failing that, the first whose tool the request was not for. None
+        when there is nothing to say of it."""
+        character = request.character
+        refused: tuple[str, Outcome] | None = None
+        ran: tuple[str, Outcome] | None = None
+        elsewhere: tuple[str, Outcome] | None = None
+        for n, (skill, match) in enumerate(calls):
+            tool = match.tool_id
+            if (instead := self._not_for(skill, match, request.context)) is not None:
+                elsewhere = elsewhere or (tool, instead)
+                continue
+            owner = self._owner(tool)
+            if not character.permissions.allows(owner, tool):
+                refused = refused or (tool, self._not_permitted(character, owner, tool))
+                continue
+            outcome = await self._run(calls[n:], request)
+            if outcome.key == DECLINED:
+                continue
+            if not outcome.yields:
+                return tool, outcome
+            ran = ran or (tool, outcome)
+        return refused or ran or elsewhere
+
+    @staticmethod
+    def _not_for(skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome | None:
+        """What a skill says of a request that is not for this tool of its own, such as another
+        room's display; None when it is for it."""
+        if not isinstance(skill, SelectiveTools):
+            return None
+        try:
+            instead = skill.not_for(match.tool_id, match.arguments, context)
+        except Exception:
+            log.exception("could not tell whether the request is for %s", match.tool_id)
+            return None
+        return None if instead is None else instead.model_copy(update={"yields": True})
+
+    async def _run(self, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
+        """The outcome of the first of the calls, or the question it needs answered first. The
+        rest wait with it then: the answer may be for one of them."""
+        skill, match = calls[0]
+        key = request.key
+        instead = self._needs(self._spec(match.tool_id), request)
         if instead is not None and instead.key.startswith("ask."):
             if key is None or self._speakers is None:
                 return Outcome(key="person.unknown", severity="warning")
-            self._pending[key] = _Pending(
-                skill, match, context, character.id, self._clock(), said=_heard()
-            )
+            self._pending[key] = _Pending(request, calls, self._clock(), said=_heard())
         if instead is not None:
             return instead
-        outcome = await self._call(skill, match, context)
-        if outcome.key == DECLINED:
-            return await self._delegate_or_last(character, context)
-        return self._asking(outcome, skill, match, context, key)
+        outcome = await self._call(skill, match, request.context)
+        return outcome if outcome.yields else self._asking(outcome, calls, request)
 
-    def _asking(
-        self,
-        outcome: Outcome,
-        skill: Skill,
-        match: IntentMatch,
-        context: RequestContext,
-        key: str | None,
-    ) -> Outcome:
-        """The outcome, with its question kept when it asks for the room or a choice. An answer
-        may bring another question: who is asking, then which room."""
+    def _asking(self, outcome: Outcome, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
+        """The outcome of the first of the calls, with its question kept when it asks for the
+        room or a choice. An answer may bring another question: which display, then which of the
+        recipes there."""
         need: Literal["room", "choice"]
+        key = request.key
         if outcome.key == "ask.room":
             if key is None:
                 return Outcome(key="room.unknown", severity="warning")
@@ -578,20 +601,12 @@ class Conversation:
         else:
             return outcome
         self._pending[key] = _Pending(
-            skill,
-            match,
-            context,
-            context.character_id,
-            self._clock(),
-            need=need,
-            ask=outcome.ask,
-            said=_heard(),
+            request, calls, self._clock(), need=need, ask=outcome.ask, said=_heard()
         )
         return outcome.model_copy(update={"continue_conversation": True})
 
     async def _call(self, skill: Skill, match: IntentMatch, context: RequestContext) -> Outcome:
-        if (exchange := _exchange.get(None)) is not None:
-            exchange.tool = match.tool_id
+        _note_tool(match.tool_id)
         with self._tracer.start_as_current_span(
             "tool",
             attributes={
@@ -641,41 +656,38 @@ class Conversation:
         if outcome.key not in _NOT_HANDLED:
             return outcome
         said = context.model_copy(update={"text": without_name(context.text, character.name)})
-        call = self._match(said, last=True)
-        if call is None:
-            return outcome
-        skill, match = call
-        if not character.permissions.allows(self._owner(match.tool_id), match.tool_id):
-            return outcome
-        found = await self._call(skill, match, said)
-        return outcome if found.key == DECLINED else found
+        for skill, match in self._matches(said, last=True):
+            if character.permissions.allows(self._owner(match.tool_id), match.tool_id):
+                found = await self._call(skill, match, said)
+                if found.key != DECLINED:
+                    return found
+        return outcome
 
-    def _match(
-        self, context: RequestContext, *, last: bool = False
-    ) -> tuple[Skill, IntentMatch] | None:
-        """The skill and tool call a sentence template gives, if any; with `last`, only from
-        the last-resort tools'."""
+    def _matches(self, context: RequestContext, *, last: bool = False) -> tuple[_ToolCall, ...]:
+        """The tool calls the sentence templates give, best first; with `last`, only the
+        last-resort tools'."""
         recognizer = self._modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
-            return None
+            return ()
         if last and not isinstance(recognizer, LastResortRecognizer):
-            return None
+            return ()
         try:
-            match = (
+            matches = (
                 recognizer.recognize_last(context.text, context)
                 if last and isinstance(recognizer, LastResortRecognizer)
                 else recognizer.recognize(context.text, context)
             )
         except Exception:
             log.exception("the intent module failed; delegating")
-            return None
-        if match is None:
-            return None
-        owner = self._modules.tools().get(match.tool_id)
-        skill = self._modules.instance(owner[0]) if owner else None
-        if not isinstance(skill, Skill):
-            return None
-        return skill, match
+            return ()
+        tools = self._modules.tools()
+        calls: list[_ToolCall] = []
+        for match in matches:
+            owner = tools.get(match.tool_id)
+            skill = self._modules.instance(owner[0]) if owner else None
+            if isinstance(skill, Skill):
+                calls.append((skill, match))
+        return tuple(calls)
 
     async def _delegate(self, character: Character, context: RequestContext) -> Outcome:
         if not character.permissions.allows(DELEGATE_MODULE, DELEGATE_TOOL):
@@ -683,8 +695,7 @@ class Conversation:
         skill = self._modules.instance(DELEGATE_MODULE)
         if not isinstance(skill, Skill):
             return Outcome(key="ha.unavailable", severity="error")
-        if (exchange := _exchange.get(None)) is not None:
-            exchange.tool = DELEGATE_TOOL
+        _note_tool(DELEGATE_TOOL)
         with self._tracer.start_as_current_span(
             "delegate", attributes={"seneschal.module": DELEGATE_MODULE}
         ) as span:
@@ -701,6 +712,28 @@ class Conversation:
 
 def _named(person: PersonRef | None) -> dict[str, Fact]:
     return {} if person is None else {"person": TextFact(value=person.name)}
+
+
+def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
+    """The value of the choice a text names; with `part`, by words that only one has in its
+    names ("the veg one"). None when it names none."""
+
+    def bare(words: str) -> str:
+        return _CHOICE_TAIL.sub("", _CHOICE_LEAD.sub("", normalise(words)))
+
+    said = bare(text)
+    if not part:
+        return {bare(spoken): value for spoken, value in ask.choices.items()}.get(said)
+    if len(said) < _CHOICE_PART:
+        return None
+    fits = {value for spoken, value in ask.choices.items() if f" {said} " in f" {bare(spoken)} "}
+    return fits.pop() if len(fits) == 1 else None
+
+
+def _note_tool(tool_id: str) -> None:
+    """Note which tool the reply is from, so that a wrong one can be reported."""
+    if (exchange := _exchange.get(None)) is not None:
+        exchange.tool = tool_id
 
 
 def _answered(pending: _Pending) -> None:
