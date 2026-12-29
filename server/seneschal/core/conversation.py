@@ -51,7 +51,7 @@ from seneschal.api import (
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
-from seneschal.core.ending import ends, without_name
+from seneschal.core.ending import called, ends, without_name
 from seneschal.core.feedback import Exchange, place
 from seneschal.core.followers import Followers
 from seneschal.core.identity import Turn
@@ -74,6 +74,8 @@ _NOT_HANDLED = {"core.ha.no_match", "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
 #: understand it either, or has nothing it could be about.
 _NOT_UNDERSTOOD = {"core.ha.no_match", "core.ha.error.no_valid_targets", NOT_PERMITTED}
+#: Those after which a request is tried again without the character's name at its end.
+_NOT_FOLLOWED = {"core.ha.no_match", "core.ha.error.no_valid_targets"}
 #: How long a question waits for its answer (design 6.5).
 PENDING_S = 30.0
 #: The request being answered, filled in on the way: each request has a context of its own.
@@ -274,6 +276,7 @@ class Conversation:
                     turn = await self._speakers.turn(character.id, text, conversation_id, device_id)
                 except Exception:
                     log.exception("the speaker could not be found; treating them as unknown")
+        text = called(text, character.name)
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
@@ -330,11 +333,19 @@ class Conversation:
             context = context.model_copy(update={"text": claim.text})
         if (meant := self._meaning(context.text)) is not None:
             context = context.model_copy(update={"text": meant})
-        with self._tracer.start_as_current_span("intent") as span:
-            calls = self._matches(context)
-            span.set_attribute("seneschal.route", "tool" if calls else "delegate")
-        outcome = await self._route(calls, _Request(character, context, turn, key))
+        outcome = await self._answer_request(_Request(character, context, turn, key))
+        shorter = without_name(context.text, character.name)
+        if outcome.key in _NOT_FOLLOWED and shorter != context.text:
+            # "Turn on the lights, Isabeau". Not before: "play Isabeau" may be a song.
+            context = context.model_copy(update={"text": shorter})
+            outcome = await self._answer_request(_Request(character, context, turn, key))
         return self._reply(outcome, context, before=refused)
+
+    async def _answer_request(self, request: _Request) -> Outcome:
+        with self._tracer.start_as_current_span("intent") as span:
+            calls = self._matches(request.context)
+            span.set_attribute("seneschal.route", "tool" if calls else "delegate")
+        return await self._route(calls, request)
 
     def _world_now(self) -> WorldState | None:
         try:

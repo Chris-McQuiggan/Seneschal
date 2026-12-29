@@ -105,7 +105,7 @@
 		}
 	},
 	"expansion_rules": {
-		"start": "[please] [can you|could you] (set|start|make)",
+		"start": "(set|start|make)",
 		"length": "({hours} hour[s] [and] [{minutes} minute[s]]|{hours} hour[s] and {fraction:minutes}|{hours} and {fraction:minutes} hour[s]|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes}|{minutes} minute[s])]|{half:minutes}|{minutes} minute[s] [and {seconds} second[s]]|{minutes} minute[s] and {fraction:seconds}|{minutes} and {fraction:seconds} minute[s]|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds}|{seconds} second[s])]|{half_minute:seconds}|{seconds} second[s])",
 		"where": "(in|for) [the] {area:room}"
 	}

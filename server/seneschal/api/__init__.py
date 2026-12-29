@@ -99,6 +99,7 @@ from seneschal.api.outcome import (
     Severity,
     TextFact,
 )
+from seneschal.api.politeness import without_politeness
 
 __all__ = [
     "DECLINED",
@@ -195,4 +196,5 @@ __all__ = [
     "VoiceKeeper",
     "VoiceOption",
     "WorldState",
+    "without_politeness",
 ]

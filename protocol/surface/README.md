@@ -122,7 +122,8 @@ commands again is harmless: the core sees nothing has changed and compiles nothi
 | `command.invoke`        | core   | Run a command; the client answers as below                       |
 | `offer.accept`          | core   | Carry out an offer; the client answers as below                  |
 
-A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists.
+A command's sentences use hassil's template syntax, and `{name}` for one of the client's lists. Leave
+politeness out of them: Seneschal understands "could you … for me, please" around any sentence.
 The client checks every `command.invoke` against its own rules: Seneschal only asks.
 
 A request made in a room whose display lacks the command, or that has no display, goes on to
