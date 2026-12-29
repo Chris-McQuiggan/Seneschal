@@ -24,7 +24,7 @@ import time
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from typing import Literal, Protocol
+from typing import Literal, NamedTuple, Protocol
 
 from opentelemetry import trace
 from opentelemetry.trace import StatusCode, Tracer
@@ -56,6 +56,7 @@ from seneschal.api import (
     without_politeness,
 )
 from seneschal.core import markup
+from seneschal.core.answering import Pictures
 from seneschal.core.characters import Character
 from seneschal.core.ending import (
     agrees,
@@ -190,10 +191,19 @@ class Reply(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     text: str
+    #: The picture of the character that suits it, for displays; None for no particular one.
+    mood: str | None = None
     continue_conversation: bool = False
     #: The satellite keeps listening only in case there is more: the reply asks nothing.
     more: bool = False
     outcome_key: str
+
+
+class Line(NamedTuple):
+    """Words as they are spoken, and the mood of them (`Reply.mood`)."""
+
+    text: str
+    mood: str | None = None
 
 
 @dataclass(frozen=True)
@@ -232,7 +242,7 @@ class Conversation:
         world: Callable[[str], WorldState | None] = lambda _tz: None,
         clock: Callable[[], float] = time.monotonic,
         tracer: Tracer | None = None,
-        portrait: Callable[[str], str | None] = lambda _c: None,
+        pictures: Callable[[str], Pictures] = lambda _c: Pictures(),
         capture: Callable[[str, str, str], None] = lambda _character, _trace, _text: None,
         meaning: Callable[[str], str | None] = lambda _t: None,
         remember: Callable[[str | None, Exchange], None] = lambda _place, _exchange: None,
@@ -240,8 +250,8 @@ class Conversation:
         wake_words: Callable[[str], Iterable[str]] = lambda _device: (),
     ) -> None:
         self._modules = modules
-        #: A character's portrait path for display clients, by its ID.
-        self._portrait = portrait
+        #: A character's pictures for display clients, by its ID.
+        self._pictures = pictures
         #: Told each request's character, trace and text, for debug capture (design 13).
         self._capture = capture
         #: What one of the administrator's phrases is treated as; None for anything else.
@@ -290,17 +300,13 @@ class Conversation:
         number = next(self._turns)
 
         def event(phase: Literal["thinking", "answered"], said: str) -> Activity:
-            return Activity(
-                phase=phase,
-                character_id=character.id,
-                character_name=character.name,
-                accent=character.accent,
-                portrait=self._portrait(character.id),
-                device_id=device_id,
-                turn=number,
-                text=said,
-                listening=reply is not None and reply.continue_conversation,
-                wait_s=WAIT_S if reply is not None and reply.more else None,
+            return self._event(phase, character, device_id, number).model_copy(
+                update={
+                    "text": said,
+                    "mood": reply.mood if reply is not None else None,
+                    "listening": reply is not None and reply.continue_conversation,
+                    "wait_s": WAIT_S if reply is not None and reply.more else None,
+                }
             )
 
         reply: Reply | None = None
@@ -336,6 +342,25 @@ class Conversation:
         finally:  # a request that fails is over too: no display is left thinking
             _exchange.reset(entered)
             self.activity.emit(event("answered", reply.text if reply is not None else ""))
+
+    def _event(
+        self,
+        phase: Literal["thinking", "answered", "announcing"],
+        character: Character,
+        device_id: str | None,
+        turn: int,
+    ) -> Activity:
+        pictures = self._pictures(character.id)
+        return Activity(
+            phase=phase,
+            character_id=character.id,
+            character_name=character.name,
+            accent=character.accent,
+            portrait=pictures.portrait,
+            portraits=dict(pictures.portraits),
+            device_id=device_id,
+            turn=turn,
+        )
 
     async def _handle(
         self,
@@ -490,12 +515,17 @@ class Conversation:
         personal = spec is not None and self._need(spec) != "none"
         self._said[where] = _Said(
             where,
-            reply,
+            reply.model_copy(update={"mood": None}),  # which is for the first time it is said
             exchange.character_id,
             self._clock(),
             self._pending.get(key),
             exchange.person_id if personal else None,
         )
+
+    def announcing(self, device_id: str, character: Character, line: Line) -> None:
+        """Say that a character is about to speak on a satellite where nobody had asked for it."""
+        event = self._event("announcing", character, device_id, next(self._turns))
+        self.activity.emit(event.model_copy(update={"mood": line.mood}))
 
     def announced(self, device_id: str, outcome: Outcome, text: str) -> None:
         """Keep what was said on a satellite where nobody had asked for it, as a reply is kept:
@@ -633,12 +663,11 @@ class Conversation:
         ):
             # One outcome a display shows is still acknowledged, or the satellite would fall
             # silent; its pack lines say so shortly (docs/modules/surface-ha-satellite.md).
-            text = markup.plain(self._words(outcome, context))
-            if before is not None:
-                text = f"{markup.plain(self._words(before, context))} {text}".strip()
+            said = [self._line(o, context) for o in (before, outcome) if o is not None]
         more = self._more(outcome, context)
         return Reply(
-            text=text,
+            text=" ".join(line.text for line in said if line.text),
+            mood=next((line.mood for line in said if line.mood is not None), None),
             continue_conversation=outcome.continue_conversation or more,
             more=more,
             outcome_key=outcome.key,
@@ -792,11 +821,11 @@ class Conversation:
             text="",
             timezone=self.timezone,
         )
-        return markup.plain(self._words(outcome, context))
+        return self._line(outcome, context).text
 
-    def line_at(self, character: Character | None, outcome: Outcome, place: SatellitePlace) -> str:
-        """Plain text for an outcome said on a satellite where nobody has just spoken; without
-        a character, in the core's plain words."""
+    def line_at(self, character: Character | None, outcome: Outcome, place: SatellitePlace) -> Line:
+        """What is said of an outcome on a satellite where nobody has just spoken; without a
+        character, in the core's plain words."""
         context = RequestContext(
             character_id=character.id if character else "",
             character_name=character.name if character else None,
@@ -809,8 +838,17 @@ class Conversation:
             world=self._world_now(),
         )
         if character is None:
-            return plain_reply(outcome, context.timezone)
-        return markup.plain(self._words(outcome, context))
+            return Line(plain_reply(outcome, context.timezone))
+        return self._line(outcome, context)
+
+    def _line(self, outcome: Outcome, context: RequestContext) -> Line:
+        """An outcome's words without their cues. The first cue that the character has a picture
+        for is the mood of them all (ADR-031)."""
+        said = markup.parse(self._words(outcome, context))
+        if not said.cues:
+            return Line(said.text)
+        pictures = self._pictures(context.character_id).portraits
+        return Line(said.text, next((c.name for c in said.cues if c.name in pictures), None))
 
     def _words(self, outcome: Outcome, context: RequestContext) -> str:
         responder = self._modules.instance(RESPONDER_MODULE)

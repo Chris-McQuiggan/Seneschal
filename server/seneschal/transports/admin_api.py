@@ -57,7 +57,10 @@ from seneschal.core.backup import (
 )
 from seneschal.core.capture import CAPTURE_SETTINGS, Captured, CaptureSettings
 from seneschal.core.characters import (
+    ARCHIVE_MAX_TOTAL,
     PORTRAIT_FILE,
+    PORTRAIT_NAME,
+    PORTRAITS_MAX,
     ArchivedCharacter,
     ArchiveSummary,
     Character,
@@ -208,6 +211,8 @@ _STATUS = {
     "not_found": 404,
     "exists": 409,
     "invalid_portrait": 422,
+    "portrait_needed": 409,
+    "too_many_portraits": 409,
     "last_account": 409,
     "password_wrong": 403,
     "no_such_slot": 422,
@@ -743,6 +748,26 @@ class ShippedCharacterOut(Model):
     character: ArchivedCharacter
     packs: list[str]
     portrait: bool
+
+
+class PictureOut(Model):
+    """A picture that a character can have besides its portrait (ADR-031)."""
+
+    #: A state's name, or a mood's, which is a cue's.
+    name: str
+    state: bool
+    #: How many of the lines the character may say have that cue.
+    lines: int
+    #: Whether it has one (`GET /characters/{id}/portraits/{name}`).
+    present: bool
+
+
+class PicturesOut(Model):
+    """Each state, then the moods that the character's lines use or that it has pictures of."""
+
+    pictures: list[PictureOut]
+    #: How many it may have, states and moods together.
+    most: int
 
 
 class VoicesOut(Model):
@@ -2960,7 +2985,12 @@ class AdminApi:
     async def _archive(self, request: web.Request) -> bytes:
         if request.content_type != "application/zip":
             raise ApiError(415, "zip_required", "Send the character archive (a zip file).")
-        return await request.read()
+        data = bytearray()  # its pictures make it larger than other requests may be
+        async for chunk in request.content.iter_chunked(2**16):
+            data.extend(chunk)
+            if len(data) > ARCHIVE_MAX_TOTAL:
+                raise ApiError(413, "too_large", "The archive is too large.")
+        return bytes(data)
 
     async def post_import_inspect(self, request: web.Request) -> web.Response:
         return reply(await self.core.inspect_archive(await self._archive(request)))
@@ -2996,12 +3026,16 @@ class AdminApi:
             found.append(SkillOut(id=module_id, running=loaded.instance is not None, tools=tools))
         return reply(found)
 
-    # Portraits and the shipped cast.
+    # Portraits, with those of states and moods (ADR-031), and the shipped cast.
 
     def _add_cast(self, r: web.UrlDispatcher) -> None:
-        r.add_get(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.get_portrait)
-        r.add_put(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.put_portrait)
-        r.add_delete(f"{PREFIX}/characters/{{id:{_ID}}}/portrait", self.delete_portrait)
+        portraits = f"{PREFIX}/characters/{{id:{_ID}}}/portraits"
+        r.add_get(portraits, self.get_portraits)
+        named = f"{portraits}/{{name:{PORTRAIT_NAME.pattern}}}"
+        for path in (f"{PREFIX}/characters/{{id:{_ID}}}/portrait", named):
+            r.add_get(path, self.get_portrait)
+            r.add_put(path, self.put_portrait)
+            r.add_delete(path, self.delete_portrait)
         r.add_get(f"{PREFIX}/shipped-characters", self.get_shipped_characters)
         r.add_post(f"{PREFIX}/shipped-characters/{{id:{_ID}}}", self.post_shipped_character)
         r.add_get(f"{PREFIX}/shipped-characters/{{id:{_ID}}}/portrait", self.get_shipped_portrait)
@@ -3009,28 +3043,41 @@ class AdminApi:
     @staticmethod
     def _image(data: bytes | None) -> web.Response:
         if data is None:
-            raise ApiError(404, "not_found", "There is no portrait.")
+            raise ApiError(404, "not_found", "There is no such picture.")
         return web.Response(
             body=data, content_type="image/webp", headers={"Cache-Control": "no-cache"}
         )
 
-    async def get_portrait(self, request: web.Request) -> web.Response:
+    async def get_portraits(self, request: web.Request) -> web.Response:
         cid = request.match_info["id"]
+        lines = self.core.cues(cid)
+        have = self.core.characters.portrait_names(cid)
+        found = {n for n in lines if PORTRAIT_NAME.fullmatch(n)}.union(have)
+        moods = sorted(found.difference(surface.STATES), key=lambda n: (-lines[n], n))
+        pictures = [
+            PictureOut(name=n, state=n in surface.STATES, lines=lines[n], present=n in have)
+            for n in (*surface.STATES, *moods)
+        ]
+        return reply(PicturesOut(pictures=pictures, most=PORTRAITS_MAX))
+
+    async def get_portrait(self, request: web.Request) -> web.Response:
+        cid, name = request.match_info["id"], request.match_info.get("name")
         self.core.character(cid)  # 404 for no such character
-        return self._image(await asyncio.to_thread(self.core.characters.portrait, cid))
+        return self._image(await asyncio.to_thread(self.core.characters.portrait, cid, name))
 
     async def put_portrait(self, request: web.Request) -> web.Response:
-        cid = request.match_info["id"]
+        cid, name = request.match_info["id"], request.match_info.get("name")
         if request.content_type != "image/webp":
-            raise ApiError(415, "webp_required", "Send the portrait as a WebP image.")
+            raise ApiError(415, "webp_required", "Send the picture as a WebP image.")
         data = await request.read()
-        if problem := portrait_problem(data):
+        if problem := portrait_problem(data, name):
             raise ApiError(422, "invalid_portrait", problem)
-        await self.core.set_portrait(cid, data, self._actor(request))
+        await self.core.set_portrait(cid, data, self._actor(request), name)
         return web.Response(status=204)
 
     async def delete_portrait(self, request: web.Request) -> web.Response:
-        await self.core.set_portrait(request.match_info["id"], None, self._actor(request))
+        cid, name = request.match_info["id"], request.match_info.get("name")
+        await self.core.set_portrait(cid, None, self._actor(request), name)
         return web.Response(status=204)
 
     async def get_shipped_characters(self, _request: web.Request) -> web.Response:
@@ -3428,6 +3475,7 @@ def json_schemas() -> dict[str, Any]:
         speech.FoundServer,
         speech.ProfilePlan,
         ArchiveSummary,
+        PicturesOut,
         HaSetupInfo,
         HaSetupStart,
         HaSetupRedirect,

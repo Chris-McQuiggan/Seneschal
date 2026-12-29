@@ -8,9 +8,10 @@ key ending in `.*` is a family: its lines go on the parent key (`core.ha.error.*
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterable, Sequence
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from whenever import Instant, TimeDelta
 
 from seneschal.api import (
@@ -29,6 +30,7 @@ from seneschal.api import (
     RoomFact,
     TextFact,
 )
+from seneschal.core import markup
 from seneschal.core.responder import says_more
 
 LOCALE_PATTERN = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
@@ -245,6 +247,30 @@ def catalogue(
                 ),
             )
     return sorted(found.values(), key=lambda e: e.key)
+
+
+class _Variant(BaseModel):
+    """What a pack says, whatever else it has on when it does."""
+
+    say: str | list[str]
+
+
+_PACK = TypeAdapter(dict[str, list[_Variant]])
+
+
+def cues(packs: Iterable[str]) -> Counter[str]:
+    """How many of the lines in these packs have each cue. A pack that does not load has none:
+    the pack editor says what is wrong with it."""
+    found: Counter[str] = Counter()
+    for text in packs:
+        try:
+            pack = _PACK.validate_json(text)
+        except ValidationError:
+            continue
+        for variant in (v for variants in pack.values() for v in variants):
+            for line in [variant.say] if isinstance(variant.say, str) else variant.say:
+                found.update({c.name for c in markup.parse(line).cues})
+    return found
 
 
 def sample_fact(name: str, spec: FactSpec, now: Instant, timezone: str) -> Fact:

@@ -17,7 +17,7 @@ import json
 import re
 from collections.abc import Iterable, Mapping
 from importlib import resources
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, cast, get_args
 
 from pydantic import (
     AfterValidator,
@@ -38,11 +38,17 @@ PROTOCOLS: tuple[str, ...] = (PROTOCOL,)
 PATH = "/api/surface"
 #: Where a character's portrait is served, over HTTPS with the client's token (design 11).
 PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
+#: The same for each of its pictures of a state or a mood.
+PORTRAITS_PATH = PATH + "/characters/{id}/portraits/{name}"
 
 #: What a client can do (design 12): show things; render the assistant's presence; show what was
 #: heard and said as text; play media it can duck while the assistant listens or speaks; and end
 #: its own satellite's listening when nobody speaks (`AssistantWait`).
 Capability = Literal["display", "avatar", "captions", "media", "ends_listening"]
+
+#: What the assistant is doing (`AssistantState`).
+State = Literal["idle", "listening", "thinking", "speaking"]
+STATES: tuple[State, ...] = get_args(State)
 
 # JSON-RPC error codes: the standard ones, and the Surface API's own from -32001.
 INVALID_REQUEST = -32600
@@ -587,8 +593,9 @@ class CommandResult(Message):
 
 class CharacterInfo(Message):
     """`assistant.character`, from the core to avatar and captions clients: the character answering
-    where the client is. Sent with each answer, again when that character changes, and to a client
-    that connects or is moved."""
+    where the client is. Sent as a request arrives and with its answer, before something else that
+    the character says there, again when that character changes, and to a client that connects or
+    is moved."""
 
     id: str
     name: str
@@ -597,6 +604,9 @@ class CharacterInfo(Message):
     #: The path of the character's portrait on the core, a WebP image fetched over HTTPS with
     #: the client's token; it changes when the portrait does. None when it has none.
     portrait: str | None = None
+    #: The same for its other pictures, by name: those of `STATES`, and moods, which
+    #: `assistant.state` names. Most characters have few or none. Only for avatar clients.
+    portraits: dict[str, str] = Field(default_factory=dict[str, str])
 
 
 class NoCharacter(Message):
@@ -610,7 +620,10 @@ class AssistantState(Message):
     is doing where the client is. `speaking` starts when the satellite starts its reply, plus the
     client's offset."""
 
-    state: Literal["idle", "listening", "thinking", "speaking"]
+    state: State
+    #: The mood of what is being said, for avatar clients: one of the character's `portraits`.
+    #: None when it has none, and in every other state.
+    mood: str | None = None
 
 
 class AssistantHeard(Message):

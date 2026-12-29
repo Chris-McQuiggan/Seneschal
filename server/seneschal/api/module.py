@@ -147,24 +147,29 @@ def area_of(client: DisplayClient, places: Places) -> str | None:
 
 class Activity(BaseModel):
     """The core at work on a request: `thinking` when one arrives, `answered` with the reply's
-    words decided. Never the person.
+    words decided. Never the person. `announcing` when a character is about to say something there
+    that nobody asked for just then, such as that a timer has finished.
 
-    Later, for the satellite where a character last answered: `changed` when its name, accent or
-    portrait does, `removed` when it is deleted."""
+    Later, for the satellite where a character last spoke: `changed` when its name, accent or
+    pictures do, `removed` when it is deleted."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    phase: Literal["thinking", "answered", "changed", "removed"]
+    phase: Literal["thinking", "answered", "announcing", "changed", "removed"]
     character_id: str
     character_name: str
     accent: str | None = None
     #: The character's portrait path for display clients, which changes with the portrait.
     portrait: str | None = None
+    #: The same for its pictures of states and moods, by name.
+    portraits: dict[str, str] = Field(default_factory=dict[str, str])
     device_id: str | None = None
     #: The request this is about: each has a higher number than the one before.
     turn: int = 0
     #: What was heard (`thinking`), or what is said, which may be nothing (`answered`).
     text: str = ""
+    #: The mood of what is said (`answered`, `announcing`): one of `portraits`, or None.
+    mood: str | None = None
     #: Whether the satellite listens again after the reply.
     listening: bool = False
     #: When that is only in case there is more: how long to wait for someone to speak.
@@ -177,8 +182,8 @@ class ActivityFeed(Protocol):
         ...
 
     def last(self, device_id: str) -> Activity | None:
-        """The last activity on a satellite that says who its character is: `answered`,
-        `changed` or `removed`; None if nobody has answered there since the core started."""
+        """The last activity on a satellite that says who its character is, which is any but
+        `thinking`; None if none has spoken there since the core started."""
         ...
 
 

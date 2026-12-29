@@ -5,7 +5,8 @@ display's: with a satellite on the shelf and a display on the wall, the display 
 answering. What it is sent depends on what it says it can do:
 
 - `avatar`: the character answering (`assistant.character`) and what the assistant is doing
-  (`assistant.state`).
+  (`assistant.state`), with the character's pictures of states and moods and the mood of what it
+  says (ADR-031).
 - `captions`: those, with what was heard (`assistant.heard`) and what is said (`assistant.reply`)
   as text, unless the administrator switched that off for the client.
 - `media`: the state alone, so that it can duck.
@@ -16,15 +17,17 @@ The state follows the satellites in Home Assistant (`idle`, `listening`, `proces
 `responding`) and the core's own work on a request: `thinking` as a request arrives, and
 `speaking` from `responding` plus the client's offset, so that the portrait speaks while the
 satellite plays the reply. With several satellites busy, a client shows the last of them to
-change. A client that has just connected, or was moved in the panel, is sent the character that
-last answered where it is and the state there; clients showing a character are told when it
-changes or is deleted. Nobody is told who spoke, and no text is kept or logged.
+change, and that one's character: the one asked while it thinks, and the one speaking while it
+speaks, in the mood of its words. Otherwise it shows the last to have spoken there. A client is
+told what is different whenever something happens where it is, and everything when it has just
+connected. Nobody is told who asked. No text is kept or logged, and no mood once it is over.
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -76,17 +79,34 @@ class PresenceSettings(BaseModel):
     captions_off: tuple[str, ...] = ()
 
 
+@dataclass
+class _Told:
+    """What a client that is connected was last told, and what it is about to be."""
+
+    character: CharacterInfo | NoCharacter | None = None
+    state: AssistantState | None = None
+    later: tuple[asyncio.TimerHandle, AssistantState] | None = None
+
+    def cancel(self) -> None:
+        if self.later is not None:
+            self.later[0].cancel()
+            self.later = None
+
+
 class DisplayPresence(Module[PresenceSettings]):
     settings_model = PresenceSettings
 
     def __init__(self, host: ModuleHost, settings: PresenceSettings) -> None:
         super().__init__(host, settings)
         self._unfollow: list[Callable[[], None]] = []
-        self._sent: dict[str, State] = {}
-        self._later: dict[str, asyncio.TimerHandle] = {}
+        self._told: dict[str, _Told] = {}
         self._tasks: set[asyncio.Task[None]] = set()
         #: What each satellite that is not idle is doing, by device, the last to change at the end.
         self._busy: dict[str, State] = {}
+        #: The request being thought about on a satellite, and what is said there, until that is
+        #: done; without the words.
+        self._asked: dict[str, Activity] = {}
+        self._said: dict[str, Activity] = {}
         #: The clients connected at the last look and the satellites each showed, by instance.
         self._seen: dict[str, tuple[DisplayClient, frozenset[str]]] = {}
         self._watch: asyncio.Task[None] | None = None
@@ -115,9 +135,8 @@ class DisplayPresence(Module[PresenceSettings]):
     async def stop(self) -> None:
         for unfollow in self._unfollow:
             unfollow()
-        for handle in self._later.values():
-            handle.cancel()
-        self._later.clear()
+        for told in self._told.values():
+            told.cancel()
         if self._watch is not None:
             self._watch.cancel()
 
@@ -181,15 +200,18 @@ class DisplayPresence(Module[PresenceSettings]):
             return
         clients = self._clients(device)
         if activity.phase == "thinking":
+            self._asked[device] = activity.model_copy(update={"text": ""})
             heard = AssistantHeard(turn=activity.turn, text=activity.text)
             self._caption(clients, "assistant.heard", heard)
             if self._busy.get(device) != "speaking":
-                self._note(device, "thinking")
+                self._note(device, "thinking", activity.turn)
             return
+        if activity.phase in ("answered", "announcing"):
+            self._said[device] = activity.model_copy(update={"text": ""})
+        else:  # what is held of it is no longer what it looks like
+            self._forget(device, activity.character_id)
         for client in clients:
-            last = self._last(client)
-            if last is not None and last.turn == activity.turn:  # not another satellite's
-                self._show(client, last)
+            self._show(client, activity.turn)
         if activity.phase == "answered":
             reply = AssistantReply(
                 turn=activity.turn, text=activity.text, listening=activity.listening
@@ -200,42 +222,56 @@ class DisplayPresence(Module[PresenceSettings]):
             if self._in_home_assistant(device) == "idle":  # a typed request: nothing is said
                 self._note(device, "idle")
 
-    def _note(self, device: str, state: State) -> None:
-        """Show that a satellite is doing something else now."""
+    def _note(self, device: str, state: State, turn: int | None = None) -> None:
+        """Show that a satellite is doing something else now, for a request if it has a `turn`."""
         self._busy.pop(device, None)
         if state != "idle":
             self._busy[device] = state
+        if state in ("idle", "listening"):
+            self._forget(device)
         for client in self._clients(device):
-            self._set(client, self._state(client))
+            self._show(client, turn)
 
-    def _state(self, client: DisplayClient) -> State:
+    def _forget(self, device: str, character_id: str | None = None) -> None:
+        """Forget what was asked and said on a satellite, or only what this character was."""
+        for held in (self._asked, self._said):
+            activity = held.get(device)
+            if activity is not None and character_id in (None, activity.character_id):
+                del held[device]
+
+    def _scene(self, client: DisplayClient) -> tuple[Activity | None, State]:
+        """Whose character a client shows, and what it is doing."""
         shown = self._satellites(client)
-        for device in reversed(self._busy):
-            if device in shown:
-                return self._busy[device]
-        return "idle"
+        last = self.host.activity.last
+        device = next((d for d in reversed(self._busy) if d in shown), None)
+        state = self._busy[device] if device is not None else "idle"
+        if device is not None:
+            held = (self._asked if state == "thinking" else self._said).get(device)
+            if (who := held or last(device)) is not None:
+                return who, state
+        found = [a for d in shown if (a := last(d)) is not None]
+        return max(found, key=lambda a: a.turn, default=None), state
 
-    def _last(self, client: DisplayClient) -> Activity | None:
-        """The last answer where a client is."""
-        found = [self.host.activity.last(device) for device in self._satellites(client)]
-        return max((a for a in found if a is not None), key=lambda a: a.turn, default=None)
+    # What clients are told.
 
-    def _show(self, client: DisplayClient, activity: Activity) -> None:
-        """Tell a client which character answered where it is, or that it is gone."""
-        if activity.phase == "removed":
-            self._forget_character(client)
-        elif self._can(client) & SHOWS_CHARACTER:
-            info = CharacterInfo(
-                id=activity.character_id,
-                name=activity.character_name,
-                accent=activity.accent,
-                portrait=activity.portrait,
-            )
-            self._send(client, "assistant.character", info)
-
-    def _forget_character(self, client: DisplayClient) -> None:
-        if self._can(client) & SHOWS_CHARACTER:
-            self._send(client, "assistant.no_character", NoCharacter())
+    def _show(self, client: DisplayClient, turn: int | None = None, *, new: bool = False) -> None:
+        """Tell a client what is different where it is, and in any case which character is at work
+        on `turn`. A `new` client, or one somewhere else now, is not kept waiting for its offset."""
+        told = self._told.setdefault(client.instance, _Told())
+        can = self._can(client)
+        who, state = self._scene(client)
+        if can & SHOWS_CHARACTER:
+            character = _character(who, pictures="avatar" in can)
+            if character is None and isinstance(told.character, CharacterInfo):
+                character = NoCharacter()  # that one answered where the client was before
+            again = who is not None and who.turn == turn
+            if character is not None and (again or character != told.character):
+                told.character = character
+                here = isinstance(character, CharacterInfo)
+                method = "assistant.character" if here else "assistant.no_character"
+                self._send(client, method, character)
+        mood = who.mood if who is not None and state == "speaking" and "avatar" in can else None
+        self._set(client, AssistantState(state=state, mood=mood), at_once=new)
 
     def _caption(self, clients: list[DisplayClient], method: str, message: Message) -> None:
         for client in clients:
@@ -260,44 +296,49 @@ class DisplayPresence(Module[PresenceSettings]):
                 # One that went and came back between two looks is another connection, which
                 # knows nothing.
                 moved = before is not None and before[0] is client
-                if not moved:
-                    self._sent.pop(instance, None)
-                if not satellites and not moved:
-                    continue
-                last = self._last(client)
-                if last is not None:
-                    self._show(client, last)
-                elif moved:
-                    self._forget_character(client)
-                self._set(client, self._state(client), at_once=True)
+                if not moved and (told := self._told.pop(instance, None)) is not None:
+                    told.cancel()
+                if satellites or moved:
+                    self._show(client, new=True)
             self._seen = now
             await asyncio.sleep(WATCH_S)
 
     # Sending.
 
-    def _set(self, client: DisplayClient, state: State, *, at_once: bool = False) -> None:
-        waiting = self._later.get(client.instance)
-        if waiting is not None:
-            if state == "speaking" and not at_once:
-                return  # it is about to
-            waiting.cancel()
-            del self._later[client.instance]
+    def _set(self, client: DisplayClient, state: AssistantState, *, at_once: bool) -> None:
+        told = self._told[client.instance]
+        if told.later is not None and told.later[1] == state and not at_once:
+            return  # it is about to
+        told.cancel()
         offset = self.settings.speaking_offset_ms.get(client.instance, 0)
-        if state == "speaking" and offset > 0 and not at_once:
-            self._later[client.instance] = asyncio.get_running_loop().call_later(
-                offset / 1000, self._now, client, state
-            )
+        if state.state == "speaking" and state != told.state and offset > 0 and not at_once:
+            loop = asyncio.get_running_loop()
+            told.later = (loop.call_later(offset / 1000, self._now, client, told, state), state)
             return
-        self._now(client, state)
+        self._now(client, told, state)
 
-    def _now(self, client: DisplayClient, state: State) -> None:
-        self._later.pop(client.instance, None)
-        if self._sent.get(client.instance) == state:
-            return
-        self._sent[client.instance] = state
-        self._send(client, "assistant.state", AssistantState(state=state))
+    def _now(self, client: DisplayClient, told: _Told, state: AssistantState) -> None:
+        told.later = None
+        if told.state != state:
+            told.state = state
+            self._send(client, "assistant.state", state)
 
     def _send(self, client: DisplayClient, method: str, message: Message) -> None:
         task = asyncio.create_task(client.notify(method, message))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
+
+
+def _character(who: Activity | None, *, pictures: bool) -> CharacterInfo | NoCharacter | None:
+    """What a client is told of the character in an activity; None when none has spoken there."""
+    if who is None:
+        return None
+    if who.phase == "removed":
+        return NoCharacter()
+    return CharacterInfo(
+        id=who.character_id,
+        name=who.character_name,
+        accent=who.accent,
+        portrait=who.portrait,
+        portraits=who.portraits if pictures else {},
+    )

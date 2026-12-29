@@ -35,7 +35,9 @@ Approved
 ## User experience
 
 - A display shows the character that answers on its satellite, or on one in its room: its portrait
-  with the assistant's state, speaking while the satellite plays the reply. From vx, clients that
+  with the assistant's state, speaking while the satellite plays the reply. Where the character has
+  [expressions](../adr/ADR-031-mood-and-state-portraits.md), the display shows those instead: the character is
+  seen listening and thinking, and it smiles while it says something funny. From vx, clients that
   render one show an avatar with lip sync, expressions and gestures.
 - It shows what was heard as soon as it is known, so that people see at once that they were heard, and
   what was misheard. The reply follows as text, before it is spoken.
@@ -61,13 +63,20 @@ that declared `media`, so that they can duck):
 
 - **Character** (`assistant.character`) when a character answers where the client is: its
   ID, name, accent colour and the path of its portrait, fetched over HTTPS with the client's
-  token; the path changes with the portrait. It is sent again when that character's name, accent or
-  portrait changes, and to a client that connects or is moved, from the
-  core's memory of who last answered on each satellite. In a room with several it is the last of them
-  to have answered. When the character is deleted, or nobody has answered
+  token; the path changes with the portrait. It is sent as the request arrives, so that the character seen
+  thinking is the one that was asked, and with the answer. It is sent before an announcement in a character's
+  words, too, again when that character's name, accent or
+  pictures change, and to a client that connects or is moved, from the
+  core's memory of who last spoke on each satellite. In a room with several satellites it is the character of
+  the one that is busy, the last to change if more than one is, and otherwise the last to have spoken in the
+  room. When the character is deleted, or nobody has answered
   yet where the client is now, it is sent `assistant.no_character`, and shows none until the next
   answer. The VRM file and its maps come with performances
   (vx).
+- **Expressions**, to clients that declared `avatar`: `portraits` in `assistant.character` holds the path of each of
+  the character's other pictures, by the name of its state or mood. `mood` in `assistant.state` names the picture
+  for what is being said, and is null when there is none and in every other state. It belongs to that reply or
+  announcement alone. Home Assistant's own announcements have none, and nor does a reply said again on request.
 - **Assistant state** from the satellite entity's state (`idle`, `listening`, `processing`,
   `responding`) and the core's own processing, as `idle`, `listening`, `thinking`, `speaking`.
   `speaking` starts at `responding` plus the client's offset; any other state before the offset
@@ -90,7 +99,8 @@ that declared `media`, so that they can duck):
 
 Clients that show text receive a request's words and the reply's, unless the administrator switched
 that off for the client. They receive only what was said aloud where they are, never what was typed, and
-no audio. The core keeps and logs none of it. Presence never says who is speaking; a voice command may
+no audio. The core keeps and logs none of it. A mood comes only from the cues in the character's own lines, and
+is forgotten once it has been spoken. Presence never says who is speaking; a voice command may
 ([the display skill](skill-display.md#integration)).
 
 ## Health and fallback
@@ -118,5 +128,7 @@ no audio. The core keeps and logs none of it. Presence never says who is speakin
       arrives, with no polling; not measured against real hardware.)
 - [x] Clients with only `media` receive the state, and nothing else.
 - [x] With several satellites in a room, a client shows the last to change, and then the one still busy.
-- [x] The portrait is served to paired clients with their token; tested through the reference
-      client.
+- [x] The portrait and the expressions are served to paired clients with their token; tested through the
+      reference client.
+- [x] The character that was asked is shown thinking, and a reply or an announcement in its own mood, for as long as
+      that is spoken and no longer; tested.

@@ -74,13 +74,27 @@ export async function toPortrait(file: Blob): Promise<Blob> {
 	throw new PortraitError("tooLarge");
 }
 
-export function portraitPath(characterId: string): string {
-	return `/characters/${encodeURIComponent(characterId)}/portrait`;
+/** What the core takes as the name of a picture besides the portrait (`PORTRAIT_NAME`). */
+export const PICTURE_NAME = /^[a-z][a-z0-9_-]{0,31}$/;
+/** What the assistant can be doing; any other picture is of a mood. */
+const STATES: readonly string[] = ["idle", "listening", "thinking", "speaking"];
+
+/** A picture's name as the page shows it: a state in words, or a mood as it is written in a line. */
+export function pictureName(t: (key: string) => string, name: string): string {
+	return STATES.includes(name) ? t(`expressions.states.${name}`) : `[${name}]`;
+}
+
+/** The path of a character's portrait, of its picture with a `name`, or with "" of their list. */
+export function portraitPath(characterId: string, name?: string): string {
+	const character = `/characters/${encodeURIComponent(characterId)}`;
+	if (name === undefined) return `${character}/portrait`;
+	return `${character}/portraits${name && `/${encodeURIComponent(name)}`}`;
 }
 
 export async function uploadPortrait(
 	characterId: string,
 	portrait: Blob,
+	name?: string,
 ): Promise<void> {
-	await api<void>("PUT", portraitPath(characterId), portrait);
+	await api<void>("PUT", portraitPath(characterId, name), portrait);
 }

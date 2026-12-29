@@ -60,6 +60,18 @@
 		"AssistantState": {
 			"description": "`assistant.state`, from the core to avatar, captions and media clients: what the assistant\nis doing where the client is. `speaking` starts when the satellite starts its reply, plus the\nclient's offset.",
 			"properties": {
+				"mood": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Mood"
+				},
 				"state": {
 					"enum": [
 						"idle",
@@ -130,7 +142,7 @@
 			"type": "object"
 		},
 		"CharacterInfo": {
-			"description": "`assistant.character`, from the core to avatar and captions clients: the character answering\nwhere the client is. Sent with each answer, again when that character changes, and to a client\nthat connects or is moved.",
+			"description": "`assistant.character`, from the core to avatar and captions clients: the character answering\nwhere the client is. Sent as a request arrives and with its answer, before something else that\nthe character says there, again when that character changes, and to a client that connects or\nis moved.",
 			"properties": {
 				"accent": {
 					"anyOf": [
@@ -163,6 +175,13 @@
 					],
 					"default": null,
 					"title": "Portrait"
+				},
+				"portraits": {
+					"additionalProperties": {
+						"type": "string"
+					},
+					"title": "Portraits",
+					"type": "object"
 				}
 			},
 			"required": [

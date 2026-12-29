@@ -166,6 +166,13 @@
 					"title": "Portrait",
 					"type": "boolean"
 				},
+				"portraits": {
+					"items": {
+						"type": "string"
+					},
+					"title": "Portraits",
+					"type": "array"
+				},
 				"problems": {
 					"items": {
 						"type": "string"
@@ -4426,6 +4433,59 @@
 				"languages"
 			],
 			"title": "PhrasesOut",
+			"type": "object"
+		},
+		"PictureOut": {
+			"additionalProperties": false,
+			"description": "A picture that a character can have besides its portrait (ADR-031).",
+			"properties": {
+				"lines": {
+					"title": "Lines",
+					"type": "integer"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				},
+				"present": {
+					"title": "Present",
+					"type": "boolean"
+				},
+				"state": {
+					"title": "State",
+					"type": "boolean"
+				}
+			},
+			"required": [
+				"name",
+				"state",
+				"lines",
+				"present"
+			],
+			"title": "PictureOut",
+			"type": "object"
+		},
+		"PicturesOut": {
+			"additionalProperties": false,
+			"description": "Each state, then the moods that the character's lines use or that it has pictures of.",
+			"properties": {
+				"most": {
+					"title": "Most",
+					"type": "integer"
+				},
+				"pictures": {
+					"items": {
+						"$ref": "#/$defs/PictureOut"
+					},
+					"title": "Pictures",
+					"type": "array"
+				}
+			},
+			"required": [
+				"pictures",
+				"most"
+			],
+			"title": "PicturesOut",
 			"type": "object"
 		},
 		"PreviewIn": {

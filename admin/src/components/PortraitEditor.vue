@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Choosing a character's portrait. An existing character's is sent as soon as it is chosen; a
-// new character's waits in the page (`pending`) until the character is saved.
+// new character's waits in the page (`pending`) until the character is saved. One that is saved and
+// has a portrait can have pictures of its states and moods too.
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
@@ -10,6 +11,7 @@ import {
 	toPortrait,
 	uploadPortrait,
 } from "../portrait";
+import ExpressionsEditor from "./ExpressionsEditor.vue";
 
 const props = defineProps<{
 	/** Null while the character is not saved yet. */
@@ -32,6 +34,8 @@ const { t } = useI18n();
 const busy = ref(false);
 const error = ref("");
 const file = ref<File[] | File | null>(null);
+/** How many other pictures the character has, which go when the portrait does. */
+const others = ref(0);
 // A data: URL, which the core's content security policy allows for images.
 const pendingUrl = ref("");
 
@@ -83,11 +87,12 @@ async function remove(): Promise<void> {
 		return;
 	}
 	if (props.characterId === null) return;
-	if (!window.confirm(t("portrait.confirmRemove", { name: props.name })))
-		return;
+	const asks = others.value > 0 ? "confirmRemoveAll" : "confirmRemove";
+	if (!window.confirm(t(`portrait.${asks}`, { name: props.name }))) return;
 	busy.value = true;
 	try {
 		await api<void>("DELETE", portraitPath(props.characterId));
+		others.value = 0;
 		emit("changed", false);
 	} catch (err) {
 		error.value = message(err);
@@ -142,6 +147,18 @@ async function remove(): Promise<void> {
 				class="mt-2"
 				:text="error"
 			/>
+		</div>
+		<div class="w-100">
+			<h3 class="text-subtitle-1 mb-1">{{ t("expressions.title") }}</h3>
+			<ExpressionsEditor
+				v-if="characterId !== null && hasPortrait"
+				:character-id="characterId"
+				:name="name"
+				@count="(n) => (others = n)"
+			/>
+			<p v-else class="text-body-2" data-test="expressions-later">
+				{{ t("expressions.later") }}
+			</p>
 		</div>
 	</div>
 </template>

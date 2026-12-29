@@ -34,7 +34,9 @@ export function readPairing(code) {
 			throw new Error("a part is missing");
 		return { url, token, fingerprint };
 	} catch (error) {
-		throw new Error("the pairing code is not complete: copy it again", { cause: error });
+		throw new Error("the pairing code is not complete: copy it again", {
+			cause: error,
+		});
 	}
 }
 
@@ -130,7 +132,8 @@ export class SurfaceClient {
 		return this.request(method, { seq: ++this.#seq, ...params });
 	}
 
-	/** A character's portrait by the path the core gave: a WebP image, or null. */
+	/** A character's portrait, or another of its pictures, by the path the core gave: a WebP
+	 * image, or null. */
 	portrait(path) {
 		const url = this.#url.replace(/^wss:/, "https:") + path;
 		return new Promise((resolve, reject) => {
@@ -160,7 +163,8 @@ export class SurfaceClient {
 		if (method === undefined) {
 			const waiting = this.#waiting.get(id);
 			this.#waiting.delete(id);
-			if (error) waiting?.reject(Object.assign(new Error(error.message), error));
+			if (error)
+				waiting?.reject(Object.assign(new Error(error.message), error));
 			else waiting?.resolve(result);
 			return;
 		}
@@ -177,7 +181,10 @@ export class SurfaceClient {
 		try {
 			this.#send({ id, result: await handler(params) });
 		} catch (error) {
-			this.#send({ id, error: { code: INTERNAL_ERROR, message: String(error) } });
+			this.#send({
+				id,
+				error: { code: INTERNAL_ERROR, message: String(error) },
+			});
 		}
 	}
 }
@@ -185,12 +192,22 @@ export class SurfaceClient {
 /** The recipes this display has, by the value its lists give for each. */
 const RECIPES = { r1: "Pancakes", r2: "Cottage pie", r3: "Fish pie" };
 
-const named = (ids) => ({ values: ids.map((id) => ({ value: id, names: [RECIPES[id]] })) });
+const named = (ids) => ({
+	values: ids.map((id) => ({ value: id, names: [RECIPES[id]] })),
+});
 const opened = (id) => ({
 	status: "done",
 	outcome: "core.recipe.opened",
 	facts: { recipe: RECIPES[id] },
 });
+
+/**
+ * The path of the picture to show: the one for the mood of what the character says, or else for
+ * what the assistant is doing, or else the portrait; null when the character has none of them.
+ */
+export function picture({ portrait, portraits }, { state, mood }) {
+	return portraits[mood] ?? portraits[state] ?? portrait;
+}
 
 /**
  * What voice may do on this display: what each command does, and how it went. Seneschal has the
@@ -207,17 +224,30 @@ const COMMANDS = {
 		const facts = { app: "Recipes", query, count: found.length };
 		return found.length
 			? { status: "done", outcome: "core.search.shown", facts }
-			: { status: "refused", outcome: "core.search.nothing", facts: { app: "Recipes", query } };
+			: {
+					status: "refused",
+					outcome: "core.search.nothing",
+					facts: { app: "Recipes", query },
+				};
 	},
 	"core.item.open": ({ item }) => opened(item),
 	// Nothing plays here: "pause" is then for whatever else plays in the room.
 	"core.media.pause": () => ({ status: "passed" }),
 	// Something only this display does, with sentences and a reply of its own.
-	large_text: () => ({ status: "done", outcome: "example.large_text", facts: { size: "large" } }),
+	large_text: () => ({
+		status: "done",
+		outcome: "example.large_text",
+		facts: { size: "large" },
+	}),
 };
 
 /** A display with recipes to open, a step's timer to offer, and the assistant to show. */
 async function main() {
+	// Who is shown and what they are doing. Either changes without the other.
+	let character = null;
+	let doing = { state: "idle", mood: null };
+	const look = () =>
+		console.log("shows", character && picture(character, doing));
 	const client = new SurfaceClient({
 		pairing: process.env.SENESCHAL_PAIRING ?? "",
 		handlers: {
@@ -227,17 +257,31 @@ async function main() {
 			},
 			"offer.accept": ({ id }) => {
 				console.log("accept", id);
-				return { status: "done", outcome: "core.timer.started", facts: { duration: 300 } };
+				return {
+					status: "done",
+					outcome: "core.timer.started",
+					facts: { duration: 300 },
+				};
 			},
-			"assistant.state": ({ state }) => console.log("state", state),
+			"assistant.state": (now) => {
+				doing = now;
+				console.log("state", now.state);
+				look();
+			},
 			// What someone said, as it was understood, and then what the character says.
 			"assistant.heard": ({ text }) => console.log("heard", text),
 			"assistant.reply": ({ text }) => console.log("reply", text),
-			"assistant.character": async ({ name, portrait }) => {
-				const image = portrait && (await client.portrait(portrait));
-				console.log("character", name, image ? image.length : 0);
+			"assistant.character": async (now) => {
+				character = now;
+				look();
+				// A real client fetches the others too, and keeps each by its path.
+				const image = now.portrait && (await client.portrait(now.portrait));
+				console.log("character", now.name, image ? image.length : 0);
 			},
-			"assistant.no_character": () => console.log("no character"),
+			"assistant.no_character": () => {
+				character = null;
+				look();
+			},
 			"display.place": ({ area }) => console.log("place", area?.name ?? "none"),
 		},
 	});
@@ -274,7 +318,9 @@ async function main() {
 			},
 		],
 	});
-	await client.update("lists.update", { lists: { recipe: named(Object.keys(RECIPES)) } });
+	await client.update("lists.update", {
+		lists: { recipe: named(Object.keys(RECIPES)) },
+	});
 	await client.update("offers.update", {
 		offers: [{ id: "step-2", kind: "timer", names: ["batter"], duration: 300 }],
 	});
