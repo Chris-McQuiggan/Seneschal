@@ -67,10 +67,10 @@ sentences as `sentences/<locale>.json` in its package.
   an update recompiles no sentences, and a list that has not changed is not built again.
 - **Regions:** a language's sentences are also those of its regions: a request in `en-GB` matches the
   sentences of `en` and any of `en-GB`'s own, whose lists and expansion rules replace those of the same name.
-- **Politeness:** no sentence needs to allow for "could you", "please" or "for me". A request is matched
-  without such words around it first, and then as it was said, so that a wildcard takes in no "please" and a
-  sentence that has such words of its own is still heard. The same is so for the administrator's phrases. The
-  words are listed per locale.
+- **Politeness:** no sentence needs to allow for "good morning", "thank you", "could you", "please" or "for
+  me". A request is matched without such words around it first, and then as it was said, so that a wildcard
+  takes in no "please" and a sentence that has such words of its own is still heard. The same is so for the
+  administrator's phrases. The words are listed per locale.
 - **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after
   any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
   or the name alone, answer "who's asking?".
@@ -97,6 +97,12 @@ sentences as `sentences/<locale>.json` in its package.
 - **The character's name** is left out by the core, before a request at once ("Isabeau, open the blinds"),
   for Home Assistant too. After one it is left out only when nothing followed the request with it, since "play
   Isabeau" may be a song.
+- **The reason for a request** is left out by the core when no tool matches it as it was said: "it's dark in
+  here, turn on the lights", "turn it down, the baby's asleep", or "it's Robin, open the blinds" from somebody
+  not known here. A tool that matches it without comes first; else Home Assistant is asked as it was said,
+  and without politeness and reason once that is not followed. What a reason says of the request is kept: the
+  room ("it's dark in the kitchen, turn on the lights") and what "it" is ("we're out of milk, add it to the
+  shopping list"). A condition or a correction is no reason. English, like v1.
 
 ## Privacy
 
@@ -123,5 +129,6 @@ Sees transcripts, in memory only.
 - [x] A wildcard template passes free text to the tool, validated like any argument.
 - [x] A claim before or after a sentence sets the claimed person without changing the match; an
       unenrolled name is not a claim.
-- [x] A request with words of politeness around it, or the character's name, does what it does without them.
+- [x] A request with words of politeness around it, the character's name or a reason, does what it does without
+      them.
 - [x] With a question pending, an answer fills it, and anything else is routed as a new request.

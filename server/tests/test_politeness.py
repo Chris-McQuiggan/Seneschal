@@ -1,4 +1,5 @@
-"""Words around a request that ask for nothing: "could you …, please" and the character's name."""
+"""Words around a request that ask for nothing: "good morning, could you …, please", the
+character's name, and the reason for it."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import pytest
 
 from seneschal.api import without_politeness
 from seneschal.core.ending import called
+from seneschal.core.reasons import without_reason
 from tests.test_admin_api import Api
 from tests.test_intents_and_clock import CTX, recognizer
 from tests.test_timers import created, house, say
@@ -25,14 +27,38 @@ __all__ = ["house"]
         ("id like to see the calendar", "see the calendar"),
         ("ok, so can you please stop", "stop"),
         ("Go ahead and pause it, if you don't mind.", "pause it"),
+        ("Good morning! What time is it?", "What time is it?"),
+        ("good evening turn on the lights", "turn on the lights"),
+        ("Hi there, can you tell me the time", "tell me the time"),
+        ("Excuse me, what time is it", "what time is it"),
+        ("thanks, now turn it off", "turn it off"),
+        ("Perfect. Now turn on the TV", "turn on the TV"),
+        ("no, I said the calendar", "the calendar"),
+        ("do me a favour and turn it off", "turn it off"),
+        ("I was wondering if you could turn it off", "turn it off"),
+        ("I was just wondering, what time is it", "what time is it"),
+        ("Don't worry, turn it off", "turn it off"),
+        ("never mind the gap", "never mind the gap"),
+        ("I wonder if I should lock the door", "I wonder if I should lock the door"),
+        ("would you be so kind as to turn it off", "turn it off"),
+        ("Would you mind turning it off, please?", "turn it off"),
+        ("turn it off when you get a chance", "turn it off"),
         ("open the calendar", "open the calendar"),
         # Only whole words, and only around the request.
         ("android auto", "android auto"),
         ("play please please me", "play please please me"),
         ("nowhere to run", "nowhere to run"),
+        # These only where they are set apart, or before other such words.
+        ("no more music", "no more music"),
+        ("good evening", "good evening"),
+        ("evening routine", "evening routine"),
+        ("cool the bedroom", "cool the bedroom"),
+        ("listen to jazz", "listen to jazz"),
+        ("mind the gap", "mind the gap"),
         # Never nothing.
         ("please", "please"),
-        ("OK, thanks.", "thanks."),
+        ("OK, thanks.", "OK, thanks."),
+        ("Great, thank you!", "Great, thank you!"),
         ("could you please", "could you please"),
     ],
 )
@@ -61,6 +87,9 @@ def test_no_sentence_needs_to_allow_for_it() -> None:
     [
         ("Isabeau, open the blinds", "open the blinds"),
         ("hey isabeau open the blinds", "open the blinds"),
+        ("Good morning, Isabeau, open the blinds", "open the blinds"),
+        ("thank you Isabeau, now close them", "now close them"),
+        ("Good morning, Isabeau", "Good morning, Isabeau"),
         ("play Isabeau", "play Isabeau"),
         ("Isabeau's lamp on", "Isabeau's lamp on"),
         ("Isabeau", "Isabeau"),
@@ -116,3 +145,130 @@ async def test_trying_a_request_leaves_the_same_words_out(house: Api) -> None:
         )
         assert status == 200, out
         assert [m["tool"] for m in out["matches"]] == ["core.clock.time"], said
+
+
+# The reason for a request.
+
+PLACES = ("Kitchen", "Hall", "Study", "Ground floor")
+
+
+@pytest.mark.parametrize(
+    ("said", "asked"),
+    [
+        # Before the request or after it, set apart or not.
+        ("It's dark in here. Turn on the lights.", "Turn on the lights"),
+        ("it\u2019s dark in here turn on the lights", "turn on the lights"),
+        ("I'm cold can you turn up the heating", "can you turn up the heating"),
+        ("we're going out, turn off the lights and the fan", "turn off the lights and the fan"),
+        ("the baby is asleep, turn it down", "turn it down"),
+        ("it's late. I'm tired. Turn off the lights.", "Turn off the lights"),
+        ("since it's late, turn off the lights", "turn off the lights"),
+        ("I think it's too dark in here, turn on the lights", "turn on the lights"),
+        ("turn off the lights, it's too bright", "turn off the lights"),
+        ("turn on the lights it's getting dark", "turn on the lights"),
+        ("close the blinds, the sun's in my eyes", "close the blinds"),
+        ("turn on the lights because I can't see", "turn on the lights"),
+        ("turn on the lights so that we can see", "turn on the lights"),
+        ("close the window because of the rain", "close the window"),
+        ("it's 21.5 degrees, turn off the heating", "turn off the heating"),
+        # Somebody who is not known here.
+        ("it's Robin, open the garage door", "open the garage door"),
+        # Where it is so is where it is wanted, unless the request says where.
+        ("it's dark in the kitchen, turn on the lights", "turn on the lights in the kitchen"),
+        ("it's dark in the kitchen turn on the lights", "turn on the lights in the kitchen"),
+        ("the kitchen's too dark, turn on the lights", "turn on the lights in the kitchen"),
+        ("the kitchen is dark turn on the lights", "turn on the lights in the kitchen"),
+        ("I'm in the study, play some jazz", "play some jazz in the study"),
+        ("it's cold upstairs, turn up the heating", "turn up the heating upstairs"),
+        (
+            "turn on the lights, it's dark on the ground floor",
+            "turn on the lights on the ground floor",
+        ),
+        ("it's dark in the kitchen, turn on the hall lights", "turn on the hall lights"),
+        # "It" is what the reason is about, unless that is somebody.
+        ("the garage door is open, close it", "close the garage door"),
+        ("the fan's too noisy, turn it off", "turn the fan off"),
+        ("the kitchen light is still on, turn it off", "turn the kitchen light off"),
+        ("we're out of milk, add it to the shopping list", "add milk to the shopping list"),
+        ("we've run out of milk, add some to the list", "add milk to the list"),
+        ("add some jam to the shopping list, we're out", "add some jam to the shopping list"),
+        ("the fridge is empty, add some milk to the list", "add some milk to the list"),
+        ("the hall is bright, close those blinds", "close those blinds in the hall"),
+        ("we need eggs and butter, add them to my list", "add eggs and butter to my list"),
+        ("my son can't sleep, turn it down", "turn it down"),
+    ],
+)
+def test_the_reason_for_a_request_is_left_out(said: str, asked: str) -> None:
+    assert without_reason(said, PLACES) == asked
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # Nothing is asked for, or nothing explained.
+        "it's cold outside",
+        "it's cold in the kitchen",
+        "the kitchen is cold tonight",
+        "I'm going to bed",
+        "is it cold outside",
+        "turn on the lights and the fan",
+        # A condition, which is no reason.
+        "turn on the lights when it's dark",
+        "if it's cold, turn on the heating",
+        "tell me when it's dark",
+        "turn on the lights so that they're half as bright",
+        # Something else than was said.
+        "turn off the light, I mean the lamp",
+        "turn off the light, it's the one in the corner",
+        "turn off the light, that's wrong",
+        "open the garage door, I'm only joking",
+        "he said, open the garage door",
+        # A room that need not be the one meant.
+        "the baby is asleep in the study, turn off the light",
+        "I left my keys in the hall, turn on the lights",
+        # Nobody could say what "it" is.
+        "it's Robin's birthday, add it to the shopping list",
+        # A story.
+        "I went to the shops this morning and then I came home again and slept, turn it off",
+    ],
+)
+def test_what_changes_a_request_is_no_reason(said: str) -> None:
+    assert without_reason(said, PLACES) == said
+
+
+async def test_a_request_may_come_with_a_reason(house: Api) -> None:
+    reply = await say(house, "I'm hungry, Isabeau, set a timer in the hall for 5 minutes please")
+    assert reply.outcome_key == "core.timer.started"
+    assert created(house)[0]["service_data"]["duration"] == "00:05:00"
+
+    # Home Assistant is asked first with it: an automation may have such a sentence.
+    heard: list[str] = []
+
+    def process(msg: dict[str, Any]) -> dict[str, Any]:
+        heard.append(msg["text"])
+        done = msg["text"].startswith("turn")
+        return {
+            "response": {
+                "speech": {"plain": {"speech": "Done." if done else "Sorry?"}},
+                "response_type": "action_done" if done else "error",
+                "data": {"targets": [], "success": [], "failed": []}
+                if done
+                else {"code": "no_intent_match"},
+            }
+        }
+
+    house.ha.handlers["conversation/process"] = process
+    assert (await say(house, "it's dark, turn on the lights")).outcome_key == "core.ha.done"
+    assert heard == ["it's dark, turn on the lights", "turn on the lights"]
+    # One that is not followed without it either.
+    heard.clear()
+    assert (await say(house, "it's dark, paint the fence")).outcome_key == "core.ha.no_match"
+    assert heard == ["it's dark, paint the fence", "paint the fence"]
+    assert (await say(house, "it's dark, sing me a song")).outcome_key == "core.chat.song"
+
+
+async def test_trying_a_request_leaves_its_reason_out(house: Api) -> None:
+    given = {"text": "it's late, what time is it?", "locale": "en"}
+    status, out = await house.call("POST", "/api/admin/sentences/try", given)
+    assert status == 200, out
+    assert [m["tool"] for m in out["matches"]] == ["core.clock.time"]

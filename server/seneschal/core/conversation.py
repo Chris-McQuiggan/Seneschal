@@ -53,6 +53,7 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
     WorldState,
+    without_politeness,
 )
 from seneschal.core import markup
 from seneschal.core.characters import Character
@@ -72,6 +73,7 @@ from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
 from seneschal.core.listening import WAIT_S, Listening, Why
 from seneschal.core.modules import ModuleHost
+from seneschal.core.reasons import without_reason
 from seneschal.core.responder import has_words, plain_reply
 from seneschal.core.rooms import Area
 from seneschal.core.tracing import trace_id_of
@@ -226,6 +228,7 @@ class Conversation:
         speakers: Speakers | None = None,
         needs: Callable[[], Mapping[str, PersonNeed]] = dict,
         areas: Callable[[], Mapping[str, str]] = dict,
+        floors: Callable[[], Mapping[str, str]] = dict,
         world: Callable[[str], WorldState | None] = lambda _tz: None,
         clock: Callable[[], float] = time.monotonic,
         tracer: Tracer | None = None,
@@ -255,6 +258,8 @@ class Conversation:
         #: Home Assistant's areas' names and aliases, as said in any case, to their IDs, for
         #: answers that give a room.
         self._areas = areas
+        #: Its floors' likewise.
+        self._floors = floors
         #: The world today, in a time zone.
         self._world = world
         self._clock = clock
@@ -544,18 +549,44 @@ class Conversation:
 
     async def _answer_named(self, request: _Request) -> tuple[Outcome, RequestContext]:
         """The outcome of a request, and the request as it was understood: without the name of whom
-        it is for, when nobody understands it with that ("turn on the lights, Isabeau"). Not before:
-        "play Isabeau" may be a song. A name alone is answered by asking what is wanted."""
+        it is for, when nobody understands it with that ("turn on the lights, Isabeau"), and then
+        without the politeness and the reason that it came with ("it's dark in here, turn on the
+        lights"). Not before: "play Isabeau" may be a song. A name alone is answered by asking what
+        is wanted."""
         context = request.context
+        asked = self._plainly(request)
+        if asked is not None and not self._matches(context) and self._matches(asked):
+            # A tool here takes it so, which Home Assistant would otherwise guess at.
+            context, asked = asked, None
+            request = replace(request, context=context)
         outcome = await self._answer_request(request)
         shorter = self._nameless(context.text, request.character)
         if outcome.key in _NOT_FOLLOWED and shorter != context.text:
             context = context.model_copy(update={"text": shorter})
             outcome = await self._answer_request(replace(request, context=context))
+        if outcome.key in _NOT_FOLLOWED and asked is not None:
+            context = asked
+            outcome = await self._answer_request(replace(request, context=context))
         names = self._names(request.character, context.device_id)
         if outcome.key in _NOT_FOLLOWED and any(only_called(context.text, n) for n in names):
             outcome = Outcome(key="core.ask.called", continue_conversation=True)
         return outcome, context
+
+    def plainly(self, text: str) -> str | None:
+        """What a text asks for, without the politeness and the reason that come with it; None when
+        there are none."""
+        said = without_politeness(text, "en")  # English, like v1
+        asked = without_reason(said, (*self._areas(), *self._floors()))
+        return None if asked == text else asked
+
+    def _plainly(self, request: _Request) -> RequestContext | None:
+        """The same for a request, and without the name between: "it's dark, Isabeau, turn on the
+        lights"."""
+        context = request.context
+        if (asked := self.plainly(context.text)) is None:
+            return None
+        asked = self._uncalled(asked, request.character, context.device_id)
+        return context.model_copy(update={"text": asked})
 
     # Being called by name.
 
