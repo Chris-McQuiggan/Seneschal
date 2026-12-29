@@ -76,15 +76,20 @@ export function samePack(a: string, b: string): boolean {
 }
 
 /** The key whose lines an outcome uses from a pack: itself, its nearest parent of two words or
- * more, then `_default`; null when the pack has none of them. As the responder falls back. */
-export function fallbackOf(key: string, keys: Iterable<string>): string | null {
+ * more, then `_default`, unless Seneschal has a plain line for it (`plain`); null when it uses none
+ * of them. As the responder falls back. */
+export function fallbackOf(
+	key: string,
+	keys: Iterable<string>,
+	plain = false,
+): string | null {
 	const have = new Set(keys);
 	const parts = key.split(".");
 	for (let i = parts.length; i > 1; i--) {
 		const candidate = parts.slice(0, i).join(".");
 		if (have.has(candidate)) return candidate;
 	}
-	return have.has(DEFAULT_KEY) ? DEFAULT_KEY : null;
+	return have.has(DEFAULT_KEY) && !plain ? DEFAULT_KEY : null;
 }
 
 /** How many lines a key's groups hold. */

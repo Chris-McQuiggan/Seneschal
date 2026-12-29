@@ -153,7 +153,12 @@ const allItems = computed<KeyItem[]>(() => {
 	const pack = doc.value?.pack;
 	if (!pack) return [];
 	const items = new Map<string, KeyItem>();
-	const add = (key: string, description = "", family = false) => {
+	const add = (
+		key: string,
+		description = "",
+		family = false,
+		plain = false,
+	) => {
 		if (items.has(key)) return;
 		const own = pack.get(key);
 		items.set(key, {
@@ -161,12 +166,12 @@ const allItems = computed<KeyItem[]>(() => {
 			description,
 			family,
 			lines: lineCount(own),
-			uses: own?.length ? null : fallbackOf(key, pack.keys()),
+			uses: own?.length ? null : fallbackOf(key, pack.keys(), plain),
 		});
 	};
 	add(DEFAULT_KEY, t("responses.defaultKey"));
 	for (const entry of catalogue.value) {
-		add(entry.key, entry.description ?? "", entry.family ?? false);
+		add(entry.key, entry.description, entry.family, entry.plain);
 	}
 	for (const key of pack.keys()) add(key, t("responses.packOnly"));
 	return [...items.values()];

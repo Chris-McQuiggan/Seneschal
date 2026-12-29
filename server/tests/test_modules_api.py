@@ -76,7 +76,7 @@ async def test_a_module_switched_off_stops_and_has_no_health(api: Api) -> None:
 async def test_a_responder_switched_on_again_has_the_characters_packs(api: Api) -> None:
     character = api.core.endpoints[0].character
     denied = Outcome(key="core.ha.denied")
-    text = json.dumps({"_default": [{"say": "In my own words."}]})
+    text = json.dumps({denied.key: [{"say": "In my own words."}]})
     status, _ = await api.call(
         "PUT", f"/api/admin/characters/{character.id}/packs/en", {"text": text}
     )

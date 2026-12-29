@@ -155,7 +155,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - Zeroconf announcement of each character endpoint as a `_wyoming._tcp` service; it can be
   switched off and given an address (for the Home Assistant app, which announces nothing).
 - `core.responder.templates`: response packs with conditions, weights, repeat avoidance, English fact
-  formatting and fallback to the parent key, `_default` and the plain responder; the default
+  formatting and fallback to the parent key, the plain responder and `_default`; the default
   character ships an English pack. Cues are parsed and never reach Home Assistant or TTS; they are
   not yet checked against expression maps, which arrive with the portrait (roadmap step 5).
 - `core.intent.templates` on hassil, with sentences from each module and the administrator's

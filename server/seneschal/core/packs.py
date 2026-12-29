@@ -27,9 +27,9 @@ from seneschal.api import (
     RoomFact,
     TextFact,
 )
+from seneschal.core.responder import says_more
 
 LOCALE_PATTERN = re.compile(r"^[a-z]{2,3}(-[A-Z]{2})?$")
-DEFAULT_KEY = "_default"
 SAMPLE_ROOM = RoomFact(area_id="kitchen", name="Kitchen")
 
 #: Outcomes the core itself produces, outside any module.
@@ -193,6 +193,9 @@ class CatalogueEntry(BaseModel):
     family: bool = False
     description: str = ""
     facts: dict[str, FactSpec]
+    #: Whether Seneschal's plain line for it says more than "Done.", and so comes before the pack's
+    #: `_default`.
+    plain: bool = False
     #: Read-only tools that return this outcome, to fetch real facts with; empty when only a
     #: request that changes something, or none at all, gives them.
     sources: tuple[SourceTool, ...] = ()
@@ -235,6 +238,7 @@ def catalogue(
                     family=family,
                     description=spec.description,
                     facts=dict(spec.facts),
+                    plain=says_more(key),
                     sources=_sources(key, family, manifests),
                 ),
             )
@@ -280,15 +284,3 @@ def sample_facts(
         for name, spec in entry.facts.items()
         if optional or not spec.optional
     }
-
-
-def fallback_of(key: str, pack_keys: Iterable[str]) -> str | None:
-    """The key whose lines an outcome would use from a pack: itself, its nearest parent, then
-    `_default`; None when the pack has none of them."""
-    keys = set(pack_keys)
-    parts = key.split(".")
-    for i in range(len(parts), 1, -1):  # as the responder falls back: never to one word
-        candidate = ".".join(parts[:i])
-        if candidate in keys:
-            return candidate
-    return DEFAULT_KEY if DEFAULT_KEY in keys else None

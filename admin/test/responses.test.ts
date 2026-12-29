@@ -66,7 +66,12 @@ const PACKS: PacksOut = {
 			family: true,
 			facts: {},
 		},
-		{ key: "core.maths.result", source: "skill_maths", facts: {} },
+		{
+			key: "core.maths.result",
+			source: "skill_maths",
+			facts: {},
+			plain: true,
+		},
 	],
 	shipped: ["en", "de"],
 };
@@ -129,6 +134,9 @@ describe("the Responses page", () => {
 		const key = (k: string) => wrapper.find(`[data-key="${k}"]`).text();
 		expect(key("_default")).toContain("1 line");
 		expect(key("core.clock.time")).toContain("No lines: uses _default");
+		expect(key("core.maths.result")).toContain(
+			"No lines: says Seneschal's plain line",
+		);
 		expect(key("core.ha.error")).toContain("core.ha.error.*");
 		expect(key("own.key")).toContain("1 line");
 		await type(wrapper, "Find an outcome", "time now");

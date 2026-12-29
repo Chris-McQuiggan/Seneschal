@@ -677,7 +677,8 @@ outcome key, a list of variants with optional conditions and weights.
   the same `when` and `weight`: each line counts as one variant with that weight. Packs are
   expanded when they load, so choosing a line costs the same either way.
 - A missing outcome key falls back to its parent key's lines (`core.ha.error.timeout` to
-  `core.ha.error`), then to the character's `_default` line, then to the plain responder.
+  `core.ha.error`), then to the plain responder's line. The character's `_default` line stands only for
+  a plain "Done.".
 - The admin panel edits packs with a preview that renders any outcome with sample facts in the
   character's voice.
 

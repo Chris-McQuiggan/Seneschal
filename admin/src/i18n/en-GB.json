@@ -802,7 +802,7 @@
 		"json": "The pack as JSON",
 		"notLines": "This JSON cannot be edited as lines. Fix it, or save it and read the problems.",
 		"filter": "Find an outcome",
-		"defaultKey": "Any outcome the pack has no lines for",
+		"defaultKey": "Said when something is done and the pack has no lines for it",
 		"packOnly": "Only in this pack: no module reports it",
 		"lines": "no lines | {n} line | {n} lines",
 		"uses": "No lines: uses {key}",
