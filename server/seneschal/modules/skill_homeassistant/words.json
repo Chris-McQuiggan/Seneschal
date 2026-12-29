@@ -1,0 +1,55 @@
+{
+	"en": {
+		"core.media.next": [
+			"next track",
+			"next track in the {display}"
+		],
+		"core.media.pause": [
+			"pause",
+			"pause in the {display}"
+		],
+		"core.media.previous": [
+			"previous track",
+			"previous track in the {display}"
+		],
+		"core.media.resume": [
+			"resume",
+			"resume{kind:.0}",
+			"resume in the {display}",
+			"resume{kind:.0} in the {display}"
+		],
+		"core.media.stop": [
+			"{said}",
+			"pause",
+			"pause in the {display}"
+		],
+		"core.recipe.back": [],
+		"core.recipe.next": [],
+		"core.screen.back": [],
+		"core.screen.next": [],
+		"core.volume.down": [
+			"volume down",
+			"volume down by {percent} percent",
+			"volume down in the {display}",
+			"volume down by {percent} percent in the {display}"
+		],
+		"core.volume.mute": [
+			"mute",
+			"set the volume to 0 percent in the {display}"
+		],
+		"core.volume.set": [
+			"set the volume to {percent} percent",
+			"set the volume to {percent} percent in the {display}"
+		],
+		"core.volume.unmute": [
+			"unmute",
+			"set the volume to 30 percent in the {display}"
+		],
+		"core.volume.up": [
+			"volume up",
+			"volume up by {percent} percent",
+			"volume up in the {display}",
+			"volume up by {percent} percent in the {display}"
+		]
+	}
+}

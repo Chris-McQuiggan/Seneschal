@@ -205,6 +205,37 @@ async def test_music_is_found_played_and_paused_in_character(home: Home) -> None
         assert outcome == f"core.ha.done.{key}", (text, said)
 
 
+async def test_a_speaker_is_asked_for_the_same_as_a_display(home: Home) -> None:
+    """In the satellite's room. Home Assistant knows no "a bit louder", and takes "volume five" for
+    5 percent; a sentence of the administrator's own there comes first."""
+    room = {"entity_id": PLAYER, "area_id": await home.owner.area("Kitchen")}
+    await home.owner.command("config/entity_registry/update", **room)
+    await home.ask("play clair de lune on the parlour speaker")
+    for text, key, volume in (
+        ("volume five", "volume_set", 0.5),
+        ("a bit louder please", "volume_up", 0.6),
+        ("turn the music down by 20 percent", "volume_down", 0.4),
+        ("could you set the volume to 7 in the kitchen", "volume_set", 0.7),
+    ):
+        said, outcome = await home.ask(text, device=True)
+        assert outcome == f"core.ha.done.{key}", (text, said)
+        level = (await home.owner.state(PLAYER))["attributes"]["volume_level"]
+        assert level == pytest.approx(volume), text
+    for text, key, state in (
+        ("turn off the music", "paused", "paused"),
+        ("carry on", "resumed", "playing"),
+        ("pause the music", "paused", "paused"),
+        ("play the music again", "resumed", "playing"),
+    ):
+        said, outcome = await home.ask(text, device=True)
+        assert outcome == f"core.ha.done.{key}", (text, said)
+        assert (await home.owner.state(PLAYER))["state"] == state, text
+    await home.owner.act("light", "turn_off", "light.bed_light")
+    said, _ = await home.ask("crank it up", device=True)
+    assert (await home.owner.state("light.bed_light"))["state"] == "on", said
+    assert (await home.owner.state(PLAYER))["attributes"]["volume_level"] == pytest.approx(0.7)
+
+
 async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Home) -> None:
     async def check(means: str) -> dict[str, Any]:
         status, out = await home.api.call("POST", "/api/admin/phrases/check", {"means": means})

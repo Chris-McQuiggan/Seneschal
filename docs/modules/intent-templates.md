@@ -34,7 +34,8 @@ Approved
 ## User experience
 
 - "Set a timer in the kitchen for ten minutes" or a display's own command is understood exactly.
-- The administrator sees every sentence per tool on the **Modules** page, and can add their own.
+- The administrator sees every sentence per tool on the **Modules** page, and can add their own. What
+  displays may be asked is there while one of them can do it.
   The **Phrases** page tries a request to see which tool and arguments it gives. Trying runs
   nothing. A sentence that
   could never call its tool (a list or rule that does not exist, or an argument the tool lacks or
@@ -77,9 +78,13 @@ sentences as `sentences/<locale>.json` in its package.
   No match drops the question and the turn is matched as usual.
 - **Wildcards:** a template may take free text where a client's command needs it ("open the
   {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
-  (design 7.1).
+  (design 7.1). A group of sentences can name words that a wildcard never holds, by slot:
+  `"metadata": {"without": {"ingredient": ["is", "do"]}}`. "How much {ingredient}" is then not matched
+  by "how much time is left".
 - **Result:** each tool the text matches, the most specific sentence first, with arguments
-  validated against the tool's argument schema. The core tries them in turn until one answers, since
+  validated against the tool's argument schema. Where two tools have the same words, the one whose group
+  of sentences has `"metadata": {"first": true}` comes first: "next" is for a page on the screen before it
+  is for the music. The core tries them in turn until one answers, since
   a tool may pass a request on. The panel reports a sentence that two tools share when neither says it
   passes requests on (`shared`), and trying a sentence names every tool it matches. In v1 an argument
   schema maps each argument to `string`, `integer`, `number` or `boolean`, with a trailing `?`

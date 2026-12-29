@@ -1,5 +1,36 @@
 {
 	"intents": {
+		"core.app.close": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_close> (that|it|this|(that|this|the) app) [<display_where>]",
+						"[<display_where>] <display_close> [the|my|our] {display_app:app} [app] [<display_where>]",
+						"[<display_where>] (close|exit) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.app.open": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_open> [the|my|our] {display_app:app} [app|page|screen] [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.camera.show": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (show [me|us]|see) [the|my|our] {display_camera:camera} [camera|cam|feed] [<display_where>]",
+						"[<display_where>] <display_open> [the|my|our] {display_camera:camera} (camera|cam|feed) [<display_where>]",
+						"[<display_where>] (who's|who is|is (anyone|anybody|someone|somebody)|what's happening|what is happening) (at|in|on|outside) [the|my|our] {display_camera:camera} [<display_where>]"
+					]
+				}
+			]
+		},
 		"core.display.accept_offer": {
 			"data": [
 				{
@@ -19,11 +50,597 @@
 					]
 				}
 			]
+		},
+		"core.item.open": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_choose> <display_item> [<display_where>]",
+						"[<display_where>] put <display_item> on [<display_where>]",
+						"[<display_where>] <display_item> [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.list.open": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_open> [the|my|our] {display_list:list} [list] [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.meal.open": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_open> [the] [recipe for] [tonight's|today's|this evening's] {display_meal:meal} [recipe] [<display_where>]",
+						"[<display_where>] show [me|us] (what's|what is) for {display_meal:meal} [today|tonight] [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] <display_open> tonight's (recipe|meal) [<display_where>]"
+					],
+					"slots": {
+						"meal": "dinner"
+					}
+				}
+			]
+		},
+		"core.media.next": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [<display_go_on>|play|skip [on] to] [the] next [one|<display_track>] [<display_where>]",
+						"[<display_where>] skip [that|it|this|[the|this|that] one|[the|this|that|a|one] <display_track>] [<display_where>]",
+						"[<display_where>] change [the|this] <display_song> [<display_where>]",
+						"[<display_where>] [play|put on] (another|a different) <display_song> [<display_where>]",
+						"[<display_where>] (play|put on) (another|a different) (one|video|clip|episode|channel|station) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.media.pause": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] pause [that|it|this|<display_playing>|playback] [<display_where>]",
+						"pause <display_itself>"
+					]
+				}
+			]
+		},
+		"core.media.previous": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [go [back] to|play|skip back to] [the] previous [one|<display_track>] [<display_where>]",
+						"[<display_where>] [go] back [(a|one) <display_track>] [<display_where>]",
+						"[<display_where>] skip back (a|one) <display_track> [<display_where>]",
+						"[<display_where>] (go|skip) back to [the] last [one|<display_track>] [<display_where>]",
+						"[<display_where>] [play|replay] [the] (last|previous) <display_song> [again] [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.media.resume": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (resume|continue|unpause|carry on|play|press play|keep playing) [<display_where>]",
+						"[<display_where>] (resume|continue|unpause|carry on with|carry on playing|keep playing) (that|it|this|[the|my|this|that] (<display_paused>|{display_radio:kind})) [again] [<display_where>]",
+						"[<display_where>] (play|start) (the|this|that) <display_paused> [again] [<display_where>]",
+						"(play|start) (that|it|this) [again]",
+						"[<display_where>] (carry on|keep) (playing|watching|listening) [<display_where>]",
+						"(resume|unpause) <display_itself>"
+					]
+				}
+			]
+		},
+		"core.media.stop": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] stop [playing] [that|it|this|<display_playing>] [<display_where>]",
+						"[<display_where>] (turn|switch|shut) off (that|it|<display_playing>) [<display_where>]",
+						"[<display_where>] (turn|switch|shut) (that|it|<display_playing>) off [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.recipe.amount": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (how (much|many)|what (amount|quantity) of) {display_ingredient:ingredient} [<display_needed>|(<display_needed_in>|(is|are) [there] in|for|in) <display_this_dish>] [<display_where>]",
+						"[<display_where>] (how (much|many)|what (amount|quantity) of) {display_ingredient:ingredient} <display_needed_in> [the|a|my|our] {display_named_dish:recipe} [<display_where>]"
+					],
+					"metadata": {
+						"without": {
+							"ingredient": [
+								"a",
+								"an",
+								"are",
+								"at",
+								"can",
+								"could",
+								"did",
+								"do",
+								"does",
+								"for",
+								"from",
+								"further",
+								"has",
+								"have",
+								"i",
+								"in",
+								"is",
+								"it",
+								"left",
+								"longer",
+								"more",
+								"on",
+								"should",
+								"the",
+								"times",
+								"to",
+								"until",
+								"was",
+								"we",
+								"were",
+								"will",
+								"would",
+								"you"
+							]
+						}
+					}
+				}
+			]
+		},
+		"core.recipe.back": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [go [back] to|read [me|us]|show [me|us]|what was] [the] previous step [<display_where>]",
+						"[<display_where>] go back (a|one) step [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.recipe.ingredients": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (read|tell|give|show) [me|us] [out] [all] [the|its] ingredients [list] <display_again> [<display_where>]",
+						"[<display_where>] what (are|were) the ingredients [again] [<display_where>]",
+						"[<display_where>] what [ingredients] do (i|we) need [for (it|this|that|(this|the) recipe)] [again] [<display_where>]",
+						"[<display_where>] (what goes|what's|what is) in (it|this|that) [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] (read|tell|give|show) [me|us] [out] [all] [the] ingredients (for|of|in) [the|a|my|our] {display_named_dish:recipe} <display_again> [<display_where>]",
+						"[<display_where>] what (are|were) the ingredients (for|of|in) [the|a|my|our] {display_named_dish:recipe} [again] [<display_where>]",
+						"[<display_where>] what [ingredients] do (i|we) need (for|to make|to cook|to bake) [the|a|some|my|our] {display_named_dish:recipe} [again] [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] (read|tell|give|show) [me|us] [out] [all] [the] ingredients for (this|that|the) step <display_again> [<display_where>]",
+						"[<display_where>] what [ingredients] do (i|we) need for (this|that|the) step [again] [<display_where>]"
+					],
+					"slots": {
+						"step": true
+					}
+				}
+			]
+		},
+		"core.recipe.next": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [<display_go_on>|what's|what is|read [me|us]|show [me|us]|tell me] [the] next step [<display_where>]",
+						"[<display_where>] skip [the|this|that|a] step [<display_where>]",
+						"[<display_where>] what (do|should) (i|we) do next [<display_where>]",
+						"[<display_where>] (what's|what is|what comes|what happens) next [<display_where>]",
+						"[<display_where>] then what [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.recipe.open": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_open> [the|my|our] {display_recipe:recipe} [recipe] [<display_where>]",
+						"[<display_where>] (make|cook|bake) [the|my|our|a|some] {display_recipe:recipe} [<display_where>]",
+						"[<display_where>] (<display_open>|find|get) [me|us] [the|my|our] <display_dish> recipe [<display_where>]",
+						"[<display_where>] (<display_open>|find|get) [me|us] (the|my|our) recipe for [a|an|the|some] <display_dish> [<display_where>]",
+						"[<display_where>] (how (do|can|should|would) (i|we|you)|how to) (make|cook|bake|prepare) [a|an|the|some] <display_dish> [<display_where>]",
+						"[<display_where>] (what's|what is) the recipe for [a|an|the|some] <display_dish> [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.recipe.read": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (read|repeat|say) [me|us] [out] [that|this|the|the current] step <display_again> [<display_where>]",
+						"[<display_where>] (read|repeat|say) (that|it|this) <display_again> [<display_where>]",
+						"[<display_where>] what (do|should) (i|we) do [<display_where>]",
+						"[<display_where>] what (does|did) (it|that|(this|that|the) step) say [<display_where>]",
+						"[<display_where>] (what|which) step (am i|are we) (on|at) [<display_where>]",
+						"[<display_where>] what was that [again] [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.recipe.search": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] <display_find> [some|any|all|all the|the|our|my] {display_query:query} recipes [<display_where>]",
+						"[<display_where>] <display_find> (a|an|another|some|any) {display_query:query} recipe [<display_where>]",
+						"[<display_where>] <display_find> [a|some|any|all the|the|our|my] (recipe|recipes) (for|with|using|that use|that uses|containing|from|like) {display_query:query} [<display_where>]",
+						"[<display_where>] (have (we|you|i) got|do (we|you|i) have|is there|are there) [a|an|any|some] {display_query:query} (recipe|recipes) [<display_where>]",
+						"[<display_where>] (have (we|you|i) got|do (we|you|i) have|is there|are there) [a|an|any|some] (recipe|recipes) (for|with|using) {display_query:query} [<display_where>]",
+						"[<display_where>] search [the|my|our] recipes for {display_query:query} [<display_where>]",
+						"[<display_where>] what (can|could|should) (i|we) (make|cook|bake|do) with [the|some|these|this|that] {display_query:query} [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.screen.back": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [go] back [<display_where>]",
+						"[<display_where>] [go [back] to|show [me|us]|open] [the] previous [one] [<display_where>]",
+						"[<display_where>] go back to [the] last [one] [<display_where>]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] go back (a|one) page [<display_where>]",
+						"[<display_where>] [go [back] to|show [me|us]|open] [the] previous <display_page> [<display_where>]",
+						"[<display_where>] go back to [the] last <display_page> [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.screen.home": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] go home [<display_where>]",
+						"[<display_where>] [go [back] to|back to|show [me|us]|open|take me [back] to] [the|my] (home|main|start) (screen|page|menu|view) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.screen.next": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] [<display_go_on>|show [me|us]] [the] next [one] [<display_where>]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] [<display_go_on>|show [me|us]] [the] next <display_page> [<display_where>]",
+						"[<display_where>] ([show [me|us]|see] more [results]|go (on|forward)) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.screen.off": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (turn|switch|shut) off [the|my|this] <display_a_screen> [<display_where>]",
+						"[<display_where>] (turn|switch|shut) [the|my|this] <display_a_screen> off [<display_where>]",
+						"[<display_where>] [the] <display_a_screen> off [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"(turn|switch|shut) off [the|my] {display_screen:display}",
+						"(turn|switch|shut) [the|my] {display_screen:display} off"
+					]
+				}
+			]
+		},
+		"core.screen.on": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (turn|switch) on [the|my|this] <display_a_screen> [<display_where>]",
+						"[<display_where>] ((turn|switch) [the|my|this] <display_a_screen> on|wake [the|my|this] <display_a_screen> up) [<display_where>]",
+						"[<display_where>] wake [up] [the|my|this] <display_a_screen> [<display_where>]",
+						"[<display_where>] [the] <display_a_screen> on [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"((turn|switch) on|wake [up]) [the|my] {display_screen:display}",
+						"((turn|switch) [the|my] {display_screen:display} on|wake [the|my] {display_screen:display} up)"
+					]
+				}
+			]
+		},
+		"core.screen.scroll": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (scroll|page|swipe|go|move) {display_direction:direction} [<display_little>|further|again] [<display_where>]",
+						"[<display_where>] scroll (<display_little>|[<display_little>] further) {display_direction:direction} [<display_where>]",
+						"[<display_where>] (go|scroll|jump|skip|take me) [back|right|all the way] [up|down] to the {display_edge:direction} [of the (page|list|screen)] [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] scroll [<display_where>]"
+					],
+					"slots": {
+						"direction": "down"
+					}
+				}
+			]
+		},
+		"core.search": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] search [on|in] [the|my|our] {display_search_app:app} for {display_query:query} [<display_where>]",
+						"[<display_where>] (search|look|<display_find>) [for] {display_query:query} (on|in) [the|my|our] {display_search_app:app} [<display_where>]",
+						"[<display_where>] <display_open> [the|my|our] {display_search_app:app} and (search|look) for {display_query:query} [<display_where>]",
+						"[<display_where>] search for {display_query:query} [<display_where>]",
+						"[<display_where>] <display_find> [a|an|some|any|the] (video|videos|clip|clips) (of|about|on|for|with|showing) {display_query:query} [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.search.play": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (play|watch|listen to|put on) {display_query:query} (on|from|in) [the|my|our] {display_search_app:app} [<display_where>]",
+						"[<display_where>] (<display_open>|search) [the|my|our] {display_search_app:app} and play {display_query:query} [<display_where>]",
+						"[<display_where>] (play|watch|put on) [me|us] [a|an|some|the] (video|videos|clip|clips) (of|about|on|for|with|showing) {display_query:query} [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.sound.silence": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (stop|quiet|be quiet|silence|mute|shush|hush|shut up|enough|that's enough) [<display_where>]",
+						"[<display_where>] (stop|silence|end|dismiss|cancel|mute|quiet) (that|it|this|<display_alarm>) [<display_where>]",
+						"[<display_where>] (turn|switch|shut) off (that|it|<display_alarm>) [<display_where>]",
+						"[<display_where>] (turn|switch|shut) (that|it|<display_alarm>) off [<display_where>]",
+						"[<display_where>] stop (ringing|beeping|buzzing) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.volume.down": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (turn|put) (that|it|this|<display_sound>) [back] down [<display_little>|again] [<display_where>]",
+						"[<display_where>] bring [the] (volume|sound|audio) [back] down [<display_little>|again] [<display_where>]",
+						"[<display_where>] (turn|put) down <display_sound> [<display_little>] [<display_where>]",
+						"[<display_where>] (lower|reduce|decrease) (that|it|this|<display_sound>) [<display_little>] [<display_where>]",
+						"[<display_where>] <display_sound> down [<display_little>] [<display_where>]",
+						"[<display_where>] [<display_little>] (quieter|softer) [<display_where>]",
+						"[<display_where>] make (that|it|this|<display_sound>) [<display_little>] (quieter|softer) [<display_where>]",
+						"[<display_where>] ((turn|put) (that|it|this|<display_sound>) down|(turn down|lower|reduce|decrease) <display_sound>) by <display_level> [<display_where>]",
+						"(turn <display_itself> [back] down|turn down <display_itself>) [<display_little>|by <display_level>]"
+					]
+				}
+			]
+		},
+		"core.volume.mute": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] mute [that|it|this|<display_sound>] [<display_where>]",
+						"mute <display_itself>",
+						"[<display_where>] ((turn|switch) off|cut|kill) [the] (sound|audio|volume) [<display_where>]",
+						"[<display_where>] [turn|switch] [the] (sound|audio|volume) off [<display_where>]",
+						"[<display_where>] silence <display_sound> [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.volume.set": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (set|turn|put|change) (that|it|this|<display_sound>) [up|down] (to|at) <display_level> [<display_where>]",
+						"[<display_where>] (turn|put) (up|down) <display_sound> to <display_level> [<display_where>]",
+						"[<display_where>] [the] volume [level] [to|at] <display_level> [<display_where>]",
+						"[<display_where>] {display_loudness:percent} volume [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.volume.unmute": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (unmute|un mute) [that|it|this|<display_sound>] [<display_where>]",
+						"(unmute|un mute) <display_itself>",
+						"[<display_where>] [turn|switch|put] [the] (sound|audio|volume) [back] on [<display_where>]",
+						"[<display_where>] (turn|switch|put) [back] on [the] (sound|audio|volume) [<display_where>]",
+						"[<display_where>] bring (back [the] (sound|audio)|[the] (sound|audio) back) [<display_where>]"
+					]
+				}
+			]
+		},
+		"core.volume.up": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (turn|put|crank) (that|it|this|<display_sound>) [back] up [<display_little>|again] [<display_where>]",
+						"[<display_where>] bring [the] (volume|sound|audio) [back] up [<display_little>|again] [<display_where>]",
+						"[<display_where>] (turn|put|crank) up <display_sound> [<display_little>] [<display_where>]",
+						"[<display_where>] (raise|increase|boost) (that|it|this|<display_sound>) [<display_little>] [<display_where>]",
+						"[<display_where>] <display_sound> up [<display_little>] [<display_where>]",
+						"[<display_where>] [<display_little>] louder [<display_where>]",
+						"[<display_where>] make (that|it|this|<display_sound>) [<display_little>] louder [<display_where>]",
+						"[<display_where>] ((turn|put) (that|it|this|<display_sound>) up|(turn up|raise|increase) <display_sound>) by <display_level> [<display_where>]",
+						"(turn <display_itself> [back] up|turn up <display_itself>) [<display_little>|by <display_level>]"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"display_query": {
+			"wildcard": true
+		},
+		"display_ingredient": {
+			"wildcard": true
+		},
+		"display_named_dish": {
+			"wildcard": true
+		},
+		"display_direction": {
+			"values": [
+				"up",
+				"down",
+				"left",
+				"right"
+			]
+		},
+		"display_edge": {
+			"values": [
+				{
+					"in": "(top|start|beginning)",
+					"out": "top"
+				},
+				{
+					"in": "(bottom|end)",
+					"out": "bottom"
+				}
+			]
+		},
+		"display_kind": {
+			"values": [
+				{
+					"in": "(music|song|track|tune|album|playlist)",
+					"out": "music"
+				},
+				{
+					"in": "(video|clip|film|movie)",
+					"out": "video"
+				},
+				{
+					"in": "(book|audiobook)",
+					"out": "book"
+				},
+				"podcast"
+			]
+		},
+		"display_radio": {
+			"values": [
+				{
+					"in": "(radio|station)",
+					"out": "radio"
+				}
+			]
+		},
+		"display_meal": {
+			"values": [
+				"breakfast",
+				"lunch",
+				{
+					"in": "(dinner|tea|supper|evening meal)",
+					"out": "dinner"
+				},
+				{
+					"in": "(side|side dish)",
+					"out": "side"
+				},
+				{
+					"in": "(pudding|dessert)",
+					"out": "dessert"
+				},
+				"snack"
+			]
+		},
+		"display_percent": {
+			"range": {
+				"from": 0,
+				"to": 100
+			}
+		},
+		"display_tens": {
+			"range": {
+				"from": 0,
+				"to": 10,
+				"multiplier": 10
+			}
+		},
+		"display_whole": {
+			"range": {
+				"from": 11,
+				"to": 100
+			}
+		},
+		"display_loudness": {
+			"values": [
+				{
+					"in": "(full|max|maximum|highest|loudest)",
+					"out": 100
+				},
+				{
+					"in": "(half|halfway|medium)",
+					"out": 50
+				},
+				{
+					"in": "(min|minimum|lowest|quietest)",
+					"out": 10
+				}
+			]
 		}
 	},
 	"expansion_rules": {
 		"display_where": "((on|in) [the|my] {display_client:display}|on (this|the) (screen|display|panel|hub|tablet)|here)",
-		"display_item": "([the] {display_item:item}|[the] {display_item_place:item} [<display_thing>]|[the] {display_item_part:item} <display_thing>|the <display_thing> (from|by|with|about|called|for|of|in|on) [the] {display_item_part:item})",
-		"display_thing": "(one|video|clip|film|movie|song|track|album|playlist|recipe|result|book|episode|photo|picture|list|link|page|station|channel|show|app|option|item)"
+		"display_itself": "([the|my] {display_client:display}|[the|my|this] <display_a_screen>)",
+		"display_item": "([the] {display_item:item}|[the] {display_item_place:item} [<display_thing>]|[the] {display_item_last:item} [<display_shown>]|[the] {display_item_edge:item} <display_thing>|[the] {display_item_part:item} <display_thing>|the <display_thing> (from|by|with|about|called|for|of|in|on) [the] {display_item_part:item})",
+		"display_shown": "(one|video|clip|film|movie|album|playlist|recipe|result|book|episode|photo|picture|list|link|page|station|channel|show|app|option|item)",
+		"display_thing": "(<display_shown>|<display_song>)",
+		"display_open": "(open [up]|show [me|us]|bring up|pull up|put up|go to|take me to|switch to|launch|start)",
+		"display_close": "(close|exit|quit|hide|dismiss|get rid of|shut)",
+		"display_choose": "(open|play|show [me|us]|choose|pick|select|watch|read|start|put on|go to|go for|go with|i want|i'll (have|take|go with)|have)",
+		"display_find": "(find [me|us]|show [me|us]|search for|look for|look up|get [me|us]|give [me|us]|bring up|pull up)",
+		"display_dish": "({display_recipe:recipe}|{display_recipe_any:recipe})",
+		"display_this_dish": "(it|this|that|(this|that|the) (recipe|dish|meal|step|one))",
+		"display_needed": "(do (i|we) need|does (it|this) need|goes in|go in|is there|are there|should (i|we) (use|add|put in))",
+		"display_needed_in": "((do (i|we) need|should (i|we) use) (for|in)|(goes|go) (in|into|on)|should (i|we) (put|add) (in|into|to))",
+		"display_track": "(song|track|tune|video|clip|episode|chapter|channel|station|album)",
+		"display_song": "(song|track|tune)",
+		"display_go_on": "([go|move] (on to|onto)|(go|move) to)",
+		"display_page": "(page|screen|photo|picture|image|slide)",
+		"display_paused": "({display_kind:kind}|episode|show|programme|program)",
+		"display_playing": "[the|my|this|that] (music|song|track|tune|album|playlist|video|clip|film|movie|episode|show|programme|program|podcast|book|audiobook|radio|station)",
+		"display_sound": "[the|my|this|that] (volume|sound|audio|music|song|video|film|movie|show|podcast|book|audiobook|radio)",
+		"display_alarm": "[the|my|this|that] (alarm|alert|doorbell|door bell|bell|buzzer|siren|ringing|noise|beeping|buzzing|notification)",
+		"display_a_screen": "(screen|display|panel|hub|tablet)",
+		"display_little": "(a (bit|little|lot|notch|touch) [more]|some more|more|much|even)",
+		"display_again": "[again|out|aloud|out loud|to me|to us|once more]",
+		"display_level": "({display_percent:percent}[ ](%|percent|per cent)|{display_tens:percent}|{display_whole:percent}|[the] {display_loudness:percent})"
 	}
 }

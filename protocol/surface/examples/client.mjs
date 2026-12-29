@@ -182,6 +182,40 @@ export class SurfaceClient {
 	}
 }
 
+/** The recipes this display has, by the value its lists give for each. */
+const RECIPES = { r1: "Pancakes", r2: "Cottage pie", r3: "Fish pie" };
+
+const named = (ids) => ({ values: ids.map((id) => ({ value: id, names: [RECIPES[id]] })) });
+const opened = (id) => ({
+	status: "done",
+	outcome: "core.recipe.opened",
+	facts: { recipe: RECIPES[id] },
+});
+
+/**
+ * What voice may do on this display: what each command does, and how it went. Seneschal has the
+ * words for those that begin with `core.`, and each character its own for the replies that do.
+ */
+const COMMANDS = {
+	"core.recipe.open": ({ recipe }) => opened(recipe),
+	"core.recipe.search": async ({ query }, client) => {
+		const found = Object.keys(RECIPES).filter((id) =>
+			RECIPES[id].toLowerCase().includes(query.toLowerCase()),
+		);
+		// What is now on the screen, for "open the second one" and "the fish one".
+		await client.update("lists.update", { lists: { item: named(found) } });
+		const facts = { app: "Recipes", query, count: found.length };
+		return found.length
+			? { status: "done", outcome: "core.search.shown", facts }
+			: { status: "refused", outcome: "core.search.nothing", facts: { app: "Recipes", query } };
+	},
+	"core.item.open": ({ item }) => opened(item),
+	// Nothing plays here: "pause" is then for whatever else plays in the room.
+	"core.media.pause": () => ({ status: "passed" }),
+	// Something only this display does, with sentences and a reply of its own.
+	large_text: () => ({ status: "done", outcome: "example.large_text", facts: { size: "large" } }),
+};
+
 /** A display with recipes to open, a step's timer to offer, and the assistant to show. */
 async function main() {
 	const client = new SurfaceClient({
@@ -189,7 +223,7 @@ async function main() {
 		handlers: {
 			"command.invoke": ({ command, arguments: args }) => {
 				console.log("invoke", command, JSON.stringify(args));
-				return { status: "done", outcome: "core.recipe.opened", facts: { recipe: "Pancakes" } };
+				return COMMANDS[command](args, client);
 			},
 			"offer.accept": ({ id }) => {
 				console.log("accept", id);
@@ -208,7 +242,7 @@ async function main() {
 		{
 			instance: "example",
 			name: "Example display",
-			// The product's name: outcome keys of its own would begin with `example.`.
+			// The product's name: the keys of its own replies begin with `example.`.
 			namespace: "example",
 			capabilities: ["display", "avatar"],
 		},
@@ -220,25 +254,25 @@ async function main() {
 	await client.update("commands.update", {
 		replace: true,
 		commands: [
+			{ id: "core.recipe.open" },
+			{ id: "core.recipe.search" },
+			{ id: "core.item.open" },
+			{ id: "core.media.pause" },
 			{
-				id: "open_recipe",
-				description: "Open a recipe on the screen",
-				arguments: { recipe: "string" },
-				sentences: { en: ["open [the] {recipe} [recipe]"] },
+				id: "large_text",
+				description: "Make the text larger",
+				sentences: { en: ["make the (text|writing) (bigger|larger)"] },
 				outcomes: [
 					{
-						key: "core.recipe.opened",
-						facts: { recipe: "text" },
-						lines: { en: "{recipe} is on the screen." },
+						key: "example.large_text",
+						facts: { size: "text" },
+						lines: { en: "The text is {size} now." },
 					},
-					{ key: "core.timer.started", facts: { duration: "duration" } },
 				],
 			},
 		],
 	});
-	await client.update("lists.update", {
-		lists: { recipe: { values: [{ value: "r1", names: ["pancake", "pancakes"] }] } },
-	});
+	await client.update("lists.update", { lists: { recipe: named(Object.keys(RECIPES)) } });
 	await client.update("offers.update", {
 		offers: [{ id: "step-2", kind: "timer", names: ["batter"], duration: 300 }],
 	});

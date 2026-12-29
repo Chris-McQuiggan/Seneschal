@@ -1257,14 +1257,29 @@
 			]
 		}
 	],
+	"core.app.none_open": [
+		{
+			"say": "There's nothing open to close!"
+		}
+	],
 	"core.app.unknown": [
 		{
 			"say": "I looked everywhere, and there's no {app} on that screen!"
 		}
 	],
+	"core.camera.shown": [
+		{
+			"say": "[nod] {camera}, on the screen! Who's there?"
+		}
+	],
 	"core.list.opened": [
 		{
 			"say": "[nod] The {list} list, on the screen!"
+		}
+	],
+	"core.meal.none": [
+		{
+			"say": "There's nothing planned for {meal}! Can we have cake?"
 		}
 	],
 	"core.media.stopped": [
@@ -1273,6 +1288,11 @@
 				"[nod] Stopped!",
 				"All stopped!"
 			]
+		}
+	],
+	"core.media.nothing_playing": [
+		{
+			"say": "There's nothing playing!"
 		}
 	],
 	"core.recipe.opened": [
@@ -1286,6 +1306,16 @@
 	"core.recipe.step": [
 		{
 			"say": "Step {step} of {steps}: {text}"
+		}
+	],
+	"core.recipe.ingredients": [
+		{
+			"say": "For {recipe}, we need {ingredients}!"
+		}
+	],
+	"core.recipe.no_ingredient": [
+		{
+			"say": "There isn't any {ingredient} in {recipe}!"
 		}
 	],
 	"core.recipe.first_step": [
@@ -1303,6 +1333,26 @@
 			"say": "There's no recipe open on the screen!"
 		}
 	],
+	"core.recipe.unknown": [
+		{
+			"say": "I looked and looked, and there's no recipe for {recipe}!"
+		}
+	],
+	"core.screen.confirm": [
+		{
+			"say": "You have to press yes on the screen first!"
+		}
+	],
+	"core.screen.in_use": [
+		{
+			"say": "Someone's using the screen, so I didn't touch it!"
+		}
+	],
+	"core.screen.no_more": [
+		{
+			"say": "That's all of it!"
+		}
+	],
 	"core.search.shown": [
 		{
 			"when": "facts.count != none",
@@ -1316,6 +1366,16 @@
 	"core.search.nothing": [
 		{
 			"say": "{app} hasn't got anything for {query}, sorry!"
+		}
+	],
+	"core.search.running": [
+		{
+			"say": "{app} is looking for {query}! Watch the screen!"
+		}
+	],
+	"core.service.unreachable": [
+		{
+			"say": "{service} isn't answering!"
 		}
 	],
 	"core.sound.silenced": [

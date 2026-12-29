@@ -93,12 +93,26 @@ async def test_the_node_example_does_all_a_display_does(
     await node.until("place Kitchen")
     await node.until("ready")
     await node.until("state idle")
-    reply = await say(home, "open the pancake recipe", "dev-ka")
+    # What any display may do is said in Seneschal's words, and answered in the character's.
+    reply = await say(home, "how do I make pancakes", "dev-ka")
     assert reply.outcome_key == "core.recipe.opened"
-    # In the character's words, rather than the display's own line.
     assert "Pancakes" in reply.text
-    assert reply.text != "Pancakes is on the screen."
-    await node.until('invoke open_recipe {"recipe":"r1"}')
+    assert reply.text != surface.REPLIES["core.recipe.opened"].lines["en"].format(recipe="Pancakes")
+    await node.until('invoke core.recipe.open {"recipe":"r1"}')
+    # What it finds is on its screen, to choose from.
+    reply = await say(home, "show me some pie recipes", "dev-ka")
+    assert reply.outcome_key == "core.search.shown"
+    await node.until('invoke core.recipe.search {"query":"pie"}')
+    reply = await say(home, "open the second one", "dev-ka")
+    assert "Fish pie" in reply.text
+    await node.until('invoke core.item.open {"item":"r3"}')
+    # Nothing plays on it, so the request goes on to Home Assistant.
+    assert (await say(home, "pause", "dev-ka")).outcome_key == "core.ha.done"
+    await node.until("invoke core.media.pause {}")
+    # What only it does, it has the words for.
+    reply = await say(home, "make the text bigger", "dev-ka")
+    assert reply.outcome_key == "example.large_text"
+    assert "The text is large now." in reply.text
     portrait = home.core.characters.portrait("isabeau")
     assert portrait is not None
     await node.until(f"character {home.core.known['isabeau'].name} {len(portrait)}")

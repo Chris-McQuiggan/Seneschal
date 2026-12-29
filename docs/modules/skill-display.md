@@ -6,9 +6,10 @@ put only this module's behaviour here.
 
 ## Purpose
 
-Turns the voice commands each display client declares into tools, and lets voice accept a
-client's offers, without Seneschal knowing anything specific about any client (design 12,
-[ADR-009](../adr/ADR-009-display-clients-and-surface-api.md)).
+Turns what each display client says voice may do into tools, and lets voice accept a client's offers,
+without Seneschal knowing anything specific about any client (design 12,
+[ADR-009](../adr/ADR-009-display-clients-and-surface-api.md)). For what any display may do, it has the
+words ([ADR-032](../adr/ADR-032-words-for-any-display.md)).
 
 ## Status
 
@@ -23,19 +24,23 @@ Approved
 | Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Tools             | Registered at run time from each client's declared commands; `core.display.accept_offer` (optional offer kind and name)                                                                                                                                                                                                                                                                                           |
+| Tools             | One for each action that a connected client says it can do, such as `core.app.open` (the [SDK's guide](../../protocol/surface/README.md#what-any-display-may-do) lists them), and always those for what is playing and how loud, which a speaker can do too; one for each command of a client's own, registered at run time; `core.display.accept_offer` (optional offer kind and name)                           |
 | Outcomes          | `core.display.done`, `core.display.said`, `core.display.shown` (not speakable), `core.display.refused`, `core.display.not_here`, `core.display.no_client`, `core.display.ambiguous`, `core.display.which`, `core.display.no_such_item`, `core.display.no_offer`, `core.display.unavailable`; the [common ones](#integration); the outcome keys clients declare, used as they are, their own under their namespace |
 | Network           | None (clients connect to the core)                                                                                                                                                                                                                                                                                                                                                                                |
 | Home Assistant    | None                                                                                                                                                                                                                                                                                                                                                                                                              |
 | Secrets           | None (clients' pairing tokens are the core's)                                                                                                                                                                                                                                                                                                                                                                     |
-| Locales           | Those each client declares sentences for                                                                                                                                                                                                                                                                                                                                                                          |
+| Locales           | `en` for the actions and for naming a display; for a client's own commands, those it declares sentences for                                                                                                                                                                                                                                                                                                       |
 | Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ## User experience
 
-- In a room with a display, its own commands work by voice ("open the pancake recipe", "close
-  that", "go home"), with the sentences the client supplies. Commands that take free text, such
-  as a recipe's name, need a free-speech upstream STT (design 7.1).
+- In a room with a display, people say what they would to somebody in front of it, in the same words
+  whichever display it is: "open the calendar", "look for bike repairs on YouTube", "the second one",
+  "next step", "how much butter do I need", "turn it down a bit", "close that". What only one display
+  can do works too, with the sentences its client supplies. What is said freely, such as what to
+  search for, needs a free-speech upstream STT (design 7.1).
+- "Stop" ends the alarm on whichever display in the room has one; with none, the video or music on the
+  display; and with neither it goes to Home Assistant.
 - "Start the timer" accepts a timer the display is offering, such as a recipe step's. With two on
   offer, "start the pasta timer" or "start the twelve minute timer" says which, and "start the timer" is
   answered with "Which would you like: pasta or five minutes?".
@@ -45,13 +50,16 @@ Approved
   place ("open the second one", "the last video") or by a part of its name ("the Halfords one"). A
   command that does not apply to this screen is answered with the display's reason.
 - "Open the fifth one" with three on the screen is answered with "There are only 3".
-- "Turn it up" in a room with no display goes to Home Assistant, for the speaker there, and so does
-  "stop" when the display there has nothing to stop. "Open the pancake recipe" in a room with no
-  display is answered with "no display here can do that".
+- "Turn it up", "volume five" and "carry on" work for the speaker in a room just as for a display, in a
+  home with no display too, and so does "stop" when the display there has nothing to stop. When nothing
+  is playing on either, the character says so. "Open the pancake recipe" in a room with no display is
+  answered with "no display here can do that".
+- "Next" and "go back" are for what is on the screen first, then for what is playing.
 - "Play lasagne" that fits two videos is answered with "Which would you like: Beef lasagne or
   Vegetable lasagne?"; "the beef one" plays it. So is "open the calendar" on a display with two.
-- The administrator sees each client's commands and sentences on the **Display clients** page,
-  and can switch any of them off for voice in Seneschal as well.
+- The administrator sees each client's commands on the **Display clients** page, with what to say for
+  them, and can switch any of them off for voice in Seneschal as well. On the **Modules** page they can
+  add sentences for an action, which every display then has.
 
 ## Configuration
 
@@ -65,7 +73,13 @@ Optional:
 The Surface API (`protocol/surface/`), at 0.x until the v1 release
 ([ADR-019](../adr/ADR-019-api-versioning.md)):
 
-- **Declarations.** On connecting, a client declares commands (ID, argument schema, sentence
+- **Actions.** What any display may do is a catalogue in the SDK (`ACTIONS`), with sentences in this
+  module's sentence file. A client declares one by its ID alone. It is then one tool for every client
+  that has it, with the action's ID, and there while one does; those for what is playing and how loud are
+  always there, for the home's speakers. Its lists are matched by what all clients
+  have in theirs together, and what was said is then looked up in the list of the client it is for. A
+  recipe may be said in any words where a client's list takes any.
+- **Declarations.** For anything else, a client declares commands of its own (ID, argument schema, sentence
   templates per locale, result outcomes with a neutral line per locale). Command `id` of client
   `instance` becomes the tool `core.display.<instance>.<id>`, with the instance's name in lower case and
   `_` for `-`, validated like a declared one; its
@@ -74,16 +88,21 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   disconnects keeps its commands for a minute, answering `core.display.unavailable`, so that a
   reconnect does not send its sentences to Home Assistant meanwhile; then they are removed.
 - **Targeting.** The client the request names, by its own name or else its room's, alone or with a word
-  for a display ("in the kitchen", "on the kitchen screen"); else the client paired with the requesting
-  satellite; else
+  for a display ("in the kitchen", "on the kitchen screen", "pause the kitchen display"); else the client
+  paired with the requesting satellite; else
   the one in the request's room; with no room known (a typed request), the only client that can do
-  it. A client can do it when it has the command and, in its lists, what the request names. Several
-  candidates give `core.display.ambiguous`, which lists them and asks which (design 6.5): the answer may
+  it. A client can do it when it has the command and, in its lists, what the request names. Of several,
+  one that can do it now is meant: "pause" is for the one that plays. When that leaves several,
+  the outcome is `core.display.ambiguous`, which lists them and asks which (design 6.5): the answer may
   give a display's name, its room's as above, or its place among those named.
   When no client named or in the room can do it, the request is passed on, and `core.display.no_client` is
-  said only if nothing else understands it (`Outcome.yields`).
-- **Each display's own tools.** Displays of one product declare the same sentences, so a request
-  matches each one's tool. Only that of the display it is for runs (`SelectiveTools`): what a character
+  said only if nothing else understands it (`Outcome.yields`). For what is playing and how loud, that is
+  `core.media.nothing_playing`, and any room of the home may be named.
+- **Ending a sound.** `core.sound.silence` runs on every client in the room that has it, or on the one
+  named, and the first that ended something answers. The tool says `silences`, so the router tries it
+  before what only plays, and before "stop" ends a conversation (design 3.3).
+- **Each display's own tools.** Displays of one product declare the same sentences for commands of their
+  own, so a request matches each one's tool. Only that of the display it is for runs (`SelectiveTools`): what a character
   may do and who must be known are asked about that one alone. The tools say `shared`, so that
   sentences they have in common are no problem.
 - **Invocation.** The tool sends `command.invoke` with the arguments; the client checks it against
@@ -91,9 +110,11 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   refusal may name an outcome with its facts (`core.recipe.last_step`), so that the character words it, and
   give a reason for when it cannot; one with only a reason is `core.display.refused`.
 - **Passing on.** A client passes a request on with the result `passed`, for "stop" with nothing
-  playing. A command declared with `passes` does so itself while it is not available and while its client
-  is gone. The router then tries the request's other tools and Home Assistant, and says the client's
-  outcome or reason only when none of them understands it. A refusal goes no further.
+  playing. An action that may be for something else in the room, and a command declared with `passes`, do
+  so themselves while they are not available and while their client is gone. The router then tries the
+  request's other tools and Home Assistant, which has [its own words](skill-homeassistant.md#integration)
+  for some of them. The client's outcome or reason is said only when none of them understands it. A refusal
+  goes no further.
 - **Names.** A list's value is meant by any of its names, in any case, with or without accents and
   punctuation, with numbers as words or digits, without what is in brackets, and by the main part of a
   title ("Blade Runner" for "Blade Runner: The Final Cut"). The words of a request are looked up in the
@@ -101,7 +122,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
 - **What is on the screen.** The list `item` also takes places ("the second one", "number two", "the
   last video"), the start of a long name (four words or more) and a part of a name with a word for
   what it is ("the Halfords one", "the video about the puncture"). A whole name comes before a place, and a
-  place before a part. A place with nothing there gives `core.display.no_such_item`, with how many there
+  place before a part. "The last song" is the one before while something plays, and otherwise the last on a
+  screen that shows any. A place with nothing there gives `core.display.no_such_item`, with how many there
   are.
 - **Questions.** For a request that fits several values, `core.display.which` asks which before the
   client is invoked. The result `ask` does the same for what only the client knows: it names an argument
@@ -114,8 +136,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   runs without it: nobody is asked who they are. A client that may be told can also ask who there is, so that
   its own settings can say which of its people each one is. It is context, never permission
   ([ADR-006](../adr/ADR-006-speaker-identification.md)).
-- **Context.** The client's reported context fills arguments such as the target of "close that":
-  an argument the request leaves out takes the context's value of the same name.
+- **Context.** The client's reported context fills arguments of its own commands: one the request leaves
+  out takes the context's value of the same name. An action comes without it ("close that" has no
+  `app`), since the client knows what is on its screen.
 - **Dynamic content.** While connected, a client may send updates as its screen changes:
   - `commands.update`: add, change or remove commands; their tools and sentences follow.
   - `commands.availability`: mark commands available or not on the current screen. An
@@ -134,13 +157,11 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   client, which carries it out. Its sentences ask for the kind `timer` ("start the timer") or any kind
   ("accept the offer"), and may name one, by its names or how long it lasts. When several fit and differ
   in either, `core.display.which` asks; otherwise the newest is meant.
-- **Words.** A client's outcome keys are response-pack keys, used as they are. A client may name a
-  key the characters already word, or one of its own, which begins with the namespace it gives in `hello`,
-  such as `skyhold.not_allowed`. Besides other skills' keys, such as `core.timer.started`, every shipped
-  character has lines for what any display may do or refuse: `core.app.opened`, `core.app.closed`, `core.app.unknown`,
-  `core.list.opened`, `core.media.stopped`, `core.recipe.opened`, `core.recipe.step`, `core.recipe.first_step`, `core.recipe.last_step`,
-  `core.recipe.none_open`, `core.search.shown`, `core.search.nothing`, `core.sound.silenced` and `core.video.playing`. Their facts
-  are in the [SDK's guide](../../protocol/surface/README.md#replies).
+- **Words.** A client's outcome keys are response-pack keys, used as they are. What any display may
+  answer or refuse is in the same catalogue (`REPLIES`, in the
+  [SDK's guide](../../protocol/surface/README.md#replies)): every shipped character has lines for each, and a
+  result names one without declaring it. For anything else a client declares a key of its own, which
+  begins with the namespace it gives in `hello`, such as `skyhold.not_allowed`.
 - **A client's own keys need no line in any character.** The character says its general line for what
   happened, with the client's neutral line or reason in it (`display_speech`, with its facts in place):
   `core.display.said` when done, `core.display.refused` when refused, `core.display.not_here` when not available now. The
@@ -164,11 +185,17 @@ takes that back. Context and offers from clients are held in memory.
 | Health     | Examples              | Behaviour and fallback                                          |
 | ---------- | --------------------- | --------------------------------------------------------------- |
 | `degraded` | A client reconnecting | Its commands return `core.display.unavailable` until it is back |
-| `ok`       | No client connected   | Display sentences are not loaded; nothing else changes          |
+| `ok`       | No client connected   | Only the words that are for speakers too are loaded             |
 
 ## Definition of done
 
 - [x] Declared commands become tools and sentences, and disappear on disconnect.
+- [x] An action any display may do is understood in Seneschal's own words once a client declares its ID,
+      and by none before. Each example in the catalogue reaches its action, and requests that are for the
+      home, a speaker or a timer reach none.
+- [x] Two displays share an action's tool, each with its own names for things; switched off for one, it
+      still works for the other.
+- [x] One "stop" ends the sound on every display in the room, before a video, music or a conversation.
 - [x] Targeting follows the order above, with ambiguity asked about.
 - [x] A display in another room never refuses a request, or asks who is speaking, on behalf of the one
       it is for.
@@ -180,10 +207,14 @@ takes that back. Context and offers from clients are held in memory.
       worded by the character.
 - [x] In a room with no display that has the command, the request reaches Home Assistant, and the
       character says that no display can do it only when that does not understand either.
-- [x] Every shipped character has a line for each common outcome, with and without its optional facts.
+- [x] What is playing and how loud is asked for in the same words of a display and of a speaker, with or
+      without a display in the home. A page, or a recipe's step, is never taken for the next track.
+- [x] Every shipped character has a line for each reply in the catalogue, with and without its optional
+      facts.
 - [x] A client's outcome keys are pack keys: the panel offers those in its namespace for wording, and a
       key the characters already word is said with their lines.
 - [x] A character with no line for a client's own key says its general line, with the client's words.
+- [x] Of several displays that could, one that can do it now is asked before one that cannot.
 - [x] Offers are accepted only on the targeted client.
 - [x] Who asked reaches only a client the administrator allowed, and only with a command that declared
       it needs it.

@@ -5,7 +5,8 @@
 Accepted
 
 Date: 2026-12-13; accepted 2026-12-16; points 2, 3, 6 and 7 amended on 2026-12-28: the
-administrator says where a display is, in the panel; a display can pass a request on, or ask which of
+administrator says where a display is, in the panel; Seneschal has the words for what any display may
+do ([ADR-032](ADR-032-words-for-any-display.md)); a display can pass a request on, or ask which of
 several things was meant; and what a display needs of its own project is written there
 
 ## Context
@@ -34,7 +35,9 @@ itself what voice may do on it.
    locale, and result outcomes. `core.skill.display` registers them as tools for that client. A
    matched command is invoked on the client, which checks it against its own rules and returns a
    result. Seneschal holds no client-specific command IDs or sentences and never reaches a client
-   any other way (for example through its MQTT topics). (Amended 2026-12-28.) Words such as "stop"
+   any other way (for example through its MQTT topics). (Amended 2026-12-28.) What any display may do
+   has sentences of Seneschal's, and a client declares it by name alone
+   ([ADR-032](ADR-032-words-for-any-display.md)). Words such as "stop"
    may be for a display, a timer or a speaker, and only each of them knows whether it has anything
    to do with them. So a client may answer that a request was not for it: Seneschal goes on to its other tools
    that understand the words and then to Home Assistant, and says the client's answer only when nothing else
@@ -63,7 +66,7 @@ itself what voice may do on it.
 
 ### Costs
 
-- Clients write and maintain their own sentence templates.
+- Clients write and maintain sentence templates for what is peculiar to them. (Amended 2026-12-28.)
 - During 0.x the core and its client are upgraded together; from 1.0, releases must agree on a
   Surface API version range.
 - Dynamic tools (registered at run time) need the same validation and permission checks as

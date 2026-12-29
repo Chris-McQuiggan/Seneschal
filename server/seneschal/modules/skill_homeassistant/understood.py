@@ -126,6 +126,17 @@ def _number(value: object) -> str | None:
     return format(number.normalize(), "f") if number.is_finite() else None
 
 
+def is_administrators(result: object) -> bool:
+    """Whether the answer to one sentence says that an administrator wrote it, for Home Assistant or
+    as an automation's trigger."""
+    results = _mapping(result).get("results")
+    if not isinstance(results, list) or not results:
+        return False
+    first = _mapping(cast(list[object], results)[0])
+    source = first.get("source")
+    return source == "trigger" or (source == "custom" and first.get("match") is True)
+
+
 def understood(result: object) -> Understood | None:
     """What the answer to one sentence says was matched; None when it was an administrator's own
     sentence or a trigger, whose reply was written for it. When only part of it matched, `unknown`
@@ -169,7 +180,8 @@ def understood(result: object) -> Understood | None:
     domain = _text(slots.get("domain")) or (domains.pop() if len(domains) == 1 else "")
     if domain:
         facts["domain"] = TextFact(value=domain)
-    step = slots.get("volume_step")
+    # Said without the minus: "down by 20" is a step of -20.
+    step = _mapping(details.get("volume_step")).get("value", slots.get("volume_step"))
     return Understood(
         intent=intent,
         targets=targets,

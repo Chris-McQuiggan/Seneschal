@@ -1,0 +1,793 @@
+{
+	"actions": [
+		{
+			"id": "core.app.close",
+			"description": "Close the app in front, or the one named",
+			"examples": [
+				"close that",
+				"close the calendar",
+				"get rid of that"
+			],
+			"arguments": {
+				"app": "string?"
+			},
+			"lists": {
+				"app": "app"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.app.open",
+			"description": "Open an app",
+			"examples": [
+				"open the calendar",
+				"show me the calendar",
+				"go to the calendar"
+			],
+			"arguments": {
+				"app": "string"
+			},
+			"lists": {
+				"app": "app"
+			}
+		},
+		{
+			"id": "core.camera.show",
+			"description": "Show a camera",
+			"examples": [
+				"show me the front door",
+				"who's at the front door",
+				"open the front door camera"
+			],
+			"arguments": {
+				"camera": "string"
+			},
+			"lists": {
+				"camera": "camera"
+			}
+		},
+		{
+			"id": "core.item.open",
+			"description": "Open or play one of the things on the screen",
+			"examples": [
+				"open the second one",
+				"play the Halfords one",
+				"number three",
+				"the last one"
+			],
+			"arguments": {
+				"item": "string"
+			},
+			"lists": {
+				"item": "item"
+			}
+		},
+		{
+			"id": "core.list.open",
+			"description": "Open a list",
+			"examples": [
+				"open the shopping list",
+				"show me the shopping list"
+			],
+			"arguments": {
+				"list": "string"
+			},
+			"lists": {
+				"list": "list"
+			}
+		},
+		{
+			"id": "core.meal.open",
+			"description": "Open the recipe of a meal planned for today",
+			"examples": [
+				"open tonight's dinner",
+				"show me what's for lunch"
+			],
+			"arguments": {
+				"meal": "string"
+			},
+			"values": {
+				"meal": [
+					"breakfast",
+					"lunch",
+					"dinner",
+					"side",
+					"dessert",
+					"snack"
+				]
+			}
+		},
+		{
+			"id": "core.media.next",
+			"description": "Go on to the next track or video",
+			"examples": [
+				"next song",
+				"skip this one",
+				"skip"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.media.pause",
+			"description": "Pause what plays on the display",
+			"examples": [
+				"pause",
+				"pause the video"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.media.previous",
+			"description": "Go back to the track or video before",
+			"examples": [
+				"previous song",
+				"go back a track"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.media.resume",
+			"description": "Play again what was paused",
+			"examples": [
+				"resume",
+				"carry on",
+				"play the video",
+				"carry on with my book"
+			],
+			"arguments": {
+				"kind": "string?"
+			},
+			"values": {
+				"kind": [
+					"music",
+					"video",
+					"book",
+					"podcast",
+					"radio"
+				]
+			},
+			"passes": true
+		},
+		{
+			"id": "core.media.stop",
+			"description": "Stop what plays on the display",
+			"examples": [
+				"stop",
+				"stop the music",
+				"turn off the radio"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.recipe.amount",
+			"description": "Say how much of an ingredient the open recipe needs",
+			"examples": [
+				"how much butter do I need",
+				"how many eggs",
+				"how much butter do I need for the lasagne"
+			],
+			"arguments": {
+				"ingredient": "string",
+				"recipe": "string?"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.recipe.back",
+			"description": "Go back a step in the open recipe",
+			"examples": [
+				"previous step",
+				"go back a step"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.recipe.ingredients",
+			"description": "Read out the open recipe's ingredients, or only this step's",
+			"examples": [
+				"read me the ingredients",
+				"what do I need for this step",
+				"what do I need for the lasagne"
+			],
+			"arguments": {
+				"step": "boolean?",
+				"recipe": "string?"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.recipe.next",
+			"description": "Go on to the open recipe's next step",
+			"examples": [
+				"next step",
+				"what do I do next",
+				"what's next"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.recipe.open",
+			"description": "Open a recipe",
+			"examples": [
+				"open the lasagne recipe",
+				"how do I make lasagne"
+			],
+			"arguments": {
+				"recipe": "string"
+			},
+			"lists": {
+				"recipe": "recipe"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.recipe.read",
+			"description": "Read out the step the open recipe is at",
+			"examples": [
+				"read that step again",
+				"what do I do now",
+				"repeat that"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.recipe.search",
+			"description": "Show the recipes that fit",
+			"examples": [
+				"show me chicken recipes",
+				"find a recipe with leeks",
+				"what can I make with leeks"
+			],
+			"arguments": {
+				"query": "string"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.screen.back",
+			"description": "Go back to what was shown before: a page, a photo, a step",
+			"examples": [
+				"go back",
+				"previous page"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.screen.home",
+			"description": "Show the home screen",
+			"examples": [
+				"go home",
+				"go back to the main screen"
+			]
+		},
+		{
+			"id": "core.screen.next",
+			"description": "Go on to what comes next: a page, a photo, a step",
+			"examples": [
+				"next",
+				"next page",
+				"show me more"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.screen.off",
+			"description": "Turn the screen off",
+			"examples": [
+				"turn off the screen",
+				"turn the kitchen display off"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.screen.on",
+			"description": "Turn the screen on",
+			"examples": [
+				"turn on the screen",
+				"wake the screen"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.screen.scroll",
+			"description": "Scroll the page",
+			"examples": [
+				"scroll down",
+				"scroll up a bit",
+				"go to the top"
+			],
+			"arguments": {
+				"direction": "string"
+			},
+			"values": {
+				"direction": [
+					"up",
+					"down",
+					"left",
+					"right",
+					"top",
+					"bottom"
+				]
+			}
+		},
+		{
+			"id": "core.search",
+			"description": "Search an app and show what it finds",
+			"examples": [
+				"search YouTube for bike repairs",
+				"look for bike repairs on YouTube",
+				"show me videos about bike repairs"
+			],
+			"arguments": {
+				"query": "string",
+				"app": "string?"
+			},
+			"lists": {
+				"search_app": "app"
+			}
+		},
+		{
+			"id": "core.search.play",
+			"description": "Search an app and play the first thing it finds",
+			"examples": [
+				"play how to fix a puncture on YouTube",
+				"play a video about bike repairs"
+			],
+			"arguments": {
+				"query": "string",
+				"app": "string?"
+			},
+			"lists": {
+				"search_app": "app"
+			}
+		},
+		{
+			"id": "core.sound.silence",
+			"description": "End the sound of an alarm or alert, which stays on the screen",
+			"examples": [
+				"stop",
+				"be quiet",
+				"turn off the alarm"
+			],
+			"passes": true,
+			"silences": true
+		},
+		{
+			"id": "core.volume.down",
+			"description": "Turn the display's sound down",
+			"examples": [
+				"turn it down",
+				"quieter",
+				"turn the music down a bit"
+			],
+			"arguments": {
+				"percent": "integer?"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.volume.mute",
+			"description": "Mute the display's sound",
+			"examples": [
+				"mute",
+				"mute the video"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.volume.set",
+			"description": "Set the display's volume",
+			"examples": [
+				"set the volume to 40 percent",
+				"volume five",
+				"turn it up to maximum"
+			],
+			"arguments": {
+				"percent": "integer"
+			},
+			"passes": true
+		},
+		{
+			"id": "core.volume.unmute",
+			"description": "Turn the display's sound on again",
+			"examples": [
+				"unmute",
+				"turn the sound back on"
+			],
+			"passes": true
+		},
+		{
+			"id": "core.volume.up",
+			"description": "Turn the display's sound up",
+			"examples": [
+				"turn it up",
+				"a bit louder",
+				"turn the volume up by 20 percent"
+			],
+			"arguments": {
+				"percent": "integer?"
+			},
+			"passes": true
+		}
+	],
+	"replies": [
+		{
+			"key": "core.app.closed",
+			"description": "An app was closed",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "The app's name",
+					"example": "Calendar"
+				}
+			},
+			"lines": {
+				"en": "{app} is closed."
+			}
+		},
+		{
+			"key": "core.app.none_open",
+			"description": "Asked to close something with nothing open",
+			"lines": {
+				"en": "Nothing is open."
+			}
+		},
+		{
+			"key": "core.app.opened",
+			"description": "An app was opened",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "The app's name",
+					"example": "Calendar"
+				}
+			},
+			"lines": {
+				"en": "{app} is open."
+			}
+		},
+		{
+			"key": "core.app.unknown",
+			"description": "There is no such app",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "What was asked for",
+					"example": "Crossword"
+				}
+			},
+			"lines": {
+				"en": "There is no {app} here."
+			}
+		},
+		{
+			"key": "core.camera.shown",
+			"description": "A camera is on the screen",
+			"facts": {
+				"camera": {
+					"type": "text",
+					"description": "The camera's name",
+					"example": "Front door"
+				}
+			},
+			"lines": {
+				"en": "{camera} is on the screen."
+			}
+		},
+		{
+			"key": "core.list.opened",
+			"description": "A list was opened",
+			"facts": {
+				"list": {
+					"type": "text",
+					"description": "The list's name, without “list”",
+					"example": "Shopping"
+				}
+			},
+			"lines": {
+				"en": "The {list} list is open."
+			}
+		},
+		{
+			"key": "core.meal.none",
+			"description": "Asked for a planned meal, and none is planned",
+			"facts": {
+				"meal": {
+					"type": "text",
+					"description": "Which meal",
+					"example": "dinner"
+				}
+			},
+			"lines": {
+				"en": "Nothing is planned for {meal}."
+			}
+		},
+		{
+			"key": "core.media.nothing_playing",
+			"description": "Nothing is playing to pause, stop or skip",
+			"lines": {
+				"en": "Nothing is playing."
+			}
+		},
+		{
+			"key": "core.media.stopped",
+			"description": "What was playing stopped",
+			"lines": {
+				"en": "It has stopped."
+			}
+		},
+		{
+			"key": "core.recipe.first_step",
+			"description": "Asked for the step before the first",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "That is the first step of {recipe}."
+			}
+		},
+		{
+			"key": "core.recipe.ingredients",
+			"description": "Reads out ingredients: all of them, one step's, or the one asked about",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				},
+				"ingredients": {
+					"type": "list",
+					"description": "Each with its amount, as it is to be read",
+					"example": [
+						"500 grams of minced beef",
+						"2 onions",
+						"12 lasagne sheets"
+					]
+				}
+			},
+			"lines": {
+				"en": "For {recipe}: {ingredients}."
+			}
+		},
+		{
+			"key": "core.recipe.last_step",
+			"description": "Asked for the step after the last",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "That was the last step of {recipe}."
+			}
+		},
+		{
+			"key": "core.recipe.no_ingredient",
+			"description": "Asked how much of something the open recipe does not use",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				},
+				"ingredient": {
+					"type": "text",
+					"description": "What was asked for",
+					"example": "sugar"
+				}
+			},
+			"lines": {
+				"en": "There is no {ingredient} in {recipe}."
+			}
+		},
+		{
+			"key": "core.recipe.none_open",
+			"description": "Asked about a recipe with none open",
+			"lines": {
+				"en": "No recipe is open."
+			}
+		},
+		{
+			"key": "core.recipe.opened",
+			"description": "A recipe was opened",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "{recipe} is open."
+			}
+		},
+		{
+			"key": "core.recipe.step",
+			"description": "Reads out a step of the open recipe",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				},
+				"step": {
+					"type": "count",
+					"description": "The step's number",
+					"example": 3
+				},
+				"steps": {
+					"type": "count",
+					"description": "How many steps there are",
+					"example": 8
+				},
+				"text": {
+					"type": "text",
+					"description": "What to do, as it is to be read",
+					"example": "Simmer for 20 minutes, stirring now and then."
+				}
+			},
+			"lines": {
+				"en": "Step {step} of {steps}: {text}"
+			}
+		},
+		{
+			"key": "core.recipe.unknown",
+			"description": "There is no such recipe",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "What was asked for",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "There is no recipe for {recipe}."
+			}
+		},
+		{
+			"key": "core.screen.confirm",
+			"description": "It waits for someone to agree on the screen",
+			"lines": {
+				"en": "It needs a yes on the screen first."
+			}
+		},
+		{
+			"key": "core.screen.in_use",
+			"description": "Someone is using the screen, so nothing changed",
+			"lines": {
+				"en": "Someone is using the screen."
+			}
+		},
+		{
+			"key": "core.screen.no_more",
+			"description": "There is nothing further to show or play, before or after",
+			"lines": {
+				"en": "There is no more."
+			}
+		},
+		{
+			"key": "core.search.nothing",
+			"description": "A search found nothing",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "Where it searched",
+					"example": "YouTube"
+				},
+				"query": {
+					"type": "text",
+					"description": "What was searched for",
+					"example": "bike repairs"
+				}
+			},
+			"lines": {
+				"en": "{app} found nothing for {query}."
+			}
+		},
+		{
+			"key": "core.search.running",
+			"description": "A search takes a while; what it finds will be on the screen",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "Where it searched",
+					"example": "YouTube"
+				},
+				"query": {
+					"type": "text",
+					"description": "What was searched for",
+					"example": "bike repairs"
+				}
+			},
+			"lines": {
+				"en": "{app} is looking for {query}."
+			}
+		},
+		{
+			"key": "core.search.shown",
+			"description": "What a search found is on the screen",
+			"facts": {
+				"app": {
+					"type": "text",
+					"description": "Where it searched",
+					"example": "YouTube"
+				},
+				"query": {
+					"type": "text",
+					"description": "What was searched for",
+					"example": "bike repairs"
+				},
+				"count": {
+					"type": "count",
+					"description": "How many were found, when known",
+					"example": 12,
+					"optional": true
+				}
+			},
+			"lines": {
+				"en": "What {app} found for {query} is on the screen."
+			}
+		},
+		{
+			"key": "core.service.unreachable",
+			"description": "Something the display needs for it is not answering",
+			"facts": {
+				"service": {
+					"type": "text",
+					"description": "What is not answering",
+					"example": "Mealie"
+				}
+			},
+			"lines": {
+				"en": "{service} is not answering."
+			}
+		},
+		{
+			"key": "core.sound.silenced",
+			"description": "An alarm or alert went quiet, and is still on the screen",
+			"lines": {
+				"en": "It is quiet now, and still on the screen."
+			}
+		},
+		{
+			"key": "core.timer.started",
+			"description": "A timer was started",
+			"facts": {
+				"duration": {
+					"type": "duration",
+					"description": "How long it runs, in seconds",
+					"example": 720
+				},
+				"name": {
+					"type": "text",
+					"description": "What it is for",
+					"example": "pasta",
+					"optional": true
+				}
+			},
+			"lines": {
+				"en": "The timer is running."
+			}
+		},
+		{
+			"key": "core.video.playing",
+			"description": "A video started",
+			"facts": {
+				"title": {
+					"type": "text",
+					"description": "The video's title",
+					"example": "How to fix a puncture"
+				}
+			},
+			"lines": {
+				"en": "{title} is playing."
+			}
+		}
+	]
+}

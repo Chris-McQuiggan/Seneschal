@@ -741,10 +741,12 @@ class Core:
         return module
 
     def tool_sentences(self) -> tuple[list[SourceSentences], SentenceState]:
-        """Every tool's sentences by source, and how the intent module finds them."""
+        """Every tool's sentences by source, and how the intent module finds them. What displays
+        may be asked is left out while none can do it, but never the administrator's own."""
         state = self._sentence_editor().sentence_state()
-        sources = {**self.modules.sentences(), **self.sentences.sources()}
-        return list(by_tool(sources)), state
+        running, own = self.modules.tools(), self.sentences.sources()
+        found = by_tool({**self.modules.sentences(), **own})
+        return [s for s in found if s.tool in running or s.source in own], state
 
     async def save_sentences(
         self, tool: str, locale: str, sentences: Sequence[str], actor: str

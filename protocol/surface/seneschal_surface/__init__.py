@@ -15,16 +15,19 @@ from __future__ import annotations
 import base64
 import json
 import re
-from collections.abc import Iterable
-from typing import Annotated, Any, Literal
+from collections.abc import Iterable, Mapping
+from importlib import resources
+from typing import Annotated, Any, Literal, cast
 
 from pydantic import (
     AfterValidator,
     BaseModel,
     ConfigDict,
     Field,
+    SerializerFunctionWrapHandler,
     ValidationError,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -54,22 +57,24 @@ NOT_ALLOWED = -32004
 
 #: A client's own name for itself, such as `kitchen` or `hub-2`.
 INSTANCE = r"^[A-Za-z0-9_-]{1,64}$"
-#: A command's ID, unique within the client: `open_recipe` or `recipes.open`.
+#: A command's ID: one of `ACTIONS` (`core.recipe.open`), or the client's own, unique within the
+#: client and never beginning with `core.`: `night_colours` or `theme.use`.
 COMMAND = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$"
 #: The first part of the outcome keys that are a client's own: `skyhold` in `skyhold.failed`.
 NAMESPACE = r"^[a-z][a-z0-9_]{0,31}$"
 #: Namespaces no client may use.
 RESERVED_NAMESPACES = frozenset({"core", "seneschal"})
-#: An outcome's key, which is the key a character's response pack words it under: one Seneschal
-#: already has lines for (`core.timer.started`), or one of the client's own, which begins with its
-#: namespace (`skyhold.failed`) and which an administrator words on the panel's Responses page.
+#: An outcome's key, which is the key a character's response pack words it under: one of `REPLIES`
+#: (`core.recipe.opened`), or one of the client's own, which begins with its namespace
+#: (`skyhold.failed`) and which an administrator words on the panel's Responses page.
 OUTCOME = r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$"
 #: Facts the core gives every outcome from a client itself.
 CORE_FACTS = frozenset({"display", "room", "display_speech"})
 #: An argument's type: `string`, `integer`, `number` or `boolean`; a trailing `?` for one that
 #: may be left out (and then filled from the client's context, if it reports one).
 ARGUMENT = r"^(string|integer|number|boolean)\??$"
-#: A list's name, as a command's sentences use it: `{recipe}`.
+#: A list's name, as a command's sentences use it: `{recipe}`. An action of Seneschal's names the
+#: lists it takes in `Action.lists`.
 LIST = r"^[a-z][a-z0-9_]{0,31}$"
 #: The list of what is on the screen to choose from, such as what a search found, in the order
 #: shown. `{item}` in a sentence is one of these by its name, by its place ("the second one") or by
@@ -88,9 +93,14 @@ MAX_LIST_VALUES = 200
 UPDATE_BURST = 20
 UPDATE_RATE = 10.0
 
+#: What the IDs and keys of Seneschal's own begin with.
+OURS = "core."
+
 type Value = str | int | float | bool
 #: A fact's value: a `list` fact is several texts.
 type FactValue = Value | tuple[str, ...]
+#: A fact's type. A `duration` is sent in seconds, and a `list` as an array of texts.
+type FactKind = Literal["text", "count", "number", "duration", "list"]
 
 #: The most texts in a `list` fact.
 MAX_FACT_ITEMS = 100
@@ -209,17 +219,76 @@ def _keys(names: dict[str, Any], pattern: str, what: str) -> None:
             raise ValueError(f"{what} {name!r} does not match {pattern}")
 
 
+def _argument_types(v: dict[str, str]) -> dict[str, str]:
+    _keys(v, LIST, "argument")
+    for name, kind in v.items():
+        if not re.fullmatch(ARGUMENT, kind):
+            raise ValueError(f"argument {name!r}: {kind!r} does not match {ARGUMENT}")
+    if "display" in v:
+        raise ValueError("the argument name 'display' is Seneschal's")
+    return v
+
+
+class Action(Message):
+    """Something any display may offer, for which Seneschal has the words: a client declares a
+    command with this ID and no sentences, sends the lists it takes and carries it out."""
+
+    id: str = Field(pattern=COMMAND)
+    description: str
+    #: Some of what people may say for it, in English.
+    examples: tuple[str, ...]
+    arguments: Annotated[dict[str, str], AfterValidator(_argument_types)] = {}
+    #: The client's lists that hold its arguments' values, each with the argument.
+    lists: dict[str, str] = {}
+    #: All that an argument may be, where that is Seneschal's to say. Any other `string` that no
+    #: list fills holds the words that were said.
+    values: dict[str, tuple[str, ...]] = {}
+    #: See `Command.passes`.
+    passes: bool = False
+    #: It ends a sound: "stop" reaches this before anything that merely plays, and every sound
+    #: that one request can end.
+    silences: bool = False
+
+
+class Fact(Message):
+    """What a fact of a reply holds."""
+
+    type: FactKind
+    description: str
+    example: FactValue
+    optional: bool = False
+
+
+class Reply(Message):
+    """Something any display may answer, which each of Seneschal's characters says in words of
+    their own: a result may name its key without declaring it. A character without words for it
+    says its line."""
+
+    key: str = Field(pattern=OUTCOME)
+    description: str
+    facts: dict[str, Fact] = {}
+    lines: dict[str, str]
+
+
+class _Common(Message):
+    actions: tuple[Action, ...]
+    replies: tuple[Reply, ...]
+
+
+_common = _Common.model_validate_json((resources.files(__name__) / "common.json").read_bytes())
+#: What any display may offer and answer, by ID and key: `common.json`, for clients in any language.
+ACTIONS: Mapping[str, Action] = {action.id: action for action in _common.actions}
+REPLIES: Mapping[str, Reply] = {reply.key: reply for reply in _common.replies}
+
+
 class CommandOutcome(Message):
-    """An outcome a command's result may carry: its key in the characters' response packs
-    (`OUTCOME`), its facts' types, and a neutral line per locale that the character says when
-    its pack has no line for the key (`{fact}` for a fact). A `duration` fact is sent in seconds,
-    and a `list` fact as an array of texts, such as a recipe's ingredients. The core
-    adds `display`, the client's name, and `room`, its room when known."""
+    """An outcome of the client's own that a command's result may carry: its key in the characters'
+    response packs (`OUTCOME`), its facts' types, and a neutral line per locale that the character
+    says when its pack has no line for the key (`{fact}` for a fact). The core adds `display`, the
+    client's name, and `room`, its room when known. `REPLIES` need no declaring."""
 
     key: str = Field(pattern=OUTCOME, max_length=64)
-    facts: dict[str, Literal["text", "count", "number", "duration", "list"]] = Field(
-        default={}, max_length=16
-    )
+    facts: dict[str, FactKind] = Field(default={}, max_length=16)
     lines: dict[str, str] = Field(default={}, max_length=16)
 
     @field_validator("facts")
@@ -240,10 +309,15 @@ class CommandOutcome(Message):
         return v
 
 
+#: What Seneschal says of an action of its own, and a client does not.
+_DEFINED = {"arguments", "sentences", "description", "passes"}
+
+
 class Command(Message):
-    """A voice command the client offers (design 12): Seneschal makes it a tool, and its
-    sentences, in hassil's template syntax, match it. A `{name}` in a sentence is one of the
-    client's lists, filled by `lists.update`: see [ClientList]."""
+    """A voice command the client offers (design 12), which Seneschal makes a tool. It is one of
+    `ACTIONS`, by its ID alone: its words, its arguments and all else of it are then Seneschal's.
+    Or it is the client's own, with sentences in hassil's template syntax to match it by: a
+    `{name}` in one is one of the client's lists, filled by `lists.update`: see [ClientList]."""
 
     id: str = Field(pattern=COMMAND, max_length=64)
     arguments: dict[str, str] = Field(default={}, max_length=16)
@@ -260,16 +334,39 @@ class Command(Message):
     #: says so in `Invoke.person`, if its administrator allows it for this client.
     person: bool = False
 
+    @model_validator(mode="before")
+    @classmethod
+    def _action(cls, data: Any) -> Any:
+        """One of `ACTIONS` as Seneschal defines it: a client says no more of it than its ID,
+        outcomes of its own and `person`."""
+        if not isinstance(data, Mapping):
+            return data
+        given = cast("Mapping[str, Any]", data)
+        id_ = given.get("id")
+        if not isinstance(id_, str) or not id_.startswith(OURS):
+            return given
+        action = ACTIONS.get(id_)
+        if action is None:
+            raise ValueError(
+                f"{id_} is none of Seneschal's actions: an ID of your own cannot begin "
+                f"with {OURS!r}"
+            )
+        if said := sorted(k for k in _DEFINED if given.get(k)):
+            raise ValueError(f"{id_} is Seneschal's, with its {', '.join(said)}: leave those out")
+        return {**given, **action.model_dump(include=_DEFINED), "sentences": {}}
+
+    @model_serializer(mode="wrap")
+    def _declared(self, handler: SerializerFunctionWrapHandler) -> dict[str, Any]:
+        """As a client declares it."""
+        written: dict[str, Any] = handler(self)
+        if self.id in ACTIONS:
+            return {k: v for k, v in written.items() if k not in _DEFINED}
+        return written
+
     @field_validator("arguments")
     @classmethod
     def _arguments(cls, v: dict[str, str]) -> dict[str, str]:
-        _keys(v, LIST, "argument")
-        for name, kind in v.items():
-            if not re.fullmatch(ARGUMENT, kind):
-                raise ValueError(f"argument {name!r}: {kind!r} does not match {ARGUMENT}")
-        if "display" in v:
-            raise ValueError("the argument name 'display' is Seneschal's")
-        return v
+        return _argument_types(v)
 
     @field_validator("sentences")
     @classmethod
@@ -282,6 +379,15 @@ class Command(Message):
                 raise ValueError("a sentence is 1 to 300 characters")
             if any(_ITEM_AS.search(t) for t in templates):
                 raise ValueError(f"{{{ITEMS}}} fills the argument {ITEMS!r} and no other")
+        return v
+
+    @field_validator("outcomes")
+    @classmethod
+    def _outcomes(cls, v: tuple[CommandOutcome, ...]) -> tuple[CommandOutcome, ...]:
+        if ours := sorted(o.key for o in v if o.key.startswith(OURS)):
+            raise ValueError(
+                f"{', '.join(ours)}: a reply of Seneschal's is named in a result, not declared"
+            )
         return v
 
 
@@ -302,7 +408,7 @@ def _checked_facts(facts: dict[str, FactValue]) -> dict[str, FactValue]:
 
 
 class Said(Message):
-    """An outcome one of the client's commands declared, with its facts."""
+    """One of `REPLIES`, or an outcome one of the client's commands declared, with its facts."""
 
     outcome: str = Field(pattern=OUTCOME, max_length=64)
     facts: dict[str, FactValue] = Field(default={}, max_length=16)
@@ -314,9 +420,10 @@ class Said(Message):
 
 
 class Availability(Message):
-    """`commands.availability`: the commands not available on the screen now, each with the
-    client's reason by locale. Replaces the previous set. A command also in `outcomes` is
-    answered with that outcome, in the character's own words, instead of the reason."""
+    """`commands.availability`: the commands not available on the screen now. Each is in
+    `outcomes`, with what the character answers in their own words, or in `unavailable`, with the
+    client's reason by locale, or in both: the reason is then for a character with no words for the
+    outcome. Replaces the previous set."""
 
     seq: int = Field(ge=0)
     unavailable: dict[str, dict[str, str]] = Field(default={}, max_length=MAX_COMMANDS)
@@ -429,7 +536,7 @@ class AcceptOffer(Message):
 class CommandResult(Message):
     """A client's answer to `command.invoke` or `offer.accept`:
 
-    - `done`, with an outcome it declared and its facts;
+    - `done`, with one of `REPLIES` or an outcome it declared, and its facts;
     - `shown`, with nothing to say;
     - `refused`, with such an outcome (`core.recipe.none_open`), its reason by locale, or both: the
       reason is then for a character with no words for the outcome. The request goes no further;
@@ -439,7 +546,8 @@ class CommandResult(Message):
     - `ask`, when several things fit: the character asks which of `choices` is meant, and the core
       invokes the command again with the value of the one chosen as `argument`. An offer cannot ask.
 
-    An offer's result may name an outcome declared on any of the client's commands."""
+    An offer's result may name one of `REPLIES`, or an outcome declared on any of the client's
+    commands."""
 
     status: Literal["done", "shown", "refused", "passed", "ask"]
     outcome: str | None = Field(default=None, pattern=COMMAND, max_length=64)
