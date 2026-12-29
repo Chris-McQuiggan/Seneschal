@@ -211,7 +211,7 @@ describe("the Devices page", () => {
 			"offers no wake word or assistant settings",
 		);
 		expect(wrapper.find('[data-test="timers-lost"]').text()).toContain(
-			"when it restarts, the timers on a satellite are lost",
+			"Linux Voice Assistant rings its own timers anyway",
 		);
 	});
 
