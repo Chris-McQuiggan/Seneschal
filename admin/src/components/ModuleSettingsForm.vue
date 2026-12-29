@@ -18,10 +18,14 @@ import {
  * the page, so that each setting is edited in one place. */
 const ELSEWHERE: Record<
 	string,
-	Record<string, "devices" | "displays" | "feedback" | "phrases" | "speech">
+	Record<
+		string,
+		"calls" | "devices" | "displays" | "feedback" | "phrases" | "speech"
+	>
 > = {
 	"core.stt.wyoming": { servers: "speech" },
 	"core.tts.wyoming": { servers: "speech" },
+	"core.skill.calls": { notify: "calls" },
 	"core.skill.chat": { own: "phrases" },
 	"core.skill.feedback": { notify: "feedback" },
 	"core.skill.timers": { room_timer_satellite: "devices" },

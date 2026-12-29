@@ -24,6 +24,8 @@ from seneschal.transports.character_endpoint import ProgramNames, program_names
 log = logging.getLogger(__name__)
 
 INTERVAL_S = 300.0
+#: The option of a satellite's assistant select for Home Assistant's preferred pipeline.
+PREFERRED = "preferred"
 
 
 class _Ha(Protocol):
@@ -81,7 +83,7 @@ class PipelineCheck:
 
     def owner(self, pipeline_name: str) -> Character | None:
         """The character whose conversation agent the named pipeline uses, as of the last
-        check. Satellites' assistant selects name pipelines."""
+        check. Satellites' assistant selects name pipelines, or `PREFERRED`."""
         return self._owners.get(pipeline_name)
 
     async def _original_name(self, entity_id: str | None) -> str | None:
@@ -140,6 +142,8 @@ class PipelineCheck:
                 character, names = match
                 used.add(character.id)
                 owners.setdefault(label, character)
+                if pipeline.get("id") == listed.get("preferred_pipeline"):
+                    owners[PREFERRED] = character
                 if pipeline.get("prefer_local_intents"):
                     found[character.id].append(
                         f"pipeline '{label}' has Prefer handling commands locally on"

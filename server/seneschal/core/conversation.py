@@ -47,6 +47,7 @@ from seneschal.api import (
     RequestContext,
     Responder,
     Rewording,
+    SatellitePlace,
     SelectiveTools,
     Skill,
     TextFact,
@@ -56,10 +57,12 @@ from seneschal.api import (
 from seneschal.core import markup
 from seneschal.core.characters import Character
 from seneschal.core.ending import (
+    agrees,
     asks_again,
     called,
     ends,
     only_called,
+    refuses,
     without_name,
     woken_by,
 )
@@ -162,6 +165,13 @@ _CHOICE_LEAD = re.compile(
     r"^(?:(?:it s|its|it is|i mean|i meant|i want|i d like)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?"
 )
 _CHOICE_TAIL = re.compile(r"(?:\s+one)?(?:\s+please)?$")
+#: What may come before those: "no, just the kitchen", "um, try the study". Left out only when that
+#: names one choice.
+_CHOICE_BEFORE = re.compile(
+    r"^(?:(?:no|yes|yeah|yep|ok|okay|oh|um|uh|er|well|actually|maybe|perhaps|just|only|let s"
+    r"|try|use|pick|choose|take|go (?:for|with)|make it|say (?:it|that)|play|open|show(?: me)?"
+    r"|tell(?: them)?|ask)\s+)+"
+)
 #: What people call what they choose: "the second video". Left out of a choice and an answer
 #: only when that does not make two choices the same.
 _CHOICE_THING = re.compile(
@@ -186,11 +196,12 @@ class Reply(BaseModel):
 
 @dataclass(frozen=True)
 class _Said:
-    """The last reply on a satellite or in a chat, kept a while so that it can be said again."""
+    """What was last said on a satellite or in a chat, kept a while so that it can be said again."""
 
     where: str
     reply: Reply
-    character_id: str
+    #: Whose reply it was; None for an announcement, which anyone there may be asked for.
+    character_id: str | None
     at: float
     #: What waits for an answer, if the reply asks something.
     pending: _Pending | None
@@ -353,17 +364,19 @@ class Conversation:
             timezone=self.timezone,
             world=self._world_now(),
         )
+        key = conversation_id or device_id
+        asked = _Request(character, context, turn, key)
+        if (urgent := await self._urgent(asked)) is not None:
+            return self._reply(urgent, context)
         if turn.outcome is not None:
             _exchange.get().request = False
             return self._reply(turn.outcome, context)
-        key = conversation_id or device_id
         pending = self._take_pending(key, character, turn)
         listening = self._listening.take(key, character.id)
         ask = pending.ask if pending is not None else None
-        if pending is not None and ask is not None and (value := _chosen(ask, text)) is not None:
+        if pending is not None and ask is not None and (value := self._answer_to(ask, asked)):
             return await self._fill(pending, ask.argument, value)
         # After the choices, one of which may be such a word; before what else could be an answer.
-        asked = _Request(character, context, turn, key)
         about = await self._about_itself(asked, ask, listening=listening is not None)
         if about is not None:
             return about
@@ -404,6 +417,39 @@ class Conversation:
             outcome = outcome.model_copy(update={"ends": True})  # it may be a television
         return self._reply(outcome, context, before=refused)
 
+    async def _urgent(self, request: _Request) -> Outcome | None:
+        """The outcome of a tool for emergencies, when the request is for one: before any
+        waiting question, and whatever the character may do. None for any other request, and
+        when the tool declines."""
+        if not any(spec.always for _module, spec in self._modules.tools().values()):
+            return None
+        plain = self._nameless(request.context.text, request.character)
+        for text in dict.fromkeys(t for t in (plain, self._meaning(plain)) if t is not None):
+            for skill, match in self._matches(request.context.model_copy(update={"text": text})):
+                if not self._always(match.tool_id):
+                    continue
+                outcome = await self._call(skill, match, request.context)
+                if outcome.key == DECLINED:
+                    continue
+                if request.key is not None:
+                    self._pending.pop(request.key, None)
+                    self._listening.take(request.key, request.character.id)
+                return self._asking(outcome, ((skill, match),), request)
+        return None
+
+    def _said_as(self, text: str) -> tuple[str, ...]:
+        """A text, and what the administrator says that it means."""
+        meant = self._meaning(text)
+        return (text,) if meant is None else (text, meant)
+
+    def _answer_to(self, ask: Ask, request: _Request) -> str | None:
+        """The value of the choice a request names, or of a plain yes; None when it is neither."""
+        text, name = request.context.text, request.character.name
+        value = _chosen(ask, text)
+        if value is None and any(agrees(words, name) for words in self._said_as(text)):
+            return ask.yes
+        return value
+
     # What someone says about the conversation itself (design 6.5).
 
     async def _about_itself(
@@ -411,10 +457,11 @@ class Conversation:
     ) -> Reply | None:
         """The reply to words that end the conversation or ask to hear the last reply again, or
         to a phrase of the administrator's that means such words; None for any other."""
-        text, name = request.context.text, request.character.name
-        meant = self._meaning(text) or text
+        ways, name = self._said_as(request.context.text), request.character.name
+        meant = ways[-1]
         request = replace(request, context=request.context.model_copy(update={"text": meant}))
-        if any(ends(words, name, listening=listening) for words in (text, meant)):
+        refused = ask is not None and ask.yes is not None and any(refuses(w, name) for w in ways)
+        if refused or any(ends(words, name, listening=listening) for words in ways):
             # Something may be sounding meanwhile: "stop" is for the timer that rings first.
             quiet = await self._silence(request)
             cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
@@ -443,6 +490,12 @@ class Conversation:
             exchange.person_id if personal else None,
         )
 
+    def announced(self, device_id: str, outcome: Outcome, text: str) -> None:
+        """Keep what was said on a satellite where nobody had asked for it, as a reply is kept:
+        whoever did not catch it says "say that again" there."""
+        reply = Reply(text=text, outcome_key=outcome.key)
+        self._said[device_id] = _Said(device_id, reply, None, self._clock(), None, None)
+
     def forget_old(self) -> None:
         """Drop the replies that are too old to be said again."""
         now = self._clock()
@@ -469,7 +522,7 @@ class Conversation:
         else."""
         self.forget_old()
         said = self._said.get(place(context.device_id, context.conversation_id) or "")
-        if said is None or said.character_id != context.character_id:
+        if said is None or said.character_id not in {None, context.character_id}:
             return None
         person = context.person.id if context.person is not None else None
         return said if said.person_id is None or said.person_id == person else None
@@ -670,7 +723,7 @@ class Conversation:
 
     def _needs(self, spec: ToolSpec | None, request: _Request) -> Outcome | None:
         """What to say instead of running a tool that needs a person it lacks; None to run it."""
-        if spec is None:
+        if spec is None or spec.always:
             return None
         need = self._need(spec)
         person, turn = request.context.person, request.turn
@@ -706,6 +759,24 @@ class Conversation:
             text="",
             timezone=self.timezone,
         )
+        return markup.plain(self._words(outcome, context))
+
+    def line_at(self, character: Character | None, outcome: Outcome, place: SatellitePlace) -> str:
+        """Plain text for an outcome said on a satellite where nobody has just spoken; without
+        a character, in the core's plain words."""
+        context = RequestContext(
+            character_id=character.id if character else "",
+            character_name=character.name if character else None,
+            language=character.language if character else "en",
+            text="",
+            device_id=place.device_id,
+            satellite_id=place.entity_id,
+            area_id=place.area_id,
+            timezone=self.timezone,
+            world=self._world_now(),
+        )
+        if character is None:
+            return plain_reply(outcome, context.timezone)
         return markup.plain(self._words(outcome, context))
 
     def _words(self, outcome: Outcome, context: RequestContext) -> str:
@@ -796,7 +867,7 @@ class Conversation:
                 elsewhere = elsewhere or (tool, instead)
                 continue
             owner = self._owner(tool)
-            if not character.permissions.allows(owner, tool):
+            if not self._always(tool) and not character.permissions.allows(owner, tool):
                 refused = refused or (tool, self._not_permitted(character, owner, tool))
                 continue
             outcome = await self._run(calls[n:], request)
@@ -876,6 +947,10 @@ class Conversation:
     def _spec(self, tool_id: str) -> ToolSpec | None:
         owner = self._modules.tools().get(tool_id)
         return owner[1] if owner else None
+
+    def _always(self, tool_id: str) -> bool:
+        spec = self._spec(tool_id)
+        return spec is not None and spec.always
 
     def _owner(self, tool_id: str) -> str:
         owner = self._modules.tools().get(tool_id)
@@ -982,9 +1057,12 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
         for spoken, value in ask.choices.items():
             if bare(spoken) == said:
                 return value
-        said = bare(text, _CHOICE_THING)
-        fits = {v for spoken, v in ask.choices.items() if bare(spoken, _CHOICE_THING) == said}
-        return fits.pop() if len(fits) == 1 else None
+        for said in (text, _CHOICE_BEFORE.sub("", normalise(text))):
+            thing = bare(said, _CHOICE_THING)
+            fits = {v for spoken, v in ask.choices.items() if bare(spoken, _CHOICE_THING) == thing}
+            if len(fits) == 1:
+                return fits.pop()
+        return None
     if len(said) < _CHOICE_PART:
         return None
     fits = {value for spoken, value in ask.choices.items() if f" {said} " in f" {bare(spoken)} "}

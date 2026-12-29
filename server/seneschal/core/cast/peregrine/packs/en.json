@@ -1411,5 +1411,277 @@
 				"{title}. The curtain rises."
 			]
 		}
+	],
+	"core.calls.message": [
+		{
+			"when": "facts.to != none and facts.person != none",
+			"say": "A note for {to}, from {person}: {message}"
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none",
+			"say": "A note for {to}, from the {room}: {message}"
+		},
+		{
+			"when": "facts.to == none and facts.person != none",
+			"say": [
+				"A note from {person}: {message}",
+				"{person} would have you know: {message}"
+			]
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none",
+			"say": [
+				"A note from the {room}: {message}",
+				"A dispatch from the {room}: {message}"
+			]
+		},
+		{
+			"when": "facts.person == none and facts.room == none",
+			"say": "A note for this room: {message}"
+		}
+	],
+	"core.calls.question": [
+		{
+			"when": "facts.to != none and facts.person != none and facts.about != none",
+			"say": "{to}, {person} wishes to know {about}."
+		},
+		{
+			"when": "facts.to != none and facts.person != none and facts.about == none",
+			"say": "{to}, {person} enquires: {question}"
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none and facts.about != none",
+			"say": "{to}, someone in the {room} wishes to know {about}."
+		},
+		{
+			"when": "facts.to != none and facts.person == none and facts.room != none and facts.about == none",
+			"say": "{to}, an enquiry from the {room}: {question}"
+		},
+		{
+			"when": "facts.to == none and facts.person != none and facts.about != none",
+			"say": "{person} wishes to know {about}."
+		},
+		{
+			"when": "facts.to == none and facts.person != none and facts.about == none",
+			"say": "{person} enquires: {question}"
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none and facts.about != none",
+			"say": "An enquiry from the {room}. They wish to know {about}."
+		},
+		{
+			"when": "facts.to == none and facts.person == none and facts.room != none and facts.about == none",
+			"say": "An enquiry from the {room}: {question}"
+		},
+		{
+			"when": "facts.person == none and facts.room == none and facts.about != none",
+			"say": "Someone wishes to know {about}."
+		},
+		{
+			"when": "facts.person == none and facts.room == none and facts.about == none",
+			"say": "An enquiry for you: {question}"
+		}
+	],
+	"core.calls.told": [
+		{
+			"when": "facts.room != none and facts.quiet == none",
+			"say": [
+				"[nod] A note to the {room}, by the fastest post.",
+				"I shall read it aloud in the {room}."
+			]
+		},
+		{
+			"when": "facts.rooms != none",
+			"say": "[nod] I shall read it aloud in the {rooms}."
+		},
+		{
+			"when": "facts.room == none and facts.rooms == none and facts.quiet == none",
+			"say": [
+				"[nod] A notice to the whole house, then.",
+				"I shall read it aloud in every room."
+			]
+		},
+		{
+			"when": "facts.quiet != none",
+			"say": "I shall read it aloud, though not in the {quiet}, where it is quiet time."
+		}
+	],
+	"core.calls.missed": [
+		{
+			"say": "The notice did not reach the {rooms}."
+		}
+	],
+	"core.calls.what": [
+		{
+			"when": "facts.room != none",
+			"say": "What should the note to the {room} say?"
+		},
+		{
+			"when": "facts.room == none",
+			"say": "What should the note say?"
+		}
+	],
+	"core.calls.what.instead": [
+		{
+			"say": "I cannot connect a call, but I can deliver a note. What should it say?"
+		}
+	],
+	"core.calls.where": [
+		{
+			"say": "Do you know which room they are in? Or shall I read it aloud in all of them?"
+		}
+	],
+	"core.calls.which_room": [
+		{
+			"say": "I can enquire in one room at a time. Which one?"
+		}
+	],
+	"core.calls.asking": [
+		{
+			"say": [
+				"I shall put the question to the {room}.",
+				"[nod] An enquiry to the {room}, then."
+			]
+		}
+	],
+	"core.calls.asked": [
+		{
+			"say": [
+				"A reply from the {room}: {answer}",
+				"The {room} answers, and I quote: {answer}"
+			]
+		}
+	],
+	"core.calls.no_answer": [
+		{
+			"say": "My enquiry in the {room} went unanswered."
+		}
+	],
+	"core.calls.quiet": [
+		{
+			"when": "facts.room != none and facts.until != none",
+			"say": "The rule in the {room} is silence until {until:time}."
+		},
+		{
+			"when": "facts.room != none and facts.until == none",
+			"say": "The rule in the {room} is silence just now."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "The rule in every other room is silence just now."
+		}
+	],
+	"core.calls.error.here": [
+		{
+			"say": "By my reckoning you are in the {room} already."
+		}
+	],
+	"core.calls.error.busy": [
+		{
+			"when": "facts.room != none",
+			"say": "I was reading something else aloud in the {room}. Do ask again in a moment."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "I was reading something else aloud. Do ask again in a moment."
+		}
+	],
+	"core.calls.error.cannot_ask": [
+		{
+			"say": "I may be read aloud in the {room}, but no reply can reach me. A message would serve better."
+		}
+	],
+	"core.calls.error.unavailable": [
+		{
+			"when": "facts.room != none",
+			"say": "Forgive me, I cannot be heard in the {room} at present."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "Forgive me, I cannot be heard in any other room at present."
+		}
+	],
+	"core.calls.error.no_phone": [
+		{
+			"say": "Alas, I have no telephone. I can deliver a note to another room."
+		}
+	],
+	"core.calls.need": [
+		{
+			"say": "Shall I fetch someone? I can tell everyone at home that you need help."
+		}
+	],
+	"core.calls.alerting": [
+		{
+			"say": "If anyone is in danger, ring the emergency services from a phone now. I am alerting the household. Say cancel to stop me."
+		}
+	],
+	"core.calls.alerting_fire": [
+		{
+			"say": "Get everyone out now, and ring the fire service from a phone outside. I am warning the household. Say cancel to stop me."
+		}
+	],
+	"core.calls.help": [
+		{
+			"when": "facts.person != none and facts.room != none",
+			"say": "Help is needed in the {room}. {person} needs you. Please go now."
+		},
+		{
+			"when": "facts.person == none and facts.room != none",
+			"say": "Help is needed in the {room}. Please go now."
+		},
+		{
+			"when": "facts.person != none and facts.room == none",
+			"say": "{person} needs help. Please find them now."
+		},
+		{
+			"when": "facts.person == none and facts.room == none",
+			"say": "Someone in the house needs help. Please check on everyone now."
+		}
+	],
+	"core.calls.fire": [
+		{
+			"when": "facts.room != none",
+			"say": "There is a fire in the {room}. Please leave the house now, and ring the fire service from outside."
+		},
+		{
+			"when": "facts.room == none",
+			"say": "There is a fire at home. Please leave the house now, and ring the fire service from outside."
+		}
+	],
+	"core.calls.alerted": [
+		{
+			"when": "facts.failed == none",
+			"say": "The household has been told."
+		},
+		{
+			"when": "facts.failed != none",
+			"say": "The household has been told, but I could not reach the {failed}."
+		}
+	],
+	"core.calls.alert_failed": [
+		{
+			"say": "I could not reach anyone. Please ring for help from a phone."
+		}
+	],
+	"core.calls.alert_cancelled": [
+		{
+			"say": "Cancelled. No one was told."
+		}
+	],
+	"core.calls.stood_down": [
+		{
+			"say": "I shall tell everyone it was a false alarm."
+		}
+	],
+	"core.calls.false_alarm": [
+		{
+			"say": "It was a false alarm. No one needs help."
+		}
+	],
+	"core.calls.emergency_number": [
+		{
+			"say": "I cannot call the emergency services. Please ring them from a phone, now."
+		}
 	]
 }

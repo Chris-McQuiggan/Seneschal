@@ -11,7 +11,7 @@ in an emergency ([ADR-029](../adr/ADR-029-calls-over-sip.md)).
 
 ## Status
 
-Approved
+Approved. Stage 1 is built; stages 2 and 3 are not.
 
 ## Stages
 
@@ -25,41 +25,63 @@ Each stage is complete by itself.
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                                                             |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `core.skill.calls`                                                                                                                                                                                                                                                                                                |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                                                           |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                      |
-| Isolation         | `in_process`; stage 3 adds a companion for Matrix                                                                                                                                                                                                                                                                 |
-| Resources         | Negligible in the core                                                                                                                                                                                                                                                                                            |
-| Tools             | `calls.tell` (room or everywhere, message), `calls.ask` (room, question), `calls.alert`; from stage 2 `calls.call` (a room or contact), `calls.answer`, `calls.decline`, `calls.hang_up`                                                                                                                          |
-| Outcomes          | `calls.told` (where); `calls.asked` (room, answer); `calls.no_answer` (whom); `calls.calling` (whom); `calls.incoming` (whom); `calls.ended`; `calls.alerted` (who answered, who did not); `calls.error.unknown` (what was heard); `calls.error.busy` (whom); `calls.error.unavailable`; `calls.emergency_number` |
-| Network           | None in stages 1 and 2; the homeserver in stage 3, from the companion                                                                                                                                                                                                                                             |
-| Home Assistant    | `assist_satellite.announce`, `assist_satellite.ask_question`, a notification to chosen devices; from stage 2 `voip_stack.call`, `answer`, `decline` and `hangup`                                                                                                                                                  |
-| Secrets           | None in stages 1 and 2; the satellites' Matrix accounts in stage 3                                                                                                                                                                                                                                                |
-| Locales           | `en` in v1                                                                                                                                                                                                                                                                                                        |
-| Runtime libraries | None beyond the core's in stages 1 and 2; stage 3's need approval                                                                                                                                                                                                                                                 |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.calls`                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Isolation         | `in_process`; stage 3 adds a companion for Matrix                                                                                                                                                                                                                                                                                                                                                                       |
+| Resources         | Negligible in the core                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Tools             | `core.calls.tell` (a room, two rooms, a floor, everywhere, a person or whoever spoke last; message), `core.calls.ask` (a room, or one that is asked for; question), `core.calls.call` (nobody, in stage 1), `core.calls.alert` (help or a fire), `core.calls.cancel_alert`, `core.calls.emergency`; from stage 2 `core.calls.call` (a room or contact), `core.calls.answer`, `core.calls.decline`, `core.calls.hang_up` |
+| Outcomes          | Those of the manifest, each with a line of every character's. From stage 2 also `core.calls.calling` (whom), `core.calls.incoming` (whom), `core.calls.ended`, `core.calls.error.unknown` (what was heard)                                                                                                                                                                                                              |
+| Network           | None in stages 1 and 2; the homeserver in stage 3, from the companion                                                                                                                                                                                                                                                                                                                                                   |
+| Home Assistant    | `assist_satellite.announce`, `assist_satellite.ask_question`, `notify.mobile_app_*` and `notify.send_message` to chosen devices; from stage 2 `voip_stack.call`, `answer`, `decline` and `hangup`                                                                                                                                                                                                                       |
+| Secrets           | None in stages 1 and 2; the satellites' Matrix accounts in stage 3                                                                                                                                                                                                                                                                                                                                                      |
+| Locales           | `en` in v1                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Runtime libraries | None beyond the core's in stages 1 and 2; stage 3's need approval                                                                                                                                                                                                                                                                                                                                                       |
 
 ## User experience
 
-| Said                               | What happens                                                           |
-| ---------------------------------- | ---------------------------------------------------------------------- |
-| "Tell the kitchen dinner's ready"  | The kitchen's satellite says who it is from, if known, and the message |
-| "Tell everyone we're leaving"      | The same, on every satellite                                           |
-| "Ask the study if they want tea"   | The study is asked, and the answer is said back in the room that asked |
-| "Call the kitchen"                 | The kitchen rings, and its character asks whether to answer            |
-| "Call Sam"                         | The character says it is calling Sam, then the call starts             |
-| "Isabeau, hang up", "end the call" | The call ends, for both sides                                          |
-| "Help, call my emergency contacts" | See below                                                              |
-| "Call 999"                         | The character says at once that it cannot, and to ring from a phone    |
+| Said                                                 | What happens                                                                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| "Tell the kitchen dinner's ready"                    | The kitchen's satellite says who it is from, if known, and the message                                                     |
+| "Tell everyone we're leaving", "announce dinner"     | The same, once in every other room                                                                                         |
+| "Tell everyone upstairs to come down"                | The same, in every room of that floor                                                                                      |
+| "Tell the kids to brush their teeth"                 | The character asks which room they are in, or whether to say it everywhere; there it is "brush your teeth"                 |
+| "Tell them I'm coming"                               | The answer to the last message goes to the room it came from                                                               |
+| "Ask the study if they want tea"                     | The study is asked, and the answer is said back in the room that asked                                                     |
+| "Tell the study", "make an announcement"             | The character asks what to say                                                                                             |
+| "Call the kitchen"                                   | Stage 1: the character offers to say a message there. Stage 2: the kitchen rings, and its character asks whether to answer |
+| "Call Sam"                                           | Stage 1: the character says that it cannot phone anyone. Stage 2: it says that it is calling Sam, then the call starts     |
+| "Isabeau, hang up", "end the call"                   | Stage 2: the call ends, for both sides                                                                                     |
+| "Help, call my emergency contacts", "there's a fire" | See below                                                                                                                  |
+| "Call 999"                                           | The character says at once that it cannot, and to ring from a phone                                                        |
 
+- **Where it speaks.** In a room with several satellites, on the first that can. One that is
+  listening or answering is waited for, for up to 15 seconds. The room is spoken to by the character
+  who answers there, in that satellite's voice.
+- **People are told by room.** Seneschal does not know who is where (ADR-007), so for "Sam", "mum" or "the
+  kids" the character asks which room they are in; "I don't know" and "yes" mean everywhere. Where only one
+  other room has a satellite, nobody is asked. The names are those on the **People** page. "Upstairs" is
+  asked about in the same way while Home Assistant has no such floor.
+- **What is said back** goes to the room that last spoke there, for half an hour: "tell them", "tell her",
+  "reply", "ask them". After that the character asks which room.
+- **Said again.** Whoever did not catch a message says "say that again" in that room (design 6.5). A question
+  is put again, up to three times, when the answer is "pardon?" or "what?".
+- **The reply does not wait** for the message to be said. If it could not be, or when an answer comes,
+  the character says so where it was asked for. A chat waits instead.
+- **Not every satellite can be asked.** Those of Home Assistant's Wyoming integration can say a message
+  but not listen for the answer; the character says so. Voice PE and Linux Voice Assistant use the
+  ESPHome protocol, whose satellites say themselves whether they can.
+- **Messages and questions are put as if said there:** "if they want tea" becomes "if you want tea", and "to
+  brush their teeth" "brush your teeth". A question is asked in one room at a time.
 - **Contacts** are added by the administrator: a name, other names for them, and how to reach them,
   in order. Only contacts and rooms can be called. When two match, the character asks which.
-- **A room is called, not a person's whereabouts.** Seneschal does not know who is where (ADR-007).
 - **Answering is always someone's choice.** A room never opens its microphone to a caller by itself:
   that would let anyone listen in. The administrator can allow it for one room, such as that of
   someone who cannot reach the button; the satellite then says that a call is starting.
-- **Quiet times.** A room can refuse messages and calls between set times. The alert ignores them.
+- **Quiet times** (design 8). A room takes no messages, questions or calls in its quiet time. The alert
+  ignores them.
 - **Answering by voice.** When a room is called, its character says who is calling and listens:
   "Sam is calling. Shall I answer?" "Yes", "answer" or "no" is enough, without the wake word. If
   nobody replies it keeps ringing, and "answer" or "decline" after the wake word still works.
@@ -79,22 +101,36 @@ Each stage is complete by itself.
 
 ## Emergencies
 
-"Help, call my emergency contacts" and the administrator's own phrases for it:
+"Help, call my emergency contacts", "call for help", "I've fallen", "she's not breathing" and the
+administrator's own phrases for it, which are given the meaning "call for help" on the **Phrases** page:
 
 1. The character says to ring the emergency services from a phone if anyone is in danger, and that it
    is alerting the household.
-2. Every satellite says that help is needed, and in which room. The chosen devices get a critical
-   notification.
+2. Ten seconds after it has said so, every other satellite says that help is needed, in which room, and for
+   whom if that is known. The chosen devices get a critical notification.
 3. From stage 2, the emergency contacts are rung in order. Each hears which house and room it is from,
    and presses a key to say they have understood. Voicemail does not press a key, so the next is
    rung.
 4. The character says who has confirmed and who has not, and goes on until someone does or everyone
    has been tried twice.
 
-- "Cancel" within ten seconds stops it. After that "false alarm" tells everyone who was alerted.
+- **"Help me", "I need help" and "I've hurt myself" are asked about first:** "Shall I fetch someone?" "Yes", or
+  asking for help again, means it. "Help", "can you help me?" and "help me with my homework" ask for something
+  else.
+- **"There's a fire"** does the same with other words: the character says to get everyone out and to ring the
+  fire service from outside, and so does every other satellite, with the place if it was named.
+- "Cancel", "no" or "I'm fine" within those ten seconds stops it, without the wake word, where help was asked
+  for; "false alarm" does from anywhere. After that "false alarm" tells everyone who was alerted, for an hour.
+  "Sorry?" and "pardon?" stop nothing: the character says it again.
+- "Yes", "hurry" or asking again sends it at once.
+- The character then says that the household has been told, and names any room or device that could
+  not be.
+- A satellite that is busy with something else is interrupted for it.
+- With nobody to tell, or without Home Assistant, the character says at once to ring from a phone.
 - It needs no known person, and a character's list of allowed skills never blocks it.
 - **It is no alarm system.** It needs power, the network and speech recognition, and calls outside
-  need the internet. The panel says so where it is set up, and has a test that rings one contact.
+  need the internet. The panel says so where it is set up, and can send each device a test; from
+  stage 2 it can also ring one contact.
 - A contact's outside number of three digits or fewer is refused, so that none is an emergency
   number.
 
@@ -105,9 +141,9 @@ Required: nothing for messages between rooms.
 Optional:
 
 - Contacts: name, other names, and SIP address, phone number or Matrix ID, in order.
-- Emergency contacts, in order, the devices to notify, and the phrases.
+- The devices to notify. From stage 2, the emergency contacts, in order.
 - Which phone each satellite is (stage 2), found from Home Assistant's device where possible.
-- For each room: quiet times, and whether calls may be answered by themselves (off).
+- For each room: quiet times, which are the core's, and whether calls may be answered by themselves (off).
 
 ## Integration
 
@@ -139,14 +175,18 @@ person's app.
 ## Privacy
 
 - Call audio never reaches Seneschal, except what follows the wake word, as for any request.
+- The alert's notification says the room and the character asked, and passes through the servers of the
+  phone's maker. It does not say who asked.
 - Contacts are encrypted, and left out of logs, telemetry and settings exports.
-- A message or question is spoken and dropped. Traces say that a call was made and how it ended, not
-  to whom.
+- A message or question is spoken, kept in memory for five minutes where it was said so that it can be said
+  again, and dropped; only from which room the last one came is kept for half an hour. Traces say that a call
+  was made and how it ended, not to whom.
 - A phone line's provider knows whom it calls, as with any phone.
 
 ## Health and fallback
 
-Calls appear on the Health page only once they are set up.
+Calls appear on the Health page only once they are set up. In stage 1 that means that a device chosen
+for the alert, and no longer in Home Assistant, degrades it.
 
 | Health     | Examples                                                                              | Behaviour and fallback                                                                 |
 | ---------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -155,6 +195,8 @@ Calls appear on the Health page only once they are set up.
 
 ## Future work
 
+- A question for everyone, whose answers come back together.
+- Telling a person where they are without asking, once something says who is where.
 - Video on a display client, which the client must declare (a Skyhold proposal).
 - Taking a message when nobody answers.
 
@@ -162,9 +204,13 @@ Calls appear on the Health page only once they are set up.
 
 Stage 1:
 
-- [ ] A message and a question reach one room, and a message reaches all; the answer comes back.
-- [ ] The alert reaches every satellite and chosen device, can be cancelled, and works for anyone.
-- [ ] "Call 999", and the same for other countries' numbers, gets the advice and nothing else.
+- [x] A message and a question reach one room, and a message reaches a floor or all; the answer comes back.
+- [x] A message for a person is said where they are, once somebody has said which room that is.
+- [x] A message is answered from the room it was said in, and can be said there again.
+- [x] The alert reaches every satellite and chosen device, can be cancelled, and works for anyone. Words that
+      may ask for something else are asked about first.
+- [x] "Call 999", and the same for other countries' numbers, gets the advice and nothing else.
+- [ ] Heard on real satellites, and on a silenced phone.
 
 Stage 2:
 

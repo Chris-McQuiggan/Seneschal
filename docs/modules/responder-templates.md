@@ -114,7 +114,8 @@ Optional:
   on."), unless the fact is written like "iPad".
 - **"The" before a name** is written in the line and said only where the name wants it. `in the {room}`
   gives "in the Kitchen", "in Sam's bedroom", "in Bedroom 2" or "upstairs"; each name of a list has its
-  own ("in the Hall and Sam's bedroom"). Only its form can say so: a room called "Narnia" gets "the" too.
+  own ("in the Hall and Sam's bedroom"), and a landing, floor or terrace is one people are on ("on the
+  Landing"). Only its form can say so: a room called "Narnia" gets "the" too.
 
 ## Privacy
 

@@ -70,8 +70,8 @@ function unknown(): string[] {
 			<v-checkbox
 				v-for="tool in skill.tools"
 				:key="tool.id"
-				:model-value="!denied(modelValue.denied_tools, tool.id)"
-				:disabled="denied(modelValue.denied_skills, skill.id)"
+				:model-value="tool.always || !denied(modelValue.denied_tools, tool.id)"
+				:disabled="tool.always || denied(modelValue.denied_skills, skill.id)"
 				density="compact"
 				hide-details
 				:data-tool="tool.id"
@@ -82,6 +82,9 @@ function unknown(): string[] {
 						<code>{{ tool.id }}</code>
 						<span v-if="tool.description" class="text-medium-emphasis">
 							— {{ tool.description }}</span
+						>
+						<span v-if="tool.always" class="text-medium-emphasis">
+							{{ t("permissions.always") }}</span
 						>
 					</span>
 				</template>

@@ -1,6 +1,6 @@
 """Hearing what someone says about the conversation itself (design 6.5): that they want to end it,
-"never mind" or "stop", or to hear the last reply again; and leaving the character's name out of a
-request."""
+"never mind" or "stop", or to hear the last reply again; whether they answer yes or no; and leaving
+the character's name out of a request."""
 
 from __future__ import annotations
 
@@ -69,6 +69,31 @@ _WHILE_LISTENING = frozenset(
         "go away",
     }
 )
+#: What agrees with a question and asks for nothing else: one or more of these. Not "fine" or "all
+#: right", which may be how somebody is.
+_YES = (
+    r"yes|yeah|yea|yep|yup|yah|aye|ok|okay|sure(?: thing)?|of course|certainly|absolutely"
+    r"|definitely|indeed|exactly|correct|by all means|why not|sounds good|good idea"
+    r"|(?:yes )?please|(?:please )?do(?: (?:it|that|so))?|go (?:on|ahead|for it)"
+    r"|(?:i|we) (?:do|am|are|did|would)|i d (?:like|love) (?:that|to)|it is|that s right"
+    r"|you (?:should|can|could|may)|(?:right )?now|quick(?:ly)?|hurry(?: up)?"
+)
+#: What refuses, beyond what ends a conversation: one or more of these, or of those.
+_NO = (
+    r"no|nope|nah|nobody|no one|not (?:now|really|today|yet|necessary)"
+    r"|no need(?: (?:to|for (?:that|it)))?"
+    r"|(?:please )?don t(?: (?:bother|worry|do (?:it|that)|tell (?:them|anyone|anybody|everyone"
+    r"|everybody)))?"
+    r"|(?:i|we) don t(?: (?:think so|need (?:it|that|to|(?:any )?help|anything|anyone|anybody)))?"
+    r"|(?:i m|i am|we re|we are|it s|it is|that s|everything s|everything is|all)"
+    r" (?:fine|ok|okay|good|all right|alright|well|safe)"
+    r"|(?:of course|certainly|definitely|absolutely|please) not"
+    r"|i didn t mean (?:it|that|to)|it (?:was|s) (?:nothing|a mistake|an accident)"
+    r"|(?:(?:it was|it s) )?(?:a )?false alarm|(?:i (?:m|was) )?(?:only|just) (?:joking|kidding)"
+)
+_SMALL = r"thanks|thank you|really|sorry|then|oh|um|uh|er|well"
+_AGREES = re.compile(rf"(?:(?:{_SMALL}) )*(?:{_YES})(?: (?:{_YES}|{_SMALL}))*")
+_REFUSES = re.compile(rf"(?:(?:{_SMALL}) )*(?:{_NO})(?: (?:{_NO}|{_SMALL}))*")
 _MORE = r"(?:again|once again|once more|one more time)"
 _YOU_SAID = r"(?:what )?you (?:just )?said"
 #: What was said, as people speak of it.
@@ -120,6 +145,18 @@ def ends(text: str, name: str, *, listening: bool) -> bool:
     which may come before or after, and `listening` whether they had asked or kept listening."""
     known = _ALWAYS | _WHILE_LISTENING if listening else _ALWAYS
     return not known.isdisjoint(_ways(text, name))
+
+
+def agrees(text: str, name: str) -> bool:
+    """Whether the text is a yes to a question, and nothing else; `name` is the character's."""
+    return _AGREES.fullmatch(_nameless(text, name)) is not None
+
+
+def refuses(text: str, name: str) -> bool:
+    """Whether the text is a no to a question, and nothing else, as `ends` is while listening or in
+    other words, such as "no, I'm fine"."""
+    said = _nameless(text, name)
+    return ends(text, name, listening=True) or _REFUSES.fullmatch(said) is not None
 
 
 def asks_again(text: str, name: str) -> Literal["said", "read"] | None:

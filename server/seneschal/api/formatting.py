@@ -253,6 +253,13 @@ _SOMEONE = re.compile(
 _NUMBERED = re.compile(r"\S (?:\d+|[A-Z]|(?i:one|two|three|four|five|six|seven|eight|nine|ten))$")
 _WHERE = re.compile(r"(?:up|down)stairs|(?:in|out)(?:side|doors)", re.IGNORECASE)
 
+#: Places people are on and not in: "on the landing", "on the first floor", "on level 2".
+_ON = re.compile(
+    r"\b(?:balcony|deck|decking|drive|driveway|floor|landing|level|patio|roof|stairs|staircase"
+    r"|store?y|terrace|veranda|verandah)$|^(?:floor|level) \S+$",
+    re.IGNORECASE,
+)
+
 #: Words the name belongs to, which want the article back: "the upstairs lights".
 _NOUN = re.compile(r" (?:\{|(?:alarm|display|light|list|result|screen|timer)s?\b)")
 
@@ -268,18 +275,24 @@ def _the(name: str, noun: bool) -> str:
     return name if not noun and _NUMBERED.search(name) else f"the {name}"
 
 
+def _before(preposition: str, place: str) -> str:
+    """What comes before a place where a line says "in" or "to"."""
+    if _WHERE.fullmatch(place):
+        return ""
+    return "on " if preposition == "in" and _ON.search(place) else f"{preposition} "
+
+
 def _after_the(said: re.Match[str], names: list[str], last: str, rest: str) -> str:
     """The names of a line's "the {room}" or "in the {rooms}", each with the article it needs."""
     preposition = said.group(1) or ""
     noun = _NOUN.match(rest) is not None
     places = [_the(name, noun) for name in names]
     if preposition:
-        before = f"{preposition.lower()} "
-        if any(_WHERE.fullmatch(place) for place in places):
-            # "in the hall and upstairs"
-            places = [p if _WHERE.fullmatch(p) else f"{before}{p}" for p in places]
+        before = [_before(preposition.lower(), place) for place in places]
+        if len(set(before)) > 1:  # "in the hall and upstairs"
+            places = [f"{b}{p}" for b, p in zip(before, places, strict=True)]
         else:
-            places[0] = f"{before}{places[0]}"
+            places[0] = f"{before[0]}{places[0]}"
     words = _join(places, last)
     start = said.group(0)[0]
     return f"{words[:1].upper()}{words[1:]}" if start.isupper() else words

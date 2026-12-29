@@ -143,6 +143,10 @@ class HomeAssistantClient:
 
     async def command(self, type_: str, **payload: object) -> object:
         """Send one command and return its `result`."""
+        return await self.command_within(COMMAND_TIMEOUT_S, type_, **payload)
+
+    async def command_within(self, within_s: float, type_: str, **payload: object) -> object:
+        """`command`, with its own limit: an action that speaks answers when it has spoken."""
         ws = self._ws
         if ws is None or not self.connected:
             raise HomeAssistantUnavailable(self.last_error)
@@ -150,7 +154,7 @@ class HomeAssistantClient:
         fut: asyncio.Future[object] = asyncio.get_running_loop().create_future()
         self._pending[mid] = fut
         try:
-            return await self._answer(ws, fut, {"id": mid, "type": type_, **payload})
+            return await self._answer(ws, fut, {"id": mid, "type": type_, **payload}, within_s)
         finally:
             self._pending.pop(mid, None)
 
@@ -159,15 +163,16 @@ class HomeAssistantClient:
         ws: aiohttp.ClientWebSocketResponse,
         fut: asyncio.Future[object],
         message: dict[str, object],
+        within_s: float = COMMAND_TIMEOUT_S,
     ) -> object:
         """Send a message and wait for its result. Home Assistant not answering in time is the
         same to a caller as its being away."""
         try:
             await ws.send_str(json.dumps(message))
-            return await asyncio.wait_for(fut, COMMAND_TIMEOUT_S)
+            return await asyncio.wait_for(fut, within_s)
         except TimeoutError as err:
             raise HomeAssistantUnavailable(
-                f"no answer to {message['type']} within {COMMAND_TIMEOUT_S:g} s"
+                f"no answer to {message['type']} within {within_s:g} s"
             ) from err
         except (ConnectionError, aiohttp.ClientError) as err:
             raise HomeAssistantUnavailable(str(err)) from err
@@ -254,7 +259,11 @@ class HomeAssistantClient:
                 err = m.get("error")
                 e = cast(dict[str, object], err) if isinstance(err, dict) else {}
                 fut.set_exception(
-                    HomeAssistantError(str(e.get("code", "unknown")), str(e.get("message", "")))
+                    HomeAssistantError(
+                        str(e.get("code", "unknown")),
+                        str(e.get("message", "")),
+                        _str(e, "translation_key"),
+                    )
                 )
 
     def _lost(self) -> None:

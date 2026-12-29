@@ -116,22 +116,26 @@ DECLINED = "router.declined"
 class Ask(BaseModel):
     """A question an outcome asks, whose answer fills one of the tool's arguments: the core
     keeps the tool call and, when the next request names one of the choices, runs it again
-    with that value (design 6.5). With `words`, the next request is the value, whatever it is,
-    and is not acted on in any other way."""
+    with that value (design 6.5). With `yes`, so does an answer that agrees, and one that refuses
+    ends the question as "never mind" does. With `words`, the next request is the value, whatever
+    it is, and is not acted on in any other way."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     argument: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     #: The ways people may say each choice, to its value.
     choices: dict[str, str] = Field(default_factory=dict[str, str], max_length=5000)
+    #: The value when the answer agrees ("yes", "please do").
+    yes: str | None = Field(default=None, min_length=1)
     words: bool = False
     #: The outcome when the answer is "never mind".
     cancelled: str = Field(default="core.ask.cancelled", pattern=_KEY)
 
     @model_validator(mode="after")
     def _answerable(self) -> Ask:
-        if self.words == bool(self.choices) or len(self.choices) == 1:
-            raise ValueError("a question needs at least two choices, or `words`")
+        choices = self.yes is not None or len(self.choices) > 1
+        if choices == self.words or (self.words and self.choices):
+            raise ValueError("a question needs at least two choices, or `yes`, or `words`")
         return self
 
 

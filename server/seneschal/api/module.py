@@ -13,6 +13,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
+from whenever import Instant
 
 from seneschal.api.context import RequestContext
 from seneschal.api.display import DisplayClient, DisplayClients
@@ -30,10 +31,12 @@ class NoSettings(BaseModel):
 class HomeAssistantError(Exception):
     """Home Assistant answered a command with an error."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, key: str | None = None) -> None:
         super().__init__(f"{code}: {message}")
         self.code = code
         self.message = message
+        #: Home Assistant's own name for the error, whatever the language; most have none.
+        self.key = key
 
 
 class HomeAssistantUnavailable(Exception):
@@ -61,6 +64,19 @@ class AreaRef(BaseModel):
 
     id: str
     name: str
+    #: What else it is called.
+    aliases: tuple[str, ...] = ()
+    floor_id: str | None = None
+
+
+class FloorRef(BaseModel):
+    """A Home Assistant floor, which has areas."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    name: str
+    aliases: tuple[str, ...] = ()
 
 
 class SatellitePlace(BaseModel):
@@ -90,7 +106,14 @@ class Places(Protocol):
 
     def areas(self) -> Sequence[AreaRef]: ...
 
+    def floors(self) -> Sequence[FloorRef]: ...
+
     def satellites(self) -> Sequence[SatellitePlace]: ...
+
+    def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
+        """When the quiet time that is on in a room at a moment, now unless given, ends; None when
+        none is. Nothing is said in it then that nobody there asked for, except in an emergency."""
+        ...
 
     def satellite_state(self, entity_id: str) -> str | None:
         """A satellite's last known state; None before Home Assistant has said."""
@@ -164,6 +187,33 @@ class FeedbackBox(Protocol):
         ...
 
 
+class Announced(BaseModel):
+    """How an announcement or a question on a satellite went."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: `busy`: the satellite was already announcing something. `no_answer`: a question was
+    #: asked and nobody replied. `cannot_ask`: it can speak, but cannot listen for a reply.
+    #: `failed`: it is away, or cannot announce.
+    result: Literal["said", "busy", "no_answer", "cannot_ask", "failed"]
+    #: What was replied to a question, as it was heard.
+    answer: str | None = None
+
+
+class Announcements(Protocol):
+    """Speaking on a satellite nobody has just spoken to, in the words of the character who
+    answers there (ADR-005) and its voice."""
+
+    async def say(self, entity_id: str, outcome: Outcome, *, urgent: bool = False) -> Announced:
+        """Say an outcome on a satellite, and return when it has been said. One that is listening
+        or answering is waited for, up to 15 seconds; an `urgent` announcement does not wait."""
+        ...
+
+    async def ask(self, entity_id: str, outcome: Outcome) -> Announced:
+        """The same with a question, then listen for the reply without the wake word."""
+        ...
+
+
 class ModuleHost(Protocol):
     """What the core offers a module while it runs."""
 
@@ -184,6 +234,9 @@ class ModuleHost(Protocol):
 
     @property
     def feedback(self) -> FeedbackBox: ...
+
+    @property
+    def announcements(self) -> Announcements: ...
 
     def report_health(self, health: Health) -> None: ...
 
@@ -444,6 +497,31 @@ class Skill(Protocol):
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome: ...
+
+
+class AlertDevice(BaseModel):
+    """Something in Home Assistant that can be told of an alert."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    name: str
+    #: Whether it can sound even while it is silenced.
+    critical: bool
+
+
+@runtime_checkable
+class Alerter(Protocol):
+    """A skill that can tell devices of an emergency, for the panel to list and test. Optional."""
+
+    async def alert_devices(self) -> Sequence[AlertDevice]:
+        """The devices to choose from. Raises `HomeAssistantError` or
+        `HomeAssistantUnavailable`."""
+        ...
+
+    async def test_alert(self, device: str) -> None:
+        """Send one device a test, as an alert would be sent. Raises as `alert_devices` does."""
+        ...
 
 
 @runtime_checkable

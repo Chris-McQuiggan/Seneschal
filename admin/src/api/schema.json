@@ -34,6 +34,47 @@
 			"title": "AccountOut",
 			"type": "object"
 		},
+		"AlertDeviceOut": {
+			"additionalProperties": false,
+			"description": "Something in Home Assistant that can be told of an emergency (core.skill.calls).",
+			"properties": {
+				"critical": {
+					"title": "Critical",
+					"type": "boolean"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name",
+				"critical"
+			],
+			"title": "AlertDeviceOut",
+			"type": "object"
+		},
+		"AlertTestIn": {
+			"additionalProperties": false,
+			"properties": {
+				"device": {
+					"maxLength": 255,
+					"pattern": "^notify\\.[a-z0-9_]+$",
+					"title": "Device",
+					"type": "string"
+				}
+			},
+			"required": [
+				"device"
+			],
+			"title": "AlertTestIn",
+			"type": "object"
+		},
 		"ArchiveSummary": {
 			"additionalProperties": false,
 			"description": "What an archive would import, for the panel to show before anything changes.",
@@ -4435,6 +4476,43 @@
 			"title": "ProgramInfo",
 			"type": "object"
 		},
+		"QuietTime": {
+			"additionalProperties": false,
+			"description": "When a room is quiet, in Home Assistant's time zone. It runs over midnight when it ends\nbefore it starts.",
+			"properties": {
+				"end": {
+					"pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+					"title": "End",
+					"type": "string"
+				},
+				"start": {
+					"pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+					"title": "Start",
+					"type": "string"
+				}
+			},
+			"required": [
+				"start",
+				"end"
+			],
+			"title": "QuietTime",
+			"type": "object"
+		},
+		"QuietTimes": {
+			"additionalProperties": false,
+			"properties": {
+				"rooms": {
+					"additionalProperties": {
+						"$ref": "#/$defs/QuietTime"
+					},
+					"maxProperties": 200,
+					"title": "Rooms",
+					"type": "object"
+				}
+			},
+			"title": "QuietTimes",
+			"type": "object"
+		},
 		"RecoveryCodesOut": {
 			"additionalProperties": false,
 			"properties": {
@@ -5859,6 +5937,11 @@
 		"ToolOut": {
 			"additionalProperties": false,
 			"properties": {
+				"always": {
+					"default": false,
+					"title": "Always",
+					"type": "boolean"
+				},
 				"description": {
 					"title": "Description",
 					"type": "string"

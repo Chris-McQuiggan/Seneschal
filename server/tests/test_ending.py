@@ -1,8 +1,8 @@
-"""Hearing that someone wants to end a conversation (design 6.5)."""
+"""Hearing that someone wants to end a conversation, or answers yes or no (design 6.5)."""
 
 import pytest
 
-from seneschal.core.ending import ends
+from seneschal.core.ending import agrees, ends, refuses
 
 
 @pytest.mark.parametrize(
@@ -35,3 +35,53 @@ def test_ends_only_while_listening(text: str) -> None:
 )
 def test_other_requests_do_not(text: str) -> None:
     assert not ends(text, "Isabeau", listening=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Yes",
+        "yes please, Isabeau",
+        "Yeah, go on then",
+        "please do",
+        "Oh yes, do that please",
+        "OK, sure",
+        "I do",
+        "Of course!",
+        "Yes, quickly, hurry up",
+    ],
+)
+def test_a_yes(text: str) -> None:
+    assert agrees(text, "Isabeau")
+    assert not refuses(text, "Isabeau")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "No",
+        "no thanks",
+        "Nah, not now",
+        "No, I'm fine",
+        "I'm all right, thank you",
+        "It's OK, don't worry",
+        "No, please don't do that",
+        "No, I don't need any help",
+        "Of course not",
+        "Sorry, it was nothing",
+        "False alarm",
+        "Never mind, Isabeau",
+    ],
+)
+def test_a_no(text: str) -> None:
+    assert refuses(text, "Isabeau")
+    assert not agrees(text, "Isabeau")
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["", "fine", "all right", "Isabeau", "yes, the kitchen", "no lights", "do the hoovering"],
+)
+def test_what_is_neither(text: str) -> None:
+    assert not agrees(text, "Isabeau")
+    assert not refuses(text, "Isabeau")

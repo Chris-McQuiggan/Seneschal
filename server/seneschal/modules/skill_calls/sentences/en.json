@@ -1,0 +1,799 @@
+{
+	"intents": {
+		"core.calls.tell": {
+			"data": [
+				{
+					"sentences": [
+						"tell <calls_where> [that] {calls_message:message}",
+						"tell <calls_where>",
+						"let <calls_where> know [that] {calls_message:message}",
+						"let <calls_where> know",
+						"(announce|broadcast) [(in|on|at|to)] <calls_where> [that] {calls_message:message}",
+						"{calls_announce:everyone} [that] {calls_message:message}",
+						"{calls_announce:everyone}",
+						"{calls_announce:everyone} {calls_meal:message}",
+						"(make|do) an announcement [(in|on|at|to)] <calls_where> [that] {calls_message:message}",
+						"(make|do) an announcement [(in|on|at|to)] <calls_where>",
+						"say {calls_message:message} (in|on|at|to) <calls_place>",
+						"say {calls_message:message} ({floor:floor}|{calls_storey:storey})",
+						"say {calls_message:message} {calls_everywhere:everyone}",
+						"(send|give|pass|relay) <calls_a> message [on] to <calls_where> <calls_saying> {calls_message:message}",
+						"(send|give|pass|relay) <calls_a> message [on] to <calls_where>",
+						"(send|give) <calls_where> <calls_a> message <calls_saying> {calls_message:message}",
+						"(send|give) <calls_where> <calls_a> message",
+						"message <calls_where> [that] {calls_message:message}",
+						"message <calls_where>",
+						"{calls_reply:back} [(that|with|saying|by saying)] {calls_message:message}",
+						"{calls_reply:back}",
+						"let {calls_them:back} know [that] {calls_message:message}",
+						"{calls_ring:call} <calls_place>",
+						"{calls_ring:call} ({calls_everyone:everyone}|{calls_at_home:person})",
+						"call <calls_where> [(down|up|in)] (to|for) {calls_meal:message}"
+					]
+				}
+			]
+		},
+		"core.calls.ask": {
+			"data": [
+				{
+					"sentences": [
+						"ask <calls_where> {calls_question:question}",
+						"ask <calls_where> [(a question|something|this)]",
+						"ask {calls_them:back} {calls_question:question}"
+					]
+				}
+			]
+		},
+		"core.calls.call": {
+			"data": [
+				{
+					"metadata": {
+						"without": {
+							"whom": [
+								"me",
+								"it",
+								"off",
+								"out",
+								"them",
+								"him",
+								"her",
+								"us",
+								"you",
+								"yourself",
+								"this",
+								"that",
+								"these",
+								"those",
+								"bell",
+								"doorbell",
+								"down",
+								"alarm",
+								"timer",
+								"for",
+								"everyone",
+								"everybody"
+							]
+						}
+					},
+					"sentences": [
+						"(call|phone|ring|dial|facetime|video call|skype) [up] {calls_whom:whom}",
+						"(text|whatsapp) {calls_whom:whom}",
+						"(make|start|place) a [phone|video] call [to {calls_whom:whom}]",
+						"send a (text|text message|whatsapp) [to {calls_whom:whom}]"
+					]
+				}
+			]
+		},
+		"core.calls.alert": {
+			"data": [
+				{
+					"sentences": [
+						"[<calls_help>] (call|ring|phone|alert|contact|tell|get) (my|the|our) emergency contact[s]",
+						"[<calls_help>] (call|send|shout|ask) for help <calls_soon> <calls_at>",
+						"[<calls_help>] (get|fetch|call|send|find) [(me|us)] [some] help <calls_soon> <calls_at>",
+						"[<calls_help>] (get|fetch) (someone|somebody|anyone|anybody) [to help [(me|us)]] <calls_soon>",
+						"[<calls_help>] (alert|warn) (everyone|everybody|the (household|house|family))",
+						"raise the alarm",
+						"[<calls_help>] [(this is|it's|it is|there's|there is|i have|i've got|we have|we've got)] [(a|an)] [medical] emergency <calls_at>",
+						"emergency emergency",
+						"(help me|help us|i need help|we need help) (now|quick|quickly|urgently|right now|immediately|at once|fast)",
+						"[(can|could|will|would)] (someone|somebody|anyone|anybody) [please] help [(me|us)]",
+						"[<calls_help>] (i have|i've|i) [just] (fallen|fell) [(over|down|off)] [(down the stairs|off the ladder|out of bed)] [and i can't (get up|move)] <calls_at>",
+						"[<calls_help>] <calls_theyre> [just] (fallen|collapsed|fainted|passed out) [(over|down|off)] [(down the stairs|off the ladder|out of bed)] <calls_at>",
+						"[<calls_help>] <calls_somebody> [just] (fell|collapsed|fainted|passed out) [(over|down|off)] [(down the stairs|off the ladder|out of bed)] <calls_at>",
+						"[<calls_help>] <calls_theyre> (hurt|badly hurt|injured|unconscious|choking|bleeding|not breathing|having a (heart attack|stroke|seizure|fit))",
+						"[<calls_help>] <calls_somebody> (isn't|is not|has stopped) breathing",
+						"[<calls_help>] <calls_somebody> (can't|cannot) (breathe|get up|move)",
+						"[<calls_help>] <calls_somebody> (needs|need) help <calls_at>",
+						"[<calls_help>] i (can't|cannot) breathe",
+						"[<calls_help>] (i'm|i am|i think i'm|i think i am) (choking|having a (heart attack|stroke|seizure))",
+						"{calls_unsure:unsure}",
+						"{calls_unsure:unsure} ((in|on|at) [the] {area:room}|{calls_storey:where})",
+						"{calls_go:go}",
+						"[<calls_help>] {calls_fire:fire} <calls_at>",
+						"[<calls_help>] {calls_burning:fire} <calls_at>",
+						"[<calls_help>] [the] {area:room} {calls_alight:fire}"
+					]
+				}
+			]
+		},
+		"core.calls.cancel_alert": {
+			"data": [
+				{
+					"sentences": [
+						"{calls_cancel:short}",
+						"[no] [(it's|it is|it was|that was|sorry)] [(a|it's a|it was a)] false alarm",
+						"(cancel|stop|call off) (the|that|my) (alert|emergency|emergency alert|call for help)",
+						"call off (the|that|my) alarm",
+						"[no] (nobody|no one) (needs|need) help"
+					]
+				}
+			]
+		},
+		"core.calls.emergency": {
+			"data": [
+				{
+					"sentences": [
+						"(call|ring|phone|dial) {calls_number:number} [for me] [now|please]",
+						"(call|ring|phone|get|send|send for|contact|get me|call me) <calls_services> [for me] <calls_soon>",
+						"(i|we|she|he) (need|needs) <calls_services> <calls_soon>",
+						"(there's|there is) (a|an) (burglar|intruder|gas leak) [in [the] (house|garden|kitchen)]",
+						"(someone is|somebody is|someone's|somebody's) (breaking|trying to break) in",
+						"(we're|we are|i'm|i am) being (robbed|burgled|attacked)",
+						"(i|we) can smell gas"
+					]
+				}
+			]
+		}
+	},
+	"lists": {
+		"calls_message": {
+			"wildcard": true
+		},
+		"calls_question": {
+			"wildcard": true
+		},
+		"calls_number": {
+			"wildcard": true
+		},
+		"calls_whom": {
+			"wildcard": true
+		},
+		"calls_anywhere": {
+			"wildcard": true
+		},
+		"calls_storey": {
+			"values": [
+				{
+					"in": "upstairs",
+					"out": "upstairs"
+				},
+				{
+					"in": "downstairs",
+					"out": "downstairs"
+				},
+				{
+					"in": "outside",
+					"out": "outside"
+				}
+			]
+		},
+		"calls_everyone": {
+			"values": [
+				{
+					"in": "everyone [(else|here|in the house|at home|in the family)]",
+					"out": "yes"
+				},
+				{
+					"in": "everybody [(else|here|in the house|at home|in the family)]",
+					"out": "yes"
+				},
+				{
+					"in": "the [(whole|entire)] (house|household|family)",
+					"out": "yes"
+				},
+				{
+					"in": "the rest of the (house|household|family)",
+					"out": "yes"
+				},
+				{
+					"in": "the others",
+					"out": "yes"
+				},
+				{
+					"in": "all [of] [the] [other] rooms",
+					"out": "yes"
+				},
+				{
+					"in": "every [other] room",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_everywhere": {
+			"values": [
+				{
+					"in": "everywhere",
+					"out": "yes"
+				},
+				{
+					"in": "to the whole house",
+					"out": "yes"
+				},
+				{
+					"in": "in the whole house",
+					"out": "yes"
+				},
+				{
+					"in": "in (every|each) room",
+					"out": "yes"
+				},
+				{
+					"in": "in all [of] [the] rooms",
+					"out": "yes"
+				},
+				{
+					"in": "to (every|each) room",
+					"out": "yes"
+				},
+				{
+					"in": "all over the house",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_family": {
+			"values": [
+				{
+					"in": "mum",
+					"out": "Mum"
+				},
+				{
+					"in": "mummy",
+					"out": "Mummy"
+				},
+				{
+					"in": "mom",
+					"out": "Mom"
+				},
+				{
+					"in": "mommy",
+					"out": "Mommy"
+				},
+				{
+					"in": "mother",
+					"out": "Mother"
+				},
+				{
+					"in": "dad",
+					"out": "Dad"
+				},
+				{
+					"in": "daddy",
+					"out": "Daddy"
+				},
+				{
+					"in": "father",
+					"out": "Father"
+				},
+				{
+					"in": "nan",
+					"out": "Nan"
+				},
+				{
+					"in": "nana",
+					"out": "Nana"
+				},
+				{
+					"in": "gran",
+					"out": "Gran"
+				},
+				{
+					"in": "granny",
+					"out": "Granny"
+				},
+				{
+					"in": "grandma",
+					"out": "Grandma"
+				},
+				{
+					"in": "grandmother",
+					"out": "Grandmother"
+				},
+				{
+					"in": "grandad",
+					"out": "Grandad"
+				},
+				{
+					"in": "grandpa",
+					"out": "Grandpa"
+				},
+				{
+					"in": "grandfather",
+					"out": "Grandfather"
+				},
+				{
+					"in": "my (wife|husband|partner|girlfriend|boyfriend|son|daughter|sons|daughters|brother|sister|brothers|sisters|mum|mom|mother|dad|father|parents|nan|gran|grandma|grandad|kids|children|boys|girls|flatmate|housemate|flatmates|housemates)",
+					"out": "my"
+				}
+			]
+		},
+		"calls_at_home": {
+			"values": [
+				{
+					"in": "the kids",
+					"out": "the kids"
+				},
+				{
+					"in": "the children",
+					"out": "the children"
+				},
+				{
+					"in": "the boys",
+					"out": "the boys"
+				},
+				{
+					"in": "the girls",
+					"out": "the girls"
+				},
+				{
+					"in": "the guests",
+					"out": "the guests"
+				},
+				{
+					"in": "the grown ups",
+					"out": "the grown ups"
+				}
+			]
+		},
+		"calls_meal": {
+			"values": [
+				{
+					"in": "[(a|the|your|their)] breakfast",
+					"out": "breakfast is ready"
+				},
+				{
+					"in": "[(a|the|your|their)] brunch",
+					"out": "brunch is ready"
+				},
+				{
+					"in": "[(a|the|your|their)] lunch",
+					"out": "lunch is ready"
+				},
+				{
+					"in": "[(a|the|your|their)] dinner",
+					"out": "dinner is ready"
+				},
+				{
+					"in": "[(a|the|your|their)] tea",
+					"out": "tea is ready"
+				},
+				{
+					"in": "[(a|the|your|their)] supper",
+					"out": "supper is ready"
+				}
+			]
+		},
+		"calls_announce": {
+			"values": [
+				{
+					"in": "announce",
+					"out": "yes"
+				},
+				{
+					"in": "broadcast",
+					"out": "yes"
+				},
+				{
+					"in": "announcement",
+					"out": "yes"
+				},
+				{
+					"in": "(make|do) an announcement",
+					"out": "yes"
+				},
+				{
+					"in": "(announce|broadcast) (something|a message)",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_ring": {
+			"values": [
+				{
+					"in": "(call|ring|phone) [up]",
+					"out": "yes"
+				},
+				{
+					"in": "buzz",
+					"out": "yes"
+				},
+				{
+					"in": "page",
+					"out": "yes"
+				},
+				{
+					"in": "dial",
+					"out": "yes"
+				},
+				{
+					"in": "intercom",
+					"out": "yes"
+				},
+				{
+					"in": "contact",
+					"out": "yes"
+				},
+				{
+					"in": "drop in on",
+					"out": "yes"
+				},
+				{
+					"in": "drop in to",
+					"out": "yes"
+				},
+				{
+					"in": "(connect|put) me (to|with|through to)",
+					"out": "yes"
+				},
+				{
+					"in": "connect [me] to",
+					"out": "yes"
+				},
+				{
+					"in": "[(i want to|i'd like to|i would like to|let me|i need to)] (talk|speak) (to|with)",
+					"out": "yes"
+				},
+				{
+					"in": "(start|make) a [video] call (to|with|in)",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_reply": {
+			"values": [
+				{
+					"in": "(reply|respond) [to (that|them|him|her)]",
+					"out": "yes"
+				},
+				{
+					"in": "answer back",
+					"out": "yes"
+				},
+				{
+					"in": "say back",
+					"out": "yes"
+				},
+				{
+					"in": "tell (them|him|her)",
+					"out": "yes"
+				},
+				{
+					"in": "send [(a|an)] (reply|answer|response)",
+					"out": "yes"
+				},
+				{
+					"in": "send a message back",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_them": {
+			"values": [
+				{
+					"in": "them",
+					"out": "yes"
+				},
+				{
+					"in": "him",
+					"out": "yes"
+				},
+				{
+					"in": "her",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_unsure": {
+			"values": [
+				{
+					"in": "help me [out]",
+					"out": "help"
+				},
+				{
+					"in": "help us",
+					"out": "help"
+				},
+				{
+					"in": "help help [help]",
+					"out": "help"
+				},
+				{
+					"in": "(i|we) [really] need [some|your|a bit of] help",
+					"out": "help"
+				},
+				{
+					"in": "(i'm|i am|we're|we are) (stuck|trapped)",
+					"out": "help"
+				},
+				{
+					"in": "(i|we) can't get out",
+					"out": "help"
+				},
+				{
+					"in": "(i've|i have|i) [just] hurt (myself|my <calls_part>)",
+					"out": "hurt"
+				},
+				{
+					"in": "(i've|i have|i) [just] [badly] (cut|burnt|burned|broken|twisted) (myself|my <calls_part>)",
+					"out": "hurt"
+				},
+				{
+					"in": "(i'm|i am) [badly|really] (hurt|injured|wounded|bleeding)",
+					"out": "hurt"
+				},
+				{
+					"in": "(i'm|i am) in [a lot of|terrible|so much|awful|real] pain",
+					"out": "hurt"
+				},
+				{
+					"in": "(i feel|i'm feeling|i am feeling) [very|really|a bit|so] (faint|dizzy|unwell)",
+					"out": "hurt"
+				},
+				{
+					"in": "i don't feel [very|so|too] well",
+					"out": "hurt"
+				},
+				{
+					"in": "(i'm|i am) going to (faint|pass out)",
+					"out": "hurt"
+				},
+				{
+					"in": "i can't (get up|stand up|move|walk)",
+					"out": "hurt"
+				}
+			]
+		},
+		"calls_go": {
+			"values": [
+				{
+					"in": "yes [please]",
+					"out": "yes"
+				},
+				{
+					"in": "yeah",
+					"out": "yes"
+				},
+				{
+					"in": "ok",
+					"out": "yes"
+				},
+				{
+					"in": "okay",
+					"out": "yes"
+				},
+				{
+					"in": "please",
+					"out": "yes"
+				},
+				{
+					"in": "[please] hurry [up]",
+					"out": "yes"
+				},
+				{
+					"in": "[be] quick",
+					"out": "yes"
+				},
+				{
+					"in": "quickly",
+					"out": "yes"
+				},
+				{
+					"in": "now",
+					"out": "yes"
+				},
+				{
+					"in": "right now",
+					"out": "yes"
+				},
+				{
+					"in": "do it",
+					"out": "yes"
+				},
+				{
+					"in": "go on",
+					"out": "yes"
+				},
+				{
+					"in": "tell them",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_fire": {
+			"values": [
+				{
+					"in": "fire fire [fire]",
+					"out": "yes"
+				},
+				{
+					"in": "there's a fire",
+					"out": "yes"
+				},
+				{
+					"in": "there is a fire",
+					"out": "yes"
+				},
+				{
+					"in": "there has been a fire",
+					"out": "yes"
+				},
+				{
+					"in": "(we have|we've got|i've got) a fire",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_burning": {
+			"values": [
+				{
+					"in": "(the [whole] (house|building|roof|chimney|oven|cooker|curtains|sofa|bed|bin|car|garage|tree|christmas tree)|something|it|everything) is on fire",
+					"out": "yes"
+				},
+				{
+					"in": "(the [whole] (house|building|roof|chimney|oven|cooker|curtains|sofa|bed|bin|car|garage|tree|christmas tree)|something|it|everything) [(has|have)] caught fire",
+					"out": "yes"
+				},
+				{
+					"in": "(it's|something's|everything's) (on fire|caught fire)",
+					"out": "yes"
+				},
+				{
+					"in": "(the [whole] (house|building|roof|chimney|oven|cooker|curtains|sofa|bed|bin|car|garage|tree|christmas tree))'s on fire",
+					"out": "yes"
+				},
+				{
+					"in": "the [whole] (house|building|roof|chimney|oven|cooker|curtains|sofa|bed|bin|car|garage|tree|christmas tree) are on fire",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_alight": {
+			"values": [
+				{
+					"in": "is on fire",
+					"out": "yes"
+				},
+				{
+					"in": "'s on fire",
+					"out": "yes"
+				},
+				{
+					"in": "has caught fire",
+					"out": "yes"
+				},
+				{
+					"in": "'s caught fire",
+					"out": "yes"
+				}
+			]
+		},
+		"calls_cancel": {
+			"values": [
+				{
+					"in": "[no] [please] cancel [(it|that|this)] [please]",
+					"out": "yes"
+				},
+				{
+					"in": "[no] [please] stop [(it|that|this)] [please]",
+					"out": "yes"
+				},
+				{
+					"in": "[no] never mind",
+					"out": "yes"
+				},
+				{
+					"in": "[no] nevermind",
+					"out": "yes"
+				},
+				{
+					"in": "no",
+					"out": "yes"
+				},
+				{
+					"in": "nope",
+					"out": "yes"
+				},
+				{
+					"in": "no no [no]",
+					"out": "yes"
+				},
+				{
+					"in": "no [please] don't [(do (it|that)|bother)]",
+					"out": "yes"
+				},
+				{
+					"in": "[please] don't [(do (it|that)|bother|worry|tell (anyone|anybody|everyone|everybody|them))]",
+					"out": "yes"
+				},
+				{
+					"in": "[no] (i'm|i am|we're|we are|it's|it is|that's|everything's|everything is|all) (fine|ok|okay|good|all right|alright) [(thanks|thank you|now|really)]",
+					"out": "yes"
+				},
+				{
+					"in": "[no] forget it",
+					"out": "yes"
+				},
+				{
+					"in": "[no] leave it",
+					"out": "yes"
+				},
+				{
+					"in": "wait",
+					"out": "yes"
+				},
+				{
+					"in": "[no] no need",
+					"out": "yes"
+				},
+				{
+					"in": "no thanks",
+					"out": "yes"
+				},
+				{
+					"in": "no thank you",
+					"out": "yes"
+				},
+				{
+					"in": "not now",
+					"out": "yes"
+				},
+				{
+					"in": "undo",
+					"out": "yes"
+				},
+				{
+					"in": "[no] it's nothing",
+					"out": "yes"
+				},
+				{
+					"in": "it was nothing",
+					"out": "yes"
+				},
+				{
+					"in": "[no] i (didn't|did not) mean (it|that|to)",
+					"out": "yes"
+				},
+				{
+					"in": "[(i'm|i was)] (only|just) (joking|kidding)",
+					"out": "yes"
+				},
+				{
+					"in": "[no] i don't need [(any)] help",
+					"out": "yes"
+				},
+				{
+					"in": "[it was] [(a|my)] mistake",
+					"out": "yes"
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"calls_people": "(everyone|everybody|anyone|anybody|whoever|whoever's|those|people|the people|all of you) [(who's|who is|who are|that's|that are|is)]",
+		"calls_room": "[<calls_people> (in|on|at)] [the] {area:room}",
+		"calls_two": "[<calls_people> (in|on|at)] [the] {area:room} and [(in|on|at)] [the] {area:also}",
+		"calls_floor": "[<calls_people> [(in|on|at)]] [the] ({floor:floor}|{calls_storey:storey})",
+		"calls_at": "[((in|on|at) {calls_anywhere:where}|{calls_storey:where})]",
+		"calls_place": "(<calls_two>|<calls_room>|<calls_floor>)",
+		"calls_where": "(<calls_place>|{calls_everyone:everyone}|{person:person}|{calls_family:person}|{calls_at_home:person})",
+		"calls_saying": "[(saying|to say|that says|which says|telling them|that)] [that]",
+		"calls_a": "[(a|an|the|this|another)]",
+		"calls_help": "(help|help me|help us|please help|please help me|quick|quickly)",
+		"calls_soon": "[(now|quickly|quick|right now|at once|fast|immediately|please)]",
+		"calls_services": "[the|an|a] (police|ambulance|ambulances|paramedic|paramedics|fire brigade|fire department|fire service|fire engine|firemen|fire fighters|firefighters|coastguard|mountain rescue|emergency services|emergency number)",
+		"calls_part": "(arm|arms|leg|legs|ankle|foot|hand|hands|finger|head|back|knee|wrist|shoulder|hip|neck|chest|eye|eyes|face|thumb|toe|elbow|side)",
+		"calls_somebody": "(she|he|someone|somebody|the baby|{person:who}|{calls_family:who})",
+		"calls_theyre": "(she's|he's|someone's|somebody's|the baby's|<calls_somebody> (is|has)|({person:who}|{calls_family:who}) 's)"
+	}
+}

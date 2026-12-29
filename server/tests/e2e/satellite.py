@@ -12,6 +12,7 @@ from wyoming.info import Describe, Info, Satellite
 from wyoming.ping import Ping, Pong
 from wyoming.pipeline import PipelineStage, RunPipeline
 from wyoming.satellite import RunSatellite
+from wyoming.snd import Played
 from wyoming.timer import TimerStarted
 
 from tests.fakes.wyoming_servers import ATTR, FakeServer
@@ -47,6 +48,7 @@ class FakeSatellite(FakeServer):
             self.audio += AudioChunk.from_event(event).audio
         elif AudioStop.is_type(event.type):
             self.played.set()
+            await async_write_event(Played().event(), writer)
         elif TimerStarted.is_type(event.type):
             self.timers.append(TimerStarted.from_event(event))
         return True

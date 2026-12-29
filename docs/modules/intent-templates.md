@@ -62,7 +62,8 @@ sentences as `sentences/<locale>.json` in its package.
   sentences (design 12); the administrator's custom sentences.
 - **Lists:** areas and floors from Home Assistant's registries (`{area}` and `{floor}`, each
   name and alias giving the area's or floor's ID; an area's own name wins over another area's
-  alias), characters, people's names, and lists a module or client declares. A client's lists can change while it is connected (design 12);
+  alias), the names of the people on the **People** page (`{person}`, each giving the name as it is written
+  there), and lists a module or client declares. A client's lists can change while it is connected (design 12);
   an update recompiles no sentences, and a list that has not changed is not built again.
 - **Regions:** a language's sentences are also those of its regions: a request in `en-GB` matches the
   sentences of `en` and any of `en-GB`'s own, whose lists and expansion rules replace those of the same name.
@@ -74,8 +75,8 @@ sentences as `sentences/<locale>.json` in its package.
   any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
   or the name alone, answer "who's asking?".
 - **Answers:** while a question is pending (design 6.5), the next turn is matched first against
-  the answer's sentences: an area or floor for a room, a person's name or a claim for a person.
-  No match drops the question and the turn is matched as usual.
+  the answer's sentences: an area or floor for a room, a person's name or a claim for a person, a choice, or
+  a yes or a no. No match drops the question and the turn is matched as usual.
 - **Wildcards:** a template may take free text where a client's command needs it ("open the
   {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
   (design 7.1). A group of sentences can name words that a wildcard never holds, by slot:

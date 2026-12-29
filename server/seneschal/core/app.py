@@ -42,6 +42,7 @@ from seneschal.api import (
     Reference,
     RequestContext,
     Responder,
+    SatellitePlace,
     SatelliteState,
     SentenceEditor,
     SentenceState,
@@ -65,6 +66,7 @@ from seneschal.api import (
 )
 from seneschal.core import backup, export, speech, tls
 from seneschal.core.accounts import Accounts
+from seneschal.core.announcing import SatelliteAnnouncements
 from seneschal.core.answering import Answering
 from seneschal.core.capture import CAPTURE_SETTINGS, CAPTURE_TABLE, Captures, CaptureSettings
 from seneschal.core.characters import (
@@ -149,6 +151,7 @@ from seneschal.core.people import (
 )
 from seneschal.core.phrases import PHRASE_SETTINGS, Phrases, PhraseSettings, fill, placeholders
 from seneschal.core.pipelines import PipelineCheck
+from seneschal.core.quiet import QUIET_SETTINGS, QuietTimes
 from seneschal.core.rooms import (
     ROOM_SETTINGS,
     Area,
@@ -300,6 +303,9 @@ class Core:
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
+        self.people.on_names_changed = self._names_changed
+        #: What the people Seneschal knows are called, for the sentences that name one.
+        self.names: tuple[str, ...] = ()
         self.identity_settings = IdentitySettings()
         self.person_needs = PersonNeeds()
         self.identity = Identity(
@@ -347,16 +353,6 @@ class Core:
             self._today,
         )
         self.activity = Answering()
-        self.modules = ModuleHost(
-            self.settings,
-            self.ha,
-            RoomPlaces(self.rooms, self.satellite_states),
-            self.displays,
-            self.activity,
-            feedback=self.feedback,
-        )
-        self.displays.on_change.append(self._displays_changed)
-        self.modules.restarted.append(self._module_restarted)
         self.ha_setup = HaSetup(self.settings, lambda: self.core_settings.ha_url)
         self.pipelines = PipelineCheck(
             self.ha,
@@ -364,6 +360,27 @@ class Core:
             former=self.ha_setup.former,
         )
         self.satellites = Satellites(self.ha, self.rooms, self.pipelines, self.listening)
+        self.quiet = QuietTimes()
+        places = RoomPlaces(self.rooms, self.satellite_states, self._quiet_until)
+        self.modules = ModuleHost(
+            self.settings,
+            self.ha,
+            places,
+            self.displays,
+            self.activity,
+            feedback=self.feedback,
+            announcements=SatelliteAnnouncements(
+                self.ha,
+                places,
+                self.satellites,
+                self.activity,
+                words=self._words_at,
+                heard=lambda c, text: self.identity.ledger.take(c, text, 0),
+                said=self._said_at,
+            ),
+        )
+        self.displays.on_change.append(self._displays_changed)
+        self.modules.restarted.append(self._module_restarted)
         self.characters = CharacterStore(config.data_dir / "characters")
         self.world = WorldStore(config.data_dir / "world")
         self.conversation = Conversation(
@@ -436,7 +453,7 @@ class Core:
             )
         self.modules.discover()
         await self.modules.start_all()
-        self._load_sentences()
+        await self._names_changed()
         allowed = self._allowed()
         await self.ha_setup.load()
         self._load_shared_packs()
@@ -456,6 +473,7 @@ class Core:
         self.core_settings = await self.settings.get(CORE_SETTINGS, CoreSettings)
         self.rooms.set_overrides(await self.settings.get(ROOM_SETTINGS, RoomSettings))
         self.listening.settings = await self.settings.get(LISTENING_SETTINGS, ListeningSettings)
+        self.quiet = await self.settings.get(QUIET_SETTINGS, QuietTimes)
         self.identity_settings = await self.settings.get(IDENTITY_SETTINGS, IdentitySettings)
         self.person_needs = await self.settings.get(PERSON_NEEDS, PersonNeeds)
         self.world_settings = await self.settings.get(WORLD_SETTINGS, WorldSettings)
@@ -487,6 +505,17 @@ class Core:
         except Exception:
             log.exception("request traces could not be written")
         await self.db.close()
+
+    def _words_at(
+        self, character: Character | None, outcome: Outcome, place: SatellitePlace
+    ) -> str:
+        return self.conversation.line_at(character, outcome, place)
+
+    def _quiet_until(self, area_id: str | None, at: Instant) -> Instant | None:
+        return self.quiet.until(area_id, at, self.conversation.timezone)
+
+    def _said_at(self, device_id: str, outcome: Outcome, text: str) -> None:
+        self.conversation.announced(device_id, outcome, text)
 
     def _spawn(self, work: Coroutine[object, object, None]) -> None:
         task = asyncio.create_task(work)
@@ -525,6 +554,10 @@ class Core:
                 self._load_packs(character)
         elif module_id == TTS_MODULE:
             self._keep_voices_ready()
+
+    async def _names_changed(self) -> None:
+        self.names = tuple(p.name for p in await self.people.all())
+        self._load_sentences()
 
     def _load_sentences(self) -> None:
         recognizer = self.modules.instance(INTENT_MODULE)
@@ -745,8 +778,9 @@ class Core:
                 await self.forget_display(pairing_id, "retention")
 
     def _core_lists(self, locales: set[str]) -> dict[str, str]:
-        """The lists the core fills from Home Assistant (design 8): `area` and `floor`, each
-        name and alias giving the area's or floor's ID. Empty until the registries are read."""
+        """The lists the core fills: `area` and `floor` from Home Assistant (design 8), each name
+        and alias giving the area's or floor's ID, empty until the registries are read; and
+        `person`, the names of the people Seneschal knows, each giving the name as it is written."""
         lists = {
             key: {
                 "values": [
@@ -762,6 +796,13 @@ class Core:
                 ("floor", list[Area | Floor](self.rooms.floors.values())),
             )
             for spoken in (spoken_names(places),)
+        }
+        lists["person"] = {
+            "values": [
+                {"in": said, "out": name}
+                for name in self.names
+                for said in sorted({name, name.casefold()})
+            ]
         }
         return dict.fromkeys(sorted(locales), json.dumps({"lists": lists}))
 
@@ -826,6 +867,12 @@ class Core:
         if ending == "always":
             return TriedSentence(None, meaning, (), None, silent=False, ends=ending)
         matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
+        if ending is not None:
+            # A tool for emergencies takes such a word only while it has something to stop.
+            tools = self.modules.tools()
+            matches = tuple(
+                m for m in matches if not (m.tool_id in tools and tools[m.tool_id][1].always)
+            )
         if person is None and self._asks_again(text, matches):
             return TriedSentence(None, meaning, matches, None, silent=False, again=True)
         found, silent = None, False
@@ -1054,6 +1101,10 @@ class Core:
             assert isinstance(value, ListeningSettings)
             self.listening.settings = value
 
+        async def quiet(value: BaseModel) -> None:
+            assert isinstance(value, QuietTimes)
+            self.quiet = value
+
         async def identity(value: BaseModel) -> None:
             assert isinstance(value, IdentitySettings)
             self.identity_settings = value
@@ -1092,6 +1143,7 @@ class Core:
             MONITORING_SETTINGS: Section(MonitoringSettings, monitoring),
             ROOM_SETTINGS: Section(RoomSettings, rooms),
             LISTENING_SETTINGS: Section(ListeningSettings, listening),
+            QUIET_SETTINGS: Section(QuietTimes, quiet),
             IDENTITY_SETTINGS: Section(IdentitySettings, identity),
             PERSON_NEEDS: Section(PersonNeeds, needs),
             WORLD_SETTINGS: Section(WorldSettings, world),

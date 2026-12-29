@@ -11,6 +11,20 @@ export interface AccountOut {
 	two_step: boolean;
 }
 /**
+ * Something in Home Assistant that can be told of an emergency (core.skill.calls).
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "AlertDeviceOut".
+ */
+export interface AlertDeviceOut {
+	critical: boolean;
+	id: string;
+	name: string;
+}
+export interface AlertTestIn {
+	device: string;
+}
+/**
  * What an archive would import, for the panel to show before anything changes.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1400,6 +1414,22 @@ export interface ProfilePlan {
 	stt: ServerInfo[];
 	tts: ServerInfo[];
 }
+/**
+ * When a room is quiet, in Home Assistant's time zone. It runs over midnight when it ends
+ * before it starts.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "QuietTime".
+ */
+export interface QuietTime {
+	end: string;
+	start: string;
+}
+export interface QuietTimes {
+	rooms?: {
+		[k: string]: QuietTime | undefined;
+	};
+}
 export interface RecoveryCodesOut {
 	codes: string[];
 }
@@ -1651,6 +1681,7 @@ export interface SkillOut {
 	tools: ToolOut[];
 }
 export interface ToolOut {
+	always?: boolean;
 	description: string;
 	id: string;
 	person: "none" | "any" | "voice";
