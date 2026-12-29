@@ -111,6 +111,9 @@ Optional:
   the pack's `_default`, so those words are said until the pack has a line for its key.
 - **A line that starts with a fact** starts with a capital (`{room} lights, on.` gives "Kitchen lights,
   on."), unless the fact is written like "iPad".
+- **"The" before a name** is written in the line and said only where the name wants it. `in the {room}`
+  gives "in the Kitchen", "in Sam's bedroom", "in Bedroom 2" or "upstairs"; each name of a list has its
+  own ("in the Hall and Sam's bedroom"). Only its form can say so: a room called "Narnia" gets "the" too.
 
 ## Privacy
 
