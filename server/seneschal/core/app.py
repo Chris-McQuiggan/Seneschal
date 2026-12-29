@@ -11,7 +11,7 @@ import signal
 import socket
 import tempfile
 import wave
-from collections.abc import AsyncIterator, Coroutine, Iterable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Coroutine, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
@@ -94,7 +94,7 @@ from seneschal.core.displays import (
     DisplayPlace,
     Remembered,
 )
-from seneschal.core.ending import ends, without_name
+from seneschal.core.ending import called, ends, without_name
 from seneschal.core.entity_states import (
     CALENDARS,
     NO_VALUE,
@@ -765,9 +765,10 @@ class Core:
         await self.audit.record(actor, "tool.sentences", {"tool": tool, "locale": locale})
 
     async def try_sentence(self, text: str, locale: str) -> TriedSentence:
-        """What a request would do; nothing is run. Home Assistant is asked only when no tool
-        matches."""
+        """What a request would do, whichever character it is said to; nothing is run. Home
+        Assistant is asked only when no tool matches."""
         module = self.modules.instance(INTENT_MODULE)
+        text = self._to_a_character(text, called)
         context = RequestContext(
             character_id="panel", language=locale, text=text, timezone=self.conversation.timezone
         )
@@ -791,8 +792,16 @@ class Core:
             found = await understand(self.ha, [text], locale)
             silent = found is None
         last = None if matches else self._last_resort(text, context)
+        shorter = self._to_a_character(text, without_name)
+        if silent and last is None and shorter != text:
+            return await self.try_sentence(shorter, locale)
         home = found[0] if found else None
         return TriedSentence(person, meaning, matches, home, silent, ending, last)
+
+    def _to_a_character(self, text: str, without: Callable[[str, str], str]) -> str:
+        """The text without the name of whichever character it is said to, if any."""
+        said = (without(text, c.name) for c in self.known.values())
+        return next((rest for rest in said if rest != text), text)
 
     def _last_resort(self, text: str, context: RequestContext) -> str | None:
         """The tool tried once Home Assistant has not understood a request."""

@@ -6,8 +6,8 @@
 					"sentences": [
 						"(what's|what is) the time [now|right now]",
 						"what time is it [now|right now]",
-						"[do you know|can you tell me|could you tell me] what time it is",
-						"[can you|could you] tell me the time",
+						"[do you know|tell me] what time it is",
+						"tell me the time",
 						"(have you got|do you have) the time"
 					]
 				}
@@ -20,8 +20,8 @@
 						"(what's|what is) [the] date [today]",
 						"(what's|what is) today's date",
 						"what date is it [today]",
-						"[can you|could you] tell me the date",
-						"[do you know|can you tell me|could you tell me] what the date is"
+						"tell me the date",
+						"[do you know|tell me] what the date is"
 					]
 				}
 			]
