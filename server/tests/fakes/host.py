@@ -52,6 +52,7 @@ class FakeHost:
         self.box: FeedbackBox = NoFeedback()
         self.speaking: Announcements = NoAnnouncements()
         self.where: Places = NoPlaces()
+        self.denied: set[str] = set()
 
     @property
     def logger(self) -> logging.Logger:
@@ -80,6 +81,9 @@ class FakeHost:
     @property
     def announcements(self) -> Announcements:
         return self.speaking
+
+    def may_control(self, entity_id: str) -> bool:
+        return entity_id not in self.denied
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)

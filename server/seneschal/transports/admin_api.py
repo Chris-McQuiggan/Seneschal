@@ -32,6 +32,7 @@ from seneschal.api import (
     HomeAssistantError,
     HomeAssistantUnavailable,
     LinePreview,
+    MusicPlayers,
     PersonNeed,
     Reference,
     RingChecker,
@@ -173,6 +174,7 @@ _OPEN = {
 _SAFE = {"GET", "HEAD", "OPTIONS"}
 _DEVICE = "[A-Za-z0-9_.-]{1,128}"
 CALLS_MODULE = "core.skill.calls"
+MUSIC_MODULE = "core.skill.music_assistant"
 TIMERS_MODULE = "core.skill.timers"
 STT_MODULE = "core.stt.wyoming"
 TTS_MODULE = "core.tts.wyoming"
@@ -1232,6 +1234,7 @@ class AdminApi:
         r.add_post(f"{PREFIX}/companions/pairings", self.post_pairing)
         r.add_delete(f"{PREFIX}/companions/pairings/{{id:\\d+}}", self.delete_pairing)
         self._add_people(r)
+        self._add_skills(r)
         r.add_get(f"{PREFIX}/satellites", self.get_satellites)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}", self.put_assignment)
         r.add_put(f"{PREFIX}/satellites/{{device:{_DEVICE}}}/room", self.put_room)
@@ -1301,8 +1304,6 @@ class AdminApi:
         r.add_get(f"{PREFIX}/feedback", self.get_feedback)
         r.add_get(f"{PREFIX}/feedback/count", self.get_feedback_count)
         r.add_get(f"{PREFIX}/feedback/notifiers", self.get_notifiers)
-        r.add_get(f"{PREFIX}/calls/devices", self.get_alert_devices)
-        r.add_post(f"{PREFIX}/calls/test", self.post_alert_test)
         r.add_put(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.put_feedback)
         r.add_delete(f"{PREFIX}/feedback/{{id:[0-9]{{1,18}}}}", self.delete_feedback)
         r.add_get(f"{PREFIX}/traces", self.get_traces)
@@ -1329,6 +1330,12 @@ class AdminApi:
         r.add_put(f"{PREFIX}/displays/{{id:\\d+}}/voice", self.put_display_voice)
         r.add_delete(f"{PREFIX}/displays/{{id:\\d+}}/remembered", self.delete_display_remembered)
         r.add_put(f"{PREFIX}/displays/memory", self.put_display_memory)
+
+    def _add_skills(self, r: web.UrlDispatcher) -> None:
+        """What the pages of single skills ask for."""
+        r.add_get(f"{PREFIX}/calls/devices", self.get_alert_devices)
+        r.add_post(f"{PREFIX}/calls/test", self.post_alert_test)
+        r.add_get(f"{PREFIX}/music/players", self.get_music_players)
 
     def _add_people(self, r: web.UrlDispatcher) -> None:
         person = f"{PREFIX}/people/{{id:p[0-9a-f]{{12}}}}"
@@ -2523,6 +2530,16 @@ class AdminApi:
         await self.core.audit.record(self._actor(request), "calls.test", {"device": data.device})
         return web.Response(status=204)
 
+    async def get_music_players(self, _request: web.Request) -> web.Response:
+        module = self.core.modules.instance(MUSIC_MODULE)
+        if not isinstance(module, MusicPlayers):
+            raise ApiError(409, "music_off", "The music skill is off or did not start.")
+        try:
+            found = await module.players()
+        except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            raise ApiError(502, "ha_unavailable", f"Home Assistant did not answer: {err}") from err
+        return reply([MusicPlayerOut(id=p.id, name=p.name, area_id=p.area_id) for p in found])
+
     async def _report(self, request: web.Request) -> int:
         report_id = int(request.match_info["id"])
         if not await self.core.feedback.exists(report_id):
@@ -3262,6 +3279,15 @@ class AlertDeviceOut(Model):
     critical: bool
 
 
+class MusicPlayerOut(Model):
+    """A Music Assistant player in Home Assistant (core.skill.music_assistant)."""
+
+    id: str
+    name: str
+    #: The room it is in, by area ID.
+    area_id: str | None
+
+
 class AlertTestIn(Model):
     device: str = Field(pattern=r"^notify\.[a-z0-9_]+$", max_length=255)
 
@@ -3418,6 +3444,7 @@ def json_schemas() -> dict[str, Any]:
         FeedbackReport,
         NotifierOut,
         AlertDeviceOut,
+        MusicPlayerOut,
         AlertTestIn,
         MonitoringSettings,
         MonitoringOut,

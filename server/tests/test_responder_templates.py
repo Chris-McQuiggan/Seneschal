@@ -254,6 +254,7 @@ def test_fact_formatting() -> None:
         ("It's dark in the {room}.", ["Bedroom two"], "It's dark in Bedroom two."),
         ("It's dark in the {room}.", ["Studio B"], "It's dark in Studio B."),
         ("It's dark in the {room}.", ["Upstairs"], "It's dark upstairs."),
+        ("Music plays in the {room}.", ["Everywhere"], "Music plays everywhere."),
         ("It's dark in the {room}.", ["Upstairs landing"], "It's dark on the Upstairs landing."),
         ("It's dark in the {room}.", ["First floor"], "It's dark on the First floor."),
         ("It's dark in the {room}.", ["Floor 2"], "It's dark on Floor 2."),

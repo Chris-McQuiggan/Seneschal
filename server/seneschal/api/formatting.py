@@ -251,7 +251,7 @@ _SOMEONE = re.compile(
 
 #: "Bedroom 2", "Bedroom two", "Studio B".
 _NUMBERED = re.compile(r"\S (?:\d+|[A-Z]|(?i:one|two|three|four|five|six|seven|eight|nine|ten))$")
-_WHERE = re.compile(r"(?:up|down)stairs|(?:in|out)(?:side|doors)", re.IGNORECASE)
+_WHERE = re.compile(r"(?:up|down)stairs|(?:in|out)(?:side|doors)|everywhere", re.IGNORECASE)
 
 #: Places people are on and not in: "on the landing", "on the first floor", "on level 2".
 _ON = re.compile(

@@ -18,7 +18,8 @@
 			"feedback": "Feedback",
 			"traces": "Traces",
 			"audit": "Audit log",
-			"calls": "Messages and help"
+			"calls": "Messages and help",
+			"music": "Music"
 		}
 	},
 	"common": {
@@ -252,6 +253,11 @@
 					},
 					"calls": {
 						"notify": "Devices told in an emergency"
+					},
+					"music_assistant": {
+						"room_player": "The speaker used in each room",
+						"default_player": "The speaker used otherwise",
+						"listeners": "People's Music Assistant users"
 					}
 				},
 				"surface": {
@@ -1159,5 +1165,21 @@
 		"until": "Until",
 		"remove": "Remove this quiet time",
 		"addQuiet": "Add a quiet time"
+	},
+	"music": {
+		"title": "Music",
+		"intro": "Artists, albums, playlists, radio stations, audiobooks and podcasts by voice, on Music Assistant's speakers. Nothing here has to be set.",
+		"off": "The music skill is off. If you use Music Assistant in Home Assistant, switch it on on the {modules} page.",
+		"none": "Home Assistant has no Music Assistant speakers that Seneschal may use. The {health} page says why.",
+		"speakers": "Speakers",
+		"speakersIntro": "Music plays in the room it is asked for in. In a room with several speakers, that is the one already playing, unless you choose one.",
+		"groups": "For music everywhere or on a whole floor, make a group of speakers in Music Assistant. The largest group plays everywhere. One named like a floor, such as Upstairs, plays there.",
+		"automatic": "The one playing, or the first by name",
+		"noSpeaker": "None: Seneschal asks which room",
+		"default": "In rooms without a speaker, use",
+		"people": "Whose music",
+		"peopleIntro": "With their Music Assistant user name, people hear their own playlists and favourites, and carry on in their own place in a book. Voice recognition can mistake one person for another, so someone may now and then get another person's.",
+		"noPeople": "Add people on the {people} page first.",
+		"user": "{name}'s user name in Music Assistant"
 	}
 }

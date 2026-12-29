@@ -113,3 +113,6 @@ class Manifest(BaseModel):
     resources: str = "negligible"
     locales: tuple[str, ...] = ("en",)
     runtime_tools: bool = False
+    #: True for a module the administrator switches on, as for one that needs something few
+    #: homes have.
+    off_by_default: bool = False

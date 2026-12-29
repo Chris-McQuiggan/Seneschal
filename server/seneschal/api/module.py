@@ -124,6 +124,10 @@ class Places(Protocol):
         and what somebody asked for in that very room, such as a timer to ring there."""
         ...
 
+    def room_of(self, entity_id: str) -> str | None:
+        """The area ID of an entity's own area in Home Assistant, else its device's."""
+        ...
+
     def satellite_state(self, entity_id: str) -> str | None:
         """A satellite's last known state; None before Home Assistant has said."""
         ...
@@ -246,6 +250,11 @@ class ModuleHost(Protocol):
 
     @property
     def announcements(self) -> Announcements: ...
+
+    def may_control(self, entity_id: str) -> bool:
+        """Whether the administrator lets Seneschal's own tools control an entity (ADR-012
+        point 5). Nothing may be while the module that keeps that list is off."""
+        ...
 
     def report_health(self, health: Health) -> None: ...
 
@@ -519,6 +528,33 @@ class RingChecker(Protocol):
 
     async def ringing(self) -> Mapping[str, Rings]:
         """By satellite device ID. Raises `HomeAssistantError` or `HomeAssistantUnavailable`."""
+        ...
+
+
+@runtime_checkable
+class ControlList(Protocol):
+    """The module that keeps what Seneschal's own tools may control (ADR-012 point 5)."""
+
+    def may_control(self, entity_id: str) -> bool: ...
+
+
+class PlayerRef(BaseModel):
+    """A music player in Home Assistant, for the administrator to choose."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    name: str
+    area_id: str | None
+
+
+@runtime_checkable
+class MusicPlayers(Protocol):
+    """A skill that plays music on Home Assistant's players. Optional."""
+
+    async def players(self) -> Sequence[PlayerRef]:
+        """The players it may use, by name. Raises `HomeAssistantError` or
+        `HomeAssistantUnavailable`."""
         ...
 
 

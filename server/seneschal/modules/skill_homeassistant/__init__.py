@@ -405,6 +405,10 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         self._recognise_failed = False
         return result
 
+    def may_control(self, entity_id: str) -> bool:
+        """For other modules' tools (`seneschal.api.ControlList`)."""
+        return self._control.allows(entity_id)
+
     async def _call_service(self, arguments: Mapping[str, object]) -> Outcome:
         domain = str(arguments.get("domain", ""))
         action = str(arguments.get("action", ""))

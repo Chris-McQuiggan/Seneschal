@@ -23,6 +23,7 @@ from seneschal.api import (
     Announced,
     Announcements,
     AreaRef,
+    ControlList,
     DisplayClient,
     DisplayClients,
     FeedbackBox,
@@ -66,6 +67,9 @@ class NoPlaces:
         return []
 
     def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
+        return None
+
+    def room_of(self, entity_id: str) -> str | None:
         return None
 
     def satellite_state(self, entity_id: str) -> str | None:
@@ -122,6 +126,8 @@ class ModulesSettings(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     disabled: tuple[Annotated[str, Field(max_length=200)], ...] = Field(default=(), max_length=200)
+    #: Those switched on that are off by default.
+    enabled: tuple[Annotated[str, Field(max_length=200)], ...] = Field(default=(), max_length=200)
 
 
 @dataclass
@@ -160,6 +166,7 @@ class _Host:
     feed: ActivityFeed
     box: FeedbackBox
     speaking: Announcements
+    control: Callable[[str], bool]
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -188,6 +195,9 @@ class _Host:
     @property
     def announcements(self) -> Announcements:
         return self.speaking
+
+    def may_control(self, entity_id: str) -> bool:
+        return self.control(entity_id)
 
     def report_health(self, health: Health) -> None:
         self.module.reported = health
@@ -221,6 +231,7 @@ class ModuleHost:
         self.modules: dict[str, LoadedModule] = {}
         #: The modules switched off; read from settings by `start_all`.
         self.disabled: frozenset[str] = frozenset()
+        self._stored = ModulesSettings()
         #: Called with a module's ID once `configure` has restarted it.
         self.restarted: list[Callable[[str], None]] = []
         #: Held while modules stop and start: two changes at once would start one twice.
@@ -273,9 +284,25 @@ class ModuleHost:
 
     async def start_all(self) -> None:
         stored = await self._settings.get(MODULES_SETTINGS, ModulesSettings)
-        self.disabled = frozenset(stored.disabled)
+        self.disabled = self._off(stored)
         for loaded in self.modules.values():
             await self.start(loaded)
+
+    def _off(self, settings: ModulesSettings) -> frozenset[str]:
+        """The modules switched off, and those off by default that nobody switched on."""
+        off = {
+            mid
+            for mid, m in self.modules.items()
+            if m.manifest is not None and m.manifest.off_by_default
+        }
+        self._stored = settings
+        return frozenset(settings.disabled) | (off - set(settings.enabled))
+
+    def may_control(self, entity_id: str) -> bool:
+        """Whether the administrator's list lets a module control an entity; no module may
+        while none keeps the list."""
+        lists = [m.instance for m in self.modules.values() if isinstance(m.instance, ControlList)]
+        return bool(lists) and all(c.may_control(entity_id) for c in lists)
 
     async def start(self, loaded: LoadedModule) -> None:
         if (
@@ -296,6 +323,7 @@ class ModuleHost:
                     self._activity,
                     self._feedback,
                     self._announcements,
+                    self.may_control,
                 ),
                 settings,
             )
@@ -339,8 +367,16 @@ class ModuleHost:
         if module_id not in self.modules:
             raise KeyError(module_id)
         async with self._changing:
-            disabled = (self.disabled - {module_id}) if enabled else (self.disabled | {module_id})
-            settings = ModulesSettings(disabled=tuple(sorted(disabled)))
+            off, on = set(self._stored.disabled), set(self._stored.enabled)
+            off.discard(module_id)
+            on.discard(module_id)
+            manifest = self.modules[module_id].manifest
+            by_default = manifest is not None and manifest.off_by_default
+            if enabled and by_default:
+                on.add(module_id)
+            elif not enabled and not by_default:
+                off.add(module_id)
+            settings = ModulesSettings(disabled=tuple(sorted(off)), enabled=tuple(sorted(on)))
             await self._settings.set(MODULES_SETTINGS, settings, actor)
             await self._apply_disabled(settings)
 
@@ -352,7 +388,7 @@ class ModuleHost:
 
     async def _apply_disabled(self, settings: ModulesSettings) -> None:
         before = self.disabled
-        self.disabled = frozenset(settings.disabled)
+        self.disabled = self._off(settings)
         changed = sorted((before ^ self.disabled) & self.modules.keys())
         for module_id in changed:
             loaded = self.modules[module_id]

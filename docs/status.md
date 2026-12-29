@@ -371,6 +371,16 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   simulated satellite; the switch is tested only against a fake, and nothing has been heard on a real
   satellite.
 
+- Music Assistant (v2), `core.skill.music_assistant`: some music, artists, albums, playlists, radio
+  stations, audiobooks and podcasts by name, similar music and more of what plays, shuffling, the queue,
+  playing in a room, on a floor or everywhere, moving music between rooms, a sleep timer, favourites and
+  what is playing, in the character's words. "My book" is the one that person was in, and the character
+  asks when it cannot tell. It is off until switched on; the panel's **Music** page chooses speakers and,
+  for each person, the Music Assistant user whose playlists and place in a book are used. "Play Abba"
+  stays with Home Assistant where a room has one player it can choose. Tried by text with Music Assistant
+  2.11.3 and the development version of Home Assistant 2027.1: three silent speakers, two groups, two
+  users and a small library of files. Not tried with a streaming service, real speakers or speech.
+
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
   reference client. The panel's **Display clients** page pairs a display with a satellite or an
@@ -601,8 +611,8 @@ confirmed before relying on them.
 
 - **To v2:** the Home Assistant app; importing and training wake words, with sample recording;
   TOTP and passkeys for administrators (built,
-  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills; ringing timers in several rooms
-  (built); the LLM.
+  [ADR-027](adr/ADR-027-two-step-sign-in.md)); app skills (Music Assistant built); ringing
+  timers in several rooms (built); the LLM.
 - **To vx:** avatar performances, with speech synthesised at reply time, the speech cache and
   Seneschal's own Piper server (`tts.piper`,
   [ADR-016](adr/ADR-016-speech-at-reply-time.md)).

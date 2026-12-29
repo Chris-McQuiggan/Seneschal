@@ -20,7 +20,13 @@ const ELSEWHERE: Record<
 	string,
 	Record<
 		string,
-		"calls" | "devices" | "displays" | "feedback" | "phrases" | "speech"
+		| "calls"
+		| "devices"
+		| "displays"
+		| "feedback"
+		| "music"
+		| "phrases"
+		| "speech"
 	>
 > = {
 	"core.stt.wyoming": { servers: "speech" },
@@ -28,6 +34,11 @@ const ELSEWHERE: Record<
 	"core.skill.calls": { notify: "calls" },
 	"core.skill.chat": { own: "phrases" },
 	"core.skill.feedback": { notify: "feedback" },
+	"core.skill.music_assistant": {
+		room_player: "music",
+		default_player: "music",
+		listeners: "music",
+	},
 	"core.skill.timers": { room_timer_satellite: "devices" },
 	"core.skill.display": { disabled_commands: "displays", tell_who: "displays" },
 	"core.surface.display": {
