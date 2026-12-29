@@ -24,7 +24,7 @@ CALENDARS = "calendar"
 SUN = "sun"
 
 
-class _Ha(Protocol):
+class HaStates(Protocol):
     async def subscribe(
         self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object
     ) -> None: ...
@@ -37,7 +37,9 @@ def _dict(value: object) -> dict[str, object]:
 
 
 class DomainStates:
-    def __init__(self, ha: _Ha, domain: str, wanted: Callable[[], bool] = lambda: True) -> None:
+    def __init__(
+        self, ha: HaStates, domain: str, wanted: Callable[[], bool] = lambda: True
+    ) -> None:
         self._ha = ha
         self.domain = domain
         #: Whether to follow the domain now; asked on each connection.
@@ -110,7 +112,7 @@ NO_VALUE = frozenset({"unavailable", "unknown"})
 
 class EntityStates:
     """Named entities' states and attributes, followed as they change: the sun and moon
-    entities the world's bridges name (design 5.5).
+    entities the world's bridges name (design 5.5), and what is beside a satellite (design 6.5).
 
     Followed by `entity_ids` rather than by domain, since the Moon integration's sensor is in
     the busy `sensor` domain. Home Assistant cannot be asked to drop part of a subscription,
@@ -119,7 +121,7 @@ class EntityStates:
     problem: only one that is there and has no value is.
     """
 
-    def __init__(self, ha: _Ha, wanted: Callable[[], list[str]]) -> None:
+    def __init__(self, ha: HaStates, wanted: Callable[[], list[str]]) -> None:
         self._ha = ha
         #: The entities to follow now; asked on each connection and each change of world.
         self._wanted = wanted

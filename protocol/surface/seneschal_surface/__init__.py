@@ -40,8 +40,9 @@ PATH = "/api/surface"
 PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
 
 #: What a client can do (design 12): show things; render the assistant's presence; show what was
-#: heard and said as text; play media it can duck while the assistant listens or speaks.
-Capability = Literal["display", "avatar", "captions", "media"]
+#: heard and said as text; play media it can duck while the assistant listens or speaks; and end
+#: its own satellite's listening when nobody speaks (`AssistantWait`).
+Capability = Literal["display", "avatar", "captions", "media", "ends_listening"]
 
 # JSON-RPC error codes: the standard ones, and the Surface API's own from -32001.
 INVALID_REQUEST = -32600
@@ -162,7 +163,7 @@ class Hello(Versions):
     instance: str = Field(pattern=INSTANCE)
     #: A name for people, such as "Kitchen display".
     name: str = Field(min_length=1, max_length=64)
-    capabilities: tuple[Capability, ...] = Field(default=(), max_length=4)
+    capabilities: tuple[Capability, ...] = Field(default=(), max_length=5)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
     #: The product's name, the same for every instance of it: the client's own outcome keys begin
@@ -248,6 +249,9 @@ class Action(Message):
     #: It ends a sound: "stop" reaches this before anything that merely plays, and every sound
     #: that one request can end.
     silences: bool = False
+    #: Nothing is likely to follow it, or what plays would be heard instead: once it is done, the
+    #: satellite does not listen for more (`AssistantWait`).
+    ends: bool = False
 
 
 class Fact(Message):
@@ -268,6 +272,8 @@ class Reply(Message):
     description: str
     facts: dict[str, Fact] = {}
     lines: dict[str, str]
+    #: See `Action.ends`.
+    ends: bool = False
 
 
 class _Common(Message):
@@ -625,8 +631,18 @@ class AssistantReply(Message):
 
     turn: int
     text: str
-    #: Whether the satellite listens again afterwards, such as for the answer to a question.
+    #: Whether the satellite listens again afterwards: for the answer to a question, or in case
+    #: there is more.
     listening: bool = False
+
+
+class AssistantWait(Message):
+    """`assistant.wait`, from the core to the client whose own satellite is about to listen in case
+    there is more, if it said that it `ends_listening`. When nobody has begun to speak this long
+    after the satellite began to listen, the client ends that. Not sent with a question, whose
+    answer may take as long as the satellite allows."""
+
+    seconds: float = Field(gt=0, le=60)
 
 
 class RpcError(Message):
@@ -735,5 +751,6 @@ MESSAGES: tuple[type[Message], ...] = (
     AssistantState,
     AssistantHeard,
     AssistantReply,
+    AssistantWait,
     Envelope,
 )

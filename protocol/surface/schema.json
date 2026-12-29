@@ -77,6 +77,22 @@
 			"title": "AssistantState",
 			"type": "object"
 		},
+		"AssistantWait": {
+			"description": "`assistant.wait`, from the core to the client whose own satellite is about to listen in case\nthere is more, if it said that it `ends_listening`. When nobody has begun to speak this long\nafter the satellite began to listen, the client ends that. Not sent with a question, whose\nanswer may take as long as the satellite allows.",
+			"properties": {
+				"seconds": {
+					"exclusiveMinimum": 0,
+					"maximum": 60,
+					"title": "Seconds",
+					"type": "number"
+				}
+			},
+			"required": [
+				"seconds"
+			],
+			"title": "AssistantWait",
+			"type": "object"
+		},
 		"Availability": {
 			"description": "`commands.availability`: the commands not available on the screen now. Each is in\n`outcomes`, with what the character answers in their own words, or in `unavailable`, with the\nclient's reason by locale, or in both: the reason is then for a character with no words for the\noutcome. Replaces the previous set.",
 			"properties": {
@@ -520,11 +536,12 @@
 							"display",
 							"avatar",
 							"captions",
-							"media"
+							"media",
+							"ends_listening"
 						],
 						"type": "string"
 					},
-					"maxItems": 4,
+					"maxItems": 5,
 					"title": "Capabilities",
 					"type": "array"
 				},

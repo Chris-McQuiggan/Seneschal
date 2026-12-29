@@ -48,6 +48,8 @@ ROOM_SETTINGS = "rooms"
 # (pipeline) and wake word. ESPHome-protocol satellites have all four; a Wyoming-protocol
 # satellite has one assistant.
 SATELLITE_SELECTS = ("pipeline", "pipeline_n", "wake_word", "wake_word_n")
+#: A wake word select's option for none.
+NO_WAKE_WORD = "no_wake_word"
 
 
 class RoomSettings(BaseModel):
@@ -273,6 +275,21 @@ class Rooms:
             if area_id is None and owner:
                 area_id = self._device_area.get(owner)
         return self.areas.get(area_id) if area_id else None
+
+    def beside(self, device_id: str, domain: str) -> list[str]:
+        """The entities of a domain that are a satellite's own or in its room, such as the media
+        players people hear when they talk to it."""
+        satellite = self.satellites.get(device_id)
+        room = self.room_for(device_id, satellite.entity_id if satellite else None)
+        return sorted(
+            e
+            for e in self._entity_device.keys() | self._entity_area.keys()
+            if e.startswith(f"{domain}.")
+            and (
+                self._entity_device.get(e) == device_id
+                or (room is not None and self.room_for(None, e) == room)
+            )
+        )
 
     def ha_area(self, device_id: str) -> Area | None:
         """The area Home Assistant gives a device, or its satellite entity; overrides aside."""

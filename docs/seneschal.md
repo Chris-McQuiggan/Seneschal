@@ -113,6 +113,7 @@ These decide disagreements. In priority order when they conflict:
 | Which room       | The HA area of the device that heard the request ([ADR-007](adr/ADR-007-room-from-device.md))                                                                                                                                                                                              |
 | Timers           | Home Assistant's timer lists (Home Assistant 2027.1 or later). Seneschal stores none; it adds voice control across rooms ([ADR-008](adr/ADR-008-timers-in-home-assistant.md))                                                                                                              |
 | Display clients  | A generic Surface API, at 0.x until the v1 release: clients declare capabilities, what voice may do, context and offers ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)). Seneschal has the words for what any display may do ([ADR-032](adr/ADR-032-words-for-any-display.md)) |
+| Going on         | After a reply a satellite may listen for more, so that the next request needs no wake word; by default only where its own display can end the wait ([ADR-033](adr/ADR-033-listening-for-more.md))                                                                                          |
 | Avatar           | A portrait with the assistant's state in v1; a performance timeline per reply in vx; rendering is the display client's (VRM suggested) ([ADR-010](adr/ADR-010-avatar-vrm-and-performances.md))                                                                                             |
 | Wake words       | Assigned per satellite from the panel (v1); imported or trained microWakeWord models, delivered through Home Assistant (v2) ([ADR-011](adr/ADR-011-wake-word-training.md))                                                                                                                 |
 | Security         | Admin accounts, paired tokens per client, TLS, Wyoming fenced to HA's address, voice data and secrets encrypted with retention limits, a non-admin HA user ([ADR-012](adr/ADR-012-security-model.md))                                                                                      |
@@ -249,8 +250,8 @@ over to the core.
 8. The core renders the markup: plain text for HA and text surfaces, and, for a display client
    with the satellite or in its room, the character, the assistant's state and what was heard and
    said, so that it shows who is answering and what (sections 11 and 12).
-9. The conversation agent answers HA with the plain text and whether to keep listening for a
-   follow-up (`continue_conversation`).
+9. The conversation agent answers HA with the plain text and whether to keep listening
+   (`continue_conversation`): for the answer to a question, or in case there is more (section 6.5).
 10. HA asks the character's endpoint for the speech of that text. The `tts` module synthesises it
     through an upstream TTS server in the character's voice and streams it back (section 7.2). If
     HA already holds that audio in its own cache, it does not ask (section 6.4).
@@ -762,6 +763,26 @@ fills.
   a satellite (section 7.3) it ends the enrolment and keeps nothing. A phrase of the administrator's
   own can mean "never mind" (section 9.1). While an alarm sounds, "stop" ends that and the
   conversation (section 3.3).
+- **Listening for more** ([ADR-033](adr/ADR-033-listening-for-more.md)). After a reply that asks nothing a
+  satellite may listen again, so that the next request needs no wake word. The **Devices** page sets
+  this for each satellite: automatic, always or never. Automatic is only where the satellite's own
+  display, connected now, can end the wait (section 12), and only while no media player of the
+  satellite's or in its room plays: Home Assistant gives a person up to 15 seconds to begin, with the
+  satellite's music turned down.
+  - **When it does not.** Once a conversation is over; after thanks, praise, good wishes and goodbyes;
+    after a request about what is playing or how loud, and once a sound was ended (`Outcome.ends`);
+    and after a failure, since the next request would fail too.
+  - **What nothing takes** then was said to someone else: what nobody understands, and "carry on" or
+    "next" with nothing playing or open. The character says nothing
+    (`core.conversation.overheard`), a display takes the words away, and nobody can report them. It
+    answers as usual when it was called by name. After "I didn't follow that" the satellite listens
+    once more, and whatever is said then gets an answer.
+  - **After the wake word, or not.** Home Assistant sends both alike. The satellite's states tell them
+    apart: once it has said a reply after which it was told to listen, it is listening again by itself;
+    when nobody speaks it becomes idle, and from then on only its wake word makes it listen.
+  - **Names.** The satellite's wake words, which people say again out of habit, are dropped from before a
+    request, as the character's name is. A name and nothing else is answered by asking what is wanted
+    (`core.ask.called`).
 
 ## 7. Voice
 
@@ -927,10 +948,10 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
   keeps listening for the answer, and runs when it comes (section 6.5).
 - Text requests from the HA app carry no satellite, so no room unless the request names one.
 - The admin panel's **Devices** page lists every satellite with its room, its wake words and the
-  characters answering them, any display client paired to it, and its surface capabilities. It
-  can override the room for a device without changing HA. An override applies to Seneschal's own
-  tools only: requests delegated to Home Assistant use HA's area, so fixing the area in HA is
-  better where possible.
+  characters answering them, whether it listens for more after a reply (section 6.5), any display
+  client paired to it, and its surface capabilities. It can override the room for a device without
+  changing HA. An override applies to Seneschal's own tools only: requests delegated to Home Assistant
+  use HA's area, so fixing the area in HA is better where possible.
 - Seneschal never infers location from anything else ([ADR-007](adr/ADR-007-room-from-device.md)).
   A request may name a room ("in the kitchen"), which is an argument, not a location of the
   speaker.
@@ -1125,8 +1146,9 @@ client says what it can do.
   is: with a satellite, or in an area. The panel gives one pairing code to paste into the client,
   which holds the core's address, a token and the certificate's fingerprint. The client connects
   out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
-  capabilities (`display`, `avatar`, `captions`, `media`). The core tells it where it is, and again when that
-  changes: a client needs no Home Assistant IDs, and its place is set in one project only.
+  capabilities (`display`, `avatar`, `captions`, `media`, `ends_listening`). The core tells it where it
+  is, and again when that changes: a client needs no Home Assistant IDs, and its place is set in one
+  project only.
 - **Commands.** The client declares what voice may do on it. For what any display may do, Seneschal
   has the words, and the client names the action: opening and closing apps, lists and cameras,
   searching, choosing from the screen and moving through it, following a recipe, what is playing and how
@@ -1187,6 +1209,10 @@ client says what it can do.
 - **What was heard and said.** A client that can show text (`captions`) is sent a request's words as soon
   as they are known, and the reply's before it is spoken, so that people see that they were heard and
   what was misheard. It is on by default; the administrator can switch it off for a display (section 13).
+- **Listening for more.** A client that can stop its own satellite listening says so
+  (`ends_listening`). With a reply that asks nothing it is told how many seconds to give a person to begin
+  to speak (`assistant.wait`), and ends the wait when nobody has (section 6.5). One that cannot tell
+  whether someone is speaking must not say so.
 - **Offline clients.** Seneschal remembers what each pairing's client last said of itself and
   declared, so that the panel shows its commands and sets its voice settings while it is offline.
   The administrator can forget one, with its voice settings; one that has not connected for 30
@@ -1223,6 +1249,10 @@ What a client needs in order to do all this is in
   was said aloud on its satellite or in its room, where others could hear it anyway: nothing typed, and
   never who said it. The core keeps none of it for this, and the administrator can switch it off for
   each display.
+- **Listening for more.** A satellite that listens for more after a reply (section 6.5) keeps its
+  microphone open for some seconds, and what anyone says meanwhile passes through speech-to-text as a
+  request does. What nobody understands is neither answered nor kept, except in a debug capture. The
+  administrator can switch it off for each satellite.
 - **Home Assistant.** Seneschal uses a dedicated non-administrator HA user's long-lived token. HA
   does not restrict a non-admin user to some entities, so Seneschal limits itself: delegated
   requests reach only entities exposed to Assist; direct tools control only what the administrator's

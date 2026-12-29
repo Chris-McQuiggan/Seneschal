@@ -31,6 +31,10 @@ satellite.
 - [ ] "Set a timer for five minutes" starts on this satellite and rings here; from another room, "set
       a timer in the kitchen for ten minutes" starts on the kitchen's (criterion 4).
 - [ ] When a character asks which room, the satellite keeps listening, and the answer works.
+- [ ] Set to **Listen for more**, two requests in a row need the wake word once. Say nothing after the
+      second: record how long music stays quiet and whether the satellite makes a sound of its own.
+- [ ] The same with people talking or a television on in the room, for an hour of ordinary use: record how
+      often it answers something that nobody asked it.
 - [ ] A long reply is spoken to its end, with no clicks or gaps.
 - [ ] "Stop" ends a ringing timer.
 - [ ] Linux Voice Assistant: a timer that runs while Home Assistant restarts still rings, and "stop"
@@ -56,6 +60,9 @@ satellite: it prints what a display would show.
 - [ ] The character is shown as speaking while the reply is heard. Set the offset on the **Display
       clients** page and record it (criterion 6).
 - [ ] The display's media gets quieter while the satellite listens and speaks.
+- [ ] With a display that can end its satellite's listening and the setting left on **Automatic**, the
+      satellite listens for more after a reply, and stops after five seconds when nobody speaks. Someone who
+      begins in the fifth second is heard to the end.
 
 ## Results
 

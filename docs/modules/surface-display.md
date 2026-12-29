@@ -7,7 +7,8 @@ put only this module's behaviour here.
 ## Purpose
 
 Gives display clients the assistant's presence: the answering character, its state and its
-files, what was heard and said, and from vx a performance for each reply (design 10.2, 11,
+files, what was heard and said, how long its satellite is to listen for more, and from vx a
+performance for each reply (design 6.5, 10.2, 11,
 [ADR-010](../adr/ADR-010-avatar-vrm-and-performances.md)).
 
 ## Status
@@ -78,6 +79,10 @@ that declared `media`, so that they can duck):
 - **Words**, to clients that declared `captions`: `assistant.heard` with a request's text as it arrives,
   and `assistant.reply` with the reply's plain text once it is worded, whether the satellite then listens,
   and the same `turn`. Each request heard gets a reply; one that failed gets an empty one.
+- **How long to listen for more**, to a client that declared `ends_listening`, when its own satellite is
+  about to listen in case there is more ([ADR-033](../adr/ADR-033-listening-for-more.md)): `assistant.wait`
+  with the seconds to give a person to begin to speak, sent with the reply. The client ends the wait. Not with a
+  question, and to no other display in the room.
 - **Performance (vx)** per reply, built from the reply's cues and the speech cache's timings, with
   a URL for the speech so that a client may play it itself.
 
@@ -108,6 +113,7 @@ no audio. The core keeps and logs none of it. Presence never says who is speakin
 - [x] What was heard and said reaches the same clients, if they show it and the administrator has not
       switched it off; nothing typed does, and a request that fails leaves nothing shown.
 - [x] `speaking` follows `responding` plus the client's offset; tested.
+- [x] Only the satellite's own display is told how long to listen for more, and not with a question.
 - [ ] State changes reach the client within 100 ms of Home Assistant's. (Sent as each event
       arrives, with no polling; not measured against real hardware.)
 - [x] Clients with only `media` receive the state, and nothing else.

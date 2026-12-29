@@ -9,6 +9,8 @@ answering. What it is sent depends on what it says it can do:
 - `captions`: those, with what was heard (`assistant.heard`) and what is said (`assistant.reply`)
   as text, unless the administrator switched that off for the client.
 - `media`: the state alone, so that it can duck.
+- `ends_listening`: how long to let its own satellite wait for someone to speak, when that listens
+  only in case there is more (`assistant.wait`).
 
 The state follows the satellites in Home Assistant (`idle`, `listening`, `processing`,
 `responding`) and the core's own work on a request: `thinking` as a request arrives, and
@@ -33,6 +35,7 @@ from seneschal.api import (
     AssistantHeard,
     AssistantReply,
     AssistantState,
+    AssistantWait,
     Capability,
     CharacterInfo,
     DisplayClient,
@@ -192,6 +195,8 @@ class DisplayPresence(Module[PresenceSettings]):
                 turn=activity.turn, text=activity.text, listening=activity.listening
             )
             self._caption(clients, "assistant.reply", reply)
+            if activity.wait_s is not None:
+                self._wait(device, AssistantWait(seconds=activity.wait_s))
             if self._in_home_assistant(device) == "idle":  # a typed request: nothing is said
                 self._note(device, "idle")
 
@@ -236,6 +241,12 @@ class DisplayPresence(Module[PresenceSettings]):
         for client in clients:
             if "captions" in self._can(client):
                 self._send(client, method, message)
+
+    def _wait(self, device: str, message: AssistantWait) -> None:
+        """Tell the display that can end a satellite's listening: the one whose own it is."""
+        for client in self.host.displays.clients():
+            if client.satellite_device_id == device and "ends_listening" in self._can(client):
+                self._send(client, "assistant.wait", message)
 
     async def _watch_clients(self) -> None:
         """Tell each client that connects, or is now somewhere else, who last answered there and

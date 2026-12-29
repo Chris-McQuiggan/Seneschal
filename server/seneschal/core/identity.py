@@ -417,7 +417,7 @@ class Identity:
         the speaker ID service could embed; the reply says the next one, and keeps listening."""
         if ends(text, "", listening=True):
             self.cancel_enrolment(person_id)
-            return Outcome(key="core.ask.cancelled")
+            return Outcome(key="core.ask.cancelled", ends=True)
         prompt = session.prompt
         vector = entry.embedding if entry is not None else None
         likeness = difflib.SequenceMatcher(None, normalise(text), normalise(prompt)).ratio()

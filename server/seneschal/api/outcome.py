@@ -147,6 +147,9 @@ class Outcome(BaseModel):
     #: another outcome in the reply speaks.
     speakable: bool = True
     continue_conversation: bool = False
+    #: True when nothing is likely to follow, as after a goodbye or a song that starts: the
+    #: satellite does not listen for more, even where it otherwise does (design 6.5).
+    ends: bool = False
     #: True when the tool did nothing and the request may be for something else: the core tries
     #: the other tools it matches and Home Assistant, as for `DECLINED`, and says this only if
     #: none of them understands it.

@@ -85,7 +85,19 @@ def ends(text: str, name: str, *, listening: bool) -> bool:
 def called(text: str, name: str) -> str:
     """The text without the character's name before it, as in "Isabeau, open the blinds"; a text
     that is only the name is left as it is."""
-    return _without(text, name, r"^\s*(?:(?:hey|oh|ok|okay)\s+)?{name}(?![\w'\u2019])[\s,.;:!?\-]*")
+    return _without(
+        text, name, r"^\s*(?:(?:hey|oh|ok|okay)[\s,]+)?{name}(?![\w'\u2019])[\s,.;:!?\-]*"
+    )
+
+
+def only_called(text: str, name: str) -> bool:
+    """Whether the text is a name and nothing else, as in "Hey, Isabeau?"."""
+    return bool(name) and called(f"{text} x", name) == "x"
+
+
+def woken_by(wake_word: str) -> str:
+    """The name in a wake word as Home Assistant lists it: "Jarvis" for "Hey Jarvis (OWW)"."""
+    return re.sub(r"^(?:hey|hi|oh|ok|okay)\s+|\s*\(\w+\)$", "", wake_word.strip(), flags=re.I)
 
 
 def without_name(text: str, name: str) -> str:

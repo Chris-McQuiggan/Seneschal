@@ -141,6 +141,10 @@ PERSON_OUTCOMES = (
         description='Someone ended the conversation, such as with "never mind"; nothing is done',
     ),
     OutcomeSpec(
+        key="core.ask.called",
+        description="Someone said the character's name and nothing else; asks what they want",
+    ),
+    OutcomeSpec(
         key="core.room.unknown",
         description="A room was needed, and the one given is not a room Seneschal knows",
         facts={

@@ -1088,6 +1088,15 @@
 			"say": "Voice matching is offline just now, I'm afraid."
 		}
 	],
+	"core.ask.called": [
+		{
+			"say": [
+				"Yes?",
+				"Listening. Go on.",
+				"What do you need?"
+			]
+		}
+	],
 	"core.ask.cancelled": [
 		{
 			"say": [

@@ -18,12 +18,12 @@ from typing import Protocol, cast
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.core.characters import Character
-from seneschal.core.rooms import Rooms
+from seneschal.core.listening import Listening, ListeningMode
+from seneschal.core.rooms import NO_WAKE_WORD, Rooms
 
 log = logging.getLogger(__name__)
 
 PREFERRED = "preferred"  # the assistant select's option for HA's preferred pipeline
-NO_WAKE_WORD = "no_wake_word"
 SETTLE_S = 1.0
 ATTEMPTS = 3
 # (slot, translation key of its wake word select, of its assistant select)
@@ -79,6 +79,10 @@ class SatelliteOut(Model):
     room_override: str | None
     room: AreaOut | None
     slots: tuple[Slot, ...]
+    #: Whether it listens for more after a reply (design 6.5), as the administrator set it.
+    more: ListeningMode
+    #: Whether it has a display, connected now, that can end that: what `auto` depends on.
+    more_ends: bool
 
 
 class Assignment(Model):
@@ -112,10 +116,18 @@ def _strings(value: object) -> list[str]:
 
 
 class Satellites:
-    def __init__(self, ha: _Ha, rooms: Rooms, owners: _Owners, settle_s: float = SETTLE_S) -> None:
+    def __init__(
+        self,
+        ha: _Ha,
+        rooms: Rooms,
+        owners: _Owners,
+        listening: Listening | None = None,
+        settle_s: float = SETTLE_S,
+    ) -> None:
         self._ha = ha
         self._rooms = rooms
         self._owners = owners
+        self._listening = listening if listening is not None else Listening()
         self._settle_s = settle_s
         self._lock = asyncio.Lock()
 
@@ -174,6 +186,8 @@ class Satellites:
             room_override=override,
             room=AreaOut(id=room.id, name=room.name) if room else None,
             slots=tuple(slots),
+            more=self._listening.mode(device_id),
+            more_ends=self._listening.ends_itself(device_id),
         )
 
     async def list(self) -> list[SatelliteOut]:

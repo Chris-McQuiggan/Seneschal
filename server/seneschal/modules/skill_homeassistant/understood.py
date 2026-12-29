@@ -56,6 +56,23 @@ _ACTIONS = {
     "HassNevermind": "never_mind",
 }
 
+#: The actions after which nothing is likely to follow, or what plays would be heard instead.
+LAST = frozenset(
+    {
+        "playing",
+        "paused",
+        "resumed",
+        "next",
+        "previous",
+        "volume_set",
+        "volume_up",
+        "volume_down",
+        "muted",
+        "unmuted",
+        "never_mind",
+    }
+)
+
 #: What turning on and off means for the domains where it is not on and off.
 _ON_OFF = {
     "cover": ("opened", "closed"),
