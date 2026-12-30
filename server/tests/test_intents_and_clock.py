@@ -11,11 +11,14 @@ from whenever import Instant
 from seneschal.api import (
     DateFact,
     InstantFact,
+    IntentMatch,
     IntentRecognizer,
+    LastResortRecognizer,
     NoSettings,
     Outcome,
     RequestContext,
     Skill,
+    SlotList,
     TextFact,
     ToolSpec,
     formatting,
@@ -131,6 +134,29 @@ def test_a_wildcard_never_holds_the_words_its_sentences_leave_out() -> None:
     for text, words in heard.items():
         found = r.recognize(text, CTX)
         assert [m.arguments for m in found] == ([] if words is None else [{"words": words}]), text
+
+
+def test_sentences_that_are_tried_last_are_kept_apart() -> None:
+    data = [
+        {"sentences": ["say {words}"]},
+        {"sentences": ["utter {phrase:words}"], "metadata": {"last": True}},
+    ]
+    more = {"intents": {"test.say": {"data": data}}, "lists": {"words": {"wildcard": True}}}
+    r, problems = recognizer({"clock": {"en": CLOCK_SENTENCES}, "more": {"en": json.dumps(more)}})
+    assert problems == ()
+    assert isinstance(r, LastResortRecognizer)
+    # A list that only they use is known too, before it has anything in it.
+    assert not r.recognize_last("utter a word", CTX)
+    r.set_slot_lists({"phrase": SlotList(wildcard=True)})
+    said = IntentMatch(tool_id="test.say", arguments={"words": "a word"})
+    for text, now, last in (
+        ("say a word", (said,), ()),
+        ("could you utter a word, please", (), (said,)),
+    ):
+        assert (r.recognize(text, CTX), r.recognize_last(text, CTX)) == (now, last), text
+    assert not r.recognize_last("what time is it", CTX)
+    r, _ = recognizer({"more": {"en": json.dumps(more)}}, disabled_tools=("test.say",))
+    assert not r.recognize_last("utter a word", CTX)
 
 
 def test_disabled_or_missing_tools_are_not_matched() -> None:

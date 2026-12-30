@@ -117,8 +117,8 @@ small talk must never take those over. Home Assistant answers in a few tens of m
 waiting for it is not noticed.
 
 A tool says so in its manifest (`last_resort`), and the router tries such tools when delegation
-gives `core.ha.no_match`. With `core.skill.homeassistant` off or Home Assistant unreachable, they are tried
-in its place.
+gives `core.ha.no_match` or finds nothing by the name said. With `core.skill.homeassistant` off or Home
+Assistant unreachable, they are tried in its place.
 
 ## Configuration
 

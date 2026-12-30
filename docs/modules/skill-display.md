@@ -55,6 +55,10 @@ Approved
   is playing on either, the character says so. "Open the pancake recipe" in a room with no display is
   answered with "no display here can do that".
 - "Next" and "go back" are for what is on the screen first, then for what is playing.
+- "Open the lasagne", "what's on the shopping list" and "what's for dinner" may be for the home. They are for a
+  display only when neither another skill nor Home Assistant understands them.
+- A step and its ingredients are read out in full: "1½ tbsp" is "one and a half tablespoons", and "200°C/180°C
+  fan" is "200 degrees or 180 degrees fan".
 - "Play lasagne" that fits two videos is answered with "Which would you like: Beef lasagne or
   Vegetable lasagne?"; "the beef one" plays it. So is "open the calendar" on a display with two.
 - The administrator sees each client's commands on the **Display clients** page, with what to say for
@@ -79,6 +83,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   always there, for the home's speakers. Its lists are matched by what all clients
   have in theirs together, and what was said is then looked up in the list of the client it is for. A
   recipe may be said in any words where a client's list takes any.
+- **What may be for the home** is [tried last](intent-templates.md#integration), so nothing that a household has
+  a sentence or a device for is taken over: a recipe by its name alone, and what is on a list or planned for a
+  meal. A client passes on what it does not find. The reply is then as if it had not been asked.
 - **Declarations.** For anything else, a client declares commands of its own (ID, argument schema, sentence
   templates per locale, result outcomes with a neutral line per locale). Command `id` of client
   `instance` becomes the tool `core.display.<instance>.<id>`, with the instance's name in lower case and
@@ -165,6 +172,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   [SDK's guide](../../protocol/surface/README.md#replies)): every shipped character has lines for each, and a
   result names one without declaring it. For anything else a client declares a key of its own, which
   begins with the namespace it gives in `hello`, such as `skyhold.not_allowed`.
+- **Amounts.** A recipe's step and ingredients come as the screen shows them. The catalogue marks those facts,
+  and their fractions, units, degrees and ranges are said in full, for a request in English.
 - **What a display did is said as of a speaker.** A client that paused, skipped or changed the volume and
   names no outcome gets the one that a speaker gets (`core.ha.done.paused`), so a line written for one is
   said of both. The same goes for a sound that ended (`core.sound.stopped`). Anything else without an
@@ -201,6 +210,9 @@ takes that back. Context and offers from clients are held in memory.
 - [x] An action any display may do is understood in Seneschal's own words once a client declares its ID,
       and by none before. Each example in the catalogue reaches its action, and requests that are for the
       home, a speaker or a timer reach none.
+- [x] What may be for the home reaches a display only when Home Assistant does not understand it, and changes
+      nothing about the reply when the display does not know it either.
+- [x] A step and its ingredients are said with their amounts in full, and names and titles as they are.
 - [x] Two displays share an action's tool, each with its own names for things; switched off for one, it
       still works for the other.
 - [x] One "stop" ends the sound on every display in the room, before a video, music or a conversation.

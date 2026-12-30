@@ -265,6 +265,9 @@ class Fact(Message):
     description: str
     example: FactValue
     optional: bool = False
+    #: Its words may hold amounts, times and temperatures as a display shows them, such as
+    #: "1 ½ tbsp": Seneschal has them said in full.
+    amounts: bool = False
 
 
 class Reply(Message):

@@ -721,11 +721,13 @@ class IntentRecognizer(Protocol):
 
 @runtime_checkable
 class LastResortRecognizer(Protocol):
-    """An `intent` module that matches the sentences of `last_resort` tools apart from the
-    others. Optional: without one, those tools are never called."""
+    """An `intent` module that matches the sentences that are tried last apart from the others:
+    all those of `last_resort` tools, and those of other tools that are marked so. Optional: without
+    one, they are never matched."""
 
     def recognize_last(self, text: str, context: RequestContext) -> tuple[IntentMatch, ...]:
-        """The last-resort tools the text matches, best first, which `recognize` leaves out."""
+        """The tools with such a sentence that the text matches, best first. `recognize` leaves
+        these sentences out."""
         ...
 
 

@@ -1449,9 +1449,19 @@
 			"say": "[nod] The {list} list, on the screen."
 		}
 	],
+	"core.meal.no_recipe": [
+		{
+			"say": "{title} is planned for {meal}, and it comes without a recipe, I'm afraid."
+		}
+	],
 	"core.meal.none": [
 		{
 			"say": "There's nothing planned for {meal}, I'm afraid."
+		}
+	],
+	"core.recipe.another_open": [
+		{
+			"say": "It's {recipe} that's open on the screen, I'm afraid."
 		}
 	],
 	"core.media.stopped": [
@@ -1502,7 +1512,27 @@
 	],
 	"core.recipe.no_ingredient": [
 		{
-			"say": "There's no {ingredient} in {recipe}, I'm afraid."
+			"say": "{recipe} has no {ingredient} in it, I'm afraid."
+		}
+	],
+	"core.recipe.no_ingredients": [
+		{
+			"when": "facts.step == none",
+			"say": "{recipe} doesn't say what goes in it, I'm afraid."
+		},
+		{
+			"when": "facts.step != none",
+			"say": "{recipe} doesn't say what step {step} needs, I'm afraid."
+		}
+	],
+	"core.recipe.no_steps": [
+		{
+			"say": "{recipe} has no steps, I'm afraid. It leaves the rest to the cook."
+		}
+	],
+	"core.recipe.no_such_step": [
+		{
+			"say": "{recipe} ends at step {steps}. After that comes the washing-up."
 		}
 	],
 	"core.recipe.first_step": [
@@ -1528,6 +1558,11 @@
 	"core.screen.confirm": [
 		{
 			"say": "That wants a yes on the screen first, if you please."
+		}
+	],
+	"core.screen.gone": [
+		{
+			"say": "That's no longer on the screen, I'm afraid."
 		}
 	],
 	"core.screen.in_use": [

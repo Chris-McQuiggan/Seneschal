@@ -11,7 +11,7 @@ from whenever import ZonedDateTime
 
 from seneschal.modules.intent_templates import IntentTemplatesSettings, TemplateIntents
 from seneschal.modules.skill_mealie import MealieSkill
-from seneschal.modules.skill_mealie.kitchen import MEALS, Recipe, pick, plain, spoken, ways, words
+from seneschal.modules.skill_mealie.kitchen import MEALS, Recipe, pick, plain, ways, words
 from seneschal.modules.skill_mealie.when import ANSWERS, When
 from tests.fakes.host import FakeHost
 from tests.fakes.house import HALL
@@ -99,46 +99,6 @@ def test_recipes_are_chosen_by_what_sets_them_apart() -> None:
     # Not by what two of them share, nor by nothing.
     pancakes = said("Pancakes", "Lemon Pancakes", "Pancakes with Lemon", asked="pancakes")
     assert set(pancakes) == {"Pancakes", "Lemon Pancakes", "Pancakes with Lemon"}
-
-
-# Amounts.
-
-
-@pytest.mark.parametrize(
-    ("written", "said"),
-    [
-        ("½ cup flour", "half a cup flour"),
-        ("½ onion", "half an onion"),
-        ("1/2 of the dough", "half of the dough"),
-        ("1½ cups flour", "1 and a half cups flour"),
-        ("1 ¹/₂ tbsp olive oil", "1 and a half tablespoons olive oil"),
-        ("¹/₄ teaspoon salt", "a quarter of a teaspoon salt"),
-        ("¾ cup sugar", "three quarters of a cup sugar"),
-        ("2 ²/₃ cups oats", "2 and two thirds cups oats"),
-        ("½ cups milk", "half cups milk"),
-        ("3/8 inch dice", "3/8 inch dice"),
-        ("¼ inch slices", "a quarter inch slices"),
-        ("200g flour", "200 grams flour"),
-        ("1 kg potatoes", "1 kilogram potatoes"),
-        ("0.5 l milk", "0.5 litre milk"),
-        ("1.5 L stock", "1.5 litres stock"),
-        ("4 fl oz cream", "4 fluid ounces cream"),
-        ("1 tbsp. sugar", "1 tablespoon sugar"),
-        ("1/2 lb butter", "half a pound butter"),
-        ("400g tin tomatoes", "400 gram tin tomatoes"),
-        ("1 (400g) tin beans", "1 (400 gram) tin beans"),
-        ("2 x 400g tins tomatoes", "two 400 gram tins tomatoes"),
-        ("5cm piece ginger", "5 centimetre piece ginger"),
-        ("1-2 tsp chilli", "1 to 2 teaspoons chilli"),
-        ("3\u20134 cloves garlic", "3 to 4 cloves garlic"),
-        ("400g/14oz chicken", "400 grams or 14 ounces chicken"),
-        ("a 9in tin", "a 9in tin"),
-        ("  salt   to taste ", "salt to taste"),
-        ("12 lasagne sheets", "12 lasagne sheets"),
-    ],
-)
-def test_ingredients_are_read_out_in_words(written: str, said: str) -> None:
-    assert spoken(written) == said
 
 
 # Days.

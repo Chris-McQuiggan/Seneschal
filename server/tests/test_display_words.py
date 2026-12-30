@@ -16,9 +16,18 @@ import seneschal_surface as surface
 from pydantic import ValidationError
 from seneschal_surface import ACTIONS, REPLIES
 
-from seneschal.api import AreaRef, DisplayClients, Module, RequestContext, ToolSpec, Value
+from seneschal.api import (
+    AreaRef,
+    DisplayClients,
+    Module,
+    RequestContext,
+    TextFact,
+    ToolSpec,
+    Value,
+)
 from seneschal.core.characters import Permissions
 from seneschal.core.conversation import Reply
+from seneschal.core.feedback import Exchange
 from seneschal.core.ha_sentences import DEBUG
 from seneschal.core.modules import NoPlaces
 from seneschal.modules.intent_templates import IntentTemplatesSettings, TemplateIntents
@@ -170,6 +179,8 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "open the calendar in the hall": {"app": "calendar", "display": "hall"},
         "open the calendar on this screen": {"app": "calendar"},
         "open the calendar here": {"app": "calendar"},
+        "go back to the recipes": {"app": "recipes"},
+        "take me back to the calendar": {"app": "calendar"},
     },
     "core.camera.show": {
         "show me the garage camera": {"camera": "garage"},
@@ -250,12 +261,31 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "how much sugar is in it": {"ingredient": "sugar"},
         "how much milk should I use in this recipe": {"ingredient": "milk"},
         "how much cheese goes in the lasagne": {"ingredient": "cheese", "recipe": "lasagne"},
+        "how much butter for the tomato soup": {"ingredient": "butter", "recipe": "tomato soup"},
         "what quantity of flour do we need for fish and chips": {
             "ingredient": "flour",
             "recipe": "fish and chips",
         },
     },
-    "core.recipe.back": {"go back one step": {}, "read the previous step": {}},
+    "core.recipe.back": {
+        "go back one step": {},
+        "read the previous step": {},
+        "go back to the last step": {},
+        "what was the last step again": {},
+    },
+    "core.recipe.go": {
+        "skip ahead to step 5": {"step": 5},
+        "go back to step number two": {"step": 2},
+        "read me step four again": {"step": 4},
+        "what's step twelve": {"step": 12},
+        "step six": {"step": 6},
+        "go to the third step": {"step": 3},
+        "what was the 1st step": {"step": 1},
+        "start the recipe from the beginning": {"step": 1},
+        "start cooking over again": {"step": 1},
+        "go back to the start of the recipe": {"step": 1},
+        "jump to step three on the kitchen display": {"step": 3, "display": "kitchen display"},
+    },
     "core.recipe.ingredients": {
         "what are the ingredients": {},
         "what ingredients do I need": {},
@@ -280,6 +310,14 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "read the step again": {},
         "say that again": {},
         "which step am I on": {},
+        "start cooking": {},
+        "let's get cooking": {},
+        "I'm ready to cook": {},
+        "start the recipe": {},
+        "carry on with the recipe": {},
+        "how many steps are left": {},
+        "how many more steps are there": {},
+        "how many steps does this recipe have": {},
     },
     "core.recipe.search": {
         "find me a chicken recipe": {"query": "chicken"},
@@ -323,6 +361,7 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "page up": {"direction": "up"},
         "scroll a bit further down": {"direction": "down"},
         "scroll to the bottom of the page": {"direction": "bottom"},
+        "take me back to the top": {"direction": "top"},
         "go back to the start": {"direction": "top"},
     },
     "core.search": {
@@ -454,10 +493,16 @@ def test_what_people_say(said: str, action: str, arguments: dict[str, Value]) ->
         "how many days until Christmas",
         "how many calories are in an apple",
         "how much longer",
+        "how many steps did I take today",
         # By so much time, not to what comes next.
         "skip ahead",
         "skip back",
         "go back thirty seconds",
+        # The music's, or nothing in particular.
+        "start again",
+        "start from the beginning",
+        "I'm ready",
+        "let's go",
         # Songs.
         "play last christmas",
         "play back to black",
@@ -478,16 +523,87 @@ def test_what_is_not_for_a_display(said: str) -> None:
     assert not [m for m in HOUSE.recognize(said, CTX) if m.tool_id in ACTIONS]
 
 
+#: A house with a display that knows any recipe by its name.
+COOKS = understands(
+    Client("hall", "Hall", "hall"),
+    Client(
+        "kitchen",
+        "Kitchen display",
+        "kitchen",
+        lists={**LISTS, "recipe": surface.ClientList(wildcard=True)},
+    ),
+)
+
+
 def test_any_recipe_can_be_named_where_a_display_takes_any() -> None:
     asked = "how do I make a fish pie"
     assert meant(asked) is None
-    anything = {**LISTS, "recipe": surface.ClientList(wildcard=True)}
-    house = understands(Client("hall", "Hall display"), Client("k", "Kitchen", lists=anything))
     for said in (asked, "open the fish pie recipe", "show me the recipe for fish pie"):
-        [found, *_] = house.recognize(said, CTX)
+        [found, *_] = COOKS.recognize(said, CTX)
         assert (found.tool_id, found.arguments) == ("core.recipe.open", {"recipe": "fish pie"})
-    # Only with a word that says it is a recipe.
-    assert not house.recognize("open the fish pie", CTX)
+
+
+#: What is for a display once Home Assistant has not understood it.
+LAST: dict[str, dict[str, dict[str, Value]]] = {
+    "core.list.open": {
+        "what's on the shopping list": {"list": "shopping"},
+        "what do we have on my to-do list": {"list": "to-do"},
+        "read me the christmas list": {"list": "christmas"},
+    },
+    "core.meal.open": {
+        "what's for dinner": {"meal": "dinner"},
+        "what's for tea tonight": {"meal": "dinner"},
+        "what's today's lunch": {"meal": "lunch"},
+        "what are we having for pudding": {"meal": "dessert"},
+        "what are we eating tonight": {"meal": "dinner"},
+    },
+    "core.recipe.amount": {
+        "how much butter is in the fish pie": {"ingredient": "butter", "recipe": "fish pie"},
+        "how many eggs are there in the pancakes": {"ingredient": "eggs", "recipe": "pancakes"},
+    },
+    "core.recipe.ingredients": {"what's in the fish pie": {"recipe": "fish pie"}},
+    "core.recipe.open": {
+        "open the fish pie": {"recipe": "fish pie"},
+        "could you show me the tomato soup, please": {"recipe": "tomato soup"},
+        "go back to the fish pie": {"recipe": "fish pie"},
+        "bring up fish pie on the kitchen display": {
+            "recipe": "fish pie",
+            "display": "kitchen display",
+        },
+        "I'd like to make a fish pie": {"recipe": "fish pie"},
+        "let's start making the fish pie": {"recipe": "fish pie"},
+    },
+}
+
+
+@pytest.mark.parametrize(
+    ("said", "action", "arguments"),
+    [(said, a, arguments) for a, group in LAST.items() for said, arguments in group.items()],
+)
+def test_what_is_tried_last(said: str, action: str, arguments: dict[str, Value]) -> None:
+    [found, *_] = COOKS.recognize_last(said, CTX)
+    assert (found.tool_id, found.arguments) == (action, arguments)
+    # Before that it is nobody's, so that the home is asked.
+    assert not [m for m in COOKS.recognize(said, CTX) if m.tool_id in ACTIONS]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "open it",
+        "show me that",
+        "what's in it",
+        "go to bed",
+        "go to sleep",
+        "start the dishwasher",
+        "turn on the lasagne",
+        "what's on tonight",
+        "what's for sale",
+        "good night",
+    ],
+)
+def test_what_is_not_for_a_display_even_then(said: str) -> None:
+    assert not [m for m in COOKS.recognize_last(said, CTX) if m.tool_id in ACTIONS]
 
 
 # The catalogue.
@@ -634,6 +750,99 @@ async def test_a_display_decides_what_an_action_is_about(house: Api) -> None:
         ("core.search", {"query": "bike repairs", "app": "0:YouTube"}),
         ("core.volume.set", {"percent": 50}),
     ]
+
+
+async def test_what_sounds_like_a_recipe_is_the_homes_first(
+    house: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    kitchen = await offering(house, "kitchen", "core.recipe.open", device="dev-ka")
+    await kitchen.display.declare([surface.Command(id="core.recipe.open")], replace=True)
+    await wait_for(lambda: "core.display.kitchen.close" not in house.core.modules.tools())
+    await kitchen.display.set_lists({"recipe": surface.ClientList(wildcard=True)})
+    kept: list[Exchange] = []
+
+    def keep(_place: str | None, exchange: Exchange) -> None:
+        kept.append(exchange)
+
+    monkeypatch.setattr(house.core.conversation, "_remember", keep)
+
+    async def opens(words: str = "open the lasagne", device: str = "dev-ka") -> tuple[str, str]:
+        """The reply's outcome, and the tool that it is from."""
+        reply = await say(house, words, device)
+        tool = kept[-1].tool
+        assert tool is not None
+        return reply.outcome_key, tool
+
+    def answers(status: str, outcome: str | None = None, **more: Any) -> None:
+        kitchen.answer = surface.CommandResult.model_validate(
+            {"status": status, "outcome": outcome, **more}
+        )
+
+    lasagne = {"recipe": "lasagne"}
+    # Something at home may be called that, or someone may have a sentence for it.
+    theirs = {"source": "custom", "match": True, "intent": {"name": "Theirs"}}
+    house.ha.handlers[DEBUG] = lambda _msg: {"results": [theirs]}
+    assert await opens() == ("core.ha.done", "core.ha.delegate")
+    assert asked(kitchen) == []
+    for code in ("no_intent_match", "no_valid_targets"):
+        nobody_else_understands(house, code)
+        answers("done", "core.recipe.opened", facts={"recipe": "Beef lasagne"})
+        for words in ("Isabeau, open the lasagne", "I'm hungry, show me the lasagne"):
+            assert await opens(words) == ("core.recipe.opened", "core.recipe.open")
+            assert asked(kitchen) == [("core.recipe.open", lasagne)]
+    # It may ask which, as at any other time.
+    two = named("Beef lasagne", "Vegetable lasagne").values
+    answers("ask", argument="recipe", choices=two)
+    assert await opens() == ("core.display.which", "core.recipe.open")
+    answers("done", "core.recipe.opened", facts={"recipe": "Vegetable lasagne"})
+    assert (await opens("the vegetable one"))[0] == "core.recipe.opened"
+    assert asked(kitchen) == [
+        ("core.recipe.open", lasagne),
+        ("core.recipe.open", {"recipe": "1:Vegetable lasagne"}),
+    ]
+    # What it does not know either was perhaps for the home, whose answer it then is.
+    answers("passed", "core.recipe.unknown", facts=lasagne)
+    assert await opens() == ("core.ha.error.no_valid_targets", "core.ha.delegate")
+    assert asked(kitchen) == [("core.recipe.open", lasagne)]
+    # One that has passed it on already is not asked again.
+    assert await opens("open the lasagne recipe") == ("core.recipe.unknown", "core.recipe.open")
+    assert asked(kitchen) == [("core.recipe.open", lasagne)]
+    # In a room without the display it is only for the home.
+    assert (await opens(device="dev-hall"))[1] == "core.ha.delegate"
+    assert asked(kitchen) == []
+    # And the panel says so of a sentence that is tried.
+    for text, last in (("open the lasagne", "core.recipe.open"), ("open the lasagne recipe", None)):
+        tried = {"text": text, "locale": "en"}
+        _, out = await house.call("POST", "/api/admin/sentences/try", tried)
+        assert out["last_resort"] == last, text
+
+
+async def test_amounts_are_said_in_full(house: Api) -> None:
+    kitchen = await offering(house, "kitchen", "core.recipe.go", device="dev-ka")
+
+    async def reads(outcome: str, **facts: Any) -> str:
+        kitchen.answer = surface.CommandResult.model_validate(
+            {"status": "done", "outcome": outcome, "facts": {"recipe": "Pancakes", **facts}}
+        )
+        return (await say(house, "go to step three", "dev-ka")).text
+
+    step = {"step": 3, "steps": 4, "text": "Fry in 1½ tbsp oil for 2-3 min."}
+    said = "Step 3 of 4: Fry in 1 and a half tablespoons oil for 2 to 3 minutes."
+    assert await reads("core.recipe.step", **step) == said
+    assert asked(kitchen) == [("core.recipe.go", {"step": 3})]
+    everything = await reads("core.recipe.ingredients", ingredients=["200g flour", "½ tsp salt"])
+    assert everything == "For Pancakes, you'll want 200 grams flour and half a teaspoon salt."
+    # What a name or a title holds is no amount.
+    assert "7g Pancakes" in await reads("core.recipe.opened", recipe="7g Pancakes")
+    # Nor are they English in another language.
+    kitchen.answer = surface.CommandResult.model_validate(
+        {"status": "done", "outcome": "core.recipe.step", "facts": {"recipe": "Pancakes", **step}}
+    )
+    skill = house.core.modules.instance("core.skill.display")
+    assert isinstance(skill, DisplaySkill)
+    context = CTX.model_copy(update={"language": "de-DE", "device_id": "dev-ka"})
+    outcome = await skill.run("core.recipe.go", {"step": 3}, context)
+    assert outcome.facts["text"] == TextFact(value="Fry in 1½ tbsp oil for 2-3 min.")
 
 
 async def test_a_reply_any_display_may_give(house: Api) -> None:

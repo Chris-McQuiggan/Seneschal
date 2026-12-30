@@ -14,7 +14,7 @@ from typing import cast
 
 from whenever import Date
 
-from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, ModuleHost, formatting
+from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, ModuleHost, amounts
 
 PLATFORM = "mealie"
 #: How long the shopping lists are used before they are read again.
@@ -51,52 +51,6 @@ _WORD = re.compile(r"[^\W_]+")
 _SMALL = frozenset(
     ("a", "an", "and", "for", "in", "my", "of", "on", "or", "our", "some", "the", "to", "with")
 )
-#: A whole number directly before a small fraction: "1½", "2 ¹/₂".
-_JOINED = re.compile(r"(\d)\s*(?=[¼-¾⅐-⅞⁰¹²³⁴-⁹])")
-_FRACTION = re.compile(r"(?<![\d/])(?:(\d+) )?([1-9]\d*)/([1-9]\d*)(?![\d/])( \w+)?")
-_SPOKEN = {
-    ("1", "2"): "half",
-    ("1", "4"): "a quarter",
-    ("3", "4"): "three quarters",
-    ("1", "3"): "a third",
-    ("2", "3"): "two thirds",
-}
-#: Units as recipes shorten them.
-_UNITS = {
-    "g": "gram",
-    "kg": "kilogram",
-    "mg": "milligram",
-    "ml": "millilitre",
-    "cl": "centilitre",
-    "dl": "decilitre",
-    "l": "litre",
-    "oz": "ounce",
-    "fl oz": "fluid ounce",
-    "lb": "pound",
-    "lbs": "pound",
-    "pt": "pint",
-    "tsp": "teaspoon",
-    "tbs": "tablespoon",
-    "tbsp": "tablespoon",
-    "mm": "millimetre",
-    "cm": "centimetre",
-}
-#: What an amount describes, and is not counted before: a "400 gram tin".
-_HOLDERS = (
-    *("bag", "bar", "block", "bottle", "can", "carton", "jar", "pack", "packet", "pot", "tin"),
-    *("tub", "cube", "knob", "piece", "slice", "stick"),
-)
-#: An amount and its unit, and what holds it: "1 1/2 tbsp", "400g tin".
-_AMOUNT = re.compile(
-    r"(?<![\w./])((?:\d+ )?\d+/\d+|\d+(?:[.,]\d+)?)\s?"
-    rf"({'|'.join(sorted(_UNITS, key=len, reverse=True))})\b\.?"
-    rf"(?=(\)?\s+(?:{'|'.join(_HOLDERS)})s?\b)?)",
-    re.IGNORECASE,
-)
-#: "2 x 400g tins", "1-2", "400 grams/14 ounces".
-_TIMES = re.compile(r"\b(\d+)\s?[x\u00d7]\s?(?=\d)")
-_RANGE = re.compile(r"(?<=\d)\s?[-\u2013]\s?(?=\d)")
-_OTHERWISE = re.compile(r"(?<=[a-z])\s?/\s?(?=\d)")
 
 
 def as_dict(value: object) -> dict[str, object]:
@@ -209,40 +163,6 @@ def _shared(asked: Sequence[str], name: str) -> int:
     return sum(
         any(_alike(a, h) or (len(a) >= PART and h.startswith(a)) for h in have) for a in asked
     )
-
-
-# Quantities.
-
-
-def _in_full(match: re.Match[str]) -> str:
-    """An amount with its unit in full: "2 tablespoons", "400 gram" of a tin."""
-    amount, unit, holder = match.groups()
-    whole, _, rest = amount.replace(",", ".").rpartition(" ")
-    one = not whole and ("/" in rest or float(rest) <= 1)
-    return f"{amount} {_UNITS[unit.casefold()]}{'' if one or holder else 's'}"
-
-
-def _fraction(match: re.Match[str]) -> str:
-    whole, top, bottom, word = match.groups()
-    part, after = _SPOKEN.get((top, bottom)), word or ""
-    if part is None:
-        return match.group(0)
-    if whole is not None:
-        return f"{whole} and {'a half' if part == 'half' else part}{after}"
-    many = after.endswith("s") and not after.endswith(("ss", "us"))
-    if not word or many or after in (" a", " an", " inch", " of", " the"):
-        return f"{part}{after}"
-    article = "an" if after[1] in "aeiou" else "a"
-    return f"{part}{'' if part == 'half' else ' of'} {article}{after}"
-
-
-def spoken(line: str) -> str:
-    """An ingredient's line as it is read out: "1 ¹/₂ tbsp" is "1 and a half tablespoons"."""
-    line = unicodedata.normalize("NFKC", _JOINED.sub(r"\1 ", line)).replace("\u2044", "/")
-    line = _RANGE.sub(" to ", " ".join(line.split()))
-    line = _TIMES.sub(lambda n: f"{formatting.number_words(int(n.group(1)))} ", line)
-    line = _AMOUNT.sub(_in_full, _OTHERWISE.sub(" or ", line))
-    return _FRACTION.sub(_fraction, line)
 
 
 @dataclass(frozen=True)
@@ -521,7 +441,7 @@ def _ingredient(row: Mapping[str, object]) -> Ingredient | None:
         return None
     food_id = text(food, "food_id")
     if food_id is None:
-        return Ingredient(spoken(line), {"note": line})
+        return Ingredient(amounts.in_full(line), {"note": line})
     item: dict[str, object] = {"food_id": food_id}
     if (unit_id := text(unit, "unit_id")) is not None:
         item["unit_id"] = unit_id
@@ -530,7 +450,7 @@ def _ingredient(row: Mapping[str, object]) -> Ingredient | None:
         item["quantity"] = quantity
     if note is not None:
         item["note"] = note
-    return Ingredient(spoken(line), item)
+    return Ingredient(amounts.in_full(line), item)
 
 
 def ways(recipes: Sequence[Recipe], asked: str = "") -> dict[str, str]:
