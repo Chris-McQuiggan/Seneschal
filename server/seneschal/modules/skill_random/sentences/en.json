@@ -16,12 +16,21 @@
 				{
 					"sentences": [
 						"(roll|throw) [a|one|the|some] (dice|die)",
-						"(roll|throw) {1..100000:count} (dice|die)",
-						"(roll|throw) [a|an|one] {1..100000:sides}[-| ]sided (dice|die)",
-						"(roll|throw) {1..100000:count} {1..100000:sides}[-| ]sided (dice|die)",
-						"(roll|throw) [a|an|one] d[ ]{1..100000:sides}",
-						"(roll|throw) {1..100000:count}[ ]d[ ]{1..100000:sides}"
+						"(roll|throw) <dice_count> (dice|die)",
+						"(roll|throw) [a|an|one] <dice_sides>[-| ]sided (dice|die)",
+						"(roll|throw) <dice_count> <dice_sides>[-| ]sided (dice|die)",
+						"(roll|throw) [a|an|one] d[ ]<dice_sides>",
+						"(roll|throw) <dice_count>[ ]d[ ]<dice_sides>"
 					]
+				},
+				{
+					"sentences": [
+						"(roll|throw) (a|the) (pair|couple) of dice",
+						"(roll|throw) both [the|of the] dice"
+					],
+					"slots": {
+						"count": 2
+					}
 				}
 			]
 		},
@@ -59,10 +68,37 @@
 		},
 		"choices": {
 			"wildcard": true
+		},
+		"dice_number": {
+			"range": {
+				"from": 1,
+				"to": 1000
+			}
+		},
+		"dice_round": {
+			"values": [
+				{
+					"in": "hundred",
+					"out": 100
+				},
+				{
+					"in": "thousand",
+					"out": 1000
+				}
+			]
+		},
+		"dice_beyond": {
+			"range": {
+				"from": 1001,
+				"to": 100000,
+				"words": false
+			}
 		}
 	},
 	"expansion_rules": {
 		"draw": "(pick|choose|give me|give us|tell me|think of|draw|generate|get me)",
-		"choose": "(pick|choose|decide) [for me|for us]"
+		"choose": "(pick|choose|decide) [for me|for us]",
+		"dice_count": "({dice_number:count}|{dice_beyond:count}|a {dice_round:count})",
+		"dice_sides": "({dice_number:sides}|{dice_beyond:sides}|{dice_round:sides})"
 	}
 }
