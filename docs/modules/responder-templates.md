@@ -66,15 +66,17 @@ Optional:
   week or more away; "on" before it is said only where the day wants it. `{name:or}` says a
   list as a choice ("the hall or the kitchen"). An agenda, such as a week's meals, says each thing with
   what it is for, and each day when there are several ("today, Soup; and on Friday, Pancakes for lunch");
-  `{name:day}` says the day of a single one too, and later days by their names alone, for a line that
-  says which week it is about. Timers are said with what is left of each ("four minutes on the pasta timer
-  and eight minutes on the fifteen minute timer in the Kitchen"); `{name:names}` says only what they are
-  called, and `{name:or}` that as a choice. The weather is said as after "it is" or "it will be"
-  ("cloudy, between 4 and 11 degrees, with light rain from 3 pm until 7 pm"), with its place when that is not
-  home. `{name:expect}` says it as after "expect", with the day ("light rain tomorrow, with a high of 11
-  degrees"), and `{name:when}` only when that is ("on Friday evening"). A key with no usable
-  line falls back to its parent key (`core.ha.error.timeout` to `core.ha.error`), then to `_default`
-  where the plain responder would only say "Done.". Pauses
+  `{name:relative}` says the day of a single one too, and `{name:day}` later days by their names alone,
+  for a line that says which week it is about. Of tasks, those that should have been done by now come
+  after "overdue", and those without a day after "with no day set", unless none has one; a time is said
+  after the name ("today, ring the plumber at 3 pm"). Timers are said with what is left of each ("four
+  minutes on the pasta timer and eight minutes on the fifteen minute timer in the Kitchen");
+  `{name:names}` says only what they are called, and `{name:or}` that as a choice. The weather is said
+  as after "it is" or "it will be" ("cloudy, between 4 and 11 degrees, with light rain from 3 pm until
+  7 pm"), with its place when that is not home. `{name:expect}` says it as after "expect", with the day
+  ("light rain tomorrow, with a high of 11 degrees"), and `{name:when}` only when that is ("on Friday
+  evening"). A key with no usable line falls back to its parent key (`core.ha.error.timeout` to
+  `core.ha.error`), then to `_default` where the plain responder would only say "Done.". Pauses
   are written as punctuation (a comma, a full stop, an ellipsis); there is no pause cue (design
   6.3).
 - **Conditions**: a small expression language over `facts`, `context`, `person` and `world`:

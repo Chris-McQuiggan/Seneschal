@@ -219,7 +219,8 @@ def _explains(clause: str) -> bool:
 
 def _pointed(reason: str, request: str) -> str:
     """The request with the name of what it points at, where the reason has that."""
-    found = _LACKING.match(reason) or _STATEMENT.match(reason)
+    last = reason.rpartition(" and ")[2]  # "the fridge is empty and we're out of milk"
+    found = _LACKING.match(reason) or _LACKING.match(last) or _STATEMENT.match(reason)
     thing = found["thing"] if found else None
     if thing is None or _SOMEBODY.search(thing):
         return request

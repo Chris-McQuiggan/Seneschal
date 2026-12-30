@@ -6,15 +6,14 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from typing import cast
 
 from whenever import Date
 
 from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, ModuleHost, amounts
+from seneschal.api.names import PART, alike, forms, joined, same, words
 
 PLATFORM = "mealie"
 #: How long the shopping lists are used before they are read again.
@@ -34,11 +33,6 @@ MEALS = ("breakfast", "lunch", "dinner", "side", "snack", "drink", "dessert")
 COURSES = frozenset({"side", "drink", "dessert"})
 #: What Home Assistant answers when Mealie has no such recipe.
 NOT_THERE = frozenset({"recipe_not_found", "no_recipes_found"})
-#: How alike two words are that may be one, misheard or written another way: "lasagna" and
-#: "lasagne", but not "salad" and "salsa".
-ALIKE = 0.82
-#: The fewest letters of a word that may stand for a longer one, or for one written otherwise.
-PART = 4
 #: The fewest letters that are looked for.
 SHORTEST = 3
 #: The most words of a name that are each looked for.
@@ -46,11 +40,6 @@ MOST_WORDS = 6
 
 _ARTICLE = re.compile(r"^(?:(?:for|the|a|an|some|my|our)\s+)+", re.IGNORECASE)
 _TAIL = re.compile(r"\s+recipes?$", re.IGNORECASE)
-_WORD = re.compile(r"[^\W_]+")
-#: Words that say nothing about a recipe: "macaroni and cheese" is "Macaroni cheese".
-_SMALL = frozenset(
-    ("a", "an", "and", "for", "in", "my", "of", "on", "or", "our", "some", "the", "to", "with")
-)
 
 
 def as_dict(value: object) -> dict[str, object]:
@@ -74,60 +63,14 @@ def plain(name: str) -> str:
     return _ARTICLE.sub("", _TAIL.sub("", name.strip())) or name.strip()
 
 
-def words(name: str) -> tuple[str, ...]:
-    """A name's words, without accents, apostrophes and the small words between them."""
-    apart = unicodedata.normalize("NFKD", name.casefold())
-    kept = "".join(c for c in apart if c not in "'\u2019" and not unicodedata.combining(c))
-    found = _WORD.findall(kept)
-    return tuple(w for w in found if w not in _SMALL) or tuple(found)
-
-
-def _forms(word: str) -> set[str]:
-    """A word, and what it may be the plural of: "cherries" of "cherry", or of "cherrie"."""
-    forms = {word}
-    if len(word) >= PART and word.endswith("s") and not word.endswith(("ss", "us")):
-        forms.add(word[:-1])
-        if word.endswith("ies"):
-            forms.add(f"{word[:-3]}y")
-        elif word.endswith(("oes", "shes", "ches", "xes")):
-            forms.add(word[:-2])
-    return forms
-
-
 def _stem(word: str) -> str:
     """What to look for, which its singular and its plural share: "leek", "tomato", "cherr"."""
     if len(word) > PART and word.endswith("y"):
         return word[:-1]
-    if len(forms := _forms(word)) == 1:
+    if len(found := forms(word)) == 1:
         return word
-    shared = word[:-3] if word.endswith("ies") else min(forms, key=len)
+    shared = word[:-3] if word.endswith("ies") else min(found, key=len)
     return shared if len(shared) >= SHORTEST else word[:-1]
-
-
-def _same(said: str, word: str) -> bool:
-    """Whether two words are one, or its singular and its plural."""
-    return not _forms(said).isdisjoint(_forms(word))
-
-
-def _alike(said: str, word: str) -> bool:
-    """Whether a word said may be this one, misheard or written another way."""
-    return _same(said, word) or (
-        min(len(said), len(word)) >= PART
-        and said[0] == word[0]
-        and SequenceMatcher(None, said, word).ratio() >= ALIKE
-    )
-
-
-def _joined(asked: Sequence[str], have: Sequence[str]) -> bool:
-    """Whether what was asked for stands there in another number of words: "cheese cake"."""
-    whole = "".join(asked)
-    ends = range(1, len(have) + 1)
-    return any(
-        _same(whole, "".join(have[start:end]))
-        for start in range(len(have))
-        for end in ends
-        if end > start and end - start != len(asked)
-    )
 
 
 def pick(asked: Sequence[str], recipes: Sequence[Recipe]) -> tuple[Recipe, ...]:
@@ -135,13 +78,13 @@ def pick(asked: Sequence[str], recipes: Sequence[Recipe]) -> tuple[Recipe, ...]:
     their names, else those with words much like them."""
     names = [(r, words(r.name)) for r in recipes]
     for r, have in names:
-        if len(have) == len(asked) and all(map(_same, asked, have)):
+        if len(have) == len(asked) and all(map(same, asked, have)):
             return (r,)
-    for same in (_same, _alike):
+    for fits in (same, alike):
         if those := tuple(
             r
             for r, have in names
-            if all(any(same(a, h) for h in have) for a in asked) or _joined(asked, have)
+            if all(any(fits(a, h) for h in have) for a in asked) or joined(asked, have)
         ):
             return those
     return ()
@@ -150,8 +93,8 @@ def pick(asked: Sequence[str], recipes: Sequence[Recipe]) -> tuple[Recipe, ...]:
 def _having(asked: Sequence[str], contents: Mapping[Recipe, frozenset[str]]) -> set[Recipe]:
     """The recipes whose words have all of those asked for, else words much like them."""
     known = frozenset[str]().union(*contents.values())
-    for same in (_same, _alike):
-        meant = [{w for w in known if same(a, w)} for a in asked]
+    for fits in (same, alike):
+        meant = [{w for w in known if fits(a, w)} for a in asked]
         if having := {r for r, have in contents.items() if all(m & have for m in meant)}:
             return having
     return set()
@@ -161,7 +104,7 @@ def _shared(asked: Sequence[str], name: str) -> int:
     """How many of the words asked for a name has, perhaps cut short: "spag bol"."""
     have = words(name)
     return sum(
-        any(_alike(a, h) or (len(a) >= PART and h.startswith(a)) for h in have) for a in asked
+        any(alike(a, h) or (len(a) >= PART and h.startswith(a)) for h in have) for a in asked
     )
 
 
@@ -451,18 +394,3 @@ def _ingredient(row: Mapping[str, object]) -> Ingredient | None:
     if note is not None:
         item["note"] = note
     return Ingredient(amounts.in_full(line), item)
-
-
-def ways(recipes: Sequence[Recipe], asked: str = "") -> dict[str, str]:
-    """How each of several recipes may be chosen: by its name, or by what sets it apart from
-    what was asked for, such as "the vegetable one" for "Vegetable lasagne"."""
-    names: dict[str, str] = {}
-    parts: dict[str, list[str]] = {}
-    known = words(asked)
-    for recipe in recipes:
-        names.setdefault(recipe.name, recipe.id)
-        rest = " ".join(w for w in words(recipe.name) if not any(_alike(k, w) for k in known))
-        if rest:
-            parts.setdefault(rest, []).append(recipe.id)
-    short = {rest: ids[0] for rest, ids in parts.items() if len(ids) == 1}
-    return short | names

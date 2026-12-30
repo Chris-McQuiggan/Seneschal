@@ -3005,5 +3005,378 @@
 				"The forecast seems to have been mislaid. Do ask again shortly."
 			]
 		}
+	],
+	"core.lists.added": [
+		{
+			"say": [
+				"{things}, on the {list}.",
+				"I've written {things} on the {list}.",
+				"[nod] {things}. In my best hand."
+			]
+		}
+	],
+	"core.lists.added.day": [
+		{
+			"say": [
+				"I've entered {things} on the {list} for {day:relative}.",
+				"{things}, for {day:relative}. It's on the {list}."
+			]
+		}
+	],
+	"core.lists.added.some": [
+		{
+			"say": "I've written down {things}. The {list} already had {already}."
+		}
+	],
+	"core.lists.added.partly": [
+		{
+			"say": "I've written down {things}, but the {list} would not take {failed}."
+		}
+	],
+	"core.lists.added.instead": [
+		{
+			"say": [
+				"{things}, then, rather than {instead}.",
+				"A slip of the pen. I've put {things} instead of {instead}."
+			]
+		}
+	],
+	"core.lists.added.moved": [
+		{
+			"say": [
+				"Another page, then. I've moved {things} to the {list}.",
+				"{things}, on the {list} now."
+			]
+		}
+	],
+	"core.lists.no_dates": [
+		{
+			"say": "I've written down {things}, though the {list} has no column for days."
+		}
+	],
+	"core.lists.already": [
+		{
+			"say": [
+				"The {list} has that already: {things}.",
+				"It's in my best hand already: {things}."
+			]
+		}
+	],
+	"core.lists.on_it": [
+		{
+			"when": "facts.count > 1",
+			"say": [
+				"The {list} has {count}: {things:relative}.",
+				"The {list} reads: {things:relative}."
+			]
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "A single entry on the {list}: {things:relative}."
+		}
+	],
+	"core.lists.on_it.more": [
+		{
+			"say": "The {list} has {count}: {things:relative}, and {more} more. Shall I read on?"
+		}
+	],
+	"core.lists.on_it.rest": [
+		{
+			"when": "facts.more != none",
+			"say": "It continues: {things:relative}, and {more} more. Shall I read on?"
+		},
+		{
+			"when": "facts.more == none",
+			"say": "It continues: {things:relative}. There it ends."
+		}
+	],
+	"core.lists.on_it.day": [
+		{
+			"say": "For {day:relative} the {list} has {count}: {things}."
+		}
+	],
+	"core.lists.on_it.late": [
+		{
+			"say": [
+				"Overdue on the {list}: {things}.",
+				"Overdue, like a library book: {things}."
+			]
+		}
+	],
+	"core.lists.empty": [
+		{
+			"say": [
+				"The {list} is empty.",
+				"The {list} is a blank page."
+			]
+		},
+		{
+			"when": "facts.list == 'to-do list'",
+			"say": "The {list} is empty. A perfect afternoon for reading."
+		}
+	],
+	"core.lists.empty.day": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "There is nothing on the {list} for {day:relative}."
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "There is nothing for {day:relative}, of {others} entries on the {list}."
+		}
+	],
+	"core.lists.empty.days": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "There is nothing on the {list} for {days}."
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "There is nothing for {days}, of {others} entries on the {list}."
+		}
+	],
+	"core.lists.empty.late": [
+		{
+			"say": "Nothing on the {list} is overdue."
+		}
+	],
+	"core.lists.empty.done": [
+		{
+			"say": "Nothing on the {list} is ticked off."
+		}
+	],
+	"core.lists.count": [
+		{
+			"say": "The {list} has {count}."
+		}
+	],
+	"core.lists.count.day": [
+		{
+			"say": "The {list} has {count} for {day:relative}."
+		}
+	],
+	"core.lists.count.days": [
+		{
+			"say": "The {list} has {count} for {days}."
+		}
+	],
+	"core.lists.amount": [
+		{
+			"say": "The {list} says {things}."
+		}
+	],
+	"core.lists.yes": [
+		{
+			"say": [
+				"Yes, the {list} says {things}.",
+				"Indeed. It is written: {things}."
+			]
+		}
+	],
+	"core.lists.yes.amount": [
+		{
+			"say": [
+				"Yes, {amount}.",
+				"Yes. The {list} says {amount}."
+			]
+		}
+	],
+	"core.lists.yes.some": [
+		{
+			"say": "The {list} has {things}, but not {missing:or}."
+		}
+	],
+	"core.lists.no": [
+		{
+			"say": [
+				"The {list} doesn't have {missing:or}.",
+				"I find no mention on the {list} of {missing:or}."
+			]
+		}
+	],
+	"core.lists.no.done": [
+		{
+			"say": "No, you have ticked off {things} already."
+		}
+	],
+	"core.lists.no.near": [
+		{
+			"say": "No, the {list} only has {things}."
+		}
+	],
+	"core.lists.done": [
+		{
+			"say": [
+				"{things}, crossed out with a flourish.",
+				"I've ticked off {things}."
+			]
+		},
+		{
+			"when": "facts.left == 0",
+			"say": "{things}, crossed out. And so the {list} ends."
+		}
+	],
+	"core.lists.done.some": [
+		{
+			"say": "I've ticked off {things}. I can't find {missing:or} on the {list}."
+		}
+	],
+	"core.lists.done.instead": [
+		{
+			"say": "I've ticked off {things} instead, and restored {instead}."
+		}
+	],
+	"core.lists.done.all": [
+		{
+			"say": [
+				"Everything on the {list} is ticked off.",
+				"The whole {list}, crossed out with a flourish."
+			]
+		}
+	],
+	"core.lists.done.already": [
+		{
+			"say": "You have ticked off {things} already."
+		}
+	],
+	"core.lists.removed": [
+		{
+			"say": [
+				"{things}, off the {list}.",
+				"I've edited {things} out of the {list}."
+			]
+		}
+	],
+	"core.lists.removed.some": [
+		{
+			"say": "I've edited {things} out of the {list}. I can't find {missing:or}."
+		}
+	],
+	"core.lists.removed.instead": [
+		{
+			"say": "I've edited out {things} instead, and restored {instead}."
+		}
+	],
+	"core.lists.cleared": [
+		{
+			"say": [
+				"The {list} is empty now.",
+				"A fresh page. The {list} is empty."
+			]
+		}
+	],
+	"core.lists.cleared.done": [
+		{
+			"say": [
+				"I've cleared {count} from the {list}.",
+				"The {list} is in fair copy again. That was {count}."
+			]
+		}
+	],
+	"core.lists.clear_all": [
+		{
+			"say": [
+				"The {list} has {count}. Shall I clear it?",
+				"That is {count}. Shall I turn to a fresh page for the {list}?"
+			]
+		}
+	],
+	"core.lists.back": [
+		{
+			"when": "facts.things != none",
+			"say": [
+				"{things}, back on the {list}.",
+				"I've restored {things} to the {list}."
+			]
+		},
+		{
+			"when": "facts.things == none",
+			"say": "I've restored {count} to the {list}."
+		}
+	],
+	"core.lists.nothing_back": [
+		{
+			"say": "There is nothing to take back."
+		}
+	],
+	"core.lists.which_thing": [
+		{
+			"say": "I find more than one: {things:or}. Which?"
+		}
+	],
+	"core.lists.which_thing.one": [
+		{
+			"say": "Would that be {things}?"
+		}
+	],
+	"core.lists.which_list": [
+		{
+			"say": "There is more than one: {lists:or}. Which list?"
+		}
+	],
+	"core.lists.what": [
+		{
+			"say": [
+				"What shall I write on the {list}?",
+				"[nod] My pen is ready. What goes on the {list}?"
+			]
+		}
+	],
+	"core.lists.add_it": [
+		{
+			"say": "Shall I write {things} on the {list}?"
+		}
+	],
+	"core.lists.not_on_it": [
+		{
+			"say": "I can't find {things:or} on the {list}."
+		}
+	],
+	"core.lists.no_list": [
+		{
+			"when": "facts.lists != none",
+			"say": "There is no {list}. I have these: {lists}."
+		},
+		{
+			"when": "facts.lists == none",
+			"say": "There is no {list} on my shelf."
+		}
+	],
+	"core.lists.no_list.new": [
+		{
+			"say": "I'm afraid I can't begin a new list. That is done in Home Assistant."
+		}
+	],
+	"core.lists.lists": [
+		{
+			"say": "I keep {count}: {lists}."
+		}
+	],
+	"core.lists.private": [
+		{
+			"say": "That list is somebody's own, and I never read other people's diaries."
+		}
+	],
+	"core.lists.fixed": [
+		{
+			"say": [
+				"I can't do that with the {list}.",
+				"The {list} is not mine to edit that way."
+			]
+		}
+	],
+	"core.lists.failed": [
+		{
+			"when": "facts.list != none and facts.things != none",
+			"say": "The {list} would not take {things}."
+		},
+		{
+			"when": "facts.list != none and facts.things == none",
+			"say": "The {list} is out of reach at present."
+		},
+		{
+			"when": "facts.list == none",
+			"say": "That list is out of reach at present."
+		}
 	]
 }

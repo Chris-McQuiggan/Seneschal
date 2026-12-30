@@ -9,9 +9,10 @@ from importlib import resources
 import pytest
 from whenever import ZonedDateTime
 
+from seneschal.api.names import ways, words
 from seneschal.modules.intent_templates import IntentTemplatesSettings, TemplateIntents
 from seneschal.modules.skill_mealie import MealieSkill
-from seneschal.modules.skill_mealie.kitchen import MEALS, Recipe, pick, plain, ways, words
+from seneschal.modules.skill_mealie.kitchen import MEALS, Recipe, pick, plain
 from seneschal.modules.skill_mealie.when import ANSWERS, When
 from tests.fakes.host import FakeHost
 from tests.fakes.house import HALL
@@ -87,7 +88,7 @@ def test_a_name_without_what_is_not_part_of_it() -> None:
 
 def test_recipes_are_chosen_by_what_sets_them_apart() -> None:
     def said(*names: str, asked: str) -> dict[str, str]:
-        return ways([Recipe(name, name) for name in names], asked)
+        return ways([(name, name) for name in names], asked)
 
     lasagnes = said("Vegetable Lasagne", "Beef Lasagne", asked="lasagna")
     assert lasagnes == {
@@ -284,7 +285,7 @@ def test_finding(recognizer: TemplateIntents, said: str, arguments: Arguments) -
         ("what do I need for dinner tonight", {"meal": "dinner", "day": "today/night"}),
         ("what do we need for friday's lunch", {"meal": "lunch", "day": "friday"}),
         ("what are the ingredients", {}),
-        ("what do we need", {"recipe": "it"}),
+        ("what do we need", {"recipe": "it", "maybe": "yes"}),
     ],
 )
 def test_ingredients(recognizer: TemplateIntents, said: str, arguments: Arguments) -> None:

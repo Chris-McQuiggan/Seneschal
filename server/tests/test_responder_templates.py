@@ -326,6 +326,50 @@ def test_an_agenda_whose_line_says_which_week() -> None:
     )
 
 
+BOOKS = AgendaItem(iso="2026-12-14", name="return the books", late=True)
+PLUMBER = AgendaItem(iso="2026-12-16", name="ring the plumber", at_ms=at(16, 15))
+CAR = AgendaItem(iso="2026-12-18", name="wash the car")
+FENCE = AgendaItem(name="paint the fence")
+TAP = AgendaItem(name="fix the tap")
+
+
+@pytest.mark.parametrize(
+    ("items", "spec", "said"),
+    [
+        # A list without any days is only what is on it.
+        ([FENCE, TAP], None, "paint the fence and fix the tap"),
+        ([FENCE, TAP], "relative", "paint the fence and fix the tap"),
+        ([TAP], "day", "fix the tap"),
+        (
+            [BOOKS, PLUMBER, CAR, FENCE, TAP],
+            None,
+            "overdue, return the books; today, ring the plumber at 3 pm; on Friday, wash the car; "
+            "and with no day set, paint the fence and fix the tap",
+        ),
+        ([CAR, FENCE], None, "on Friday, wash the car; and with no day set, paint the fence"),
+        # What is overdue is always said to be. The only day is, when a line wants it.
+        ([BOOKS], None, "overdue, return the books"),
+        ([BOOKS, PLUMBER], None, "overdue, return the books; and today, ring the plumber at 3 pm"),
+        ([PLUMBER], None, "ring the plumber at 3 pm"),
+        ([PLUMBER], "relative", "today, ring the plumber at 3 pm"),
+        ([CAR], "relative", "on Friday, wash the car"),
+        # A time is only said with its day.
+        (
+            [PLUMBER.model_copy(update={"late": True}), BOOKS.model_copy(update={"at_ms": 0})],
+            None,
+            "overdue, ring the plumber at 3 pm and return the books",
+        ),
+    ],
+)
+def test_tasks_are_said_by_day(items: list[AgendaItem], spec: str | None, said: str) -> None:
+    assert fmt.fact(AgendaFact(items=tuple(items)), "UTC", NOW, spec) == said
+
+
+def test_a_time_in_an_agenda_is_the_households() -> None:
+    fact = AgendaFact(items=(PLUMBER,))
+    assert fmt.fact(fact, "Europe/Berlin", NOW) == "ring the plumber at 4 pm"
+
+
 def timers(*items: tuple[str | None, float, float] | TimerItem) -> TimersFact:
     """Timers, each as its name, its length and what is left, in minutes."""
     return TimersFact(

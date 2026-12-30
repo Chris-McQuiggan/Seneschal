@@ -582,7 +582,8 @@ class SettingChoice(BaseModel):
 @runtime_checkable
 class SettingChoices(Protocol):
     """A module that knows what some of its settings may be, such as one of Home Assistant's
-    lists. Such a setting has the format `module-choice` in the settings' JSON Schema. Optional."""
+    lists. Such a setting has the format `module-choice` in the settings' JSON Schema, and one with
+    a choice for each person `module-choice-per-person`: a map from their IDs. Optional."""
 
     async def setting_choices(self, field: str) -> Sequence[SettingChoice]:
         """What a setting may be, by name. Raises `HomeAssistantError` or

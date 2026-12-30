@@ -185,7 +185,7 @@ onMounted(async () => {
 			<v-card-text>
 				<p class="mb-3">{{ t("music.peopleIntro") }}</p>
 				<p v-if="!people.length">
-					<i18n-t keypath="music.noPeople">
+					<i18n-t keypath="common.noPeople">
 						<template #people
 							><router-link to="/people">{{
 								t("app.nav.people")

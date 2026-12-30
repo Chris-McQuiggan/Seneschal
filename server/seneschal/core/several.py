@@ -16,6 +16,7 @@ import itertools
 import re
 from collections.abc import Awaitable, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
+from typing import Literal
 
 from seneschal.api import Standing, without_politeness
 from seneschal.api.politeness import politeness_before
@@ -353,6 +354,10 @@ class _Sentence:
                     why = ""
                 at = end
                 continue
+            if step is not None and (about := self._is_said_twice(step, before)):
+                why, self._explained = self._said(at, step.end) if about == "next" else "", True
+                at = step.end
+                continue
             why = ""
             if step is None and joins and not await self._is_for_the_next(at):
                 # Home Assistant's skill knows what such a part leaves out.
@@ -434,6 +439,39 @@ class _Sentence:
         stands = {"yes", "likely", "open"}
         return bool(self._by.calls(text)) or await self._by.standing(text) in stands
 
+    def _is_said_twice(self, step: _Step, before: _Step | None) -> Literal["next", "last"] | None:
+        """Beside which request a statement says nothing new, though a tool takes it for one when
+        nobody else does: that after it in "we're out of milk, add it to the shopping list", or that
+        `before` it."""
+        if step.tool is None or self._by.calls(step.text):
+            return None
+        had = None if before is None else self._same(before.full, step.tool)
+        if self._names_as_much(step, had):
+            return "last"
+        said = self._said(step.first, step.end)
+        for end in range(step.end + 1, len(self._spans) + 1):
+            request = self._said(step.end, end)
+            plain = self._by.plain(f"{said}, {request}")
+            if self._names_as_much(step, self._same(plain, step.tool)):
+                return "next"
+            if end > step.end + 1 or _words(self._gap(step.end)) or plain.endswith(request):
+                continue
+            if _words(plain) != _words(f"{said}, {request}"):  # it says what "it" is
+                return "next"
+        return None
+
+    def _names_as_much(self, step: _Step, other: Mapping[str, object] | None) -> bool:
+        """Whether another request of its tool names all that a step does."""
+        some = (c for c in self._by.calls(step.text, last=True) if c.tool == step.tool)
+        call, said = next(some, None), _words(step.text)
+        if call is None or other is None:
+            return False
+        texts = {n: v for n, v in call.arguments.items() if isinstance(v, str)}
+        named = {n: v for n, v in texts.items() if _where(_words(v), said) is not None}
+        return bool(named) and all(
+            one in _each(other.get(name)) for name, value in named.items() for one in _each(value)
+        )
+
     def _adds(self, why: str, before: _Step) -> bool:
         """Whether a reason says more of the request before it, such as where."""
         return _words(self._by.plain(f"{before.full}, {why}")) != _words(before.full)
@@ -463,12 +501,18 @@ class _Sentence:
         return None
 
     async def _by_tool(
-        self, at: int, after: _Step | None, *, last: bool = False, same: bool = False
+        self,
+        at: int,
+        after: _Step | None,
+        *,
+        last: bool = False,
+        same: bool = False,
+        beyond: int = 0,
     ) -> _Step | None:
         """The request of a tool here that begins with a part, and is as many parts as it can
-        be; with `same`, for one more of what the request before is about."""
+        be, `beyond` some; with `same`, for one more of what the request before is about."""
         put = self._one_more if same else self._ways
-        for end in range(len(self._spans), at, -1):
+        for end in range(len(self._spans), max(at, beyond), -1):
             for step in put(at, end, after):
                 calls = self._by.calls(step.text, last=last)
                 if not calls or _in_a_name(step.thing, _names(calls[0].arguments)):
@@ -476,8 +520,23 @@ class _Sentence:
                 if self._is_like(step, calls[0], after) and (
                     await self._is_one(step, calls[0], after)
                 ):
-                    return replace(step, tool=calls[0].tool)
+                    return await self._but_the_next(replace(step, tool=calls[0].tool), after)
         return None
+
+    async def _but_the_next(self, step: _Step, after: _Step | None) -> _Step:
+        """A tool's request without the last of its parts when they rather begin the next: "bread"
+        in "add milk to the shopping list and bread and jam to the packing list". That names one
+        thing or several on both sides of where the request would end."""
+        for end in range(step.first + 1, step.end if step.end < len(self._spans) else 0):
+            for way in self._ways(step.first, end, after):
+                if step.tool is None or self._same(way.text, step.tool) is None:
+                    continue
+                less = replace(way, tool=step.tool)
+                then = await self._by_tool(end, less, beyond=step.end)
+                calls = () if then is None else self._by.calls(then.text)
+                if calls and _running_on(self._text, self._spans, step.end, calls[0]):
+                    return less
+        return step
 
     async def _by_home(self, at: int, after: _Step | None, stands: Standing) -> _Step | None:
         """The request to Home Assistant that begins with a part, and is as few parts as it can
@@ -672,7 +731,8 @@ class _Sentence:
         return not named or (
             had is not None
             and not any(starts[name] for name in named)  # nor the end of a longer one
-            and named <= had.keys() <= call.arguments.keys()
+            and named <= had.keys()
+            and len(had) <= len(call.arguments)  # it may say in another way to which list
         )
 
     async def _begins(self, part: int) -> bool:
@@ -779,6 +839,12 @@ def _is_open(name: Sequence[str]) -> bool:
 def _name(value: object) -> list[str]:
     """A name without the words that make no difference to it."""
     return [w for w in _words("" if value is None else str(value)) if not _SMALL.fullmatch(w)]
+
+
+def _each(value: object) -> list[list[str]]:
+    """The names in one that may be several: "milk and eggs"."""
+    text = "" if value is None else str(value)
+    return [_name(text[start:end]) for start, end in _spans(text)]
 
 
 def _frames(before: str, said: str, names: Collection[Sequence[str]] = ()) -> list[tuple[str, str]]:

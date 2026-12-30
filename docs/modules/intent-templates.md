@@ -98,7 +98,8 @@ sentences as `sentences/<locale>.json` in its package.
 - **Result:** each tool the text matches, the most specific sentence first, with arguments
   validated against the tool's argument schema. Where two tools have the same words, the one whose group
   of sentences has `"metadata": {"first": true}` comes first: "next" is for a page on the screen before it
-  is for the music. The core tries them in turn until one answers, since
+  is for the music. A sentence that is nothing but a wildcard, for what is said alone in answer to the last
+  reply, comes after all others. The core tries them in turn until one answers, since
   a tool may pass a request on. The panel reports a sentence that two tools share when neither says it
   passes requests on (`shared`), and trying a sentence names every tool it matches. In v1 an argument
   schema maps each argument to `string`, `integer`, `number` or `boolean`, with a trailing `?`

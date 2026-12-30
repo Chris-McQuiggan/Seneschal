@@ -79,6 +79,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_display import DisplaySkill
     from seneschal.modules.skill_feedback import FeedbackSkill
     from seneschal.modules.skill_homeassistant import HomeAssistantSkill
+    from seneschal.modules.skill_lists import ListsSkill
     from seneschal.modules.skill_maths import MathsSkill
     from seneschal.modules.skill_mealie import MealieSkill
     from seneschal.modules.skill_music_assistant import MusicSkill
@@ -93,6 +94,7 @@ def test_every_built_in_outcome_is_declared() -> None:
         DisplaySkill,
         FeedbackSkill,
         HomeAssistantSkill,
+        ListsSkill,
         MathsSkill,
         MealieSkill,
         MusicSkill,

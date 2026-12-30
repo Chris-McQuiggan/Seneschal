@@ -91,8 +91,8 @@ def _placeholders(line: str) -> frozenset[str]:
 
 def _specs(fact: Fact) -> tuple[str | None, ...]:
     """The placeholder formats a fact offers: none; for times and dates also their parts, for a
-    list its items as a choice, for an agenda its days by their names, for timers what they are
-    called, as a choice too, and for the weather what there is, and when."""
+    list its items as a choice, for an agenda its days, also the only one, for timers what they
+    are called, as a choice too, and for the weather what there is, and when."""
     if isinstance(fact, InstantFact):
         return (None, "time", "date", "day", "relative")
     if isinstance(fact, DateFact):
@@ -100,7 +100,7 @@ def _specs(fact: Fact) -> tuple[str | None, ...]:
     if isinstance(fact, ListFact):
         return (None, "or")
     if isinstance(fact, AgendaFact):
-        return (None, "day")
+        return (None, "relative", "day")
     if isinstance(fact, TimersFact):
         return (None, "names", "or")
     if isinstance(fact, WeatherFact):

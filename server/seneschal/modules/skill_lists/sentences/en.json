@@ -1,0 +1,1749 @@
+{
+	"intents": {
+		"core.lists.add": {
+			"data": [
+				{
+					"sentences": [
+						"<lists_put> [down] {lists_things:things} [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]",
+						"<lists_put> [down] {lists_things:things} <lists_due> <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>]",
+						"<lists_put> [down] {lists_things:things} <lists_onto> <lists_any> for {lists_for:purpose}",
+						"<lists_put> [down] <lists_onto> <lists_any> {lists_things:things}",
+						"(put|add|stick|pop) {lists_things:things} back <lists_onto> (<lists_any>|{lists_that:list}) [<lists_due>]",
+						"(untick|uncheck|un-tick) {lists_things:things} [(on|in) (<lists_any>|{lists_that:list})]",
+						"<lists_put> {lists_things:things} <lists_onto> (<lists_any>|{lists_that:list}) (<lists_and>|as well as) {lists_also:also}"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing",
+							"name": "lists_no_name",
+							"known": "lists_no_name",
+							"also": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_need> {lists_things:things} [<lists_shop>] [<lists_due>] <lists_so> <lists_put> [down] <lists_those> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]",
+						"[the|our] {lists_things:things} <lists_finished> <lists_so> <lists_put> [down] <lists_itself> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]",
+						"<lists_must> {lists_things:things} [<lists_due>] <lists_so> <lists_put> [down] <lists_those> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_gone> {lists_things:things} [left|now|again|at all] <lists_so> <lists_put> [down] <lists_those> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]",
+						"no [more] {lists_things:things} left <lists_so> <lists_put> [down] <lists_those> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]"
+					],
+					"slots": {
+						"either": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"[the|our] {lists_things:things} <lists_finished> <lists_so> <lists_put> [down] <lists_more_of_it> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]"
+					],
+					"slots": {
+						"maybe": "ended"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things} [<lists_due>] <lists_so> <lists_put> [down] <lists_those> [down] <lists_onto> (<lists_any>|{lists_that:list}) [<lists_tail>] [<lists_due>]"
+					],
+					"slots": {
+						"maybe": "said"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_we> [<lists_really>] (need|want) {lists_things:things} (on|for) <lists_any>"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_put> [down] {lists_them:it} [down] <lists_onto> <lists_any> [<lists_tail>] [<lists_due>]"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_put> [down] <lists_those> [down] <lists_onto> <lists_any> [<lists_tail>]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_put> [down] <lists_some> [else|new|more] <lists_onto> <lists_any> [<lists_tail>]",
+						"<lists_put> <lists_onto> <lists_any>",
+						"<lists_we> (want|need|would like|have) to (add|put) [<lists_some>] [else|new|more] <lists_onto> <lists_any>"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(<lists_put>|create|make) [me] [a|another] [new] <lists_task> [for (me|us)]",
+						"[a] new <lists_task>"
+					],
+					"slots": {
+						"list": "me"
+					}
+				},
+				{
+					"sentences": [
+						"(add|create|make|set up|set|new) [me] [a|another] [new] <lists_task> [to|called|named|saying|that says] {lists_things:things}",
+						"(add|create|make|set up|set|new) [me] [a|another] [new] <lists_task> [to|called|named|saying|that says] {lists_things:things} <lists_due>",
+						"(add|create|make|set up|set) [me] [a|another] [new] <lists_task> <lists_when> [to|called|named|saying|that says] {lists_things:things}"
+					],
+					"slots": {
+						"list": "me"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_make> [me|us] (a|an|another|a new) {lists_name:name} list",
+						"add (a|an) {lists_name:name} list",
+						"(<lists_make>|add) [me|us] [a|another] [new] list (called|named|for) {lists_name:name}",
+						"(<lists_make>|add) [me|us] (a|another) [new] [to-do|todo] list"
+					],
+					"slots": {
+						"new": "yes"
+					},
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_make> [me|us] (a|our|the|my) shopping list"
+					],
+					"slots": {
+						"new": "yes",
+						"list": "shopping"
+					}
+				},
+				{
+					"sentences": [
+						"(add|jot down|note down|write down) {lists_things:things} [<lists_due>]",
+						"(add|put) {lists_things:things} [on] (too|as well|also) [<lists_due>]",
+						"(add|put) [on] {lists_things:things} (too|as well|also) [<lists_due>]"
+					],
+					"slots": {
+						"maybe": "add"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_need> {lists_things:things} [<lists_shop>]"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_gone> {lists_things:things} [left|now|again|at all]"
+					],
+					"slots": {
+						"maybe": "yes",
+						"either": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_need> {lists_things:things} [<lists_shop>] <lists_so> add <lists_those> [on|down|too|as well]",
+						"[the|our] {lists_things:things} <lists_finished> <lists_so> add <lists_those> [on|down|too|as well]"
+					],
+					"slots": {
+						"maybe": "add"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_order"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_gone> {lists_things:things} [left|now|again|at all] <lists_so> add <lists_those> [on|down|too|as well]"
+					],
+					"slots": {
+						"maybe": "add",
+						"either": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_order"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[the|our] {lists_things:things} <lists_finished>"
+					],
+					"slots": {
+						"maybe": "goods"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"no [more] {lists_things:things} left"
+					],
+					"slots": {
+						"maybe": "yes",
+						"either": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_and> {lists_things:things} [too|as well|please] [<lists_due>]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things} (too|as well|also) [<lists_due>]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things}"
+					],
+					"slots": {
+						"again": "bare"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things}",
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things} (not|rather than|instead of) {lists_wrong:wrong}",
+						"[<lists_no>] not {lists_wrong:wrong} (i (said|meant|mean|wanted)|but|it's|it is|it was) {lists_things:things}",
+						"[<lists_no>] i (didn't|did not|don't) (say|mean|want) {lists_wrong:wrong} (i (said|meant|mean|want|wanted)|but) {lists_things:things}",
+						"[<lists_no>] (it's|it is|it was|it should be|that should be|that's|make (it|that)|change (it|that) to) {lists_things:things}",
+						"(no|no no|no wait|no sorry|wait no|sorry no|oh no|nope) [not (that|that one|those)] {lists_things:things}"
+					],
+					"slots": {
+						"instead": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_change"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"(add|put|stick|pop|get) {lists_them:it} [on|down|on there|on it] [then|too|as well|again]"
+					]
+				}
+			]
+		},
+		"core.lists.read": {
+			"data": [
+				{
+					"sentences": [
+						"[<lists_tell>] <lists_what> [<lists_still>] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"<lists_tell> [about] <lists_which> [<lists_when>]",
+						"(read|say|give|list|recite|run through|go through|go over) [me|us] [out|back] <lists_which> [out|back|aloud|out loud|again] [to me|to us|for me|for us] [<lists_when>]",
+						"what does <lists_which> (say|have|have on it|look like|contain|include) [<lists_now>] [<lists_when>]",
+						"how (does <lists_which> look|is <lists_which> looking|'s <lists_which> looking) [<lists_when>]",
+						"(is|are) there (anything|something|any <lists_items>) [else|left|still] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"(is|do <lists_we> have|have <lists_we> got) (anything|something|any <lists_items>) [else|left|still] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"(anything|any <lists_items>) [else|left|still] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"is <lists_which> [still|already] empty",
+						"(what's|what is|what are) <lists_which> [for] [<lists_when>]",
+						"(what's|what is|what else is|what else's) [<lists_still>] (on|in) {lists_that:list} [<lists_now>]",
+						"[is there] (anything|something) [else] [<lists_still>] (on|in) {lists_that:list} [<lists_now>]",
+						"(read|say|give me) {lists_that:list} [out|back|to me|to us] [again|please]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how many [more|other] [<lists_items>] (are|are there|is) [still|left] (on|in) {lists_that:list} [<lists_now>]"
+					],
+					"slots": {
+						"count": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"[what about|how about|and|and what about] {lists_list:list} [<lists_when>]",
+						"[what about|how about|and|and what about] [<lists_the>] {lists_name:name} list [<lists_when>]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_bare",
+							"known": "lists_no_bare"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how many [more|other] [<lists_items>] (are|are there|is|do <lists_we> have|have <lists_we> got) [still|left] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"how many [more|other] [<lists_items>] (does <lists_which> have|has <lists_which> got) [left] [on it]",
+						"how (long|big|full) is <lists_which> [<lists_now>]",
+						"how much is [still|left] (on|in) <lists_which> [<lists_now>] [<lists_when>]",
+						"(is there|do <lists_we> have|have <lists_we> got) (much|a lot|many <lists_items>) [left|still] (on|in) <lists_which> [<lists_now>] [<lists_when>]"
+					],
+					"slots": {
+						"count": "yes"
+					},
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"what [else] (do|should|must|shall) <lists_we> [still|also|actually] (need|buy|get|pick up|(need|have) to <lists_buy>) [<lists_shop>]",
+						"what [else] have <lists_we> got to <lists_buy> [<lists_shop>]",
+						"what (food|shopping|groceries) do <lists_we> [still|also|actually] need [to <lists_buy>] [<lists_shop>]",
+						"(what's|what is) [still|left] (needed|missing|to buy|to get|left to buy|left to get|running low|running out) [<lists_shop>]",
+						"(what are|what're) <lists_we> [running|nearly] (out of|low on|short of)",
+						"(do <lists_we> [still] need|is there|do <lists_we> have) (anything|something|any shopping|any groceries) [else] [to <lists_buy>] <lists_shop>",
+						"do <lists_we> [still] need (anything|something|any shopping|any groceries) [else]",
+						"[is there] anything [else] ((we|i) need|to buy|to get|needed) [<lists_shop>]",
+						"what am i [going to] (getting|get|buying|buy) <lists_shop>"
+					],
+					"slots": {
+						"list": "shopping"
+					}
+				},
+				{
+					"sentences": [
+						"how many [more] (things|items) do <lists_we> [still] need [to <lists_buy>] [<lists_shop>]",
+						"how much [more] do <lists_we> [still] need to <lists_buy> [<lists_shop>]"
+					],
+					"slots": {
+						"list": "shopping",
+						"count": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"what (do we [still] (have|need) to|have we [still] got to|must we) (do|get done) [<lists_when>]",
+						"what (do we have|have we got) [left|still] to do [<lists_when>]",
+						"what (needs|still needs) (doing|to be done|to get done) [around the house] [<lists_when>]",
+						"what (has|still has) to be done [<lists_when>]",
+						"(what's|what is|what else is|what is there|what's there) [still|left|there] to do [<lists_when>]",
+						"[what|which] <lists_items> (are there|are left|need doing|need to be done) [to do] [<lists_when>]",
+						"(do we have|have we got|is there) (anything|something|much|a lot|any (jobs|tasks|chores)) [left|still|else] to do [<lists_when>]"
+					],
+					"slots": {
+						"list": "to_do"
+					}
+				},
+				{
+					"sentences": [
+						"how many (jobs|tasks|chores|to-dos|things) (do we have|have we got|are there|are left) [left|still] to do [<lists_when>]"
+					],
+					"slots": {
+						"list": "to_do",
+						"count": "yes"
+					}
+				}
+			]
+		},
+		"core.lists.mine": {
+			"data": [
+				{
+					"sentences": [
+						"[<lists_tell>] <lists_what> [<lists_still>] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"<lists_tell> [about] {lists_own:list} [<lists_when>]",
+						"(read|say|give|list|recite|run through|go through|go over) [me|us] [out|back] {lists_own:list} [out|back|aloud|out loud|again] [to me|to us|for me|for us] [<lists_when>]",
+						"what does {lists_own:list} (say|have|have on it|look like|contain|include) [<lists_now>] [<lists_when>]",
+						"how (does {lists_own:list} look|is {lists_own:list} looking|'s {lists_own:list} looking) [<lists_when>]",
+						"(is|are) there (anything|something|any <lists_items>) [else|left|still] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"(is|do <lists_we> have|have <lists_we> got) (anything|something|any <lists_items>) [else|left|still] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"(anything|any <lists_items>) [else|left|still] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"is {lists_own:list} [still|already] empty",
+						"(what's|what is|what are) {lists_own:list} [for] [<lists_when>]",
+						"{lists_own:list} [<lists_when>]",
+						"(is|are) [there] [any|some|the] {lists_thing:thing} [already|still] (on|in) {lists_own:list} [<lists_now>|yet|too|as well]",
+						"(do <lists_we> have|have <lists_we> got|have you got) [any|some|the] {lists_thing:thing} [already|still] (on|in) {lists_own:list} [<lists_now>|yet]",
+						"(did|have|has) <lists_someone> [already] (add|added|put|write|written|get|got) [any|some|the] {lists_thing:thing} [down] [already] <lists_onto> {lists_own:list} [already|yet]",
+						"does {lists_own:list} (have|say|include|contain|mention) [any|some|the] {lists_thing:thing} [on it]",
+						"(check|see|tell me|do you know|make sure) (if|whether|that) [there (is|are)] [any|some|the] {lists_thing:thing} [is|are] [already|still] (on|in) {lists_own:list}"
+					],
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how many [more|other] [<lists_items>] (are|are there|is|do <lists_we> have|have <lists_we> got) [still|left] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"how many [more|other] [<lists_items>] (does {lists_own:list} have|has {lists_own:list} got) [left] [on it]",
+						"how (long|big|full) is {lists_own:list} [<lists_now>]",
+						"how much is [still|left] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]",
+						"(is there|do <lists_we> have|have <lists_we> got) (much|a lot|many <lists_items>) [left|still] (on|in) {lists_own:list} [<lists_now>] [<lists_when>]"
+					],
+					"slots": {
+						"count": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"how (much|many) {lists_thing:thing} (is|are|is there|are there|do <lists_we> (need|have)|did (we|i) put) (on|in) {lists_own:list}"
+					],
+					"slots": {
+						"how": "yes"
+					},
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"what (do i [still] (have|need) to|have i [still] got to|must i) (do|get done|finish|be doing) [<lists_when>]",
+						"what (do i have|have i got) [left|still] to do [<lists_when>]",
+						"what (should|shall|can|could) i (do|get done|be doing|work on) <lists_when>",
+						"(do i have|have i got) (anything|something|much|a lot|any (jobs|tasks|chores)) [left|still|else] to do [<lists_when>]",
+						"[what|which] (jobs|tasks|chores|to-dos|todos) (do i have|have i got) [left|still] [to do] [<lists_when>]",
+						"(what's|what is|what are the (tasks|things|jobs)) due [<lists_when>]",
+						"(is|are) [there] (anything|something|any tasks|any jobs) due [<lists_when>]",
+						"(anything|any tasks|any jobs) due [<lists_when>]"
+					],
+					"slots": {
+						"list": "me"
+					}
+				},
+				{
+					"sentences": [
+						"how many (jobs|tasks|chores|to-dos|things) (do i have|have i got) [left|still] [to do] [<lists_when>]"
+					],
+					"slots": {
+						"list": "me",
+						"count": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|what are the tasks|which tasks are|what tasks are) {lists_late:day}",
+						"(is|are|do i have|have i got) [there] (anything|something|any tasks|any jobs) {lists_late:day}",
+						"(anything|any tasks|any jobs) {lists_late:day}",
+						"[what|which] {lists_late:day} <lists_items> (do i have|have i got|are there)"
+					],
+					"slots": {
+						"list": "me"
+					}
+				},
+				{
+					"sentences": [
+						"what should i have done [by now|already]",
+						"(what am i|am i) behind (on|with) [anything]",
+						"what have i (forgotten|missed) [to do]"
+					],
+					"slots": {
+						"list": "me",
+						"day": "late"
+					}
+				}
+			]
+		},
+		"core.lists.has": {
+			"data": [
+				{
+					"sentences": [
+						"(is|are) [there] [any|some|the] {lists_thing:thing} [already|still] (on|in) (<lists_which>|{lists_that:list}) [<lists_now>|yet|too|as well]",
+						"(do <lists_we> have|have <lists_we> got|have you got) [any|some|the] {lists_thing:thing} [already|still] (on|in) (<lists_which>|{lists_that:list}) [<lists_now>|yet]",
+						"(did|have|has) <lists_someone> [already] (add|added|put|write|written|get|got) [any|some|the] {lists_thing:thing} [down] [already] <lists_onto> (<lists_which>|{lists_that:list}) [already|yet]",
+						"does (<lists_which>|{lists_that:list}) (have|say|include|contain|mention) [any|some|the] {lists_thing:thing} [on it]",
+						"(check|see|tell me|do you know|make sure) (if|whether|that) [there (is|are)] [any|some|the] {lists_thing:thing} [is|are] [already|still] (on|in) (<lists_which>|{lists_that:list})"
+					],
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (much|many) {lists_thing:thing} (is|are|is there|are there|do <lists_we> (need|have)|did (we|i) put) (on|in) (<lists_which>|{lists_that:list})"
+					],
+					"slots": {
+						"how": "yes"
+					},
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"do <lists_we> [still] need [any|any more|some|some more|more|to <lists_buy>] {lists_thing:thing} [<lists_shop>|too|as well]",
+						"do <lists_we> [still] need to <lists_buy> [any|any more|some|some more|more] {lists_thing:thing} [<lists_shop>]"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"how (much|many) {lists_thing:thing} (do|should|must) <lists_we> [need to] (need|buy|get)"
+					],
+					"slots": {
+						"maybe": "yes",
+						"how": "yes"
+					},
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"(and|what about|how about|and what about) [any|some|the] {lists_thing:thing}"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"thing": "lists_no_thing"
+						},
+						"last": true
+					}
+				}
+			]
+		},
+		"core.lists.done": {
+			"data": [
+				{
+					"sentences": [
+						"<lists_tick> off {lists_things:things} [(on|from|in) <lists_any>]",
+						"<lists_tick> {lists_things:things} off [<lists_any>|(on|from|in|of) <lists_any>]",
+						"(tick|check|cross|mark) {lists_things:things} (on|in) <lists_any>",
+						"(mark|set) {lists_things:things} [off] [as|to] <lists_done> [(on|in) <lists_any>]",
+						"(complete|finish) {lists_things:things} (on|from|in) <lists_any>"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_tick> off {lists_them:it} [(on|from|in) <lists_any>]",
+						"<lists_tick> {lists_them:it} off [<lists_any>|(on|from|in|of) <lists_any>]",
+						"(mark|set) {lists_them:it} [off] [as|to] <lists_done> [(on|in) <lists_any>]",
+						"<lists_have> [already|just|now] (<lists_got>|done|finished) {lists_them:it} [already|now]",
+						"<lists_we> (got|bought|did) {lists_them:it} [already|now|today|yesterday]",
+						"{lists_them:it} (is|are|'s|'re) [already] (done|bought|sorted)"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_have> [already|just|now] (<lists_got>|done|finished|completed|finished with) {lists_things:things} [already|now|today|this morning|yesterday]",
+						"<lists_we> [already|just] (<lists_got>|finished) {lists_things:things} [already|now|today|this morning|yesterday]",
+						"<lists_we> [already] have {lists_things:things} [already|now]",
+						"[the|our|my] {lists_things:things} (is|are|has been|have been) [already|all|now] (done|bought|sorted|finished|<lists_in_there>)",
+						"[i'm|we're|i am|we are] (done|finished) with {lists_things:things}",
+						"got {lists_things:things}"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_have> [already|just|now|finally] {lists_did:did}",
+						"<lists_we> [already|just|finally] {lists_did:did}"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"did": "lists_no_order"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_has_got> {lists_things:things} [<lists_by_now>] <lists_so> (<lists_tick> <lists_those> off|<lists_tick> off <lists_those>|(mark|set) <lists_those> [off] [as|to] <lists_done>) [<lists_any>|(on|from|in|of) <lists_any>]",
+						"[the|our|my] {lists_things:things} (is|are|has been|have been) [already|all|now] (<lists_done>|<lists_in_there>) <lists_so> (<lists_tick> <lists_those> off|<lists_tick> off <lists_those>|(mark|set) <lists_those> [off] [as|to] <lists_done>) [<lists_any>|(on|from|in|of) <lists_any>]"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(<lists_have>|<lists_we>) [already|just|finally] {lists_did:did} <lists_so> (<lists_tick> <lists_those> off|<lists_tick> off <lists_those>|(mark|set) <lists_those> [off] [as|to] <lists_done>) [<lists_any>|(on|from|in|of) <lists_any>]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name",
+							"did": "lists_no_order"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_and> {lists_things:things} [too|as well|please]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things} (too|as well|also)"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things}"
+					],
+					"slots": {
+						"again": "bare"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things}",
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things} (not|rather than|instead of) {lists_wrong:wrong}",
+						"[<lists_no>] not {lists_wrong:wrong} (i (said|meant|mean|wanted)|but|it's|it is|it was) {lists_things:things}",
+						"[<lists_no>] i (didn't|did not|don't) (say|mean|want) {lists_wrong:wrong} (i (said|meant|mean|want|wanted)|but) {lists_things:things}",
+						"[<lists_no>] (it's|it is|it was|it should be|that should be|that's|make (it|that)|change (it|that) to) {lists_things:things}",
+						"(no|no no|no wait|no sorry|wait no|sorry no|oh no|nope) [not (that|that one|those)] {lists_things:things}"
+					],
+					"slots": {
+						"instead": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_change"
+						},
+						"last": true
+					}
+				}
+			]
+		},
+		"core.lists.remove": {
+			"data": [
+				{
+					"sentences": [
+						"<lists_take> [all] {lists_things:things} [back] <lists_off> (<lists_any>|{lists_that:list}) [again|for (me|us)]",
+						"take off {lists_things:things} (from|on) (<lists_any>|{lists_that:list})"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_take> {lists_them:it} [back] <lists_off> (<lists_any>|{lists_that:list}) [again|for (me|us)]",
+						"take {lists_them:it} [back] off [again]",
+						"(remove|delete|erase) {lists_them:it} [again]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"take {lists_things:things} [back] off [again]",
+						"[actually|no] (take off|remove|delete|forget [about]|scrap|skip|drop|cancel|leave out|leave off|never mind [about]) {lists_things:things} [after all|actually|then]",
+						"(we|i) (don't|do not|won't|no longer|don't actually|don't really) need [any|any more|to <lists_buy>] {lists_things:things} [any more|anymore|after all|now|any longer]"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[<lists_no>] not {lists_things:things} [after all|actually|then|though]"
+					],
+					"slots": {
+						"instead": "not"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_not"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<lists_has_got> {lists_things:things} [<lists_by_now>] <lists_so> <lists_take> <lists_those> [back] (<lists_off> (<lists_any>|{lists_that:list})|off) [again]",
+						"[the|our|my] {lists_things:things} (is|are|has been|have been) [already|all|now] (<lists_done>|<lists_in_there>) <lists_so> <lists_take> <lists_those> [back] (<lists_off> (<lists_any>|{lists_that:list})|off) [again]"
+					],
+					"metadata": {
+						"without": {
+							"things": "lists_no_order",
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(<lists_have>|<lists_we>) [already|just|finally] {lists_did:did} <lists_so> <lists_take> <lists_those> [back] (<lists_off> (<lists_any>|{lists_that:list})|off) [again]"
+					],
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name",
+							"did": "lists_no_order"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<lists_and> {lists_things:things} [too|as well|please]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things} (too|as well|also)"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{lists_things:things}"
+					],
+					"slots": {
+						"again": "bare"
+					},
+					"metadata": {
+						"without": {
+							"things": "lists_no_thing"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things}",
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) {lists_things:things} (not|rather than|instead of) {lists_wrong:wrong}",
+						"[<lists_no>] not {lists_wrong:wrong} (i (said|meant|mean|wanted)|but|it's|it is|it was) {lists_things:things}",
+						"[<lists_no>] i (didn't|did not|don't) (say|mean|want) {lists_wrong:wrong} (i (said|meant|mean|want|wanted)|but) {lists_things:things}",
+						"[<lists_no>] (it's|it is|it was|it should be|that should be|that's|make (it|that)|change (it|that) to) {lists_things:things}",
+						"(no|no no|no wait|no sorry|wait no|sorry no|oh no|nope) [not (that|that one|those)] {lists_things:things}"
+					],
+					"slots": {
+						"instead": "yes"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"things": "lists_no_change"
+						},
+						"last": true
+					}
+				}
+			]
+		},
+		"core.lists.clear": {
+			"data": [
+				{
+					"sentences": [
+						"(clear|empty|wipe|delete|erase|reset|clean|scrap|bin|trash|clear out|empty out|wipe out|clear off) <lists_any> [out|completely|now]",
+						"(remove|take|delete|clear|wipe|get rid of|erase) (everything|all|all of it|all [of] [the] (items|things|stuff|tasks)|the lot|the whole lot) [that's|that is] (from|off|off of|on|in) <lists_any>",
+						"(start|begin) <lists_any> (again|afresh|over|over again|from scratch|from the beginning)",
+						"start again with <lists_any>",
+						"(clear|empty|wipe) {lists_that:list} [out|completely|now]",
+						"(remove|take|delete|clear|wipe) (everything|all of it|the lot|the whole lot) (from|off|off of|on|in) {lists_that:list}"
+					],
+					"slots": {
+						"what": "all"
+					},
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(start|begin|make|create) a (new|fresh|blank|clean) shopping list",
+						"[a] new shopping list"
+					],
+					"slots": {
+						"what": "all",
+						"list": "shopping"
+					}
+				},
+				{
+					"sentences": [
+						"(clear|remove|delete|take|get rid of|tidy up|clean up|clear up|clear away|clear out|take off|erase|wipe) <lists_ticked> [away|off|out] [[on|from|off|in] <lists_any>]",
+						"(tidy|tidy up|clean up|clear up|sort out) <lists_any>",
+						"tidy <lists_any> up"
+					],
+					"slots": {
+						"what": "done"
+					},
+					"metadata": {
+						"without": {
+							"name": "lists_no_name",
+							"known": "lists_no_name"
+						}
+					}
+				}
+			]
+		},
+		"core.lists.which": {
+			"data": [
+				{
+					"sentences": [
+						"(which|what) [other|different|kind of|sort of] [to-do|todo|shopping] lists (do <lists_we> have|are there|have <lists_we> got|can you (see|use|read)|do you (know|have)|exist)",
+						"(what|which) are [all] (the|our|my|your) [to-do|todo] lists",
+						"(tell me|list|name|read [me|us] [out]|read out) [all] [the|our|my] [names of] [the|our|my] lists",
+						"how many lists (do <lists_we> have|are there|have <lists_we> got)",
+						"(do <lists_we> have|are there|have <lists_we> got) any [other] lists"
+					]
+				}
+			]
+		},
+		"core.lists.undo": {
+			"data": [
+				{
+					"sentences": [
+						"(undo|revert|reverse|cancel|scrap) {lists_them:it} [again]",
+						"(take|change) {lists_them:it} back [again]",
+						"undo [the] last (one|thing|item|change)",
+						"undo",
+						"cancel",
+						"stop {lists_them:it}"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(put|add|bring|get) {lists_them:it} back [again] [<lists_onto> (it|there|the list|<lists_the> [shopping|to-do|to do|todo] list)]",
+						"(untick|uncheck|un-tick) {lists_them:it} [again]",
+						"restore {lists_them:it}"
+					],
+					"slots": {
+						"put": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
+				}
+			]
+		},
+		"core.lists.other": {
+			"data": [
+				{
+					"sentences": [
+						"[<lists_no>] i (said|meant|mean|wanted|asked for) [(on|onto|on to|to|for|from|off|in|into)] <lists_any> [instead|not [(on|onto|on to|to|for|from|off|in|into)] ({lists_list:wrong}|{lists_own:wrong}|[<lists_the>] {lists_wrong:wrong} [list])]",
+						"(no|no no|no wait|no sorry|wait no|sorry no|oh no|oh sorry|nope|sorry) [not (that|that one|that list)] [(on|onto|on to|to|for|from|off|in|into)] <lists_any> [instead|please|not [(on|onto|on to|to|for|from|off|in|into)] ({lists_list:wrong}|{lists_own:wrong}|[<lists_the>] {lists_wrong:wrong} [list])]",
+						"[<lists_no>] [(on|onto|on to|to|for|from|off|in|into)] <lists_any> (instead|rather|not [(on|onto|on to|to|for|from|off|in|into)] ({lists_list:wrong}|{lists_own:wrong}|[<lists_the>] {lists_wrong:wrong} [list]))",
+						"[<lists_no>] not [(on|onto|on to|to|for|from|off|in|into)] ({lists_list:wrong}|{lists_own:wrong}|[<lists_the>] {lists_wrong:wrong} [list]) [but|i (said|meant)] [(on|onto|on to|to|for|from|off|in|into)] <lists_any>",
+						"(on|onto|on to|to|for|from|off|in|into) <lists_any> [too|as well|also]",
+						"[<lists_no>] (put|add|stick) {lists_them:it} [over] (to|on|onto|on to|in|into) <lists_any> (instead|rather)",
+						"(no|no no|no wait|no sorry|wait no|sorry no|oh no|oh sorry|nope|sorry) (put|add|stick) {lists_them:it} [over] (to|on|onto|on to|in|into) <lists_any>",
+						"[<lists_no>] (move|transfer|shift|switch|change|swap) {lists_them:it} [over|across] (to|on|onto|on to|into) <lists_any> [instead]",
+						"[<lists_no>] (it|that|this|they|those) (should|must|(has|have|needs|need|ought|was supposed|were supposed|was meant|were meant) to) (be|go|have been|have gone) (on|onto|in|to) <lists_any> [instead]",
+						"[<lists_no>] (it|that|this|they|those) (goes|go|belongs|belong) (on|onto|in|to) <lists_any> [instead]",
+						"[<lists_no>] [(that's|that is|that was|it's)] [the] wrong list [i (said|meant|wanted)] [(on|onto|on to|to|for|from|off|in|into)] <lists_any>",
+						"[<lists_no>] [(that's|that is|that was|it's)] [the] wrong list",
+						"[<lists_no>] [(on|onto|on to|to|for|from|off|in|into)] the other list"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": "lists_no_bare",
+							"known": "lists_no_bare"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"({lists_list:list}|{lists_own:list}|[<lists_the>] {lists_name:name} list)"
+					],
+					"slots": {
+						"again": "bare"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": "lists_no_bare",
+							"known": "lists_no_bare"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(and|what about|how about|and what about) [(on|onto|on to|to|for|from|off|in|into)] ({lists_list:list}|{lists_own:list}|[<lists_the>] {lists_name:name} list)"
+					],
+					"slots": {
+						"again": "about"
+					},
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": "lists_no_bare",
+							"known": "lists_no_bare"
+						}
+					}
+				}
+			]
+		}
+	},
+	"lists": {
+		"lists_list": {
+			"values": [
+				{
+					"in": "[the|our|my|your|this|that|a] shopping list",
+					"out": "shopping"
+				},
+				{
+					"in": "(the|our|my) shopping",
+					"out": "shopping"
+				},
+				{
+					"in": "[the|our|your|this|that|a] (to-do|to do|todo|to-dos|to dos|todos|task|tasks) list",
+					"out": "to_do"
+				},
+				{
+					"in": "[the|our|your] list of (to-dos|to dos|todos|tasks|things to do|jobs to do)",
+					"out": "to_do"
+				},
+				{
+					"in": "(the|our) (to-dos|to dos|todos|tasks|things to do|jobs to do)",
+					"out": "to_do"
+				},
+				{
+					"in": "(the|our) (jobs|chores)",
+					"out": "to_do"
+				},
+				{
+					"in": "(the|our|that|this|your) list",
+					"out": "the"
+				}
+			]
+		},
+		"lists_own": {
+			"values": [
+				{
+					"in": "my [own] (to-do|to do|todo|to-dos|to dos|todos|task|tasks) list",
+					"out": "mine"
+				},
+				{
+					"in": "my list of (to-dos|to dos|todos|tasks|things to do|jobs to do)",
+					"out": "mine"
+				},
+				{
+					"in": "my (to-dos|to dos|todos|tasks|things to do|jobs to do)",
+					"out": "mine"
+				},
+				{
+					"in": "my [own] list",
+					"out": "my"
+				}
+			]
+		},
+		"lists_that": {
+			"values": [
+				{
+					"in": "(it|there)",
+					"out": "it"
+				}
+			]
+		},
+		"lists_name": {
+			"wildcard": true
+		},
+		"lists_known": {
+			"wildcard": true
+		},
+		"lists_things": {
+			"wildcard": true
+		},
+		"lists_thing": {
+			"wildcard": true
+		},
+		"lists_also": {
+			"wildcard": true
+		},
+		"lists_wrong": {
+			"wildcard": true
+		},
+		"lists_did": {
+			"wildcard": true
+		},
+		"lists_for": {
+			"wildcard": true
+		},
+		"lists_at": {
+			"wildcard": true
+		},
+		"lists_them": {
+			"values": [
+				{
+					"in": "(it|that|this|that one|this one)",
+					"out": "it"
+				},
+				{
+					"in": "(them|those|these|both|both of them|them both|all of them|them all|all of those)",
+					"out": "them"
+				}
+			]
+		},
+		"lists_day": {
+			"values": [
+				{
+					"in": "today",
+					"out": "today"
+				},
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "[the] day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "monday",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "friday",
+					"out": "friday"
+				},
+				{
+					"in": "saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				},
+				{
+					"in": "[the|this] [coming] weekend",
+					"out": "weekend"
+				},
+				{
+					"in": "(this week|[the] (end|rest) of (the|this) week)",
+					"out": "week"
+				},
+				{
+					"in": "next week",
+					"out": "next-week"
+				},
+				{
+					"in": "christmas eve",
+					"out": "12-24"
+				},
+				{
+					"in": "christmas [day]",
+					"out": "12-25"
+				},
+				{
+					"in": "boxing day",
+					"out": "12-26"
+				},
+				{
+					"in": "new year's eve",
+					"out": "12-31"
+				},
+				{
+					"in": "new year's day",
+					"out": "01-01"
+				}
+			]
+		},
+		"lists_part": {
+			"values": [
+				{
+					"in": "[in the] morning",
+					"out": "in the morning"
+				},
+				{
+					"in": "[in the] afternoon",
+					"out": "in the afternoon"
+				},
+				{
+					"in": "[in the] evening",
+					"out": "in the evening"
+				},
+				{
+					"in": "[at] night",
+					"out": "at night"
+				}
+			]
+		},
+		"lists_tonight": {
+			"values": [
+				{
+					"in": "this morning",
+					"out": "this morning"
+				},
+				{
+					"in": "this afternoon",
+					"out": "this afternoon"
+				},
+				{
+					"in": "this evening",
+					"out": "this evening"
+				},
+				{
+					"in": "tonight",
+					"out": "tonight"
+				}
+			]
+		},
+		"lists_date": {
+			"values": [
+				{
+					"in": "(1st|first)",
+					"out": 1
+				},
+				{
+					"in": "(2nd|second)",
+					"out": 2
+				},
+				{
+					"in": "(3rd|third)",
+					"out": 3
+				},
+				{
+					"in": "(4th|fourth)",
+					"out": 4
+				},
+				{
+					"in": "(5th|fifth)",
+					"out": 5
+				},
+				{
+					"in": "(6th|sixth)",
+					"out": 6
+				},
+				{
+					"in": "(7th|seventh)",
+					"out": 7
+				},
+				{
+					"in": "(8th|eighth)",
+					"out": 8
+				},
+				{
+					"in": "(9th|ninth)",
+					"out": 9
+				},
+				{
+					"in": "(10th|tenth)",
+					"out": 10
+				},
+				{
+					"in": "(11th|eleventh)",
+					"out": 11
+				},
+				{
+					"in": "(12th|twelfth)",
+					"out": 12
+				},
+				{
+					"in": "(13th|thirteenth)",
+					"out": 13
+				},
+				{
+					"in": "(14th|fourteenth)",
+					"out": 14
+				},
+				{
+					"in": "(15th|fifteenth)",
+					"out": 15
+				},
+				{
+					"in": "(16th|sixteenth)",
+					"out": 16
+				},
+				{
+					"in": "(17th|seventeenth)",
+					"out": 17
+				},
+				{
+					"in": "(18th|eighteenth)",
+					"out": 18
+				},
+				{
+					"in": "(19th|nineteenth)",
+					"out": 19
+				},
+				{
+					"in": "(20th|twentieth)",
+					"out": 20
+				},
+				{
+					"in": "(21st|twenty first)",
+					"out": 21
+				},
+				{
+					"in": "(22nd|twenty second)",
+					"out": 22
+				},
+				{
+					"in": "(23rd|twenty third)",
+					"out": 23
+				},
+				{
+					"in": "(24th|twenty fourth)",
+					"out": 24
+				},
+				{
+					"in": "(25th|twenty fifth)",
+					"out": 25
+				},
+				{
+					"in": "(26th|twenty sixth)",
+					"out": 26
+				},
+				{
+					"in": "(27th|twenty seventh)",
+					"out": 27
+				},
+				{
+					"in": "(28th|twenty eighth)",
+					"out": 28
+				},
+				{
+					"in": "(29th|twenty ninth)",
+					"out": 29
+				},
+				{
+					"in": "(30th|thirtieth)",
+					"out": 30
+				},
+				{
+					"in": "(31st|thirty first)",
+					"out": 31
+				}
+			]
+		},
+		"lists_number": {
+			"range": {
+				"from": 1,
+				"to": 31
+			}
+		},
+		"lists_month": {
+			"values": [
+				{
+					"in": "january",
+					"out": 1
+				},
+				{
+					"in": "february",
+					"out": 2
+				},
+				{
+					"in": "march",
+					"out": 3
+				},
+				{
+					"in": "april",
+					"out": 4
+				},
+				{
+					"in": "may",
+					"out": 5
+				},
+				{
+					"in": "june",
+					"out": 6
+				},
+				{
+					"in": "july",
+					"out": 7
+				},
+				{
+					"in": "august",
+					"out": 8
+				},
+				{
+					"in": "september",
+					"out": 9
+				},
+				{
+					"in": "october",
+					"out": 10
+				},
+				{
+					"in": "november",
+					"out": 11
+				},
+				{
+					"in": "december",
+					"out": 12
+				}
+			]
+		},
+		"lists_late": {
+			"values": [
+				{
+					"in": "(overdue|late|past due)",
+					"out": "late"
+				}
+			]
+		},
+		"lists_no_thing": {
+			"values": [
+				"list",
+				"lists",
+				"playlist",
+				"queue",
+				"ingredients",
+				"recipe",
+				"recipes"
+			]
+		},
+		"lists_no_change": {
+			"values": [
+				"list",
+				"lists",
+				"playlist",
+				"queue",
+				"ingredients",
+				"recipe",
+				"recipes",
+				"not",
+				"instead",
+				"rather"
+			]
+		},
+		"lists_no_not": {
+			"values": [
+				"list",
+				"lists",
+				"playlist",
+				"queue",
+				"said",
+				"meant",
+				"mean",
+				"wanted",
+				"but",
+				"it's",
+				"that's",
+				"now",
+				"that",
+				"it"
+			]
+		},
+		"lists_no_order": {
+			"values": [
+				"list",
+				"lists",
+				"playlist",
+				"queue",
+				"ingredients",
+				"recipe",
+				"recipes",
+				"it",
+				"them",
+				"that"
+			]
+		},
+		"lists_no_bare": {
+			"values": [
+				"list",
+				"lists",
+				"a",
+				"an",
+				"the",
+				"my",
+				"our",
+				"and",
+				"or",
+				"of",
+				"with",
+				"for",
+				"about",
+				"to",
+				"on",
+				"onto",
+				"in",
+				"into",
+				"at",
+				"from",
+				"off",
+				"is",
+				"are",
+				"was",
+				"there",
+				"any",
+				"all",
+				"this",
+				"that",
+				"what",
+				"what's",
+				"which",
+				"who",
+				"how",
+				"when",
+				"where",
+				"why",
+				"i",
+				"i'm",
+				"we",
+				"we're",
+				"you",
+				"it",
+				"it's",
+				"them",
+				"me",
+				"us",
+				"make",
+				"create",
+				"start",
+				"new",
+				"write",
+				"give",
+				"show",
+				"see",
+				"open",
+				"close",
+				"read",
+				"play",
+				"add",
+				"put",
+				"take",
+				"remove",
+				"delete",
+				"clear",
+				"empty",
+				"find",
+				"get",
+				"send",
+				"share",
+				"print",
+				"check",
+				"do",
+				"does",
+				"can",
+				"could",
+				"need",
+				"want",
+				"no",
+				"not"
+			]
+		},
+		"lists_no_name": {
+			"values": [
+				"list",
+				"lists",
+				"then",
+				"to",
+				"on",
+				"onto",
+				"from",
+				"off",
+				"is",
+				"are"
+			]
+		}
+	},
+	"expansion_rules": {
+		"lists_the": "(the|our|my|this|that|your)",
+		"lists_named": "([<lists_the>] {lists_name:name} list|[<lists_the>] {lists_known:known})",
+		"lists_which": "({lists_list:list}|<lists_named>)",
+		"lists_any": "({lists_list:list}|{lists_own:list}|<lists_named>)",
+		"lists_on": "(for|on|by|at|over|during|due|due on|due by|due for|until|till|before the end of)",
+		"lists_when": "([<lists_on>] {lists_day:day} [{lists_part:part}]|[<lists_on>] {lists_tonight:part}|[<lists_on>] the {lists_date:date} [[of] {lists_month:month}]|[<lists_on>] ({lists_date:date}|{lists_number:date}) {lists_month:month}|[<lists_on>] {lists_month:month} [the] ({lists_date:date}|{lists_number:date}))",
+		"lists_due": "(<lists_when>|<lists_when> at {lists_at:at}|at {lists_at:at} <lists_when>)",
+		"lists_tail": "(too|as well|also|again|for (me|us)|please)",
+		"lists_and": "(and|also|plus|and also|and then|oh and|and maybe)",
+		"lists_no": "(no|sorry|wait|oh|actually|no wait|no sorry|no actually|oh no|sorry no|wait no|nope)",
+		"lists_put": "(add|put|stick|pop|write|jot|note|get|chuck|bung|whack|throw|include|enter|log)",
+		"lists_onto": "(to|on|onto|on to|in|into)",
+		"lists_some": "(something|a few things|[a|an|another|some|some more|more] [new] (item|items|thing|things|entry|stuff|task|tasks|to-do|to-dos|job|jobs|chore))",
+		"lists_make": "(make|create|start|begin|set up|write)",
+		"lists_task": "(task|to-do|to do|todo|job|chore)",
+		"lists_shop": "((from|at|in|for|while (i'm|we're) at) ([the|our] (shop|shops|supermarket|supermarkets|store|stores|market|grocery store|corner shop|butcher's|baker's|greengrocer's|chemist|chemist's|pharmacy)|town|tesco|asda|aldi|lidl|sainsbury's|morrisons|waitrose|costco|walmart))",
+		"lists_buy": "(buy|get|pick up|grab)",
+		"lists_we": "(we|i)",
+		"lists_really": "(really|also|still|now|will|urgently|definitely|probably|just|actually)",
+		"lists_need": "(<lists_we> [<lists_really>] need [to <lists_buy>]|we'll need [to <lists_buy>]|i'll need [to <lists_buy>]|<lists_we> [<lists_really>] (have to|must|should|ought to|had better|have got to) <lists_buy>|(we've|i've) got to <lists_buy>|(we'd|i'd) better <lists_buy>|<lists_we> could do with|<lists_we> want to buy|(don't|do not) (forget|let (me|us) forget) [to <lists_buy>]|remember [to <lists_buy>]|buy|pick up)",
+		"lists_nearly": "(nearly|almost|just about|just|completely|all|totally|really|very|a bit|getting|running|already)",
+		"lists_gone": "((we're|we are|i'm|i am) [<lists_nearly>] [<lists_nearly>] (out of|short of|short on|low on)|(we've|we have|i've|i have) [<lists_nearly>] (run (out of|low on|short of)|got no|used [up] [all]|finished|no)|(there's|there is|there are) (no|hardly any|not much|not many)|(there's not|there isn't|there is not|there aren't|there are not) (any|much|many|enough)|(we|i) (don't|do not) have (any|much|many|enough)|(we|i) (haven't|have not) got (any|much|many|enough)|(we|i) ran out of)",
+		"lists_finished": "((is|are) [<lists_nearly>] [<lists_nearly>] (low|out|gone|finished|empty|used up)|(has|have) [<lists_nearly>] (run out|gone|finished))",
+		"lists_so": "[and|so|then|oh|and so|so then|well] [please|just] [can you|could you|would you|will you|can we|could we|let's|you can|you could|i want you to] [please|just|also]",
+		"lists_those": "(<lists_itself>|<lists_more_of_it>)",
+		"lists_itself": "(it|them|that|those|this|these|both|one|another|another one|that one|both of them|all of them|all of it|it all|them all|those all|all that|all those)",
+		"lists_more_of_it": "(some|some more|more|a few|a few more|a couple|a couple more)",
+		"lists_must": "(<lists_we> [<lists_really>] (need|have|ought|want) to|<lists_we> [<lists_really>] (must|should|had better)|(i'd|we'd) better|(i've|we've) got to|(don't|do not) let (me|us) forget [to]|(don't|do not) forget [to]|<lists_we> (mustn't|must not|can't|shouldn't) forget [to]|<lists_we> forgot [to]|remember to|remind (me|us) to)",
+		"lists_tell": "((tell|remind) (me|us))",
+		"lists_what": "(what's|what is|what else is|what else's|what all is|what do <lists_we> have|what have <lists_we> got|what (things|items|else) (are|are there|is there|do <lists_we> have|have <lists_we> got)|what is there|what are)",
+		"lists_still": "(still|left|currently|now|there|written|written down|already|due)",
+		"lists_now": "(now|so far|at the moment|right now|already|still)",
+		"lists_items": "(things|items|tasks|jobs|chores|to-dos|todos|entries|articles)",
+		"lists_someone": "(i|we|you|anyone|anybody|someone|somebody|they)",
+		"lists_tick": "(tick|check|cross|mark|strike|scratch|score|knock)",
+		"lists_done": "(done|bought|complete|completed|finished|got|sorted|ticked off|picked up)",
+		"lists_in_there": "in (the|my|our) (trolley|basket|cart|bag|bags|car|fridge|freezer|cupboard)",
+		"lists_got": "(got|bought|picked up|gotten|grabbed|found|ordered)",
+		"lists_have": "(we've|we have|i've|i have)",
+		"lists_has_got": "(<lists_have> [already|just|now|finally] (<lists_got>|done|finished|completed)|<lists_we> [already|just|finally] (<lists_got>|finished|did)|<lists_we> [already|still|now] have|<lists_have> [already|still] got|<lists_we> (don't|do not|no longer|don't actually|don't really) need)",
+		"lists_by_now": "(already|now|today|this morning|yesterday|any more|anymore|any longer|after all)",
+		"lists_off": "(off|from|off of|out of)",
+		"lists_take": "(take|remove|delete|drop|erase|get rid of|pull|clear|wipe|kick|move)",
+		"lists_ticked": "([all] (what|everything|anything|whatever|the (things|ones|items)) [that] (we've|we have|i've|i have|we|i) [already] (got|bought|done|ticked|ticked off|checked off|crossed off|finished|picked up|completed)|[all] (what's|what is|everything that's|everything that is|anything that's|whatever's|whatever is) [already] (done|ticked|ticked off|checked|checked off|crossed off|crossed out|finished|bought|complete|completed)|[all] [of] [the|any|my|our] (ticked|ticked off|checked|checked off|crossed off|crossed out|done|completed|complete|finished|bought) (ones|items|things|tasks|stuff|jobs|entries))"
+	}
+}

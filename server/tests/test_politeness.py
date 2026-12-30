@@ -261,6 +261,7 @@ PLACES = ("Kitchen", "Hall", "Study", "Ground floor")
         ("we've run out of milk, add some to the list", "add milk to the list"),
         ("add some jam to the shopping list, we're out", "add some jam to the shopping list"),
         ("the fridge is empty, add some milk to the list", "add some milk to the list"),
+        ("the fridge is empty and we're out of milk, add some to the list", "add milk to the list"),
         ("the hall is bright, close those blinds", "close those blinds in the hall"),
         ("we need eggs and butter, add them to my list", "add eggs and butter to my list"),
         ("my son can't sleep, turn it down", "turn it down"),

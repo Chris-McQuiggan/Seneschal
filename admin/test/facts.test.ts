@@ -8,6 +8,12 @@ import {
 } from "../src/facts";
 
 type WeatherItem = Extract<Fact, { type?: "weather" }>["items"][number];
+type AgendaItem = Extract<Fact, { type?: "agenda" }>["items"][number];
+
+function agenda(...items: Partial<AgendaItem>[]): Fact {
+	const one = { iso: null, name: "", slot: null, at_ms: null, late: false };
+	return { type: "agenda", items: items.map((item) => ({ ...one, ...item })) };
+}
 
 describe("preview facts", () => {
 	it("knows a fact's type without its type field", () => {
@@ -42,15 +48,30 @@ describe("preview facts", () => {
 			],
 			[{ type: "list", items: ["a", "b"] }, "a, b"],
 			[
-				{
-					type: "agenda",
-					items: [
-						{ iso: "2026-01-02", name: "Fish; chips: a pie", slot: "lunch" },
-						{ iso: "2026-01-03", name: "Soup", slot: null },
-					],
-				},
+				agenda(
+					{ iso: "2026-01-02", name: "Fish; chips: a pie", slot: "lunch" },
+					{ iso: "2026-01-03", name: "Soup" },
+				),
 				"2026-01-02 lunch: Fish; chips: a pie; 2026-01-03: Soup",
 			],
+			[
+				agenda(
+					{ iso: "2026-01-02", name: "return the books", late: true },
+					{
+						iso: "2026-01-02",
+						name: "ring the plumber",
+						at_ms: Date.UTC(2026, 0, 2, 15),
+						late: true,
+					},
+					{ name: "paint the fence" },
+				),
+				"2026-01-02 overdue: return the books; 2026-01-02 15:00 overdue: ring the plumber; no day: paint the fence",
+			],
+			[
+				agenda({ name: "milk" }, { name: "eggs: free-range" }),
+				"milk; eggs: free-range",
+			],
+			[agenda({ name: "a; b" }, { name: "c" }), "no day: a; b; no day: c"],
 			[
 				{
 					type: "timers",
@@ -163,7 +184,8 @@ describe("preview facts", () => {
 			["date", "2 Jan"],
 			["room", " "],
 			["agenda", ""],
-			["agenda", "Soup"],
+			["agenda", "Soup; "],
+			["agenda", "no day"],
 			["agenda", "2026-01-02 lunch"],
 			["agenda", "2026-01-02: Soup; 2026-01-03"],
 			["timers", ""],

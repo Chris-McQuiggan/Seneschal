@@ -617,6 +617,16 @@ async def test_it_is_what_was_last_spoken_of_there(house: House) -> None:
     assert await on_list(nowhere) == DECLINED
 
 
+async def test_what_we_need_is_on_a_list_that_was_spoken_of_since(house: House) -> None:
+    await house.run("recipes.ingredients", recipe="garlic bread")
+    since = HERE.model_copy(update={"after": "core.lists.added"})
+    asked = {"recipe": "it", "maybe": "yes"}  # "what do we need?"
+    assert (await house.run("recipes.ingredients", **asked)).key == "core.recipes.ingredients"
+    assert (await house.run("recipes.ingredients", since, **asked)).key == DECLINED
+    # "What are the ingredients?" is about the recipe all the same.
+    assert (await house.run("recipes.ingredients", since)).key == "core.recipes.ingredients"
+
+
 async def test_all_of_a_meal_or_one_of_what_was_found(house: House) -> None:
     house.ha.plan(1, "dinner", "r1")
     house.ha.plan(1, "side", "r3")

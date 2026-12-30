@@ -65,7 +65,9 @@ from seneschal.api import (
 #: What the files of a language share: a sentence of one may use a list or a rule of another.
 SHARED = ("lists", "expansion_rules")
 #: In the `metadata` of a group of sentences: where several tools have the same words, the one these
-#: are for is tried first. "Next" is for a page on the screen before it is for the music.
+#: are for is tried first. "Next" is for a page on the screen before it is for the music. These
+#: win over the other sentences of their tool as well, also when they only fit a request as it was
+#: said: without the politeness around it, "no, I said oat milk" is just another "oat milk".
 FIRST = "first"
 #: There too, by wildcard: words that it never holds, or the name of the file's list of them. "How
 #: much {ingredient}" is not for "how much time is left".
@@ -145,6 +147,16 @@ def takes_too_much(result: RecognizeResult) -> bool:
         and not set(never.get(entity.name, ())).isdisjoint(entity.text.casefold().split())
         for entity in result.entities_list
     )
+
+
+def rank(result: RecognizeResult) -> tuple[bool, bool]:
+    """Where a match comes among all of them, before hassil's own order: one marked `FIRST` before
+    the others, and after them one that says nothing itself. Any words are "{things}", and "how
+    many eggs are in the pancakes" is more likely what a sentence with some of these words means."""
+    says_nothing = not result.text_chunks_matched and all(
+        entity.is_wildcard or not entity.text for entity in result.entities_list
+    )
+    return not (result.intent_metadata or {}).get(FIRST), says_nothing
 
 
 def without_punctuation(text: str) -> TrackedText:
@@ -498,16 +510,16 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     def _recognize(
         self, intents: Intents | None, text: str, language: str
     ) -> tuple[IntentMatch, ...]:
-        """Each tool's best sentence whose arguments fit, the best tool first, and before it one
-        whose sentence is marked `FIRST`. The bare request comes before the polite one, so that no
-        wildcard takes in the "please" after it; and "a 10-minute timer" is first one of 10 minutes,
-        and then as it is written, which a thing may be called."""
+        """Each tool's best sentence whose arguments fit, the best tool first (`rank`). The bare
+        request comes before the polite one, so that no wildcard takes in the "please" after it; and
+        "a 10-minute timer" is first one of 10 minutes, and then as it is written, which a thing may
+        be called."""
         if intents is None or not text.strip():
             return ()
         lists = {**self._missing, **self._lists}
         found: dict[str, IntentMatch] = {}
         unfit: set[str] = set()
-        ranked = (
+        every = (
             (said, bare.offsets, result)
             for said in dict.fromkeys((without_politeness(text, language), text))
             for way in dict.fromkeys((_JOINED.sub(" ", said), said))
@@ -516,7 +528,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
                 bare.text, intents, slot_lists=lists, best_metadata_key=FIRST
             )
         )
-        for said, places, result in ranked:
+        for said, places, result in sorted(every, key=lambda match: rank(match[2])):
             tool = result.intent.name
             if tool in found or takes_too_much(result):
                 continue

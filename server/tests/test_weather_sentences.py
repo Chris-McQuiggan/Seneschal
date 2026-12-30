@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 from whenever import Instant, ZonedDateTime
 
+from seneschal.api.days import WEEKDAYS
 from seneschal.modules.skill_weather import WeatherSkill, judging
 from seneschal.modules.skill_weather.outcomes import MEASURES
-from seneschal.modules.skill_weather.when import WEEKDAYS, Clock, When
+from seneschal.modules.skill_weather.when import Clock, When
 from tests.fakes.house import HALL
 from tests.fakes.weather import NOW, ZONE, sentences
 

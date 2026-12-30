@@ -83,7 +83,7 @@ from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
 from seneschal.core.listening import WAIT_S, Listening, Why
 from seneschal.core.modules import ModuleHost
-from seneschal.core.reasons import without_reason
+from seneschal.core.reasons import explains, without_reason
 from seneschal.core.responder import has_words, plain_reply
 from seneschal.core.rooms import Area
 from seneschal.core.several import Call, Reading
@@ -206,6 +206,8 @@ class _Turns:
         self._pending = pending
         self._key = key
         self._done: list[Outcome] = []
+        #: What was only said beside the requests, and is for nobody: "I opened the garage door".
+        self._told: list[Outcome] = []
         self._question: tuple[Outcome, _Pending] | None = None
         self._later: list[str] = []
         #: The tools that these outcomes are from.
@@ -215,7 +217,9 @@ class _Turns:
         """What came of the request that was just run."""
         asked = self._pending.pop(self._key, None) if self._key is not None else None
         self.tools.append(_noted_tool())
-        if asked is None:
+        if asked is None and not_followed(outcome) and explains(text):
+            self._told.append(outcome)
+        elif asked is None:
             if outcome.severity == "info" or outcome not in self._done:  # "I can't" is said once
                 self._done.append(outcome)
         elif self._question is None:
@@ -243,6 +247,8 @@ class _Turns:
             # Which of them was not followed does not show from the line for a single request.
             rest = Outcome(key=PARTLY_DONE, severity="warning") if done else self._done[0]
             done.append(rest)
+        if not done and self._question is None:
+            done = self._told[:1]
         if self._question is not None and self._key is not None:
             outcome, asked = self._question
             self._pending[self._key] = replace(asked, later=(*self._later,))
@@ -258,7 +264,7 @@ _ROOM_WORDS = 3
 _CHOICE_LEAD = re.compile(
     r"^(?:(?:it s|its|it is|i mean|i meant|i want|i d like)\s+)?(?:(?:on|in)\s+)?(?:the\s+)?"
 )
-_CHOICE_TAIL = re.compile(r"(?:\s+one)?(?:\s+please)?$")
+_CHOICE_TAIL = re.compile(r"(?:\s+ones?)?(?:\s+please)?$")
 #: What may come before those: "no, just the kitchen", "um, try the study". Left out only when that
 #: names one choice.
 _CHOICE_BEFORE = re.compile(
@@ -269,7 +275,7 @@ _CHOICE_BEFORE = re.compile(
 #: What people call what they choose: "the second video". Left out of a choice and an answer
 #: only when that does not make two choices the same.
 _CHOICE_THING = re.compile(
-    r"(?:\s+(?:one|video|clip|film|movie|song|track|tune|album|playlist|recipe|result|book|episode"
+    r"(?:\s+(?:ones?|video|clip|film|movie|song|track|tune|album|playlist|recipe|result|book|episode"
     r"|photo|picture|list|link|page|station|channel|show|app|option|item))?(?:\s+please)?$"
 )
 #: The fewest letters that count as a part of a choice's name ("veg", for "Veg curry").
@@ -830,9 +836,8 @@ class Conversation:
             asked = context.model_copy(update={"text": text})
             return tuple(
                 Call(match.tool_id, match.arguments, spec.verbatim)
-                for skill, match in self._matches(asked, last=last)
+                for _, match in self._matches(asked, last=last)
                 if (spec := self._spec(match.tool_id)) is not None
-                and not self._declined(self._not_for(skill, match, asked))
             )
 
         async def standing(text: str) -> Standing:
@@ -1121,6 +1126,11 @@ class Conversation:
             if self._speakers is None or not self._speakers.ready():
                 return Outcome(key="core.person.voice_unavailable", severity="warning")
             return Outcome(key="core.person.unknown", severity="warning")
+        return self._who(turn)
+
+    @staticmethod
+    def _who(turn: Turn) -> Outcome:
+        """The question who is speaking: which of two, where the voice could be either's."""
         if turn.between is not None:
             first, second = turn.between
             return Outcome(
@@ -1323,20 +1333,29 @@ class Conversation:
         """The outcome of the first of the calls, or the question it needs answered first. The
         rest wait with it then: the answer may be for one of them."""
         skill, match = calls[0]
-        key = request.key
         instead = self._needs(self._spec(match.tool_id), request)
-        if instead is not None and instead.key.startswith("core.ask."):
-            if key is None or self._speakers is None or request.nobody:
-                return Outcome(key="core.person.unknown", severity="warning")
-            self._pending[key] = _Pending(request, calls, self._clock(), said=_heard())
         if instead is not None:
-            return instead
+            return self._asking_who(instead, calls, request)
         outcome = await self._call(skill, match, request.context)
+        if outcome.key == "core.ask.person":  # only the tool could tell that it needs one
+            return self._asking_who(self._who(request.turn), calls, request)
         if outcome.key == "core.ask.room" and request.room is not None:
             arguments = {**match.arguments, "room": request.room}
             there = match.model_copy(update={"arguments": arguments})
             outcome = await self._call(skill, there, request.context)
         return outcome if outcome.yields else self._asking(outcome, calls, request)
+
+    def _asking_who(
+        self, instead: Outcome, calls: tuple[_ToolCall, ...], request: _Request
+    ) -> Outcome:
+        """What is said instead of running a tool that needs a person, with the calls kept when it
+        is the question who that is."""
+        if not instead.key.startswith("core.ask."):
+            return instead
+        if request.key is None or self._speakers is None or request.nobody:
+            return Outcome(key="core.person.unknown", severity="warning")
+        self._pending[request.key] = _Pending(request, calls, self._clock(), said=_heard())
+        return instead
 
     def _asking(self, outcome: Outcome, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
         """The outcome of the first of the calls, with its question kept when it asks for the
@@ -1440,9 +1459,13 @@ class Conversation:
         _note_tool(by)
         return outcome
 
+    def matches(self, context: RequestContext, *, last: bool = False) -> tuple[IntentMatch, ...]:
+        """The tool calls a request would be tried as, for the panel; nothing is run."""
+        return tuple(match for _, match in self._matches(context, last=last))
+
     def _matches(self, context: RequestContext, *, last: bool = False) -> tuple[_ToolCall, ...]:
-        """The tool calls the sentence templates give, best first; with `last`, those of the
-        sentences that are tried last."""
+        """The tool calls the sentence templates give, best first, but for those that their skill
+        says they are not for; with `last`, those of the sentences that are tried last."""
         recognizer = self._modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
             return ()
@@ -1462,7 +1485,9 @@ class Conversation:
         for match in matches:
             owner = tools.get(match.tool_id)
             skill = self._modules.instance(owner[0]) if owner else None
-            if isinstance(skill, Skill):
+            if isinstance(skill, Skill) and not self._declined(
+                self._not_for(skill, match, context)
+            ):
                 calls.append((skill, match))
         return tuple(calls)
 

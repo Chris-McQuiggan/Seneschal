@@ -9,6 +9,8 @@ from typing import cast
 from aiohttp import WSMsgType, web
 from aiohttp.test_utils import TestServer
 
+from seneschal.api import HomeAssistantError
+
 TOKEN = "test-token"
 
 type Handler = Callable[[dict[str, object]], object]
@@ -115,14 +117,12 @@ class FakeHomeAssistant:
                 continue
             try:
                 result = handler(data)
-            except PermissionError:
+            except (PermissionError, HomeAssistantError) as err:
+                error = {"code": "unauthorized", "message": "Unauthorized"}
+                if isinstance(err, HomeAssistantError):
+                    error = {"code": err.code, "message": str(err)}
                 await ws.send_json(
-                    {
-                        "id": data["id"],
-                        "type": "result",
-                        "success": False,
-                        "error": {"code": "unauthorized", "message": "Unauthorized"},
-                    }
+                    {"id": data["id"], "type": "result", "success": False, "error": error}
                 )
                 continue
             await ws.send_json(
