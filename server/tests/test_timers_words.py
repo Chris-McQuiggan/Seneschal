@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from importlib import resources
 
 import pytest
 
+from seneschal.api import AreaRef, SatellitePlace
 from seneschal.modules.intent_templates import IntentTemplatesSettings, TemplateIntents
-from seneschal.modules.skill_timers import TimersSkill
+from seneschal.modules.skill_timers import TimersSkill, seconds
+from seneschal.modules.skill_timers.lists import Here, Timer
+from seneschal.modules.skill_timers.words import Way, Words, words_for
+from tests.fakes.assist import recognised
 from tests.fakes.host import FakeHost
 from tests.fakes.house import HALL
 
@@ -167,15 +172,12 @@ def test_where_a_running_timer_rings(
 )
 def test_ending_it(recognizer: TemplateIntents, said: str, name: str | None) -> None:
     named = {} if name is None else {"name": name}
-    assert understood(recognizer, said) == [("silence", named)]
+    assert ("silence", named) in understood(recognizer, said)
 
 
 @pytest.mark.parametrize(
     "said",
     [
-        "how long is left on the timer",
-        "pause the timer",
-        "add five minutes to the timer",
         "tell the kitchen the timer is done",
         "tell everyone dinner is ready",
         "tell me a joke",
@@ -185,9 +187,355 @@ def test_ending_it(recognizer: TemplateIntents, said: str, name: str | None) -> 
         "ring the doorbell",
         "stop the music",
         "stop the kitchen lights",
-        "set a timer",
         "set the pasta timer to ring louder",
+        # A set time, or something to do then.
+        "set a timer until half past ten",
+        "set an alarm for seven",
+        "remind me in ten minutes to take the bread out",
+        "give me ten minutes",
+        "give me a minute",
+        # Several at once.
+        "set a timer for five and ten minutes",
+        "set two timers for five minutes",
+        # What is added to is no timer.
+        "add milk to the shopping list",
+        "add five apples to the shopping list",
+        "play the second one",
+        "open the second one",
+        "is the door open",
+        "how long until sunset",
+        "when is dinner",
     ],
 )
 def test_what_is_for_something_else(recognizer: TemplateIntents, said: str) -> None:
     assert understood(recognizer, said) == []
+
+
+HALF_PAST: Arguments = {"hours": 1, "minutes": 30}
+
+STARTED: dict[str, Arguments] = {
+    "set a timer for ten minutes": {"minutes": 10},
+    "set the timer to 10 minutes": {"minutes": 10},
+    "set a 10-minute timer": {"minutes": 10},
+    "set timer 10 minutes": {"minutes": 10},
+    "timer ten minutes": {"minutes": 10},
+    "ten minute timer": {"minutes": 10},
+    "I need a timer for ten minutes": {"minutes": 10},
+    "can you set a timer for ten": {"minutes": 10},
+    "set another timer for five minutes": {"minutes": 5},
+    # How long.
+    "start a timer for an hour and a half": HALF_PAST,
+    "set a timer for one hour thirty minutes": HALF_PAST,
+    "set a timer for one and a half hours": HALF_PAST,
+    "set a timer for 1.5 hours": {"minutes": 90},
+    "set a timer for an hour twenty": {"hours": 1, "minutes": 20},
+    "set a timer for 5 minutes and 30 seconds": {"minutes": 5, "seconds": 30},
+    "set a timer for two and a half minutes": {"minutes": 2, "seconds": 30},
+    "set a timer for a couple of minutes": {"minutes": 2},
+    "set a timer for three quarters of an hour": {"minutes": 45},
+    "set a 90 second timer": {"seconds": 90},
+    # What for.
+    "set a pasta timer for five minutes": {"minutes": 5, "name": "pasta"},
+    "set a five minute pasta timer": {"minutes": 5, "name": "pasta"},
+    "set a timer for five minutes for the pasta": {"minutes": 5, "name": "pasta"},
+    "set a timer for the pasta for five minutes": {"minutes": 5, "name": "pasta"},
+    "set a timer called green tea for five minutes": {"minutes": 5, "name": "green tea"},
+    "time the eggs for ten minutes": {"minutes": 10, "name": "eggs"},
+    "set a 7-up timer for ten minutes": {"minutes": 10, "name": "7-up"},
+    # Without the word.
+    "start a countdown from ten minutes": {"minutes": 10},
+    "count down from ten minutes": {"minutes": 10},
+    "time ten minutes": {"minutes": 10},
+    "let me know in ten minutes": {"minutes": 10},
+    "tell me when ten minutes are up": {"minutes": 10},
+    "remind me in ten minutes": {"minutes": 10},
+    "wake me up in twenty minutes": {"minutes": 20},
+    "set an alarm for ten minutes": {"minutes": 10},
+    # Without how long.
+    "set a timer": {},
+    "timer": {},
+    "start the timer": {"the": "yes"},
+    "set a pasta timer": {"name": "pasta"},
+    "start the pasta timer": {"name": "pasta", "the": "yes"},
+    "set a timer for the pasta": {"name": "pasta"},
+    "set a timer in the kitchen": {"room": "kitchen"},
+}
+
+
+@pytest.mark.parametrize("said", STARTED)
+def test_starting_one(recognizer: TemplateIntents, said: str) -> None:
+    assert understood(recognizer, said) == [("start", STARTED[said])]
+
+
+#: Which of the timers that run.
+WHICH: dict[str, Arguments] = {
+    "the timer": {},
+    "a timer": {"any": "yes"},
+    "one of my timers": {"any": "yes"},
+    "the pasta timer": {"name": "pasta"},
+    "the timer for the pasta": {"name": "pasta"},
+    "the timer called bread and butter": {"name": "bread and butter"},
+    "the ten minute timer": {"of_minutes": 10},
+    "the 10-minute timer": {"of_minutes": 10},
+    "the timer for ten minutes": {"of_minutes": 10},
+    "the kitchen timer": {"name": "kitchen"},
+    "the timer in the kitchen": {"room": "kitchen"},
+    "the last timer": {"newest": "yes"},
+    "the other timer": {"other": "yes"},
+    # Several.
+    "my timers": {"every": "here"},
+    "both timers": {"every": "here"},
+    "timers": {"every": "here"},
+    "all timers": {"every": "all"},
+    "all the timers in the kitchen": {"room": "kitchen", "every": "all"},
+    # Those spoken of last.
+    "it": {"it": "it"},
+    "that": {"it": "that"},
+    "them": {"it": "them"},
+    "the pasta one": {"name": "pasta", "it": "it"},
+    "the four minute one": {"of_minutes": 4, "it": "it"},
+    "the second one": {"nth": 2, "it": "it"},
+    "the first": {"nth": 1, "it": "it"},
+    "the other one": {"it": "it", "other": "yes"},
+    "one of them": {"it": "it", "any": "yes"},
+}
+
+
+@pytest.mark.parametrize("said", WHICH)
+def test_which_one(recognizer: TemplateIntents, said: str) -> None:
+    which = WHICH[said]
+    for ask in ("cancel", "stop"):
+        assert ("cancel", which) in understood(recognizer, f"{ask} {said}")
+    assert understood(recognizer, f"pause {said}") == [("pause", which)]
+    assert understood(recognizer, f"resume {said}") == [("resume", which)]
+
+
+CHANGED: dict[str, Arguments] = {
+    "add five minutes": {"way": "add", "minutes": 5},
+    "add five minutes to the timer": {"way": "add", "minutes": 5},
+    "add another five minutes to the pasta timer": {"way": "add", "minutes": 5, "name": "pasta"},
+    "add a minute": {"way": "add", "minutes": 1},
+    "one more minute": {"way": "add", "minutes": 1, "bare": "yes"},
+    "another five minutes": {"way": "add", "minutes": 5, "bare": "yes"},
+    "give me five more minutes": {"way": "add", "minutes": 5},
+    "give it five more minutes": {"way": "add", "minutes": 5, "it": "it"},
+    "give the first one five more minutes": {"way": "add", "minutes": 5, "nth": 1, "it": "it"},
+    "extend the timer by five minutes": {"way": "add", "minutes": 5},
+    "make the timer five minutes longer": {"way": "add", "minutes": 5},
+    "add five minutes to both timers": {"way": "add", "minutes": 5, "every": "here"},
+    "extend the timer": {"way": "add"},
+    "give me a bit more time": {"way": "add"},
+    # What may be a timer's name, or not.
+    "five more minutes for the eggs": {"way": "add", "minutes": 5, "name": "eggs", "maybe": "yes"},
+    "add five minutes to the oven": {"way": "add", "minutes": 5, "name": "oven", "maybe": "yes"},
+    "take two minutes off": {"way": "take", "minutes": 2},
+    "take five minutes off the timer": {"way": "take", "minutes": 5},
+    "shorten the timer": {"way": "take"},
+    # For another length.
+    "make it fifteen minutes": {"way": "to", "minutes": 15, "it": "it"},
+    "make it fifteen": {"way": "to", "number": 15, "it": "it"},
+    "change the pasta timer to fifteen minutes": {"way": "to", "minutes": 15, "name": "pasta"},
+    "no, fifteen minutes": {"way": "to", "minutes": 15, "bare": "yes"},
+    "no I said fifteen": {"way": "to", "number": 15, "bare": "yes"},
+    "sorry, I meant fifteen": {"way": "to", "number": 15, "bare": "yes"},
+    # Anew.
+    "restart the timer": {"way": "again"},
+    "reset the timer": {"way": "over"},
+    "start it over": {"way": "over", "it": "it"},
+}
+
+
+@pytest.mark.parametrize("said", CHANGED)
+def test_more_time_or_less(recognizer: TemplateIntents, said: str) -> None:
+    assert understood(recognizer, said) == [("change", CHANGED[said])]
+
+
+ASKED: dict[str, Arguments] = {
+    "how long is left on the timer": {},
+    "how much time is left on the pasta timer": {"name": "pasta"},
+    "how long is left on the ten minute timer": {"of_minutes": 10},
+    "how long till the pasta timer goes off": {"name": "pasta"},
+    "when does the timer go off": {},
+    "is the pasta timer done": {"name": "pasta"},
+    "how's the pasta timer doing": {"name": "pasta"},
+    "check the timer": {},
+    "timer status": {},
+    "when will it go off": {"it": "it"},
+    "how long is left on the other one": {"it": "it", "other": "yes"},
+    "what about the pasta one": {"name": "pasta", "it": "it"},
+    # Of all of them.
+    "how long is left": {"bare": "yes"},
+    "how much longer": {"bare": "yes"},
+    "how long have I got": {"bare": "yes"},
+    "what timers are running": {"every": "all"},
+    "how many timers do I have": {"every": "all"},
+    "is there a timer running": {"every": "all"},
+    "list my timers": {"every": "all"},
+    "how long is left on my timers": {"every": "all"},
+    # What may be a timer's name, or not.
+    "is the pasta ready": {"name": "pasta", "maybe": "yes"},
+    "when are the eggs done": {"name": "eggs", "maybe": "yes"},
+    "how long until the eggs are done": {"name": "eggs", "maybe": "yes"},
+    "how long left on pasta": {"name": "pasta", "maybe": "yes"},
+    "is the washing done yet": {"name": "washing", "maybe": "yes"},
+}
+
+
+@pytest.mark.parametrize("said", ASKED)
+def test_how_long_is_left(recognizer: TemplateIntents, said: str) -> None:
+    assert understood(recognizer, said) == [("left", ASKED[said])]
+
+
+OTHER: dict[str, tuple[str, Arguments]] = {
+    # What was just done.
+    "cancel": ("cancel", {"it": "done"}),
+    "undo that": ("cancel", {"it": "undo"}),
+    "undo": ("cancel", {"it": "undo"}),
+    "bring it back": ("cancel", {"it": "undo"}),
+    "go on": ("resume", {"it": "paused"}),
+    "resume": ("resume", {"it": "paused"}),
+    # In other words.
+    "I don't need the timer any more": ("cancel", {}),
+    "get rid of the timer": ("cancel", {}),
+    "stop timing": ("cancel", {}),
+    "put the timer on hold": ("pause", {}),
+    "start the timer again": ("resume", {}),
+    "keep the timer going": ("resume", {}),
+}
+
+
+@pytest.mark.parametrize("said", OTHER)
+def test_other_ways(recognizer: TemplateIntents, said: str) -> None:
+    assert understood(recognizer, said) == [OTHER[said]]
+
+
+# What Home Assistant is told instead.
+
+
+def english() -> Words:
+    words = words_for("en-GB")
+    assert words is not None
+    return words
+
+
+WORDS = english()
+
+
+def told(text: str) -> tuple[str, Arguments]:
+    """What Home Assistant's own sentences make of what it is told."""
+    found = recognised(text)
+    assert found is not None, text
+    assert found["match"], text
+    intent = str(found["intent"]["name"]).removeprefix("Hass").removesuffix("Timer")
+    return intent, {name: said["value"] for name, said in found["details"].items()}
+
+
+@pytest.mark.parametrize("name", [None, "pasta", "chicken in the oven", "mac and cheese", "7-up"])
+@pytest.mark.parametrize("length", [1, 45, 60, 90, 600, 605, 3600, 5400, 7384, 100 * 3600])
+def test_starting_one_in_its_words(length: int, name: str | None) -> None:
+    intent, said = told(WORDS.start(length, name))
+    assert (intent, said.pop("name", None)) == ("Start", name)
+    assert seconds(said) == length
+
+
+INTENTS: dict[Way, str] = {
+    "cancel": "Cancel",
+    "pause": "Pause",
+    "resume": "Unpause",
+    "add": "Increase",
+    "take": "Decrease",
+    "left": "Status",
+}
+KITCHEN = SatellitePlace(device_id="k", entity_id="assist_satellite.k", name="K", area_id="kitchen")
+AREAS_THERE = (AreaRef(id="kitchen", name="Kitchen", aliases=("Scullery",)),)
+
+
+def timer(name: str | None = None, length: float = 600, at: SatellitePlace = KITCHEN) -> Timer:
+    return Timer(
+        timer_id="t",
+        list_id="timer_list.k",
+        satellite=at,
+        name=name,
+        length=length,
+        left=length,
+        status="active",
+        area_id=at.area_id,
+    )
+
+
+def called(way: Way, one: Timer) -> list[Arguments]:
+    """What Home Assistant hears of the only timer there is, by each way to call it."""
+    heard: list[Arguments] = []
+    if way == "resume":
+        one = replace(one, status="paused")
+    for calling in WORDS.calling(way, one, [one], Here(KITCHEN, "kitchen", {}), AREAS_THERE):
+        for part in WORDS.amounts(300) if way in {"add", "take"} else [""]:
+            intent, said = told(WORDS.about(way, calling, part))
+            assert intent.removeprefix("Timer") == INTENTS[way], calling
+            assert said.pop("minutes", None) == (5 if part else None)
+            heard.append(said)
+    return heard
+
+
+@pytest.mark.parametrize("way", INTENTS)
+def test_every_way_to_call_one_is_understood(way: Way) -> None:
+    room, by = {"area": "Kitchen"}, "start_minutes"
+    assert called(way, timer("Pasta")) == [{"name": "Pasta"}, {}, {by: 10}, room]
+    assert called(way, timer(length=5400)) == [{}, {by: 90}, room]
+    assert called(way, timer(length=3600)) == [{}, {"start_hours": 1}, room]
+    assert called(way, timer(length=605)) == [{}, room]  # it is said in one unit only
+    # Asked of a name, it takes one that a room or a length has for that.
+    for name in ("kitchen", "Scullery", "ten minute"):
+        assert ({"name": name} in called(way, timer(name))) == (way != "left")
+    # It does not hear a comma, and so never finds one with it.
+    assert {"name": "peas, carrots"} not in called(way, timer("peas, carrots"))
+    assert called(way, timer("peas, carrots"))[0] == {}
+
+
+@pytest.mark.parametrize("amount", [1, 45, 60, 90, 300, 3600, 5400, 6000, 7500, 7384])
+def test_an_amount_in_its_words(amount: int) -> None:
+    said = [told(WORDS.about("add", "the timer", part)) for part in WORDS.amounts(amount)]
+    assert {intent for intent, _ in said} == {"Increase"}
+    assert sum(seconds(slots) for _, slots in said) == amount
+
+
+def test_cancelling_all_of_them_in_its_words() -> None:
+    assert told(WORDS.cancel_all(None)) == ("CancelAllTimers", {})
+    assert told(WORDS.cancel_all("Kitchen")) == ("CancelAllTimers", {"area": "Kitchen"})
+
+
+def test_one_that_is_on_no_list() -> None:
+    for name, length, slots in (
+        ("pasta", 0, {"name": "pasta"}),
+        ("kitchen", 0, {"area": "Kitchen"}),  # as it was said: it may be either
+        (None, 600, {"start_minutes": 10}),
+        (None, 605, {}),
+        (None, 0, {}),
+    ):
+        assert told(WORDS.about("cancel", WORDS.unlisted(name, length))) == ("Cancel", slots)
+
+
+@pytest.mark.parametrize(
+    ("said", "heard"),
+    [
+        ("ten minutes", {"minutes": 10}),
+        ("Ten.", {"minutes": 10}),
+        ("half an hour please", {"minutes": 30}),
+        ("make it an hour and a half", HALF_PAST),
+        ("for 90 seconds", {"seconds": 90}),
+        ("five more minutes", {"minutes": 5}),
+        ("another five minutes", {"minutes": 5}),
+        ("ten minutes for the eggs", {"minutes": 10, "name": "eggs"}),
+        ("set a timer for ten minutes", {"minutes": 10}),
+        ("no idea", None),
+        ("what time is it", None),
+        ("the pasta one", None),
+    ],
+)
+def test_how_long_somebody_answers(said: str, heard: Arguments | None) -> None:
+    assert WORDS.heard(said) == heard
+
+
+def test_a_language_it_has_no_words_in() -> None:
+    assert words_for("xx") is None
+    assert words_for("en_AU") is not None

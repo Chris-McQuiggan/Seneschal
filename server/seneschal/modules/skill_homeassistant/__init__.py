@@ -29,6 +29,7 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
 )
+from seneschal.modules.skill_homeassistant.asking import asking
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control, ControlPattern
 from seneschal.modules.skill_homeassistant.delegate import Delegation
 from seneschal.modules.skill_homeassistant.outcomes import (
@@ -194,9 +195,15 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         ways = tuple(dict.fromkeys(way for call in calls for way in _ways(known, call, context)))
         if ways[:1] == (context.text,):
             return ways
-        said = await self._delegation.recognise((context.text,), context)
-        theirs = said is not None and is_administrators(said[0])
-        return (context.text,) if theirs else ways
+        return (context.text,) if await self.written(context) else ways
+
+    async def written(self, context: RequestContext) -> bool:
+        """Whether an administrator wrote a sentence there for what was said, or a trigger, with
+        or without the words that change nothing (`seneschal.api.OwnSentences`)."""
+        how = asking(context.language)
+        ways = {context.text, context.text if how is None else how.bare(context.text)}
+        found = await self._delegation.recognise(sorted(ways), context)
+        return any(is_administrators(one) for one in found or ())
 
     async def rehearse(
         self, text: str, context: RequestContext, stand_ins: Collection[str] = ()

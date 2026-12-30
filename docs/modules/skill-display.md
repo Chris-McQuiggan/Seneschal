@@ -165,7 +165,9 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   value they stand for, as the type its argument declares. Limits on commands, lists and update rate are the core's (`seneschal_surface`), and a
   client over them is told so and keeps its previous vocabulary.
 - **Offers.** `core.display.accept_offer` sends `offer.accept` for an open offer of the targeted
-  client, which carries it out. Its sentences ask for the kind `timer` ("start the timer") or any kind
+  client, which carries it out. A timer on offer comes before a new one of
+  [the timers' own](skill-timers.md), so "start the pasta timer" asks for how long only when none by that
+  name is on offer. Its sentences ask for the kind `timer` ("start the timer") or any kind
   ("accept the offer"), and may name one, by its names or how long it lasts. When several fit and differ
   in either, `core.display.which` asks; otherwise the newest is meant.
 - **Words.** A client's outcome keys are response-pack keys, used as they are. What any display may

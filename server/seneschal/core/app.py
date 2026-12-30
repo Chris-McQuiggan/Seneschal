@@ -420,6 +420,7 @@ class Core:
                 heard=lambda c, text: self.identity.ledger.take(c, text, 0),
                 said=self._said_at,
             ),
+            delegate=lambda text, context: self.conversation.delegate(text, context),  # noqa: PLW0108 - `conversation` is made below
         )
         self.displays.on_change.append(self._displays_changed)
         self.modules.restarted.append(self._module_restarted)

@@ -151,9 +151,22 @@ Timers live in Home Assistant's timer lists ([ADR-008](../adr/ADR-008-timers-in-
   source, December 2026.)
 - Finished and cancelled timers stay on the list as an archive of the ten most recent.
 - HA's voice timer intents find timers across every list by name, area and starting duration,
-  preferring the asking device, its area, then its floor.
-- Seneschal delegates timer requests to HA with the satellite's device, and starts timers on
-  another room's list with `timer_list.create_timer`. It rings one in other rooms too, when asked
+  preferring the asking device, its area, then its floor. (What follows was read in source and tried on the
+  2027.1 development image, December 2026.)
+  - A name has to be the whole name. A timer is in the area of its list's entity, or of the device.
+  - "The kitchen timer" is the one in the kitchen before it is one called that, and "the five minute timer"
+    goes by the length before a name; "the timer called kitchen" is by the name alone. Asking how long is
+    left has no such sentence.
+  - A length to find a timer by is one number and one unit. Numbers go up to 100.
+  - The one to pause is looked for among those that run first, and the one to go on among those that are
+    paused.
+  - Taking off more time than is left finishes the timer, so that it rings.
+  - Several that fit, and none nearer than the rest, get "I am unable to target multiple timers", with
+    the error code `failed_to_handle`, as does one that is not found. "How long is left" then says how many
+    there are, and what is left of the first.
+- Seneschal delegates timer requests to HA with the satellite's device, in a sentence that finds the timer
+  that is meant ([the timers document](../modules/skill-timers.md#how-home-assistant-is-asked)), and starts
+  timers on another room's list with `timer_list.create_timer`. It rings one in other rooms too, when asked
   ([the timers document](../modules/skill-timers.md#ringing-in-several-rooms)).
 
 ## Satellites

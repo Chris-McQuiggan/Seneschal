@@ -46,6 +46,10 @@ class ToolSpec(BaseModel):
     #: with neither sounding is it for the music. A tool with nothing to end passes the request on
     #: (`Outcome.yields`), or declines it.
     silences: bool = False
+    #: True for a tool that has Home Assistant do what is asked, in words that it has
+    #: (`ModuleHost.delegate`). A request that an administrator wrote a sentence for there goes to
+    #: it as it was said instead.
+    delegates: bool = False
     #: True for a tool for emergencies: a character's permissions, what tools need of a person,
     #: and a question waiting for its answer never keep it from running.
     always: bool = False
@@ -58,7 +62,7 @@ class ToolSpec(BaseModel):
 
 
 FactType = Literal[
-    "text", "count", "number", "duration", "instant", "date", "room", "list", "agenda"
+    "text", "count", "number", "duration", "instant", "date", "room", "list", "agenda", "timers"
 ]
 
 

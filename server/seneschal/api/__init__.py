@@ -69,6 +69,7 @@ from seneschal.api.module import (
     ModuleHost,
     MusicPlayers,
     NoSettings,
+    OwnSentences,
     PackEditor,
     Places,
     PlayerRef,
@@ -121,6 +122,8 @@ from seneschal.api.outcome import (
     RoomFact,
     Severity,
     TextFact,
+    TimerItem,
+    TimersFact,
 )
 from seneschal.api.politeness import without_politeness
 
@@ -194,6 +197,7 @@ __all__ = [
     "Offer",
     "Outcome",
     "OutcomeSpec",
+    "OwnSentences",
     "PackEditor",
     "PersonNeed",
     "PersonRef",
@@ -231,6 +235,8 @@ __all__ = [
     "SttTester",
     "SubstituteSpeaker",
     "TextFact",
+    "TimerItem",
+    "TimersFact",
     "ToolSpec",
     "TtsProvider",
     "Value",

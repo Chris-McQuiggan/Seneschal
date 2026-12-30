@@ -359,6 +359,49 @@ async def test_timers_live_in_home_assistants_lists(home: Home) -> None:
     assert (await home.outcome(), run.listening) == ("core.ask.room", True)
 
 
+async def test_a_conversation_about_timers(home: Home) -> None:
+    """Home Assistant does it all to the timer that is meant, on its satellite's own list."""
+    entities = await home.owner.command("config/entity_registry/list")
+    [timer_list] = [
+        e["entity_id"]
+        for e in entities
+        if e["device_id"] == home.device and e["entity_id"].startswith("timer_list.")
+    ]
+
+    async def running() -> list[str]:
+        answer = await home.owner.command("timer_list/item/list", entity_id=timer_list)
+        return sorted(
+            f"{t['name'] or 'timer'} {round(t['remaining'] / 60)} {t['status']}"
+            for t in answer["timers"]
+            if t["status"] in {"active", "paused"}
+        )
+
+    async def say(text: str) -> str | None:
+        await home.owner.run(home.pipeline, text, home.device, "about-timers")
+        return await home.outcome()
+
+    await say("cancel all timers")
+    assert await running() == []
+    done, asked = "core.ha.done.timer_", "core.timer."
+    for said, outcome, left in (
+        ("set a timer for ten minutes", f"{done}started", ["timer 10 active"]),
+        ("no, fifteen", f"{done}started", ["timer 15 active"]),
+        ("set a 5-minute pasta timer", f"{done}started", ["pasta 5 active", "timer 15 active"]),
+        ("pause it", f"{done}paused", ["pasta 5 paused", "timer 15 active"]),
+        ("cancel the other one", f"{done}cancelled", ["pasta 5 paused"]),
+        ("undo that", f"{done}started", ["pasta 5 paused", "timer 15 active"]),
+        ("resume the pasta timer", f"{done}resumed", ["pasta 5 active", "timer 15 active"]),
+        ("add two minutes", f"{done}changed", ["pasta 7 active", "timer 15 active"]),
+        ("how long is left", f"{asked}left", ["pasta 7 active", "timer 15 active"]),
+        ("is the pasta ready", "core.ha.query_answer.timer", ["pasta 7 active", "timer 15 active"]),
+        ("cancel the rice timer", f"{asked}not_found", ["pasta 7 active", "timer 15 active"]),
+        ("cancel a timer", f"{asked}which", ["pasta 7 active", "timer 15 active"]),
+        ("the pasta one", f"{done}cancelled", ["timer 15 active"]),
+        ("cancel all timers", f"{done}cancelled", []),
+    ):
+        assert (said, await say(said), await running()) == (said, outcome, left)
+
+
 async def test_a_message_is_said_on_the_rooms_satellite(home: Home) -> None:
     await asyncio.wait_for(home.satellite.ready.wait(), 30)
     home.satellite.audio.clear()

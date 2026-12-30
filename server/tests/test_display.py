@@ -791,11 +791,11 @@ def test_no_character_needs_a_line_for_one_product(character_id: str, like: str)
 async def test_offers_are_accepted_on_the_targeted_client(house: Api, kitchen: Screen) -> None:
     hall = await screen(house, "Hall display", "hall", area_id="hall")
     await hall.display.set_offers((surface.Offer(id="o-hall", kind="timer"),))
-    # With none here, "start the timer" may be for something else.
+    # With none here, "start the timer" is for a new one.
     reply = await say(house, "start the timer", "dev-ka")
-    assert reply.outcome_key == "core.ha.done"
+    assert reply.outcome_key == "core.timer.how_long"
     nobody_else_understands(house)
-    reply = await say(house, "start the timer", "dev-ka")
+    reply = await say(house, "accept the offer", "dev-ka")
     assert reply.outcome_key == "core.display.no_offer"
     await kitchen.display.set_offers(
         (surface.Offer(id="o-1", kind="timer"), surface.Offer(id="o-2", kind="timer"))

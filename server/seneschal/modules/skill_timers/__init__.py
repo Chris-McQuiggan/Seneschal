@@ -1,26 +1,23 @@
-"""`core.skill.timers`: starts a timer in a named room, and rings one in other rooms too, which Home
-Assistant's own voice timers cannot (design 10.1, ADR-008). Timers stay in Home Assistant's timer
-lists; Seneschal stores none.
+"""`core.skill.timers`: the timers of the home's satellites, asked for as people ask for them
+(docs/modules/skill-timers.md). They live in Home Assistant's timer lists; Seneschal stores none
+(design 10.1, ADR-008).
 
-- With a room: the timer goes on the timer list of one of that room's satellites (the one the
-  administrator chose for the room, else the first by name), through `timer_list.create_timer`.
-- Without one: when the requesting satellite has a timer list, the request is declined, so the
-  router hands the original words to Home Assistant and its own behaviour applies. With no such
-  satellite, such as a text request from the Home Assistant app, the core asks which room.
-- With rooms to ring in: this starts the timer even on the requesting satellite's own list, since
+- `sentences/` understands the ways to say it. Home Assistant's own agent does it, told in words
+  that it has (`words`), for the timer that is meant (`lists`, `changing`).
+- A timer for a room that is named goes on the timer list of one of that room's satellites, the one
+  the administrator chose for the room or else the first by name, through
+  `timer_list.create_timer`: Home Assistant's own voice timers cannot.
+- With rooms to ring in, this starts the timer so even on the requesting satellite's own list, since
   it needs the timer's ID, and `ringing` rings it there when it finishes.
-
-Every other timer request (cancel, pause, "how long is left") has no sentence here, so it goes
-to Home Assistant, which finds timers across every list.
+- A request from no satellite with a timer list, such as a text from the Home Assistant app, is
+  asked which room.
 """
 
 from __future__ import annotations
 
-import asyncio
 import re
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import cast
 
 from pydantic import BaseModel, ConfigDict, Field
 from whenever import Instant, TimeDelta
@@ -33,7 +30,6 @@ from seneschal.api import (
     CountFact,
     DurationFact,
     Fact,
-    FactSpec,
     HaAccess,
     Health,
     HomeAssistantError,
@@ -43,19 +39,20 @@ from seneschal.api import (
     Module,
     ModuleHost,
     Outcome,
-    OutcomeSpec,
     RequestContext,
     Rings,
     RoomFact,
     SatellitePlace,
     TextFact,
-    ToolSpec,
-    formatting,
 )
-from seneschal.modules.skill_timers.ringing import Ringing, Watch, as_dict, as_rows, instant
+from seneschal.modules.skill_timers.changing import STARTED, Again, Changing, done, seconds, text
+from seneschal.modules.skill_timers.lists import Timer, TimerLists
+from seneschal.modules.skill_timers.outcomes import OUTCOMES, TOOLS
+from seneschal.modules.skill_timers.ringing import Ringing, Watch, as_dict, as_rows
+from seneschal.modules.skill_timers.words import MOST, words_for
 
-#: The longest timer this starts; longer requests go to Home Assistant, which says no.
-MAX_S = 24 * 3600
+#: The longest timer this starts: as many hours as Home Assistant's sentences take.
+MAX_S = MOST * 3600
 #: The `ring` argument for every room, and for the room it was said in.
 EVERYWHERE = "*"
 HERE = "here"
@@ -73,36 +70,9 @@ class TimersSettings(BaseModel):
     room_timer_satellite: dict[str, str] = Field(default_factory=dict[str, str])
 
 
-def seconds(arguments: Mapping[str, object]) -> int:
-    """The timer's length from its `hours`, `minutes` and `seconds` arguments."""
-    total = 0
-    for name, scale in (("hours", 3600), ("minutes", 60), ("seconds", 1)):
-        value = arguments.get(name)
-        if isinstance(value, int | float) and not isinstance(value, bool):
-            total += round(value * scale)
-    return total
-
-
 def clock(total: int) -> str:
     """A length as Home Assistant's `HH:MM:SS`."""
     return f"{total // 3600:02d}:{total % 3600 // 60:02d}:{total % 60:02d}"
-
-
-@dataclass(frozen=True)
-class Running:
-    """A timer on one of the satellites' lists that has not finished."""
-
-    timer_id: str
-    list_id: str
-    satellite: SatellitePlace
-    name: str | None
-    seconds: float
-    #: None while it is paused.
-    finishes: Instant | None = None
-
-    def label(self) -> str:
-        """What tells it from others: its name, else how long it was started for."""
-        return self.name or formatting.duration(round(self.seconds * 1000))
 
 
 @dataclass(frozen=True)
@@ -110,8 +80,8 @@ class Asked:
     """The rooms that a request says a timer is to ring in."""
 
     rooms: tuple[RoomFact, ...] = ()
-    #: Whether each was named, and not only its floor or the whole house.
-    named: bool = True
+    #: Those of them, by area ID, that nobody named, but only their floor or the whole house.
+    spared: frozenset[str] = frozenset()
     everywhere: bool = False
     #: A floor on which nothing could ring.
     nowhere: str | None = None
@@ -145,158 +115,18 @@ class TimersSkill(Module[TimersSettings]):
     def __init__(self, host: ModuleHost, settings: TimersSettings) -> None:
         super().__init__(host, settings)
         self.ringing_now = Ringing(host, self._ringers)
+        self._lists = TimerLists(host)
+        self._changing = Changing(host, self._lists, self._start_like, self.ringing_now.hush)
 
     @classmethod
     def manifest(cls) -> Manifest:
-        room = FactSpec(type="room", description="The room the timer is in")
-        name = FactSpec(
-            type="text",
-            optional=True,
-            example=TextFact(value="pasta"),
-            description="Its name, when it was given one",
-        )
-        duration = FactSpec(type="duration", description="How long it runs")
-        rooms = ListFact(items=("Study", "Hall"))
-        rings = {
-            "rings": FactSpec(
-                type="list",
-                optional=True,
-                example=rooms,
-                description="The other rooms it rings in; missing when there are none",
-            ),
-            "everywhere": FactSpec(
-                type="count",
-                optional=True,
-                description="There when it rings in every other room that can; how many",
-            ),
-            "silent": FactSpec(
-                type="list",
-                optional=True,
-                example=rooms,
-                description="Rooms it was to ring in, and will not: nothing there can now, or it "
-                "is their quiet time",
-            ),
-        }
-        where = dict.fromkeys(("ring", "also", "floor", "storey", "nowhere"), "string?")
         return Manifest(
             id="core.skill.timers",
             version="0.1.0",
             api=MODULE_API_VERSION,
             kinds=("skill",),
-            tools=(
-                ToolSpec(
-                    id="core.timers.start",
-                    arguments={
-                        "hours": "integer?",
-                        "minutes": "integer?",
-                        "seconds": "integer?",
-                        "name": "string?",
-                        "room": "string?",
-                        **where,
-                    },
-                    outcomes=(
-                        "core.timer.started",
-                        "core.timer.started_ringing",
-                        "core.timer.no_timer_list",
-                        "core.timer.failed",
-                        "core.ask.room",
-                        "core.room.unknown",
-                    ),
-                    description="Start a timer, in another room too, and ring it in others",
-                ),
-                ToolSpec(
-                    id="core.timers.ring",
-                    arguments={
-                        "name": "string?",
-                        "it": "string?",
-                        "change": "string?",
-                        "timer": "string?",
-                        **where,
-                    },
-                    outcomes=(
-                        "core.timer.ringing_changed",
-                        "core.timer.rings_here",
-                        "core.timer.not_found",
-                        "core.timer.which",
-                        "core.room.unknown",
-                    ),
-                    description="Ring a running timer in other rooms too, or no longer",
-                ),
-                ToolSpec(
-                    id="core.timers.silence",
-                    arguments={"name": "string?"},
-                    outcomes=("core.timer.silenced",),
-                    description="Stop a timer that rings in several rooms",
-                    silences=True,
-                ),
-            ),
-            outcomes=(
-                OutcomeSpec(
-                    key="core.timer.started",
-                    description="A timer was started in a room the request named",
-                    facts={
-                        "duration": duration,
-                        "name": name,
-                        "room": room,
-                    },
-                ),
-                OutcomeSpec(
-                    key="core.timer.started_ringing",
-                    description="A timer was started that rings in other rooms too",
-                    facts={"duration": duration, "name": name, "room": room, **rings},
-                ),
-                OutcomeSpec(
-                    key="core.timer.ringing_changed",
-                    description="Where a running timer rings was changed; without `rings` it "
-                    "rings only where it is",
-                    facts={"name": name, **rings},
-                ),
-                OutcomeSpec(
-                    key="core.timer.rings_here",
-                    description="A running timer was to ring where it was asked for, and does",
-                    facts={"name": name},
-                ),
-                OutcomeSpec(
-                    key="core.timer.which",
-                    description="Several timers fit: asks which",
-                    facts={
-                        "timers": FactSpec(
-                            type="list",
-                            example=ListFact(items=("pasta", "ten minutes")),
-                            description="Their names, or how long they were started for",
-                        )
-                    },
-                ),
-                OutcomeSpec(
-                    key="core.timer.not_found",
-                    description="No such timer is running",
-                    facts={"name": name},
-                ),
-                OutcomeSpec(
-                    key="core.timer.finished",
-                    description="Said in each other room a timer rings in",
-                    facts={
-                        "duration": duration,
-                        "name": name,
-                        "room": FactSpec(
-                            type="room", optional=True, description="The room the timer is in"
-                        ),
-                    },
-                ),
-                OutcomeSpec(
-                    key="core.timer.silenced", description="A timer was stopped in every room"
-                ),
-                OutcomeSpec(
-                    key="core.timer.no_timer_list",
-                    description="The room named has no satellite that can hold timers",
-                    facts={"room": room},
-                ),
-                OutcomeSpec(
-                    key="core.timer.failed",
-                    description="Home Assistant could not start the timer",
-                    facts={"room": room},
-                ),
-            ),
+            tools=TOOLS,
+            outcomes=OUTCOMES,
             ha=HaAccess(
                 domains=("timer_list", "assist_satellite", "switch"),
                 actions=(
@@ -329,59 +159,94 @@ class TimersSkill(Module[TimersSettings]):
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
         try:
-            if tool_id == "core.timers.silence":
-                silenced = self.ringing_now.silence(_text(arguments, "name"))
-                return Outcome(key="core.timer.silenced" if silenced else DECLINED)
-            if tool_id == "core.timers.ring":
-                return await self._change(arguments, context)
-            return await self._start_timer(tool_id, arguments, context)
+            match tool_id:
+                case "core.timers.silence":
+                    silenced = self.ringing_now.silence(text(arguments, "name"))
+                    return Outcome(key="core.timer.silenced" if silenced else DECLINED)
+                case "core.timers.start":
+                    return await self._start(arguments, context)
+                case "core.timers.ring":
+                    return await self._ring(arguments, context)
+                case _:
+                    return await self._changing.run(tool_id, arguments, context)
         except HomeAssistantUnavailable:
             return Outcome(key="core.ha.unavailable", severity="error")
 
-    async def _start_timer(
-        self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
-    ) -> Outcome:
-        total = seconds(arguments)
-        if tool_id != "core.timers.start" or not 0 < total <= MAX_S:
+    # Starting one.
+
+    async def _start(self, arguments: Mapping[str, object], context: RequestContext) -> Outcome:
+        if (said := text(arguments, "length")) is not None:  # the answer to "for how long?"
+            words = words_for(context.language)
+            heard = words.heard(said) if words is not None else None
+            if heard is None:
+                return Outcome(key=DECLINED)
+            arguments = {**heard, **arguments}
+        total, name = seconds(arguments), text(arguments, "name")
+        if not total:
+            return await self._ask_how_long(arguments, name, context)
+        if not 0 < total <= MAX_S:
             return Outcome(key=DECLINED)
         asked = self._asked(arguments, context)
         if asked is None:
             return Outcome(key="core.room.unknown", severity="warning")
-        room = arguments.get("room")
-        if isinstance(room, str) and room:
-            return await self._start(room, total, arguments.get("name"), asked)
-        own = self._own(context)
-        timer_list = await self._timer_list(own.entity_id) if own else None
+        if (room := text(arguments, "room")) is not None:
+            return await self._start_in(room, total, name, asked, context)
+        own = self._lists.here(context).satellite
+        timer_list = await self._lists.of(own) if own else None
         if own is None or timer_list is None:
             return Outcome(key="core.ask.room", continue_conversation=True)
-        if not arguments.keys() & {"ring", "floor", "storey"}:
+        if arguments.keys() & {"ring", "floor", "storey"}:
+            return await self._create(own, timer_list, total, name, asked, context=context)
+        return await self._have_started(own, total, name, context)
+
+    async def _ask_how_long(
+        self, arguments: Mapping[str, object], name: str | None, context: RequestContext
+    ) -> Outcome:
+        """Ask how long a timer is to run. "Start the timer" is for one that is paused, if any."""
+        if text(arguments, "the") is not None:
+            which = {n: a for n, a in arguments.items() if n in {"name", "room"}}
+            request = await self._changing.request(which, context)
+            paused = self._changing.meant(request, "paused") if request is not None else []
+            if paused and all(t.status == "paused" for t in paused):
+                return await self._changing.run("core.timers.resume", which, context)
+        facts: dict[str, Fact] = {} if name is None else {"name": TextFact(value=name)}
+        ask = Ask(argument="length", words=True)
+        return Outcome(key="core.timer.how_long", facts=facts, ask=ask)
+
+    async def _have_started(
+        self, own: SatellitePlace, total: int, name: str | None, context: RequestContext
+    ) -> Outcome:
+        """Have Home Assistant start a timer on the satellite that the request came from."""
+        words = words_for(context.language)
+        if words is None:  # it may know the language, and hears what was said
             return Outcome(key=DECLINED)
-        return await self._create(own, timer_list, total, arguments.get("name"), asked)
+        outcome = await self.host.delegate(words.start(total, name), context)
+        if not done(outcome):
+            if not outcome.key.startswith("core.ha.error."):
+                return outcome
+            facts: dict[str, Fact] = {"room": self._place(own)}
+            return Outcome(key="core.timer.failed", severity="error", facts=facts)
+        self._changing.started(context)
+        facts = {"duration": DurationFact.of(TimeDelta(seconds=total))}
+        if name is not None:
+            facts["name"] = TextFact(value=name)
+        return Outcome(key=STARTED, facts=facts)
 
-    def _own(self, context: RequestContext) -> SatellitePlace | None:
-        """The satellite the request came from."""
-        return next(
-            (
-                s
-                for s in self.host.places.satellites()
-                if s.entity_id == context.satellite_id
-                or (context.device_id is not None and s.device_id == context.device_id)
-            ),
-            None,
-        )
+    def _start_like(self, timer: Timer) -> Again:
+        """What starts a timer like one there is: on its list, by its name, to ring where that
+        does. That is noted now, and the timer may be gone when it is used."""
+        watch = self.ringing_now.where(timer.timer_id)
 
-    async def _timer_list(self, entity_id: str) -> str | None:
-        try:
-            config = await self.host.home_assistant.command(
-                "assist_satellite/get_configuration", entity_id=entity_id
+        async def start(total: int, context: RequestContext) -> Outcome:
+            own = self._lists.here(context).satellite
+            if watch is None and own is not None and own == timer.satellite:
+                return await self._have_started(own, total, timer.name, context)
+            asked = Asked(tuple(watch.rings.values()), watch.spared) if watch else Asked()
+            return await self._create(
+                timer.satellite, timer.list_id, total, timer.name, asked, context=context
             )
-        except HomeAssistantError as err:
-            self.host.logger.info("no configuration for a satellite: %s", err)
-            return None
-        if not isinstance(config, dict):
-            return None
-        found = cast("dict[str, object]", config).get("timer_list_entity_id")
-        return found if isinstance(found, str) and found else None
+
+        return start
 
     def _candidates(self, area_id: str) -> list[SatellitePlace]:
         """The room's satellites, the administrator's choice first."""
@@ -389,27 +254,35 @@ class TimersSkill(Module[TimersSettings]):
         found = [s for s in self.host.places.satellites() if s.area_id == area_id]
         return sorted(found, key=lambda s: s.device_id != chosen)
 
-    async def _start(self, area_id: str, total: int, name: object, asked: Asked) -> Outcome:
+    async def _start_in(
+        self, area_id: str, total: int, name: str | None, asked: Asked, context: RequestContext
+    ) -> Outcome:
         room = self._room(area_id)
         if room is None:
             return Outcome(key="core.room.unknown", severity="warning")
         for satellite in self._candidates(area_id):
-            timer_list = await self._timer_list(satellite.entity_id)
+            timer_list = await self._lists.of(satellite)
             if timer_list is not None:
-                return await self._create(satellite, timer_list, total, name, asked)
+                return await self._create(
+                    satellite, timer_list, total, name, asked, context=context
+                )
         return Outcome(key="core.timer.no_timer_list", severity="warning", facts={"room": room})
 
     async def _create(
-        self, holder: SatellitePlace, timer_list: str, total: int, name: object, asked: Asked
+        self,
+        holder: SatellitePlace,
+        timer_list: str,
+        total: int,
+        name: str | None,
+        asked: Asked,
+        *,
+        context: RequestContext,
     ) -> Outcome:
         """Start the timer on a satellite's list, and note where else to ring it."""
-        elsewhere = any(r.area_id != holder.area_id for r in asked.rooms)
-        # A satellite without a room is said by its own name.
-        room = self._room(holder.area_id) or RoomFact(area_id="", name=holder.name)
-        given = name.strip() if isinstance(name, str) else ""
+        room = self._place(holder)
         data: dict[str, object] = {"duration": clock(total)}
-        if given:
-            data["name"] = given
+        if name is not None:
+            data["name"] = name
         try:
             answer = await self.host.home_assistant.command(
                 "call_service",
@@ -417,31 +290,34 @@ class TimersSkill(Module[TimersSettings]):
                 service="create_timer",
                 service_data=data,
                 target={"entity_id": timer_list},
-                return_response=elsewhere,
+                return_response=True,
             )
         except HomeAssistantError as err:
             self.host.logger.warning("a timer could not be started: %s", err)
             return Outcome(key="core.timer.failed", severity="error", facts={"room": room})
+        given = as_dict(as_dict(as_dict(answer).get("response")).get(timer_list)).get("timer_id")
+        timer_id = given if isinstance(given, str) else None
+        self._changing.started(context, timer_id)
         facts: dict[str, Fact] = {
             "duration": DurationFact.of(TimeDelta(seconds=total)),
             "room": room,
         }
-        if given:
-            facts["name"] = TextFact(value=given)
+        if name is not None:
+            facts["name"] = TextFact(value=name)
+        elsewhere = any(r.area_id != holder.area_id for r in asked.rooms)
         if not elsewhere and asked.nowhere is None:
             return Outcome(key="core.timer.started", facts=facts)
         rooms, silent = await self._able(asked, holder)
-        timer_id = as_dict(as_dict(as_dict(answer).get("response")).get(timer_list)).get("timer_id")
-        if rooms.rings and not isinstance(timer_id, str):
+        if rooms.rings and timer_id is None:
             self.host.logger.warning("Home Assistant did not say which timer it started")
             rooms, silent = Rooms(), [*(r.name for r in rooms.rings.values()), *silent]
-        elif rooms.rings:
+        elif rooms.rings and timer_id is not None:
             self.ringing_now.watch(
                 Watch(
-                    timer_id=str(timer_id),
+                    timer_id=timer_id,
                     list_id=timer_list,
                     holder=holder,
-                    name=given or None,
+                    name=name,
                     seconds=total,
                     room=self._room(holder.area_id),
                     rings=rooms.rings,
@@ -455,8 +331,12 @@ class TimersSkill(Module[TimersSettings]):
     # Ringing in other rooms.
 
     def _room(self, area_id: str | None) -> RoomFact | None:
-        area = next((a for a in self.host.places.areas() if a.id == area_id), None)
+        area = self._lists.area(area_id)
         return RoomFact(area_id=area.id, name=area.name) if area else None
+
+    def _place(self, satellite: SatellitePlace) -> RoomFact:
+        """The room a satellite is in; one without a room is said by its own name."""
+        return self._room(satellite.area_id) or RoomFact(area_id="", name=satellite.name)
 
     async def _announcing(self) -> set[str]:
         """The satellites, by device ID, that can say something now."""
@@ -488,15 +368,15 @@ class TimersSkill(Module[TimersSettings]):
 
     def _asked(self, arguments: Mapping[str, object], context: RequestContext) -> Asked | None:
         """Where a request says to ring; None for a room or a floor that the home does not have."""
-        if _text(arguments, "nowhere") is not None:
+        if text(arguments, "nowhere") is not None:
             return None
         places = self.host.places
         having = {s.area_id for s in places.satellites()}
-        ring, floor_id = _text(arguments, "ring"), _text(arguments, "floor")
+        ring, floor_id = text(arguments, "ring"), text(arguments, "floor")
         if ring == EVERYWHERE:
             rooms = tuple(_fact(a) for a in places.areas() if a.id in having)
-            return Asked(rooms, named=False, everywhere=True)
-        storey = (_text(arguments, "storey") or "").casefold()
+            return Asked(rooms, frozenset(r.area_id for r in rooms), everywhere=True)
+        storey = (text(arguments, "storey") or "").casefold()
         if floor_id or storey:
             floor = next(
                 (
@@ -510,10 +390,11 @@ class TimersSkill(Module[TimersSettings]):
                 return None
             on_it = [a for a in places.areas() if a.floor_id == floor.id and a.id in having]
             nowhere = None if on_it else floor.name
-            return Asked(tuple(_fact(a) for a in on_it), named=False, nowhere=nowhere)
-        own = self._own(context)
+            rooms = tuple(_fact(a) for a in on_it)
+            return Asked(rooms, frozenset(a.id for a in on_it), nowhere=nowhere)
+        own = self._lists.here(context).satellite
         here = own.area_id if own is not None else None
-        ids = [here if r == HERE else r for r in (ring, _text(arguments, "also"))]
+        ids = [here if r == HERE else r for r in (ring, text(arguments, "also"))]
         named = (self._room(i) for i in dict.fromkeys(ids))
         return Asked(tuple(r for r in named if r is not None))
 
@@ -527,7 +408,7 @@ class TimersSkill(Module[TimersSettings]):
         silent = [r.name for r in wanted if r.area_id not in speaking]
         if asked.nowhere is not None:
             silent.append(asked.nowhere)
-        return Rooms(rings, frozenset() if asked.named else frozenset(rings)), silent
+        return Rooms(rings, asked.spared & rings.keys()), silent
 
     def _where(
         self, rooms: Rooms, silent: Sequence[str], at: Instant | None, *, everywhere: bool
@@ -546,105 +427,27 @@ class TimersSkill(Module[TimersSettings]):
             facts["silent"] = ListFact(items=left_out)
         return facts
 
-    async def _running(self) -> list[Running]:
-        """Every timer that runs or is paused, on any satellite's list."""
-
-        async def of(satellite: SatellitePlace) -> list[Running]:
-            list_id = await self._timer_list(satellite.entity_id)
-            if list_id is None:
-                return []
-            try:
-                answer = await self.host.home_assistant.command(
-                    "timer_list/item/list", entity_id=list_id
-                )
-            except HomeAssistantError as err:
-                self.host.logger.info("a timer list cannot be read: %s", err)
-                return []
-            return [
-                Running(
-                    timer_id=str(row.get("timer_id")),
-                    list_id=list_id,
-                    satellite=satellite,
-                    name=_text(row, "name"),
-                    seconds=float(length) if isinstance(length, int | float) else 0.0,
-                    finishes=instant(row.get("finishes_at")),
-                )
-                for row in as_rows(as_dict(answer).get("timers"))
-                if row.get("status") in {"active", "paused"}
-                for length in (row.get("created_duration"),)
-            ]
-
-        found = await asyncio.gather(*(of(s) for s in self.host.places.satellites()))
-        return [timer for timers in found for timer in timers]
-
-    async def _change(self, arguments: Mapping[str, object], context: RequestContext) -> Outcome:
+    async def _ring(self, arguments: Mapping[str, object], context: RequestContext) -> Outcome:
         """Add rooms to a running timer, or take them away."""
         asked = self._asked(arguments, context)
         if asked is None:
             return Outcome(key="core.room.unknown", severity="warning")
-        name, chosen = _text(arguments, "name"), _text(arguments, "timer")
-        running = await self._running()
-        own = self._own(context)
-        if chosen is not None:
-            fitting = [t for t in running if t.timer_id == chosen]
-        elif name is not None:
-            fitting = self._called(name, running)
-        else:
-            fitting = [t for t in running if t.satellite == own] or running
-        if not fitting and arguments.get("it"):  # "tell me when it's done": the washing, perhaps
+        request = await self._changing.request(arguments, context)
+        if request is None:
             return Outcome(key=DECLINED)
-        if not fitting:
-            facts: dict[str, Fact] = {"name": TextFact(value=name)} if name else {}
-            return Outcome(key="core.timer.not_found", severity="warning", facts=facts)
+        fitting = self._changing.meant(request)
+        if not fitting:  # "tell me when it's done" is for the washing, perhaps
+            it = request.text("it") is not None
+            return Outcome(key=DECLINED) if it else self._changing.none(request)
         if len(fitting) > 1:
-            return self._which(fitting)
-        change = _text(arguments, "change")
+            return self._changing.which(request, fitting)
+        change = text(arguments, "change")
         if change is None and arguments.get("ring") == HERE and _JUST_HERE.match(context.text):
             change = "only"
-        return await self._ring_in(fitting[0], asked, change, own)
-
-    def _called(self, name: str, timers: Sequence[Running]) -> list[Running]:
-        """The timers somebody may mean by a name: those that have it, else those of that length
-        ("the ten minute timer"), else those in that room ("the kitchen timer")."""
-        said = name.casefold()
-        ways: tuple[Callable[[Running], Iterable[str]], ...] = (
-            lambda t: [t.name or ""],
-            lambda t: lengths(t.seconds),
-            self._in,
-        )
-        for way in ways:
-            found = [t for t in timers if said in {w.casefold() for w in way(t)}]
-            if found:
-                return found
-        return []
-
-    def _in(self, timer: Running) -> list[str]:
-        """What the room a timer is in is called."""
-        area_id = timer.satellite.area_id
-        area = next((a for a in self.host.places.areas() if a.id == area_id), None)
-        return [] if area is None else [area.name, *area.aliases]
-
-    def _which(self, timers: Sequence[Running]) -> Outcome:
-        """Ask which timer is meant, by its name, its length or its room."""
-        said: dict[str, list[str]] = {}
-        for timer in timers:
-            labels = [timer.name] if timer.name else lengths(timer.seconds)
-            ways = [*labels, *(f"{label} timer" for label in labels)]
-            ways += [w for room in self._in(timer) for w in (room, f"{room} timer")]
-            for way in dict.fromkeys(ways):
-                said.setdefault(way, []).append(timer.timer_id)
-        choices = {way: ids[0] for way, ids in said.items() if len(ids) == 1}
-        listed = ListFact(items=tuple(t.label() for t in timers))
-        return Outcome(
-            key="core.timer.which",
-            facts={"timers": listed},
-            ask=Ask(argument="timer", choices=dict(list(choices.items())[:50]))
-            if len(choices) > 1
-            else None,
-        )
+        return await self._ring_in(fitting[0], asked, change, request.here.satellite)
 
     async def _ring_in(
-        self, timer: Running, asked: Asked, change: str | None, own: SatellitePlace | None
+        self, timer: Timer, asked: Asked, change: str | None, own: SatellitePlace | None
     ) -> Outcome:
         holder = timer.satellite
         watch = self.ringing_now.watches.get(timer.timer_id)
@@ -671,7 +474,7 @@ class TimersSkill(Module[TimersSettings]):
                     list_id=timer.list_id,
                     holder=holder,
                     name=timer.name,
-                    seconds=timer.seconds,
+                    seconds=timer.length,
                     room=self._room(holder.area_id),
                     rings=rooms.rings,
                     spared=rooms.spared,
@@ -694,21 +497,6 @@ class TimersSkill(Module[TimersSettings]):
             else:
                 found[s.device_id] = "rings" if s.device_id in switches else "speaks"
         return found
-
-
-def lengths(seconds: float) -> list[str]:
-    """The ways a timer is called by its length: "five minutes", "five minute", "5 minute"."""
-    words = [formatting.duration(round(seconds * 1000))]
-    for unit, size in (("hour", 3600), ("minute", 60), ("second", 1)):
-        if seconds >= size and seconds % size == 0:
-            words.append(f"{seconds / size:.0f} {unit}s")
-            break
-    return list(dict.fromkeys(w for word in words for w in (word, word.removesuffix("s"))))
-
-
-def _text(values: Mapping[str, object], name: str) -> str | None:
-    value = values.get(name)
-    return value.strip() or None if isinstance(value, str) else None
 
 
 def _fact(area: AreaRef) -> RoomFact:

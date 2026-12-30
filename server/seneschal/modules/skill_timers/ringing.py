@@ -43,6 +43,11 @@ TIMES = 3
 SWITCH_WAIT_S = 5.0
 #: The longest a timer rings, should a satellite never stop.
 LONGEST_S = 900.0
+#: How long ago a satellite may have stopped ringing for a request to be about that: hearing its
+#: wake word ends it, before the request is even said.
+HEARD_S = 20.0
+#: How many of the timers that rang in other rooms are remembered, to start one again like it.
+KEPT = 10
 
 _FAILED = (HomeAssistantError, HomeAssistantUnavailable)
 
@@ -118,6 +123,8 @@ class Ringing:
         #: The satellite to ring in each of some rooms, given by area ID.
         self._choose = choose
         self.watches: dict[str, Watch] = {}
+        #: Those that have rung, the last ones.
+        self._rung: dict[str, Watch] = {}
         self._lists: dict[str, asyncio.Task[None]] = {}
         self._changed: dict[str, asyncio.Event] = {}
         self._sessions: dict[int, _Session] = {}
@@ -132,6 +139,10 @@ class Ringing:
             task = asyncio.create_task(self._follow(watch.list_id))
             self._lists[watch.list_id] = task
             task.add_done_callback(lambda _t: self._lists.pop(watch.list_id, None))
+
+    def where(self, timer_id: str) -> Watch | None:
+        """Where else a timer rings, or rang."""
+        return self.watches.get(timer_id) or self._rung.get(timer_id)
 
     def forget(self, timer_id: str) -> None:
         watch = self.watches.pop(timer_id, None)
@@ -206,6 +217,9 @@ class Ringing:
             self.forget(watch.timer_id)
         elif status == "finished":
             self.forget(watch.timer_id)
+            self._rung[watch.timer_id] = watch
+            for old in list(self._rung)[:-KEPT]:
+                del self._rung[old]
             ended = instant(row.get("ended_at"))
             if ended is None or (Instant.now() - ended).total("seconds") < LATE_S:
                 task = asyncio.create_task(self._ring(watch))
@@ -305,6 +319,25 @@ class Ringing:
             self._host.logger.warning("%s could not be turned %s: %s", switch, state, err)
             return False
         return True
+
+    async def hush(self, satellite: SatellitePlace) -> bool:
+        """Stop a satellite that rings for a timer of its own. Whether it did, or had until just
+        now; False for one that does not tell."""
+        switch = (await self.switches([satellite])).get(satellite.device_id)
+        if switch is None:
+            return False
+        try:
+            rows = as_rows(await self._host.home_assistant.command("get_states"))
+        except HomeAssistantError as err:
+            self._host.logger.warning("cannot tell whether a satellite rings: %s", err)
+            return False
+        state = next((r for r in rows if r.get("entity_id") == switch), None)
+        if state is None:
+            return False
+        if state.get("state") == "on":
+            return await self._turn(switch, "off")
+        changed = instant(state.get("last_changed"))
+        return changed is not None and (Instant.now() - changed).total("seconds") < HEARD_S
 
     async def switches(self, satellites: Iterable[SatellitePlace]) -> dict[str, str]:
         """The satellites' ringing switches, by device ID; those without one are left out."""

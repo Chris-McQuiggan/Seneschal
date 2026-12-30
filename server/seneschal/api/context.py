@@ -61,3 +61,6 @@ class RequestContext(BaseModel):
     timezone: str = "UTC"
     #: The world today; None when no world is loaded.
     world: WorldState | None = None
+    #: The outcome of the last reply on this satellite or in this chat, such as
+    #: `core.ha.done.timer_started`, while it is recent enough that "it" is what that was about.
+    after: str | None = None

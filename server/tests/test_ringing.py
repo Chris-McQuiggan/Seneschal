@@ -23,6 +23,8 @@ from seneschal.api import (
     RoomFact,
     SatellitePlace,
     TextFact,
+    TimerItem,
+    TimersFact,
 )
 from seneschal.core.modules import NoAnnouncements, NoPlaces
 from seneschal.modules.skill_timers import TimersSettings, TimersSkill, ringing
@@ -91,6 +93,8 @@ class House(FakeHa):
         #: Satellites with a switch, which each has renamed.
         self.switches: dict[str, str] = {"hall": "off", "study": "off"}
         self.cannot = {"loft"}
+        #: When each switch was turned last.
+        self.turned: dict[str, Instant] = {}
         self.timers: dict[str, dict[str, Any]] = {}
         self.created = 0
         self.stuck: set[str] = set()
@@ -119,7 +123,7 @@ class House(FakeHa):
                 raise AssertionError(type_)
 
     def _states(self) -> object:
-        return [
+        satellites = [
             {
                 "entity_id": f"assist_satellite.{s}",
                 "state": "idle",
@@ -127,6 +131,15 @@ class House(FakeHa):
             }
             for s in ("hall", "kitchen", "study", "loft")
         ]
+        switches = [
+            {
+                "entity_id": f"switch.{s}_bell",
+                "state": state,
+                "last_changed": self.turned.get(s, Instant.MIN).format_iso(),
+            }
+            for s, state in self.switches.items()
+        ]
+        return [*satellites, *switches]
 
     def _service(self, p: dict[str, Any]) -> object:
         entity = str(p["target"]["entity_id"])
@@ -154,8 +167,9 @@ class House(FakeHa):
             "finishes_at": Instant.now().add(seconds=seconds).format_iso(),
         }
 
-    def turn(self, room: str, state: str) -> None:
+    def turn(self, room: str, state: str, ago: float = 0) -> None:
         self.switches[room] = state
+        self.turned[room] = Instant.now().subtract(seconds=ago)
         switch = f"switch.{room}_bell"
         for type_, payload, handler in list(self.followed):
             if type_ == "subscribe_entities" and switch in cast("list[str]", payload["entity_ids"]):
@@ -167,7 +181,8 @@ class House(FakeHa):
                 handler(event)
 
     def finish(self, timer_id: str, status: str = "finished", ago: float = 0) -> None:
-        timer = self.timers.pop(timer_id)
+        """It stays on the list, as the last ones do."""
+        timer = self.timers[timer_id]
         timer |= {"status": status, "ended_at": Instant.now().subtract(seconds=ago).format_iso()}
         event: dict[str, object] = {"type": "change", "event_type": "updated", "timer": timer}
         self.send("timer_list/item/subscribe", event)
@@ -384,7 +399,16 @@ async def test_rooms_are_added_to_a_running_timer_and_taken_away(home: Home) -> 
     assert skill.ringing_now.watches == {}
 
     outcome = await ring(ring="study", name="egg")
-    assert (outcome.key, outcome.facts) == ("core.timer.not_found", {"name": TextFact(value="egg")})
+    assert outcome.key == "core.timer.not_found"
+    assert outcome.facts == {
+        "name": TextFact(value="egg"),
+        "timers": TimersFact(
+            items=(
+                TimerItem(name="Pasta", length_ms=600_000, left_ms=600_000),
+                TimerItem(length_ms=300_000, left_ms=300_000, room="Kitchen"),
+            )
+        ),
+    }
     ha.timers.clear()
     assert (await ring(ring="study")).facts == {}
 
@@ -395,10 +419,13 @@ async def test_it_asks_which_timer(home: Home) -> None:
     ha.start("b", "hall", 300)
     outcome = await skill.run("core.timers.ring", {"ring": "study"}, HALL)
     assert outcome.key == "core.timer.which"
-    assert outcome.facts["timers"] == ListFact(items=("pasta", "five minutes"))
+    told = outcome.facts["timers"]
+    assert isinstance(told, TimersFact)
+    assert [(t.name, t.length_ms) for t in told.items] == [(None, 300_000), ("pasta", 600_000)]
     assert outcome.ask is not None
     choices = outcome.ask.choices
     assert (choices["pasta timer"], choices["5 minute timer"]) == ("a", "b")
+    assert (choices["first"], choices["second"], choices["both"]) == ("b", "a", "b,a")
     assert "Hall" not in choices  # both are there
     outcome = await skill.run("core.timers.ring", {"ring": "study", "timer": "b"}, HALL)
     assert outcome.key == "core.timer.ringing_changed"
@@ -417,7 +444,8 @@ async def test_the_house_is_searched_when_the_requester_has_none(home: Home) -> 
     ha.start("c", "loft", 300)
     outcome = await skill.run("core.timers.ring", {"ring": "study"}, HALL)
     assert outcome.ask is not None
-    assert outcome.ask.choices == {
+    choices = outcome.ask.choices
+    assert {w: t for w, t in choices.items() if w[0].isupper()} == {
         "Kitchen": "b",
         "Kitchen timer": "b",
         "Scullery": "b",
@@ -425,6 +453,7 @@ async def test_the_house_is_searched_when_the_requester_has_none(home: Home) -> 
         "Loft": "c",
         "Loft timer": "c",
     }
+    assert not any("minute" in way for way in choices)  # both are five minutes long
 
 
 async def test_it_rings_in_two_rooms_at_once(home: Home) -> None:
@@ -610,3 +639,117 @@ async def test_what_each_satellite_can_do(home: Home) -> None:
     skill, _ha = home
     can = {"hall": "rings", "kitchen": "speaks", "study": "rings", "loft": "no"}
     assert await skill.ringing() == can
+
+
+# Its own satellite, which rings by itself.
+
+
+def told(skill: TimersSkill) -> list[str]:
+    """What Home Assistant's own agent was asked."""
+    host = skill.host
+    assert isinstance(host, FakeHost)
+    return host.delegated
+
+
+async def cancel(skill: TimersSkill, **arguments: object) -> str:
+    return (await skill.run("core.timers.cancel", arguments, HALL)).key
+
+
+async def test_stop_is_for_a_satellite_that_rings_first(home: Home) -> None:
+    skill, ha = home
+    ha.start("done", "hall", 600, "pasta")
+    ha.start("runs", "hall", 300)
+    ha.finish("done", ago=300)
+    ha.turn("hall", "on", ago=300)
+    assert await cancel(skill) == "core.timer.silenced"
+    assert ha.switches["hall"] == "off"
+    # Its wake word may have done that, before "stop the timer" was said.
+    assert await cancel(skill, name="pasta") == "core.timer.silenced"
+    assert told(skill) == []
+    ha.turn("hall", "off", ago=60)
+    assert await cancel(skill, name="pasta") == "core.timer.over"
+    assert await cancel(skill) == "core.ha.done.timer_cancelled"
+    assert told(skill) == ["cancel the timer"]
+
+
+async def test_a_satellite_that_does_not_tell_whether_it_rings(home: Home) -> None:
+    skill, ha = home
+    ha.start("done", "hall", 600)
+    ha.start("runs", "hall", 300)
+    ha.finish("done", ago=5)
+    for switches in ({}, {"hall": "off"}):
+        ha.switches = switches
+        # It rang just now, so it is that which is meant.
+        assert await cancel(skill) == "core.timer.silenced"
+    ha.finish("done", ago=90)
+    assert await cancel(skill) == "core.ha.done.timer_cancelled"
+    assert told(skill) == ["cancel the timer"]
+    ha.timers.pop("runs")
+    assert await cancel(skill) == "core.timer.over"
+
+
+async def test_whether_it_rings_cannot_be_asked(
+    home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    skill, ha = home
+    [satellite] = [s for s in skill.host.places.satellites() if s.device_id == "hall"]
+    ha.turn("hall", "on")
+
+    def refuse() -> object:
+        raise HomeAssistantError("unauthorized", "not yours")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ha, "_states", refuse)
+        assert not await skill.ringing_now.hush(satellite)
+    with monkeypatch.context() as patched:
+        patched.setattr(ha, "_states", list[object])
+        assert not await skill.ringing_now.hush(satellite)
+    assert await skill.ringing_now.hush(satellite)
+
+
+async def test_one_that_is_started_again_rings_where_it_did(home: Home) -> None:
+    skill, ha = home
+    host = skill.host
+    assert isinstance(host, FakeHost)
+
+    def agent(_text: str) -> Outcome:
+        for timer_id, timer in ha.timers.items():
+            if timer["status"] == "active":
+                ha.finish(timer_id, "cancelled")
+        return Outcome(key="core.ha.done.timer_cancelled")
+
+    host.agent = agent
+
+    async def ask(tool: str, **arguments: object) -> str:
+        after = HALL.model_copy(update={"after": last[-1]})
+        last.append((await skill.run(f"core.timers.{tool}", arguments, after)).key)
+        return last[-1]
+
+    def rings() -> dict[str, list[str]]:
+        return {t: list(w.rings) for t, w in skill.ringing_now.watches.items()}
+
+    last = [(await start(skill, ha, ring="study", name="pasta")).key]
+    assert rings() == {"t1": ["study"]}
+    # For another length, after it was cancelled, and once it has rung.
+    assert await ask("change", way="to", minutes=15, it="it") == "core.timer.started_ringing"
+    assert rings() == {"t2": ["study"]}
+    assert (ha.timers["t2"]["name"], ha.timers["t2"]["created_duration"]) == ("pasta", 900)
+    assert await ask("cancel", it="it") == "core.ha.done.timer_cancelled"
+    await until(lambda: rings() == {})
+    assert await ask("cancel", it="undo") == "core.timer.started_ringing"
+    assert rings() == {"t3": ["study"]}
+    ha.finish("t3")
+    await until(lambda: rings() == {})
+    assert await ask("change", way="add", minutes=5) == "core.timer.started_ringing"
+    assert rings() == {"t4": ["study"]}
+
+
+async def test_only_the_last_that_rang_are_remembered(home: Home) -> None:
+    skill, ha = home
+    for _ in range(ringing.KEPT + 2):
+        await start(skill, ha, ring="kitchen")
+        ha.finish(f"t{ha.created}")
+        await until(lambda: skill.ringing_now.watches == {})
+        await skill.run("core.timers.silence", {}, HALL)
+    kept = [n for n in range(1, ha.created + 1) if skill.ringing_now.where(f"t{n}") is not None]
+    assert kept == list(range(3, ringing.KEPT + 3))

@@ -347,10 +347,31 @@
 	],
 	"core.ha.done.timer_cancelled": [
 		{
+			"when": "facts.count != none",
+			"say": "[nod] {count} timers, all cancelled!"
+		},
+		{
+			"when": "facts.name != none and facts.room == none",
 			"say": "The {name} timer's cancelled!"
 		},
 		{
-			"when": "facts.name == none",
+			"when": "facts.name != none and facts.room != none",
+			"say": "The {name} timer in the {room} is cancelled!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.room == none",
+			"say": "The timer for {duration} is cancelled!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.room != none",
+			"say": "The timer for {duration} in the {room} is cancelled!"
+		},
+		{
+			"when": "facts.name == none and facts.duration == none and facts.room != none",
+			"say": "The timer in the {room} is cancelled!"
+		},
+		{
+			"when": "facts.name == none and facts.duration == none and facts.room == none and facts.count == none",
 			"say": [
 				"[nod] Timer's cancelled!",
 				"Cancelled! I won't ring the bell, then."
@@ -359,28 +380,79 @@
 	],
 	"core.ha.done.timer_paused": [
 		{
+			"when": "facts.count != none",
+			"say": "[nod] {count} timers, all paused!"
+		},
+		{
+			"when": "facts.name != none and facts.left != none",
+			"say": "The {name} timer's paused, with {left} left!"
+		},
+		{
+			"when": "facts.name != none and facts.left == none",
 			"say": "The {name} timer's paused!"
 		},
 		{
-			"when": "facts.name == none",
+			"when": "facts.name == none and facts.duration == none and facts.left != none",
+			"say": "[nod] Paused, with {left} left!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.left != none",
+			"say": "The timer for {duration} is paused, with {left} left!"
+		},
+		{
+			"when": "facts.name == none and facts.count == none and facts.left == none",
 			"say": "[nod] Timer's paused!"
 		}
 	],
 	"core.ha.done.timer_resumed": [
 		{
+			"when": "facts.count != none",
+			"say": "[nod] {count} timers, all going again!"
+		},
+		{
+			"when": "facts.name != none and facts.left != none",
+			"say": "The {name} timer's going again, with {left} left!"
+		},
+		{
+			"when": "facts.name != none and facts.left == none",
 			"say": "The {name} timer's going again!"
 		},
 		{
-			"when": "facts.name == none",
+			"when": "facts.name == none and facts.duration == none and facts.left != none",
+			"say": "[nod] Off it goes again, with {left} left!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.left != none",
+			"say": "The timer for {duration} is going again, with {left} left!"
+		},
+		{
+			"when": "facts.name == none and facts.count == none and facts.left == none",
 			"say": "[nod] Timer's going again!"
 		}
 	],
 	"core.ha.done.timer_changed": [
 		{
+			"when": "facts.count != none",
+			"say": "[nod] {count} timers, all changed!"
+		},
+		{
+			"when": "facts.name != none and facts.left != none",
+			"say": "The {name} timer's got {left} to go now!"
+		},
+		{
+			"when": "facts.name != none and facts.left == none",
 			"say": "The {name} timer's changed!"
 		},
 		{
-			"when": "facts.name == none",
+			"when": "facts.name == none and facts.duration == none and facts.left != none",
+			"say": "[nod] It's got {left} to go now!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.left != none",
+			"say": "The timer for {duration} has got {left} to go now!"
+		},
+		{
+			"when": "facts.name == none and facts.count == none and facts.left == none",
 			"say": "[nod] Timer's changed!"
 		}
 	],
@@ -1988,12 +2060,84 @@
 	],
 	"core.timer.not_found": [
 		{
-			"when": "facts.name != none",
+			"when": "facts.name != none and facts.timers != none",
+			"say": "I can't find a {name} timer, only {timers:names}!"
+		},
+		{
+			"when": "facts.name == none and facts.duration != none and facts.timers != none",
+			"say": "I can't find a timer for {duration}, only {timers:names}!"
+		},
+		{
+			"when": "facts.name == none and facts.duration == none and facts.timers != none",
+			"say": "I can't find that one, only {timers:names}!"
+		},
+		{
+			"when": "facts.name != none and facts.timers == none",
 			"say": "I can't find a {name} timer!"
 		},
 		{
-			"when": "facts.name == none",
+			"when": "facts.name == none and facts.timers == none",
 			"say": "I can't find any timers!"
+		}
+	],
+	"core.timer.over": [
+		{
+			"when": "facts.name != none",
+			"say": "The {name} timer rang {ago} ago!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "It rang {ago} ago!"
+		}
+	],
+	"core.timer.left": [
+		{
+			"when": "facts.count == 1",
+			"say": "Just one: {timers}!"
+		},
+		{
+			"when": "facts.count != 1",
+			"say": "I've got {count}: {timers}!"
+		}
+	],
+	"core.timer.how_long": [
+		{
+			"when": "facts.name != none",
+			"say": "Ooh, how long for the {name} timer?"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "Ooh, for how long?"
+		}
+	],
+	"core.timer.how_much": [
+		{
+			"when": "facts.less == none",
+			"say": "How much longer?"
+		},
+		{
+			"when": "facts.less != none",
+			"say": "How much shall I take off?"
+		}
+	],
+	"core.timer.too_much": [
+		{
+			"when": "facts.name != none",
+			"say": "The {name} timer's only got {left} left, so I didn't!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": "It's only got {left} left, so I didn't!"
+		}
+	],
+	"core.timer.alike": [
+		{
+			"say": "They all look the same to me! I can't tell which one!"
+		}
+	],
+	"core.timer.cancel_alike": [
+		{
+			"say": "Those timers all look the same to me! Shall I cancel them all?"
 		}
 	],
 	"core.timer.finished": [

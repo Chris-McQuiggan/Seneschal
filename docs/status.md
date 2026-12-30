@@ -360,10 +360,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   claims only.
 - Timers (roadmap step 4, first part), `core.skill.timers`. "Set a timer for ten minutes in the
   kitchen" starts it on the timer list of a kitchen satellite through `timer_list.create_timer`,
-  from any room, and the reply names the room. Without a room, a satellite's timer request goes to
-  Home Assistant as it was, so its own timers apply; a text request from the Home Assistant app is
-  asked "which room?" and runs once answered. Cancelling, pausing and "how long is left" go to
-  Home Assistant, which finds timers in every room. Sentences name rooms from Home Assistant's
+  from any room, and the reply names the room. Without a room, Home Assistant starts the timer on the
+  satellite that was asked; a text request from the Home Assistant app is
+  asked "which room?" and runs once answered. Sentences name rooms from Home Assistant's
   areas, and follow their changes. Seneschal stores no timer data. Checked live on 18 December
   2026 against the 2027.1 development image with two simulated Wyoming satellites, as the
   non-admin user: a timer named from the hall landed on the kitchen's list, the hall's own request
@@ -373,6 +372,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   by name does. The Devices page says that Home Assistant forgets timers when it restarts, so that
   they no longer ring unless the satellite is Linux Voice Assistant or its display client keeps a
   copy (design 10.1).
+
+- Timers asked for in people's own words, in `core.skill.timers`: "time the eggs for six minutes", "no,
+  fifteen", "five more minutes", "cancel that", "pause the other one", "is the pasta ready?", "cancel my
+  timers". The timer that is meant is found on the satellites' lists, it is asked which when several fit, and
+  Home Assistant's own agent does it, told in a sentence that finds that timer alone. Timers that nothing
+  tells apart are said to be so. Tried by typed requests with five simulated satellites and the 2027.1
+  development image, with timers, names and rooms made up at random: none changed that was not meant. Not
+  tried by speech, nor with a real satellite.
 
 - Ringing timers in several rooms (v2), in `core.skill.timers`: "set a ten minute timer and ring it in
   the study too", in two rooms, on a floor, everywhere or here; "tell me when the timer is done"; "only ring

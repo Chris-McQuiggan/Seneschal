@@ -119,7 +119,8 @@ Optional:
   Home Assistant can mute only the room it is asked in: another room's volume is set to 0 percent instead,
   and to 30 to unmute it.
   A sentence that an administrator wrote in Home Assistant, or gave an automation, is sent as it was
-  said instead.
+  said instead. The core looks for one (`OwnSentences`) before a tool that has Home Assistant's agent do its
+  work, too, such as those for timers; it counts also without politeness around it.
 - **What was understood** ([ADR-026](../adr/ADR-026-wording-home-assistant-results.md)):
   `conversation/agent/homeassistant/debug` is asked about the same text. It runs nothing. A
   satellite's request is sent at the same time; a typed one just after, because Home Assistant can

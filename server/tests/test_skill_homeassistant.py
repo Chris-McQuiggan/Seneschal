@@ -798,7 +798,24 @@ async def test_an_administrators_own_sentence_stays_as_it_was_said(
     louder = [IntentMatch(tool_id="core.volume.up")]
     ways = await s.reword(louder, ctx(text="turn it up"))
     assert list(ways) == ["turn it up" if theirs else "volume up"]
+    assert await s.written(ctx(text="turn it up")) is theirs
     # It is not asked about words it has itself.
     ha.sent.clear()
     assert list(await s.reword(louder, ctx(text="volume up"))) == ["volume up"]
     assert ha.sent == []
+
+
+async def test_an_administrators_sentence_said_politely(
+    skill: tuple[HomeAssistantSkill, FakeHa],
+) -> None:
+    s, ha = skill
+    polite = "could you please turn it up"
+    ha.result = {"results": [None, {"source": "trigger"}]}
+    assert await s.written(ctx(text=polite))
+    assert ha.sent[-1][1]["sentences"] == [polite, "turn it up"]
+    # What is only polite is not known in every language.
+    ha.result = {"results": [None]}
+    assert not await s.written(ctx(text=polite, language="xx"))
+    assert ha.sent[-1][1]["sentences"] == [polite]
+    ha.error = HomeAssistantUnavailable("gone")
+    assert not await s.written(ctx(text=polite))

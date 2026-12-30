@@ -8,8 +8,11 @@ export type FactType = FactSpec["type"];
 /** A fact's type, from its own `type` or, failing that, its fields. */
 export function factType(fact: Fact): FactType {
 	if (fact.type) return fact.type;
-	if ("items" in fact)
-		return fact.items.some((i) => typeof i !== "string") ? "agenda" : "list";
+	if ("items" in fact) {
+		const [first] = fact.items;
+		if (first === undefined || typeof first === "string") return "list";
+		return "iso" in first ? "agenda" : "timers";
+	}
 	if ("area_id" in fact) return "room";
 	if ("epoch_ms" in fact) return "instant";
 	if ("iso" in fact) return "date";
@@ -93,17 +96,65 @@ function toAgenda(text: string): Extract<Fact, { type?: "agenda" }> | null {
 	};
 }
 
+/** Timers as their field shows them: "pasta 10:00 4:00 paused in Kitchen", the length each was
+ * started for and what is left of it, with ";" between one and the next. */
+const TIMER_ITEM =
+	/^(?:(.+?) +)?(\d+(?::\d{2}){1,2}) +(\d+(?::\d{2}){1,2})( +paused)?(?: +in +(.+))?$/;
+
+/** A length as a clock shows it: 4:00, or 1:30:00. */
+function clock(ms: number): string {
+	const seconds = Math.round(ms / 1000);
+	const two = (n: number) => String(n).padStart(2, "0");
+	const minutes = Math.floor(seconds / 60);
+	return seconds < 3600
+		? `${minutes}:${two(seconds % 60)}`
+		: `${Math.floor(minutes / 60)}:${two(minutes % 60)}:${two(seconds % 60)}`;
+}
+
+function fromClock(text: string): number {
+	return (
+		text.split(":").reduce((sum, part) => sum * 60 + Number(part), 0) * 1000
+	);
+}
+
+/** Timers from their field's text, or null when a part of it has no two lengths. */
+function toTimers(text: string): Extract<Fact, { type?: "timers" }> | null {
+	const items = text.split(";").map((part) => TIMER_ITEM.exec(part.trim()));
+	if (items.some((m) => m === null)) return null;
+	return {
+		type: "timers",
+		items: (items as RegExpExecArray[]).map((m) => ({
+			name: m[1] ?? null,
+			length_ms: fromClock(m[2] as string),
+			left_ms: fromClock(m[3] as string),
+			paused: m[4] !== undefined,
+			room: m[5] ?? null,
+		})),
+	};
+}
+
+/** One of what a list, an agenda or timers hold, as their field shows it. */
+function itemText(
+	item: Extract<Fact, { items: unknown[] }>["items"][number],
+): string {
+	if (typeof item === "string") return item;
+	if ("iso" in item) {
+		return `${[item.iso, item.slot].filter(Boolean).join(" ")}: ${item.name}`;
+	}
+	const { name, length_ms, left_ms, paused, room } = item;
+	const parts = [name, clock(length_ms), clock(left_ms)];
+	if (paused) parts.push("paused");
+	if (room) parts.push("in", room);
+	return parts.filter(Boolean).join(" ");
+}
+
 /** A fact as the text its field shows; an instant as the wall-clock time in `timeZone`, the
  * household's, in which the lines say it. */
 export function editText(fact: Fact, timeZone = "UTC"): string {
 	if ("items" in fact) {
 		return fact.items
-			.map((i) =>
-				typeof i === "string"
-					? i
-					: `${[i.iso, i.slot].filter(Boolean).join(" ")}: ${i.name}`,
-			)
-			.join(factType(fact) === "agenda" ? "; " : ", ");
+			.map(itemText)
+			.join(factType(fact) === "list" ? ", " : "; ");
 	}
 	if ("area_id" in fact) return fact.name;
 	if ("epoch_ms" in fact) {
@@ -154,6 +205,8 @@ export function fromText(
 		}
 		case "agenda":
 			return toAgenda(value);
+		case "timers":
+			return toTimers(value);
 		case "list":
 			return {
 				type,
