@@ -112,6 +112,7 @@ These decide disagreements. In priority order when they conflict:
 | Who is speaking  | Speaker embeddings (sherpa-onnx with a CAM++ model) from the audio on its way to the upstream STT; matched to the conversation request through the utterance ledger; never used to authorise ([ADR-006](adr/ADR-006-speaker-identification.md))                                            |
 | Which room       | The HA area of the device that heard the request ([ADR-007](adr/ADR-007-room-from-device.md))                                                                                                                                                                                              |
 | Timers           | Home Assistant's timer lists (Home Assistant 2027.1 or later). Seneschal stores none; it adds voice control across rooms ([ADR-008](adr/ADR-008-timers-in-home-assistant.md))                                                                                                              |
+| Alarms           | And reminders and requests for later, all for v2: events in a Home Assistant calendar that the administrator chooses; alarms ring as timers of the satellite, and displays show what is due and coming ([ADR-034](adr/ADR-034-alarms-and-reminders-in-a-calendar.md))                      |
 | Display clients  | A generic Surface API, at 0.x until the v1 release: clients declare capabilities, what voice may do, context and offers ([ADR-009](adr/ADR-009-display-clients-and-surface-api.md)). Seneschal has the words for what any display may do ([ADR-032](adr/ADR-032-words-for-any-display.md)) |
 | Going on         | After a reply a satellite may listen for more, so that the next request needs no wake word; by default only where its own display can end the wait ([ADR-033](adr/ADR-033-listening-for-more.md))                                                                                          |
 | Avatar           | A portrait with the assistant's state in v1; a performance timeline per reply in vx; rendering is the display client's (VRM suggested) ([ADR-010](adr/ADR-010-avatar-vrm-and-performances.md))                                                                                             |
@@ -1066,6 +1067,7 @@ of patterns the administrator can change (section 13).
 | `core.skill.weather` (v2)  | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
 | `core.skill.lists` (v2)    | `add`, `read`, `has`, `done`, `remove`, `clear`, `which`: the shopping list, the to-do lists and any other, several things at once, and what is due                                                                                                   |
 | `core.skill.calendar` (v2) | `agenda`, `next`, `find`, `free`, `add`: what is on for the household or a person, when something is, whether a day is free, and adding to a calendar                                                                                                 |
+| `core.skill.reminders`     | For v2. `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`: doing something at a time                                                                                            |
 | `core.skill.homeassistant` | As section 9.1                                                                                                                                                                                                                                        |
 
 ### 9.3 App skills (v2)
@@ -1279,6 +1281,9 @@ client says what it can do.
   (`ends_listening`). With a reply that asks nothing it is told how many seconds to give a person to begin
   to speak (`assistant.wait`), and ends the wait when nobody has (section 6.5). One that cannot tell
   whether someone is speaking must not say so.
+- **Alarms and reminders** (v2). A client that can show them is told which reminder is due where it is, until somebody
+  answers it, and what is coming, which can be changed there. The administrator can switch either off for a display
+  ([ADR-034](adr/ADR-034-alarms-and-reminders-in-a-calendar.md)).
 - **Offline clients.** Seneschal remembers what each pairing's client last said of itself and
   declared, so that the panel shows its commands and sets its voice settings while it is offline.
   The administrator can forget one, with its voice settings; one that has not connected for 30
@@ -1465,7 +1470,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast; lists; calendars; telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast; lists; calendars; alarms, reminders and requests for later; telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.
@@ -1474,7 +1479,7 @@ Pi 4 itself works, but much more slowly, and has no target.
   ([ADR-016](adr/ADR-016-speech-at-reply-time.md)); full VRM performances (expression and gesture
   maps, cue validation) for avatar clients; character memory (shared and per-character
   memories of the world and the household, with per-person consent, section 5.5); conversations
-  started by Seneschal (reminders, follow-ups); two-way calls between rooms and to people, over SIP and then Matrix
+  started by Seneschal (follow-ups); two-way calls between rooms and to people, over SIP and then Matrix
   ([ADR-029](adr/ADR-029-calls-over-sip.md)); a second language.
 - **Future.** Sandboxed modules with enforced network declarations;
   third-party modules, with a stable module API; a Debian package and a Python package; a
