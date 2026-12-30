@@ -4,6 +4,8 @@ import type {
 	HaSentencesOut,
 	HomeAssistantSaysOut,
 	MeaningIn,
+	MeaningOut,
+	RequestDoesOut,
 	SentenceTryOut,
 } from "../src/api/types";
 import { resetSession } from "../src/session";
@@ -50,6 +52,20 @@ function tried(over: Partial<SentenceTryOut> = {}): SentenceTryOut {
 		ends: null,
 		again: false,
 		last_resort: null,
+		requests: [],
+		...over,
+	};
+}
+
+/** What a phrase's meaning would do. */
+function checked(over: Partial<MeaningOut> = {}): MeaningOut {
+	return {
+		tool: null,
+		home_assistant: [],
+		ends: null,
+		again: false,
+		last_resort: null,
+		requests: [],
 		...over,
 	};
 }
@@ -74,13 +90,7 @@ function core(over: Parameters<typeof fakeCore>[0] = {}) {
 		},
 		"POST /phrases/check": {
 			status: 200,
-			body: {
-				tool: null,
-				home_assistant: [says()],
-				ends: null,
-				again: false,
-				last_resort: null,
-			},
+			body: checked({ home_assistant: [says()] }),
 		},
 		...over,
 	});
@@ -109,20 +119,8 @@ describe("the Phrases page", () => {
 				status: 200,
 				body:
 					(call.body as MeaningIn).means === tea.means
-						? {
-								tool: "core.timers.start",
-								home_assistant: [],
-								ends: null,
-								again: false,
-								last_resort: null,
-							}
-						: {
-								tool: null,
-								home_assistant: [says()],
-								ends: null,
-								again: false,
-								last_resort: null,
-							},
+						? checked({ tool: "core.timers.start" })
+						: checked({ home_assistant: [says()] }),
 			}),
 			"PUT /phrases": {
 				status: 200,
@@ -207,13 +205,7 @@ describe("the Phrases page", () => {
 			core({
 				"POST /phrases/check": {
 					status: 200,
-					body: {
-						tool: null,
-						home_assistant: [given],
-						ends: null,
-						again: false,
-						last_resort: null,
-					},
+					body: checked({ home_assistant: [given] }),
 				},
 			});
 			const wrapper = await page();
@@ -293,13 +285,7 @@ describe("the Phrases page", () => {
 		core({
 			"POST /phrases/check": {
 				status: 200,
-				body: {
-					tool: null,
-					home_assistant: [],
-					ends: "always",
-					again: false,
-					last_resort: null,
-				},
+				body: checked({ ends: "always" }),
 			},
 			"POST /sentences/try": {
 				status: 200,
@@ -331,13 +317,7 @@ describe("the Phrases page", () => {
 		core({
 			"POST /phrases/check": () => ({
 				status: 200,
-				body: {
-					tool,
-					home_assistant: [],
-					ends: null,
-					again: true,
-					last_resort: null,
-				},
+				body: checked({ tool, again: true }),
 			}),
 			"POST /sentences/try": () => ({
 				status: 200,
@@ -434,6 +414,60 @@ describe("the Phrases page", () => {
 		// Small talk is sure to answer what Home Assistant is not asked.
 		answer = tried({ last_resort: "core.chat.who" });
 		expect(await result()).toBe("This runs core.chat.who.");
+	});
+
+	it("says what each of several requests in one would do", async () => {
+		const requests: RequestDoesOut[] = [
+			{
+				said: "turn off the lights",
+				tool: null,
+				home_assistant: [says({ intent: "HassTurnOff", values: {} })],
+				last_resort: null,
+			},
+			{
+				said: "play some jazz",
+				tool: "core.music.play",
+				home_assistant: [],
+				last_resort: null,
+			},
+			{
+				said: "tell me a joke",
+				tool: null,
+				home_assistant: [says({ status: "no_match", source: null })],
+				last_resort: "core.chat.joke",
+			},
+		];
+		core({
+			"POST /phrases/check": { status: 200, body: checked({ requests }) },
+			"POST /sentences/try": {
+				status: 200,
+				body: tried({ person: "Sam", requests }),
+			},
+		});
+		const wrapper = await page();
+		const card = wrapper.get('[data-test="try"]');
+		await card.get("input").setValue("anything");
+		await card.get("form").trigger("submit");
+		await flushPromises();
+		const result = card.get('[data-test="try-result"]');
+		expect(result.text()).toContain("Sam is taken to be speaking.");
+		for (const shown of [result, wrapper.get('[data-test="phrase-check"]')]) {
+			const text = shown.text();
+			expect(text).toContain("These are 3 requests in one");
+			// Only of the parts is said where they go.
+			expect(text).not.toContain("No sentence of Seneschal's");
+			const [lights, jazz, joke, ...rest] = shown.findAll("li");
+			expect(rest).toHaveLength(0);
+			expect(lights!.text()).toMatch(
+				/^“turn off the lights”:\s+Home Assistant understands: Turn off/,
+			);
+			expect(jazz!.text()).toMatch(
+				/^“play some jazz”:\s+This runs core\.music\.play\.$/,
+			);
+			expect(joke!.text()).toMatch(
+				/None of Home.*does not understand it, this runs core\.chat\.joke\.$/,
+			);
+		}
 	});
 
 	it("lists every sentence built into Home Assistant, and searches them", async () => {

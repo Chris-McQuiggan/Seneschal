@@ -46,6 +46,7 @@
 			"fourth",
 			"fifth"
 		],
+		"and": ",? and (?:the |my |our )?|, (?:the |my |our )?",
 		"called": [
 			"{way} timer"
 		],

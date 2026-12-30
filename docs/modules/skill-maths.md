@@ -35,7 +35,8 @@ Approved
 
 - **Arithmetic:** plus, minus, times, divided by, percent and percent of, squared, cubed, to the
   power of, square root of, and fractions said as words ("a third of 90"). "What's 12 times 7?",
-  "what's 15 percent of 80?", "what's the square root of 144?".
+  "what's 15 percent of 80?", "what's the square root of 144?". "And" adds two numbers ("five and six");
+  between two sums it makes two requests of them ("six times seven and eight times nine", design 6.6).
 - **Conversions:** "how many ounces in 200 grams?", "convert 5 miles to kilometres", "what's 180
   Celsius in Fahrenheit?", "how many millilitres in a cup?". Units, by dimension:
 
@@ -80,9 +81,9 @@ Optional:
   as transcripts give them ("kg", "°F").
 - **Declining.** A free-text form also catches questions that are not arithmetic ("what's the
   temperature in the kitchen", "what's 5 minutes from now"). When the words hold no number, or hold
-  a word that is not a number or an operator, `core.maths.calculate` returns `router.declined` and the
-  router passes the request to Home Assistant's agent. Only a request made wholly of maths words
-  that still does not parse ("12 plus") gets `core.maths.error.not_understood`.
+  a word that is not a number or an operator, they are not for `core.maths.calculate`. The module says so
+  before it is called, and the router passes the request to Home Assistant's agent. Only a request made wholly
+  of maths words that still does not parse ("12 plus") gets `core.maths.error.not_understood`.
 - **Parser.** A small recursive-descent parser over the transcript's words and digits, with the
   usual precedence; numbers as digits or words, decimals and spoken fractions. It never executes
   code. Arithmetic is exact (`Fraction`, `Decimal`) and rounded only when spoken.

@@ -2,7 +2,7 @@
 
 import pytest
 
-from seneschal.core.ending import agrees, ends, refuses, undoes
+from seneschal.core.ending import agrees, ends, is_all, refuses, takes_back, undoes
 
 
 @pytest.mark.parametrize(
@@ -33,6 +33,17 @@ def test_ends_only_while_listening(text: str) -> None:
 def test_what_may_be_for_what_was_just_done(text: str) -> None:
     assert undoes(text, "Isabeau")
     assert ends(text, "Isabeau", listening=True)
+
+
+def test_the_end_of_a_request() -> None:
+    """After "turn off the lights": that it is not to be done after all, or that it is all."""
+    for text in ("never mind", "oh, forget it", "actually, I've changed my mind", "Nevermind."):
+        assert (takes_back(text), is_all(text)) == (True, False), text
+    for text in ("that's all", "that's it, thanks", "that will be all please", "I'm done"):
+        assert (takes_back(text), is_all(text)) == (False, True), text
+    # These are about something else, or an answer.
+    for text in ("no", "stop", "cancel that", "that's all of them", "don't worry", "please", ""):
+        assert (takes_back(text), is_all(text)) == (False, False), text
 
 
 @pytest.mark.parametrize("text", ["stop", "No", "never mind", "stop talking", "that's all", ""])

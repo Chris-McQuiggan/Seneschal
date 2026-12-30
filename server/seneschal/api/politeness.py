@@ -271,6 +271,10 @@ class _Around:
         )
         self._doing = words.doing
 
+    def before(self, text: str) -> str:
+        found = self._before.match(text)
+        return found[0] if found and text[found.end() :].strip() else ""
+
     def without(self, text: str) -> str:
         rest = self._before.sub("", text)
         rest = self._asked.sub(lambda said: self._doing[said[1].lower()], rest)
@@ -280,11 +284,22 @@ class _Around:
 _AROUND = {language: _Around(words) for language, words in _WORDS.items()}
 
 
+def _around(language: str) -> _Around | None:
+    return _AROUND.get(language.replace("_", "-").split("-")[0].lower())
+
+
+def politeness_before(text: str, language: str) -> str:
+    """The words of politeness that a request begins with; empty when there are none, and when it
+    is nothing else."""
+    around = _around(language)
+    return "" if around is None else around.before(text)
+
+
 def without_politeness(text: str, language: str) -> str:
     """The request without the words of politeness around it. One that is nothing else, such as
     "thank you", stays as it is, and so does one in a language whose words are not known."""
-    around = _AROUND.get(language.replace("_", "-").split("-")[0].lower())
+    around = _around(language)
     return text if around is None else around.without(text)
 
 
-__all__ = ["without_politeness"]
+__all__ = ["politeness_before", "without_politeness"]

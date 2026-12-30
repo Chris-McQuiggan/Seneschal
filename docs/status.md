@@ -506,6 +506,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   character's own and run nothing, without asking Home Assistant. They end learning a voice from a
   satellite too. The **Phrases** page says when a request would do so. English only; not tried on a
   satellite.
+- Several requests in one sentence (design 6.6): "turn off the lights and play some jazz", "set a timer for the
+  eggs for five minutes and one for the rice for ten" and the like are taken apart and answered in turn, when all
+  of it is understood. An emergency comes first, an answer may have requests after it, and "never mind" or
+  "that's all" may end a request. The **Phrases** page shows each request of a sentence. English only. Tried by
+  text with a development version of Home Assistant 2027.1, Music Assistant and Mealie: of over a thousand
+  sentences with one request, none is cut. Not tried with speech.
 - Saying the last reply again (design 6.5): "say that again", "sorry, what?", "I didn't catch that" and the
   like repeat it word for word for five minutes, and a question waits for its answer again. "Read that
   again" is for an open recipe, or for what was read out last. The **Phrases** page says when a request

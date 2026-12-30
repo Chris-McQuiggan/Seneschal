@@ -948,6 +948,18 @@ class HomeAssistantSaysOut(Model):
     unknown: dict[str, str] = {}
 
 
+class RequestDoesOut(Model):
+    """What one of the requests in a sentence would do."""
+
+    #: The request as it is answered, with what it left to the one before it to say.
+    said: str
+    #: The tool it runs, or what comes of each thing it wants of Home Assistant.
+    tool: str | None
+    home_assistant: list[HomeAssistantSaysOut]
+    #: The tool that answers if Home Assistant does not understand it, or is not asked.
+    last_resort: str | None
+
+
 class SentenceTryOut(Model):
     """What a sentence would do; nothing is run."""
 
@@ -970,6 +982,9 @@ class SentenceTryOut(Model):
     #: The tool that answers if Home Assistant does not understand it, or is not asked, such as
     #: small talk.
     last_resort: str | None
+    #: When it is several requests in one, each of them, in turn, instead of what it matches and
+    #: wants of Home Assistant.
+    requests: list[RequestDoesOut]
 
 
 class PhraseIn(Model):
@@ -999,6 +1014,9 @@ class MeaningOut(Model):
     #: The tool that answers if Home Assistant does not understand it, or is not asked, such as
     #: small talk.
     last_resort: str | None
+    #: When it is several requests in one, each of them, in turn, instead of the tool and what it
+    #: wants of Home Assistant.
+    requests: list[RequestDoesOut]
 
 
 class PhrasesOut(Model):
@@ -1188,6 +1206,19 @@ def _home_says(tried: TriedSentence) -> list[HomeAssistantSaysOut]:
     if tried.silent:
         return [HomeAssistantSaysOut(status="silent")]
     return [_asked(one) for one in tried.home]
+
+
+def _tool(tried: TriedSentence) -> str | None:
+    return tried.matches[0].tool_id if tried.matches else None
+
+
+def _each_does(tried: TriedSentence) -> list[RequestDoesOut]:
+    return [
+        RequestDoesOut(
+            said=said, tool=_tool(one), home_assistant=_home_says(one), last_resort=one.last
+        )
+        for said, one in tried.requests
+    ]
 
 
 def _asked(one: Asked) -> HomeAssistantSaysOut:
@@ -2115,6 +2146,7 @@ class AdminApi:
                 ends=tried.ends,
                 again=tried.again,
                 last_resort=tried.last,
+                requests=_each_does(tried),
             )
         )
 
@@ -2153,14 +2185,14 @@ class AdminApi:
     async def post_phrase_check(self, request: web.Request) -> web.Response:
         data = await body(request, MeaningIn)
         tried = await self.core.check_meaning(_spaced(data.means))
-        tool = tried.matches[0].tool_id if tried.matches else None
         return reply(
             MeaningOut(
-                tool=tool,
+                tool=_tool(tried),
                 home_assistant=_home_says(tried),
                 ends=tried.ends,
                 again=tried.again,
                 last_resort=tried.last,
+                requests=_each_does(tried),
             )
         )
 

@@ -93,6 +93,10 @@ Optional:
     says nothing alone belongs to the one after it: "in half an hour, turn off the fan", "don't, open the
     door". What follows a question about somebody is more of it: "did you turn off the lights and unlock the
     door?" unlocks nothing. A "no" at the end takes all of it back.
+  - A sentence may have requests for other skills too (design 6.6). The core then asks which parts are one to
+    Home Assistant as they stand (`Separating`), such as "turn off the hall lights", and not only what one is
+    about, such as "the hall lights". Those that stand side by side come here together, each after the "can I"
+    that it was said with.
   - What none of its sentences covers is left to the looser matcher only when each word is known, or is in
     the name of something in the home. A word much like one in a name counts, since names are often misheard,
     but not where a door or a lock is concerned. There is also only one thing to do, and it comes first:

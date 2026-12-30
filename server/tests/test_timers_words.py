@@ -196,6 +196,7 @@ def test_ending_it(recognizer: TemplateIntents, said: str, name: str | None) -> 
         "give me a minute",
         # Nobody asks for one.
         "do not set a timer for ten minutes",
+        "it's too bright, timer for ten minutes",
         "do you think I should set a timer for ten minutes",
         "have I set a timer for ten minutes",
         "do not start a pasta timer for ten minutes",
@@ -228,6 +229,9 @@ STARTED: dict[str, Arguments] = {
     "I need a timer for ten minutes": {"minutes": 10},
     "can you set a timer for ten": {"minutes": 10},
     "set another timer for five minutes": {"minutes": 5},
+    "set another for ten minutes": {"minutes": 10},
+    "add another one for two hours": {"hours": 2},
+    "set one more for ten minutes": {"minutes": 10},
     # How long.
     "start a timer for an hour and a half": HALF_PAST,
     "set a timer for one hour thirty minutes": HALF_PAST,
@@ -235,6 +239,11 @@ STARTED: dict[str, Arguments] = {
     "set a timer for 1.5 hours": {"minutes": 90},
     "set a timer for an hour twenty": {"hours": 1, "minutes": 20},
     "set a timer for 5 minutes and 30 seconds": {"minutes": 5, "seconds": 30},
+    "set a timer for five minutes and thirty": {"minutes": 5, "seconds": 30},
+    "set a timer for five minutes and one second": {"minutes": 5, "seconds": 1},
+    "set a timer for an hour and ten": {"hours": 1, "minutes": 10},
+    "set a timer for an hour and one minute": {"hours": 1, "minutes": 1},
+    "set a timer for two hours and 90 minutes": {"hours": 2, "minutes": 90},
     "set a timer for two and a half minutes": {"minutes": 2, "seconds": 30},
     "set a timer for a couple of minutes": {"minutes": 2},
     "set a timer for three quarters of an hour": {"minutes": 45},
@@ -245,6 +254,7 @@ STARTED: dict[str, Arguments] = {
     "set a timer for five minutes for the pasta": {"minutes": 5, "name": "pasta"},
     "set a timer for the pasta for five minutes": {"minutes": 5, "name": "pasta"},
     "set a timer called green tea for five minutes": {"minutes": 5, "name": "green tea"},
+    "set a timer for the eggs for ten": {"minutes": 10, "name": "eggs"},
     "time the eggs for ten minutes": {"minutes": 10, "name": "eggs"},
     "set a 7-up timer for ten minutes": {"minutes": 10, "name": "7-up"},
     # Without the word.
@@ -293,10 +303,25 @@ WHICH: dict[str, Arguments] = {
     "timers": {"every": "here"},
     "all timers": {"every": "all"},
     "all the timers in the kitchen": {"room": "kitchen", "every": "all"},
+    "both of my timers": {"every": "here"},
+    "the running timers": {"every": "here"},
+    "all active timers": {"every": "all"},
+    # Several of a name or a length, or of more than one name.
+    "the egg timers": {"name": "egg", "every": "here"},
+    "both egg timers": {"name": "egg", "every": "here"},
+    "both of the egg timers": {"name": "egg", "every": "here"},
+    "all the egg timers": {"name": "egg", "every": "all"},
+    "the egg timers in the kitchen": {"name": "egg", "room": "kitchen", "every": "here"},
+    "the five minute timers": {"of_minutes": 5, "every": "here"},
+    "all five minute timers": {"of_minutes": 5, "every": "all"},
+    "the pasta and rice timers": {"name": "pasta and rice", "every": "here"},
     # Those spoken of last.
     "it": {"it": "it"},
     "that": {"it": "that"},
     "them": {"it": "them"},
+    "them both": {"it": "them"},
+    "both of them": {"it": "them"},
+    "all of those": {"it": "them"},
     "the pasta one": {"name": "pasta", "it": "it"},
     "the four minute one": {"of_minutes": 4, "it": "it"},
     "the second one": {"nth": 2, "it": "it"},
@@ -324,10 +349,20 @@ CHANGED: dict[str, Arguments] = {
     "another five minutes": {"way": "add", "minutes": 5, "bare": "yes"},
     "give me five more minutes": {"way": "add", "minutes": 5},
     "give it five more minutes": {"way": "add", "minutes": 5, "it": "it"},
+    "add five minutes to them": {"way": "add", "minutes": 5, "it": "them"},
+    "extend both of them by five minutes": {"way": "add", "minutes": 5, "it": "them"},
+    "take a minute off them both": {"way": "take", "minutes": 1, "it": "them"},
+    "make them a minute shorter": {"way": "take", "minutes": 1, "it": "them"},
     "give the first one five more minutes": {"way": "add", "minutes": 5, "nth": 1, "it": "it"},
     "extend the timer by five minutes": {"way": "add", "minutes": 5},
     "make the timer five minutes longer": {"way": "add", "minutes": 5},
     "add five minutes to both timers": {"way": "add", "minutes": 5, "every": "here"},
+    "give the egg and rice timers two more minutes": {
+        "way": "add",
+        "minutes": 2,
+        "name": "egg and rice",
+        "every": "here",
+    },
     "extend the timer": {"way": "add"},
     "give me a bit more time": {"way": "add"},
     # What may be a timer's name, or not.
@@ -366,6 +401,9 @@ ASKED: dict[str, Arguments] = {
     "check the timer": {},
     "timer status": {},
     "when will it go off": {"it": "it"},
+    "when do they go off": {"it": "them"},
+    "how long do they have left": {"it": "them"},
+    "are they done": {"it": "them"},
     "how long is left on the other one": {"it": "it", "other": "yes"},
     "what about the pasta one": {"name": "pasta", "it": "it"},
     # Of all of them.
@@ -377,6 +415,15 @@ ASKED: dict[str, Arguments] = {
     "is there a timer running": {"every": "all"},
     "list my timers": {"every": "all"},
     "how long is left on my timers": {"every": "all"},
+    "how long until the timers go off": {"every": "all"},
+    "are the timers done": {"every": "all"},
+    "how long is left on both timers": {"every": "here"},
+    "how long is left on the pasta and rice timers": {"name": "pasta and rice", "every": "here"},
+    "how long until the pasta and rice timers are done": {
+        "name": "pasta and rice",
+        "every": "here",
+    },
+    "when will the five minute timers go off": {"of_minutes": 5, "every": "here"},
     # What may be a timer's name, or not.
     "is the pasta ready": {"name": "pasta", "maybe": "yes"},
     "when are the eggs done": {"name": "eggs", "maybe": "yes"},
@@ -389,6 +436,12 @@ ASKED: dict[str, Arguments] = {
 @pytest.mark.parametrize("said", ASKED)
 def test_how_long_is_left(recognizer: TemplateIntents, said: str) -> None:
     assert understood(recognizer, said) == [("left", ASKED[said])]
+
+
+def test_a_number_alone_is_not_one_second_or_minute(recognizer: TemplateIntents) -> None:
+    """ "Five minutes and one" goes on: "… for the eggs"."""
+    for said in ("set a timer for five minutes and one", "set a timer for an hour and one"):
+        assert understood(recognizer, said) == []
 
 
 OTHER: dict[str, tuple[str, Arguments]] = {

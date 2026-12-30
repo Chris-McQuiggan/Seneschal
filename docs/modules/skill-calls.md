@@ -77,6 +77,9 @@ Each stage is complete by itself.
   ESPHome protocol, whose satellites say themselves whether they can.
 - **Messages and questions are put as if said there:** "if they want tea" becomes "if you want tea", and "to
   brush their teeth" "brush your teeth". A question is asked in one room at a time.
+- **All that follows is the message** or the question: "tell everyone that dinner is ready and to wash their
+  hands". A request before it is one of its own: "turn off the lights and tell everyone that dinner is ready"
+  (design 6.6).
 - **Contacts** are added by the administrator: a name, other names for them, and how to reach them,
   in order. Only contacts and rooms can be called. When two match, the character asks which.
 - **Answering is always someone's choice.** A room never opens its microphone to a caller by itself:
@@ -125,6 +128,8 @@ administrator's own phrases for it, which are given the meaning "call for help" 
   for; "false alarm" does from anywhere. After that "false alarm" tells everyone who was alerted, for an hour.
   "Sorry?" and "pardon?" stop nothing: the character says it again.
 - "Yes", "hurry" or asking again sends it at once.
+- It comes before anything else in the same sentence ("turn on the lights and call for help"), and so does the
+  "yes" of "yes, and turn on the lights".
 - The character then says that the household has been told, and names any room or device that could
   not be.
 - A satellite that is busy with something else is interrupted for it.

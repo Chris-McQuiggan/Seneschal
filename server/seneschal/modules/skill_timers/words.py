@@ -9,6 +9,7 @@ very one, so that none is changed that nobody meant.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Mapping, Sequence
 from functools import cache
 from importlib import resources
@@ -147,6 +148,10 @@ class Words:
     def order(self) -> Sequence[str]:
         """Which of those asked about, by its place."""
         return self._known["order"]
+
+    def each(self, name: str) -> list[str]:
+        """The names in one that may be of several timers: "pasta and the rice"."""
+        return [one for one in re.split(self._known["and"], name, flags=re.IGNORECASE) if one]
 
     def called(self, way: str) -> list[str]:
         """What a timer that goes by a name or a length is also called."""

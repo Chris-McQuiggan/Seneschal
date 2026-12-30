@@ -116,6 +116,107 @@ async def test_ways_to_start_one(home: Home) -> None:
         assert home.running == sorted([running, "timer 5:00 at kitchen"])
 
 
+async def test_several_in_one_sentence(home: Home) -> None:
+    ways = {
+        "set timers for five and ten minutes": ["timer 10:00 at study", "timer 5:00 at study"],
+        "set a five and a ten minute timer": ["timer 10:00 at study", "timer 5:00 at study"],
+        "set a timer for five minutes and another for ten": [
+            "timer 10:00 at study",
+            "timer 5:00 at study",
+        ],
+        "set a five minute timer for the eggs and a ten minute timer for the rice": [
+            "eggs 5:00 at study",
+            "rice 10:00 at study",
+        ],
+        "set a timer for the eggs for five minutes and the rice for ten minutes": [
+            "eggs 5:00 at study",
+            "rice 10:00 at study",
+        ],
+        "set a five minute timer for the eggs and bacon": ["eggs and bacon 5:00 at study"],
+        "set a timer for an hour and ten minutes": ["timer 1:10:00 at study"],
+    }
+    for said, running in home.each(ways.items()):
+        await home.goes((said, "timer_started"))
+        assert home.running == running, said
+
+
+async def test_several_things_done_in_one_sentence(home: Home) -> None:
+    for minutes, name in ((10, "pasta"), (5, "rice"), (7, "soup")):
+        home.ha.start("study", minutes * MINUTE, name)
+    await home.goes(("cancel the pasta timer and pause the rice timer", "timer_paused"))
+    assert home.running == ["rice 5:00 paused at study", "soup 7:00 at study"]
+    said = "add a minute to the rice timer and two minutes to the soup timer"
+    await home.goes((said, "timer_changed"))
+    assert home.running == ["rice 6:00 paused at study", "soup 9:00 at study"]
+    # What puts the first one right is one of them.
+    await home.goes(("set a timer for four minutes. No, eight minutes.", "timer_started"))
+    assert home.running == [
+        "rice 6:00 paused at study",
+        "soup 9:00 at study",
+        "timer 8:00 at study",
+    ]
+
+
+async def test_what_was_done_in_one_sentence_is_them(home: Home) -> None:
+    both = "set a five minute timer for the eggs and a ten minute timer for the rice"
+    home.ha.start("study", 20 * MINUTE)
+    before = ["timer 20:00 at study"]
+    for said, outcome in {
+        "cancel them": "timer_cancelled",
+        "cancel both of them": "timer_cancelled",
+        "cancel that": "timer_cancelled",
+        "undo that": "timer_cancelled",
+        # It has to ask which of the two.
+        "cancel it": "timer.which",
+    }.items():
+        await home.goes((both, "timer_started"))
+        assert home.running == ["eggs 5:00 at study", "rice 10:00 at study", *before]
+        await home.goes((said, outcome))
+        if outcome == "timer.which":
+            await home.goes(("both", "timer_cancelled"))
+        assert home.running == before, said
+        # What was cancelled together comes back together.
+        await home.goes(("undo that", "timer_resumed"))
+        assert home.running == ["eggs 5:00 at study", "rice 10:00 at study", *before]
+        await home.goes(("cancel them", "timer_cancelled"))
+    # Only those that were set along with something else.
+    await home.goes(("add a minute to the timer and set a timer for four minutes", "timer_started"))
+    assert home.running == ["timer 21:00 at study", "timer 4:00 at study"]
+    await home.goes(("cancel that", "timer_cancelled"))
+    assert home.running == ["timer 21:00 at study"]
+
+
+async def test_several_things_done_in_one_sentence_are_taken_back(home: Home) -> None:
+    home.ha.start("study", 10 * MINUTE, "pasta")
+    home.ha.start("study", 5 * MINUTE, "rice")
+    was = ["pasta 10:00 at study", "rice 5:00 at study"]
+    said = "add a minute to the pasta timer and two minutes to the rice timer"
+    await home.goes((said, "timer_changed"))
+    assert home.running == ["pasta 11:00 at study", "rice 7:00 at study"]
+    await home.goes(("undo that", "timer_changed"))
+    assert home.running == was
+    await home.goes(("cancel the pasta timer and the rice timer", "timer_cancelled"))
+    assert home.running == []
+    await home.goes(("bring them back", "timer_resumed"))
+    assert home.running == was
+    await home.goes(("pause the pasta timer and pause the rice timer", "timer_paused"))
+    await home.goes(("go on", "timer_resumed"))
+    assert home.running == was
+    # Of different things, the last one is, and the reply says so.
+    await home.goes(("pause the pasta timer and cancel the rice timer", "timer_cancelled"))
+    reply = await home.goes(("undo that", "timer_started"))
+    assert "rice" in reply.text
+    assert home.running == ["pasta 10:00 paused at study", "rice 5:00 at study"]
+
+
+async def test_the_answer_to_a_question_belongs_to_its_sentence(home: Home) -> None:
+    await home.goes(("set a timer for five minutes and set a pasta timer", "timer.how_long"))
+    await home.goes(("ten minutes", "timer_started"))
+    assert home.running == ["pasta 10:00 at study", "timer 5:00 at study"]
+    await home.goes(("cancel them", "timer_cancelled"))
+    assert home.running == []
+
+
 async def test_it_asks_for_how_long(home: Home) -> None:
     answers = {
         "ten minutes": "timer 10:00 at study",
@@ -426,7 +527,57 @@ async def test_several_at_once(home: Home) -> None:
     assert not any("paused" in timer for timer in home.running)
     await home.goes(("cancel all timers", "timer_cancelled"), ("undo that", "timer_resumed"))
     assert len(home.running) == 3
-    await home.goes(("make them all three minutes", "ha.no_match"))
+    await home.goes(("make them all three minutes", "timer_changed"))
+    assert home.running == [
+        "pasta 3:00 at study",
+        "rice 3:00 at study",
+        "timer 3:00 at bedroom",
+    ]
+
+
+async def test_several_by_their_names(home: Home) -> None:
+    for minutes, name in ((10, "pasta"), (5, "rice"), (7, "garlic bread")):
+        home.ha.start("study", minutes * MINUTE, name)
+    await home.goes(("pause the pasta and rice timers", "timer_paused"))
+    assert home.running == [
+        "garlic bread 7:00 at study",
+        "pasta 10:00 paused at study",
+        "rice 5:00 paused at study",
+    ]
+    # They are what is spoken of from then on.
+    await home.goes(("go on", "timer_resumed"), ("add a minute to them", "timer_changed"))
+    assert home.running == [
+        "garlic bread 7:00 at study",
+        "pasta 11:00 at study",
+        "rice 6:00 at study",
+    ]
+    reply = await home.goes(("how long is left on the rice and the garlic bread", "timer.left"))
+    assert ("rice" in reply.text, "garlic bread" in reply.text, "pasta" in reply.text) == (
+        True,
+        True,
+        False,
+    )
+    await home.goes(("cancel the pasta, the rice and the garlic bread timers", "timer_cancelled"))
+    assert home.running == []
+
+
+async def test_a_name_with_more_than_one_thing_in_it(home: Home) -> None:
+    home.ha.start("study", 10 * MINUTE, "eggs and bacon")
+    home.ha.start("study", 5 * MINUTE, "eggs")
+    home.ha.start("study", 4 * MINUTE, "toast")
+    await home.goes(("cancel the eggs and bacon timer", "timer_cancelled"))
+    assert home.running == ["eggs 5:00 at study", "toast 4:00 at study"]
+    # The reply says which it was when there is none of the other name.
+    reply = await home.goes(("pause the eggs and bacon timers", "timer_paused"))
+    assert "eggs timer" in reply.text
+    assert home.running == ["eggs 5:00 paused at study", "toast 4:00 at study"]
+    # It is asked which when one of the names is of two, unless both are meant.
+    home.ha.start("study", 8 * MINUTE, "eggs")
+    await home.goes(
+        ("cancel the toast and eggs timer", "timer.which"), ("never mind", "ask.cancelled")
+    )
+    await home.goes(("cancel the toast and eggs timers", "timer_cancelled"))
+    assert home.running == []
 
 
 async def test_pausing_one_and_going_on(home: Home) -> None:

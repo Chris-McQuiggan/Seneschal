@@ -58,12 +58,15 @@ Optional:
 | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | "Set a ten minute timer", "time the eggs for six minutes", "let me know in an hour and a half" | A timer starts on the satellite that heard it                                                                                                                   |
 | "Set a timer", "start the pasta timer"                                                         | The character asks for how long; a number alone is minutes. A timer that is paused goes on instead                                                              |
+| "Set a timer for five minutes and one for ten", "set timers for five and ten minutes"          | Each starts, and the reply says so of each                                                                                                                      |
 | "No, fifteen minutes", "I meant fifteen", "make it fifteen"                                    | It starts anew for that long, by the same name, on the same list and ringing in the same rooms                                                                  |
 | "Cancel that", "undo that", "bring it back"                                                    | What was just done is taken back. A new timer is cancelled, time that was added is taken off, and a timer that was cancelled starts again with what it had left |
 | "How long is left?", "is the pasta ready?", "what timers are running?"                         | What is left of the one that is meant, or of each                                                                                                               |
 | "Five more minutes", "add an hour and a half to the pasta timer", "take two minutes off"       | It has that much more or less; with no length, the character asks for one. More than it has left is not taken off, because that would ring it                   |
 | "Pause it", "go on", "restart the pasta timer"                                                 | It pauses, goes on, or starts over                                                                                                                              |
 | "Cancel the timer", "cancel both", "cancel all timers in the kitchen"                          | That one is cancelled, or all of those                                                                                                                          |
+| "Cancel the eggs timer and the rice timer", "add a minute to the eggs and rice timers"         | It is done to both                                                                                                                                              |
+| "Cancel them", "make them all three minutes", "undo that", after several in one sentence       | It is done to all of those. Of several kinds of change the last is taken back, and the reply says which                                                         |
 | "Stop the timer" while it rings here, or within a minute                                       | The ringing stops, and no other timer is cancelled                                                                                                              |
 | "Five more minutes" just after it rang                                                         | It starts again for that long                                                                                                                                   |
 
@@ -72,7 +75,8 @@ Optional:
 1. **The one that is named**, by its name, how long it was set for or its room, or as "the newest", "the
    second one" or "the other one". A name may be part of it or nearly it: "the lasagna timer" is the one
    called "beef lasagne".
-2. **The one last spoken of**, until a minute after the reply: "it", "that one", "the timer".
+2. **The one last spoken of**, until a minute after the reply: "it", "that one", "the timer". Several that one
+   sentence was about are "them" or "both of them", and which of those "it" is gets asked.
 3. **The nearest**: on the satellite that was asked, else in its room, on its floor or in the house.
 4. When several fit, the character asks which. The answer may be a name, a length, a room, a place in the
    question ("the second one") or "all of them". "A timer" and "one of my timers" are asked about too.
@@ -117,7 +121,7 @@ Optional:
 
 - **Tell apart timers with the same name, length and place**: Home Assistant has no sentence for one of them.
   The character says so, and asks whether to cancel them all where that cancels no other.
-- Set two timers in one request, or cancel two by their names.
+- Set several timers for the same length in one request ("two timers for five minutes").
 - End a timer at a time of day ("until half past ten"), or do something when it ends ("remind me to ...").
 
 ## Integration
@@ -288,6 +292,7 @@ rooms go with them.
 - [x] It is asked which of several is meant, by name, length, room or place in the question, and said when
       nothing tells them apart.
 - [x] What was just done is taken back, and a length that was misheard is put right.
+- [x] Several timers are set, changed and cancelled in one sentence, and are "them" after it.
 - [x] Starting in a named room creates the timer on that room's chosen list (spike S11).
 - [x] A request with no device asks for a room and completes from the follow-up.
 - [x] Seneschal stores no timer data.

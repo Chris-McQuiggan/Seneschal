@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import takewhile
 from typing import Literal
 
 from whenever import Instant
@@ -35,6 +36,8 @@ from seneschal.modules.skill_timers.words import STATUS, Way, Words, words_for
 
 #: Starts a timer like one there was, for so many seconds.
 type Again = Callable[[int, RequestContext], Awaitable[Outcome]]
+#: What was done to a timer.
+type Did = Way | Literal["start"]
 
 #: What comes of asking Home Assistant for a timer that it does not find, or finds several of.
 NOT_FOUND = "core.ha.error.failed_to_handle"
@@ -57,7 +60,13 @@ AFTER: Mapping[Way, Status] = {"pause": "paused", "resume": "active"}
 #: Which ways to change a timer, by the `way` argument, give it more time or less.
 BY: Mapping[str | None, Way] = {"add": "add", "take": "take"}
 #: What takes each back.
-OPPOSITE: Mapping[Way, Way] = {"pause": "resume", "resume": "pause", "add": "take", "take": "add"}
+OPPOSITE: Mapping[Did, Way] = {
+    "start": "cancel",
+    "pause": "resume",
+    "resume": "pause",
+    "add": "take",
+    "take": "add",
+}
 #: After these replies "it" is a timer; after a timer was started or changed, a length alone puts
 #: that right: "no, fifteen minutes".
 ABOUT_TIMERS = ("core.timer.", "core.ha.done.timer_", "core.ha.query_answer.timer")
@@ -118,18 +127,32 @@ class Request:
         return self.text("it") in {"them", "paused"} or any(s is not None for s in said)
 
 
-type Undo = Callable[[Request], Awaitable[Outcome]]
+@dataclass(frozen=True)
+class Deed:
+    """What a request did to timers, or told of them (`left`)."""
+
+    way: Did
+    #: None for one that was just started: Home Assistant does not say its ID, so that is found
+    #: once it is on the lists.
+    timer_ids: tuple[str, ...] | None
+    #: How much more time they got, or less, in seconds.
+    amount: int = 0
+    #: What starts one like each that was cancelled, for what was left of it.
+    again: tuple[tuple[int, Again], ...] = ()
 
 
 @dataclass(frozen=True)
 class Spoken:
-    """The timers last spoken of in a place."""
+    """The timers last spoken of in a place, and what was done to them: in one turn of the
+    conversation, which may have been several requests in one sentence."""
 
     at: Instant
-    #: None for the one started last there, as Home Assistant does not say its ID.
-    timer_ids: tuple[str, ...] | None
-    #: Takes back what was done to them; None when nothing was, as after a question.
-    undo: Undo | None
+    turn: int | None
+    deeds: tuple[Deed, ...]
+
+    @property
+    def timer_ids(self) -> set[str]:
+        return {timer_id for deed in self.deeds for timer_id in deed.timer_ids or ()}
 
 
 def text(values: Mapping[str, object], name: str) -> str | None:
@@ -174,27 +197,38 @@ class Changing:
         #: By satellite or chat.
         self._spoken: dict[str, Spoken] = {}
 
-    def spoke_of(
-        self, context: RequestContext, timer_ids: Iterable[str] | None, undo: Undo | None = None
-    ) -> None:
-        """Note which timers are "it" from now on; None for the newest."""
-        now = Instant.now()
+    def spoke_of(self, context: RequestContext, deed: Deed) -> None:
+        """Note which timers are "it" from now on, or with others of the same turn "them"."""
+        now, place = Instant.now(), _place(context)
         self._spoken = {
-            place: s
-            for place, s in self._spoken.items()
+            where: s
+            for where, s in self._spoken.items()
             if (now - s.at).total("seconds") < REMEMBERED_S
         }
-        ids = None if timer_ids is None else tuple(timer_ids)
-        self._spoken[_place(context)] = Spoken(now, ids, undo)
+        before = self._spoken.get(place)
+        same = before is not None and context.turn is not None and before.turn == context.turn
+        deeds = before.deeds if before is not None and same else ()
+        self._spoken[place] = Spoken(now, context.turn, (*deeds, deed))
 
     def started(self, context: RequestContext, timer_id: str | None = None) -> None:
         """Note a timer that was started just now, which "cancel that" cancels."""
+        self.spoke_of(context, Deed("start", None if timer_id is None else (timer_id,)))
 
-        async def undo(request: Request) -> Outcome:
-            timers = self._last(request)
-            return await self._each(request, "cancel", timers) if timers else self.none(request)
-
-        self.spoke_of(context, None if timer_id is None else (timer_id,), undo)
+    def _settle(self, request: Request) -> None:
+        """Find those that were started here since the lists were read last: the newest ones."""
+        place = _place(request.context)
+        spoken = self._spoken.get(place)
+        if spoken is None or all(deed.timer_ids is not None for deed in spoken.deeds):
+            return
+        others = [t for t in request.running if t.timer_id not in spoken.timer_ids]
+        newest = sorted(request.here.nearest(others), key=lambda t: t.created)
+        deeds: list[Deed] = []
+        for deed in reversed(spoken.deeds):
+            found = deed.timer_ids
+            if found is None:
+                found = (newest.pop().timer_id,) if newest else ()
+            deeds.append(replace(deed, timer_ids=found))
+        self._spoken[place] = replace(spoken, deeds=tuple(reversed(deeds)))
 
     async def request(
         self, arguments: Mapping[str, object], context: RequestContext
@@ -204,7 +238,12 @@ class Changing:
         if (words := words_for(context.language)) is None:
             return None
         timers = await self._lists.read()
-        return Request(arguments, context, words, self._lists.here(context), timers)
+        request = Request(arguments, context, words, self._lists.here(context), timers)
+        self._settle(request)
+        if both := self._together(request):
+            chosen = ",".join(t.timer_id for t in both)
+            return replace(request, arguments={**arguments, "timer": chosen})
+        return request
 
     async def run(
         self, tool: str, arguments: Mapping[str, object], context: RequestContext
@@ -254,6 +293,24 @@ class Changing:
             running = [t for t in running if t.status == status] or running
         return here.nearest(running)
 
+    def _together(self, request: Request) -> list[Timer]:
+        """The timers of a request that names several: "the pasta and rice timers". None when there
+        is one with all of that for its name, or when one of the names does not tell which."""
+        name, running = request.text("name"), request.running
+        if name is None or request.text("timer") is not None:
+            return []
+        names = request.words.each(name)
+        if len(names) < 2 or any((t.name or "").casefold() == name.casefold() for t in running):
+            return []
+        only, several = request.text("maybe") is not None, request.text("every") is not None
+        both: dict[str, Timer] = {}
+        for one in names:
+            timers = request.here.nearest(self._lists.called(one, running, only=only))
+            if not timers or (len(timers) > 1 and not several):
+                return []
+            both.update((t.timer_id, t) for t in timers)
+        return list(both.values())
+
     def _fitting(self, request: Request, timers: Iterable[Timer]) -> list[Timer]:
         """Those of some timers with the room, the name or the length that a request says."""
         timers = list(timers)
@@ -277,11 +334,8 @@ class Changing:
     def _last(self, request: Request) -> list[Timer]:
         """The timers last spoken of here that still run."""
         spoken = self._spoken.get(_place(request.context))
-        if spoken is None:
-            return []
-        if spoken.timer_ids is not None:
-            return [t for t in request.running if t.timer_id in spoken.timer_ids]
-        return sorted(request.here.nearest(request.running), key=lambda t: t.created)[-1:]
+        ids = set[str]() if spoken is None else spoken.timer_ids
+        return [t for t in request.running if t.timer_id in ids]
 
     def _in_order(self, request: Request, timers: Iterable[Timer]) -> list[Timer]:
         """Timers in the order in which they are told: the nearest first, and what ends first."""
@@ -443,9 +497,40 @@ class Changing:
         if said not in {"that", "done", "undo"}:
             return None
         spoken = self._spoken.get(_place(request.context))
-        if spoken is not None and spoken.undo is not None and (said == "undo" or not cancelled):
-            return await spoken.undo(request)
+        undone = spoken.deeds if spoken is not None and spoken.deeds[-1].way != "left" else ()
+        if undone and (said == "undo" or not cancelled):
+            return await self._undo(request, undone)
         return None if said == "that" and not cancelled else Outcome(key=DECLINED)
+
+    async def _undo(self, request: Request, deeds: Sequence[Deed]) -> Outcome:
+        """Take back what was done last, with the same that was done to others in that turn: two
+        timers that were set in one sentence are both cancelled."""
+        way = deeds[-1].way
+        same = [*takewhile(lambda deed: deed.way == way, reversed(deeds))][::-1]
+        if way == "cancel":
+            again = [one for deed in same for one in deed.again]
+            outcomes = [await start(left, request.context) for left, start in again]
+            return self._of_several(outcomes, "resume")
+        amounts: dict[str, int] = {}
+        for deed in same:
+            for timer_id in deed.timer_ids or ():
+                amounts[timer_id] = amounts.get(timer_id, 0) + deed.amount
+        back, running = OPPOSITE[way], [t for t in request.running if t.timer_id in amounts]
+        if not running:
+            return self.none(request)
+        if back not in {"add", "take"}:
+            return await self._each(request, back, running)
+        alike = {n: [t for t in running if amounts[t.timer_id] == n] for n in amounts.values()}
+        outcomes = [await self._lengthen(request, t, n, back) for n, t in alike.items() if t]
+        return self._of_several(outcomes, back, len(running))
+
+    @staticmethod
+    def _of_several(outcomes: Sequence[Outcome], way: Way, count: int | None = None) -> Outcome:
+        """One outcome for what came of doing the same to one timer after another."""
+        failed = next((outcome for outcome in outcomes if outcome.severity != "info"), None)
+        if failed is not None or len(outcomes) == 1:
+            return failed or outcomes[0]
+        return Outcome(key=DONE[way], facts={"count": CountFact(value=count or len(outcomes))})
 
     async def _cancel(self, request: Request) -> Outcome:
         if (rung := self._rung(request, LONGEST_S)) is not None:
@@ -461,11 +546,12 @@ class Changing:
         said = self._all_of(request, timers) if len(timers) > 1 else None
         if said is None:
             return await self._each(request, "cancel", timers)
-        undo = self._undoing(request, "cancel", timers)
+        again = self._again(timers)
         outcome = await self._host.delegate(said, request.context)
         if not done(outcome):
             return outcome
-        self.spoke_of(request.context, (t.timer_id for t in timers), undo)
+        ids = tuple(t.timer_id for t in timers)
+        self.spoke_of(request.context, Deed("cancel", ids, again=again))
         return self._did(request, "cancel", timers)
 
     def _all_of(self, request: Request, timers: Sequence[Timer]) -> str | None:
@@ -484,7 +570,7 @@ class Changing:
         """Have Home Assistant cancel timers, pause them or let them go on, one after another.
         What stops it is said only when it did nothing before."""
         now = {t.timer_id: t for t in request.running}
-        undo = self._undoing(request, way, timers)
+        again = self._again(timers) if way == "cancel" else ()
         changed: list[Timer] = []
         for timer in timers:
             outcome = await self._tell(request, list(now.values()), timer, way)
@@ -497,36 +583,14 @@ class Changing:
                 del now[timer.timer_id]
             else:
                 now[timer.timer_id] = replace(timer, status=AFTER[way])
-        self.spoke_of(request.context, (t.timer_id for t in changed), undo)
+        ids = tuple(t.timer_id for t in changed)
+        self.spoke_of(request.context, Deed(way, ids, again=again[: len(changed)]))
         return self._did(request, way, changed)
 
-    def _undoing(
-        self, request: Request, way: Way, timers: Sequence[Timer], amount: int = 0
-    ) -> Undo:
-        """What takes back something that is about to be done to timers."""
-        if way != "cancel":
-            ids, back = {t.timer_id for t in timers}, OPPOSITE[way]
-
-            async def undo(request: Request) -> Outcome:
-                left = [t for t in request.running if t.timer_id in ids]
-                if not left:
-                    return self.none(request)
-                if back in {"add", "take"}:
-                    return await self._lengthen(request, left, amount, back)
-                return await self._each(request, back, left)
-
-            return undo
-        # What each is like is asked now: once it is cancelled, where it rings is forgotten.
-        again = [(max(1, round(t.left)), self._start_like(t)) for t in timers]
-
-        async def restore(request: Request) -> Outcome:
-            outcomes = [await start(left, request.context) for left, start in again]
-            failed = next((o for o in outcomes if o.severity != "info"), None)
-            if failed is not None or len(outcomes) == 1:
-                return failed or outcomes[0]
-            return self._did(request, "resume", timers)
-
-        return restore
+    def _again(self, timers: Iterable[Timer]) -> tuple[tuple[int, Again], ...]:
+        """What starts timers again that are about to be cancelled, as where they ring is forgotten
+        then."""
+        return tuple((max(1, round(t.left)), self._start_like(t)) for t in timers)
 
     async def _switch(self, request: Request, way: Literal["pause", "resume"]) -> Outcome:
         """Pause timers, or let them go on."""
@@ -565,10 +629,7 @@ class Changing:
         if way == "again" and all(t.status == "paused" for t in timers):
             return await self._each(request, "resume", timers)
         outcomes = [await self._replace(request, timer, amount) for timer in timers]
-        failed = next((o for o in outcomes if o.severity != "info"), None)
-        if failed is not None or len(outcomes) == 1:
-            return failed or outcomes[0]
-        return self._did(request, "add", timers)
+        return self._of_several(outcomes, "add")
 
     async def _lengthen(
         self, request: Request, timers: Sequence[Timer], amount: int, way: Way
@@ -584,8 +645,7 @@ class Changing:
                 outcome = await self._tell(request, request.running, timer, way, part)
                 if not done(outcome):
                     return outcome
-        undo = self._undoing(request, way, timers, amount)
-        self.spoke_of(request.context, (t.timer_id for t in timers), undo)
+        self.spoke_of(request.context, Deed(way, tuple(t.timer_id for t in timers), amount))
         by = amount if way == "add" else -amount
         changed = {"added" if way == "add" else "taken": lasting(amount)}
         return self._did(request, way, [replace(t, left=t.left + by) for t in timers], **changed)
@@ -607,7 +667,7 @@ class Changing:
         timers = self.meant(request)
         if not timers:
             return await self._unlisted(request, "left")
-        self.spoke_of(request.context, (t.timer_id for t in timers))
+        self.spoke_of(request.context, Deed("left", tuple(t.timer_id for t in timers)))
         if len(timers) == 1 and request.text("every") is None:
             outcome = await self._tell(request, request.running, timers[0], "left")
             if not outcome.key.startswith("core.timer."):

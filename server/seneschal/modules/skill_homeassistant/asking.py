@@ -21,9 +21,10 @@ only one thing to do, which comes first. The words of each language are in `aski
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from functools import cache
@@ -102,6 +103,7 @@ class Asking:
         self._doing = frozenset(data["known"]["doing"].split())
         self._starts = self._doing | frozenset(data["starts"].split())
         self._things = frozenset(data["things"].split())
+        self._numbers = frozenset(data["known"]["numbers"].split())
         self._nameless = frozenset(data["nameless"].split())
         self._about = frozenset(data["about"].split())
         #: Home Assistant's intents for its own Shopping List integration, and how to ask the
@@ -209,35 +211,68 @@ class Asking:
         first = next(iter(words(part)), "")
         return first in self._doing or first.endswith("ed")
 
+    def together(self, text: str, first: int) -> Iterator[tuple[str, int]]:
+        """A part of a request with more and more of those after it, and how many these are: "add
+        eggs and flour to the shopping list". None when it has the word for a thing, such as
+        "list", and so may well be all of one."""
+        bare = self.bare(text)
+        spans = self._spans(bare)
+        if self._things.isdisjoint(words(bare[slice(*spans[first])])):
+            for end in range(first + 1, len(spans)):
+                yield _tidy(bare[spans[first][0] : spans[end][1]]), end + 1 - first
+
+    def shared(self, parts: Sequence[str]) -> str:
+        """The part after the first of these that may end with what that leaves out: "hall lights"
+        of "the kitchen and hall lights", "ten minutes" of "five and ten minutes". Empty when
+        another request begins before it, and for "eggs and flour to the shopping list": Home
+        Assistant adds those together."""
+        for part in itertools.takewhile(lambda part: not self._starts_one(part), parts[1:]):
+            spoken = words(part)
+            if self._is_amount(spoken) or not self._things.isdisjoint(spoken):
+                return part
+        return ""
+
+    def _is_amount(self, spoken: Sequence[str]) -> bool:
+        """Whether some words are a number of something, such as "ten minutes"."""
+        numbers = [self._is_number(word) for word in spoken]
+        return numbers[:1] == [True] and not all(numbers)
+
+    def _is_number(self, word: str) -> bool:
+        return word in self._numbers or word.isdecimal()
+
     def _starts_one(self, part: str) -> bool:
         """Whether a request begins with a part: with what is to be done, or a question."""
         return next(iter(words(part)), "") in self._doing or self.asks(part)
 
     def in_full(self, part: str, before: str | None, last: str) -> InFull:
         """What a part of a request may be short for. It leaves out what the one `before` it began
-        with ("turn off the kitchen lights and the hall lights") or, as the first, what the `last`
-        ends with ("turn on the kitchen and hall lights").
+        with ("turn off the kitchen lights and the hall lights"), what the `last` ends with ("turn
+        on the kitchen and hall lights"), or both, as the hall of "the kitchen, hall and study
+        lights" and the ten of "a timer for five, ten and fifteen minutes".
 
         Home Assistant has a sentence for more than is meant: "the kitchen" alone is one where a
         speaker is called that, and so is "turn off the kitchen the hall lights"."""
         said, spoken = part.split(), words(part)
         own = {way: part for way in self.ways(part)}
         thing = not self._things.isdisjoint(spoken)
-        likely = part
-        if before:
+        tail, end = last.split(), last.casefold().split()
+        amount = self._is_amount(end)
+        shares = (not self._is_number(w) if amount else w in self._things for w in end)
+        at = next((n for n, shared in enumerate(shares) if shared), 0)
+        if before and not self._starts_one(part):
             head = before.split()
             cuts = range(1, len(head))
             # A part with a thing of its own lacks only what to do; "the hall", all before it.
             longer = [" ".join((*head[:n], *said)) for n in (cuts if thing else reversed(cuts))]
-            whole = self._starts_one(part)
-            if not whole:
-                likely = " ".join((*self._doing_in(before), *said))
+            whole, likely = False, " ".join((*self._doing_in(before), *said))
+            if at and not thing:
+                likely = " ".join((likely, *tail[at:]))
+                ended = [" ".join((way, *tail[at:])) for way in longer if amount]
+                longer = [likely, *ended, *longer]
         else:
-            tail = last.split()
-            at = next((n for n, w in enumerate(tail) if w.casefold() in self._things), 0)
             cuts = [n for n in (at, *range(len(tail) - 1, 0, -1)) if n]
             longer = [" ".join((*said, *tail[n:])) for n in dict.fromkeys(cuts)]
-            whole = thing or not at
+            whole = thing or amount or not at
             likely = part if whole else longer[0]
         more = {way: text for text in reversed(longer[:_IN_FULL]) for way in self._reworded(text)}
         more = dict(reversed(more.items()))
@@ -328,6 +363,14 @@ class Asking:
         """Whether it begins as a request does: with what is to be done to something, or a
         question. That may only be so in Home Assistant's words: "kill the lights"."""
         return any(len(words(way)) > 1 and self._starts_one(way) for way in self._reworded(text))
+
+    def of_a_home(self, text: str) -> bool:
+        """Whether it is about something in a home, whatever that is called: it has the word for a
+        kind of thing, such as "lamp", or begins with "turn on" or the like."""
+        spoken = words(self.bare(text))
+        switches = spoken[0:1] != [] and spoken[0] in self._doing
+        named = len(spoken) > 2 and spoken[1] in self._starts - self._doing
+        return (switches and named) or not self._things.isdisjoint(spoken)
 
     def name(self, text: str, left: Sequence[str]) -> str | None:
         """The name that the words left over are, as it was said: "reeding lamp"; None when they

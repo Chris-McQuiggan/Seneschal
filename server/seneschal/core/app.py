@@ -21,7 +21,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import Literal, cast
@@ -74,7 +74,7 @@ from seneschal.api import (
     VoiceOption,
     WorldState,
 )
-from seneschal.core import backup, export, speech, tls
+from seneschal.core import backup, export, several, speech, tls
 from seneschal.core.accounts import Accounts
 from seneschal.core.announcing import SatelliteAnnouncements
 from seneschal.core.answering import Answering, Pictures
@@ -264,6 +264,8 @@ class TriedSentence:
     last: str | None = None
     #: It asks for the last reply again; what it matches is tried only when there is none.
     again: bool = False
+    #: The requests in it, when it is several, and what each would do.
+    requests: tuple[tuple[str, TriedSentence], ...] = ()
 
 
 def _tried(
@@ -916,9 +918,18 @@ class Core:
             person, text = people[claim.person_id], claim.text
         meaning = self.phrases.meaning(text)
         text = text if meaning is None else meaning
+        text = several.without_end(text) or text
+
+        async def instead(text: str) -> TriedSentence:
+            """What it would do as another text."""
+            tried = await self.try_sentence(text, locale)
+            return replace(tried, person=person, meaning=meaning or tried.meaning)
+
         ending = self._ending(text) if person is None else None
+        if self.conversation.is_taken_back(context.model_copy(update={"text": text})):
+            ending = "always"
         if ending == "always":
-            return TriedSentence(None, meaning, (), (), silent=False, ends=ending)
+            return TriedSentence(person, meaning, (), (), silent=False, ends=ending)
         matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
         if ending is not None:
             # A tool for emergencies takes such a word only while it has something to stop.
@@ -928,9 +939,11 @@ class Core:
             )
         if person is None and self._asks_again(text, matches):
             return TriedSentence(None, meaning, matches, (), silent=False, again=True)
+        if each := await self._each([text], context):
+            return TriedSentence(person, meaning, (), (), False, ending, requests=each)
         plain = None if matches else self.conversation.plainly(text)
         if plain and isinstance(module, IntentRecognizer) and module.recognize(plain, context):
-            return await self.try_sentence(plain, locale)
+            return await instead(plain)
         shorter = self._to_a_character(text, without_name)
         home: tuple[Asked, ...] | None = ()
         if not matches and text.strip():
@@ -943,10 +956,23 @@ class Core:
         missed = [a.instead for a in home or () if a.instead and not_followed(a.instead)]
         if last is None and (missed or home is None):
             if shorter != text:
-                return await self.try_sentence(shorter, locale)
+                return await instead(shorter)
             if plain and not any(map(says_why, missed)):
-                return await self.try_sentence(plain, locale)
+                return await instead(plain)
         return _tried(home, last, person=person, meaning=meaning, matches=matches, ends=ending)
+
+    async def _each(
+        self, ways: Iterable[str], context: RequestContext
+    ) -> tuple[tuple[str, TriedSentence], ...]:
+        """The requests in a sentence with several, to whichever character it is said, with what
+        each would do: for the first of these `ways` to put it that is several."""
+        for way in ways:
+            for said in dict.fromkeys((way, self._to_a_character(way, without_name))):
+                asked = context.model_copy(update={"text": said})
+                if parts := await self.conversation.taken_apart(asked):
+                    locale = context.language
+                    return tuple([(p, await self.try_sentence(p, locale)) for p in parts])
+        return ()
 
     async def _at_home(
         self, ways: Sequence[RequestContext], stand_ins: Collection[str] = ()
@@ -1026,6 +1052,8 @@ class Core:
         context = RequestContext(
             character_id="panel", language=language, text="", timezone=self.conversation.timezone
         )
+        if each := await self._each(ways, context):
+            return TriedSentence(None, None, (), (), False, ending, requests=each)
         if isinstance(module, IntentRecognizer):
             for way in ways:
                 if matches := module.recognize(way, context):

@@ -121,7 +121,7 @@ class HouseholdAlert:
         here, now = place(context), time.monotonic()
         self._alerts = [a for a in self._alerts if now - a.at < FALSE_ALARM_S]
         self._asked = {p: at for p, at in self._asked.items() if now - at < ASKED_S}
-        waiting = next((a for a in self._alerts if a.place == here and not a.sent), None)
+        waiting = self._waiting(context)
         if arguments.get("go") and waiting is None:  # "yes" is about something else
             return Outcome(key=DECLINED)
         sure = bool(arguments.get("sure"))
@@ -165,6 +165,15 @@ class HouseholdAlert:
             # "Cancel" then needs no wake word.
             continue_conversation=here is not None,
         )
+
+    def is_waiting(self, context: RequestContext) -> bool:
+        """Whether an alert was asked for here that "hurry up" is for."""
+        return self._waiting(context) is not None
+
+    def _waiting(self, context: RequestContext) -> _Alert | None:
+        now, here = time.monotonic(), place(context)
+        mine = (a for a in self._alerts if now - a.at < FALSE_ALARM_S and a.place == here)
+        return next((a for a in mine if not a.sent), None)
 
     async def _send(
         self, alert: _Alert, context: RequestContext, own: SatellitePlace | None
@@ -232,11 +241,13 @@ class HouseholdAlert:
 
     # Calling it off.
 
-    def cancel(self, context: RequestContext, *, short: bool) -> Outcome:
-        """Call off the last alert. What is `short`, such as "no", is only for one asked for here,
-        and soon; anything else may be meant by it later."""
+    def can_cancel(self, context: RequestContext, *, short: bool) -> bool:
+        """Whether there is an alert that these words may be for, as `cancel` takes them."""
+        return self._last(context, short=short) is not None
+
+    def _last(self, context: RequestContext, *, short: bool) -> _Alert | None:
         now, here = time.monotonic(), place(context)
-        alert = next(
+        return next(
             (
                 a
                 for a in reversed(self._alerts)
@@ -245,7 +256,11 @@ class HouseholdAlert:
             ),
             None,
         )
-        if alert is None:
+
+    def cancel(self, context: RequestContext, *, short: bool) -> Outcome:
+        """Call off the last alert. What is `short`, such as "no", is only for one asked for here,
+        and soon; anything else may be meant by it later."""
+        if (alert := self._last(context, short=short)) is None:
             return Outcome(key=DECLINED)
         self._alerts.remove(alert)
         if alert.task is not None:

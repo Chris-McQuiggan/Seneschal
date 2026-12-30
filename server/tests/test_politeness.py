@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 
 from seneschal.api import without_politeness
+from seneschal.api.politeness import politeness_before
 from seneschal.core.ending import called
-from seneschal.core.reasons import without_reason
+from seneschal.core.reasons import explains, is_so, is_unfinished, without_reason
 from tests.fakes.assist import answered, recognised
 from tests.test_admin_api import Api
 from tests.test_intents_and_clock import CTX, recognizer
@@ -74,6 +75,15 @@ def test_politeness_is_left_out(said: str, rest: str) -> None:
 
 def test_a_language_whose_words_are_not_known_is_left_alone() -> None:
     assert without_politeness("please öffne den Kalender", "de") == "please öffne den Kalender"
+    assert politeness_before("please öffne den Kalender", "de") == ""
+
+
+def test_the_politeness_before_a_request() -> None:
+    """Some of it says more than that: "can I" asks leave."""
+    before = politeness_before("Excuse me, can I open the garage door, please", "en-GB")
+    assert before.split() == ["Excuse", "me,", "can", "I"]
+    for said in ("open the garage door please", "android auto", "could you please", ""):
+        assert politeness_before(said, "en-GB") == "", said
 
 
 def test_no_sentence_needs_to_allow_for_it() -> None:
@@ -297,6 +307,61 @@ def test_the_reason_for_a_request_is_left_out(said: str, asked: str) -> None:
 )
 def test_what_changes_a_request_is_no_reason(said: str) -> None:
     assert without_reason(said, PLACES) == said
+
+
+def test_a_part_that_only_explains() -> None:
+    """Beside several requests: "turn on the lights, it's dark in here, and play some jazz"."""
+    for said in (
+        "it's dark in here",
+        "I'm going to bed.",
+        "the baby is asleep",
+        "it's Robin",
+        "the kitchen light is still on",
+        "the lights are on",
+        "nobody's in",
+    ):
+        assert explains(said), said
+    for said in (
+        "turn on the lights",
+        "the lights",
+        "is it dark",
+        "I mean the lamp",
+        "I'm only joking",
+        # Something that is wanted.
+        "I really want some music",
+        "I'd like a coffee",
+        "you could turn on the lights",
+        # More of it follows.
+        "the lights in the kitchen are",
+        "it's dark in",
+        "the cat is asleep on",
+        "I'm tired and",
+        "",
+    ):
+        assert not explains(said), said
+
+
+def test_how_things_are_or_what_somebody_does() -> None:
+    """After "he wants to play some jazz and", what comes next may be his to do too."""
+    for said in ("the baby is asleep", "it's late", "I'm hungry"):
+        assert is_so(said), said
+    for said in ("he wants to play some jazz", "we'll be late", "turn on the lights"):
+        assert not is_so(said), said
+
+
+def test_what_is_not_finished() -> None:
+    """Though it is set apart from what comes after it: "should I, open the garage door"."""
+    for said in (
+        "should I",
+        "don't",
+        "you must not",
+        "the kids want to.",
+        "I\u2019ll,",
+        "Sam and I",
+    ):
+        assert is_unfinished(said), said
+    for said in ("thank you", "it's dark in here", "turn on the lights", "to do", ""):
+        assert not is_unfinished(said), said
 
 
 async def test_a_request_may_come_with_a_reason(house: Api) -> None:

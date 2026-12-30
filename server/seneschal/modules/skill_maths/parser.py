@@ -4,7 +4,7 @@ A small recursive-descent parser over words. It never executes code, and arithme
 (`Fraction`); only square roots are inexact. Inputs and results are bounded, so no request makes
 it work for long.
 
-    expression := term (("plus" | "minus") term)*
+    expression := term (("plus" | "minus" | "and") term)*     "five and six"
     term       := factor (("times" | "divided by") factor)*
     factor     := unary ("of" factor)?            "a third of 90", "15 percent of 80"
     unary      := "minus" unary | "square root of" unary | "cube root of" unary | power
@@ -197,6 +197,7 @@ def _whole_words(r: _Reader) -> int | None:
     total = 0
     current = 0
     seen = False
+    scaled = False  # an "and" is in the number only after its hundreds or thousands
     while True:
         w = r.peek()
         if w in _ONES:
@@ -208,12 +209,13 @@ def _whole_words(r: _Reader) -> int | None:
         elif w in _SCALES:
             total += (current or 1) * _SCALES[w]
             current = 0
-        elif w == "and" and seen and (r.peek(1) in _ONES or r.peek(1) in _TENS):
+        elif w == "and" and scaled and (r.peek(1) in _ONES or r.peek(1) in _TENS):
             r.take()
             continue
         else:
             break
         seen = True
+        scaled = w == "hundred" or w in _SCALES
         r.take()
     return total + current if seen else None
 
@@ -390,10 +392,10 @@ def _term(r: _Reader) -> Fraction:
 
 def _expression(r: _Reader) -> Fraction:
     value = _term(r)
-    while r.at("plus", "minus"):
+    while r.at("plus", "minus", "and"):
         op = r.take()
         right = _term(r)
-        value = _check(value + right if op == "plus" else value - right)
+        value = _check(value - right if op == "minus" else value + right)
     return value
 
 
@@ -437,6 +439,29 @@ def is_arithmetic(text: str) -> bool:
         or w in _OPERATORS
         for w in words
     )
+
+
+def is_several(text: str) -> bool:
+    """Whether the words are more than one sum. "And" is in a number ("a hundred and five") or adds
+    one ("five and six"). It is between two sums when each of them is more than a number ("six
+    times seven and eight times nine"), or is a percentage of the same ("15 and 20 percent of
+    60")."""
+    parts: list[list[str]] = [[]]
+    try:
+        r = _Reader(tokens(text))
+        while (word := r.peek()) is not None:
+            if _is_number_start(word):
+                number(r)
+                parts[-1].append("number")
+            elif r.take() == "and":
+                parts.append([])
+            else:
+                parts[-1].append(word)
+    except (NotUnderstood, TooLarge):
+        return False
+    sums = [part for part in parts if part and part != ["number"]]
+    shares = parts[0] == ["number"] and any(part[1:2] == ["percent"] for part in parts)
+    return len(sums) > 1 or shares
 
 
 def evaluate(text: str) -> Result:

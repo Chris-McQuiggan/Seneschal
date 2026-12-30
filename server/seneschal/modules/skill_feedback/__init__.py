@@ -67,6 +67,7 @@ class FeedbackSkill(Module[FeedbackSettings]):
                     id=TOOL,
                     arguments={"expected": "string?"},
                     description="Tell the administrator that the last reply was wrong",
+                    verbatim=("expected",),
                     outcomes=(
                         "core.feedback.ask",
                         "core.feedback.sent",

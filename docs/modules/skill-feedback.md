@@ -45,8 +45,8 @@ Approved
   the answer, without asking.
 - **It reports the last request** on the same satellite or chat, from the last five minutes.
   With none, the character says there is nothing to report.
-- **The answer can be anything.** It is kept as it was heard and never acted on. "Never mind", or no
-  answer, sends nothing.
+- **The answer can be anything.** It is kept as it was heard and never acted on, however many requests it
+  sounds like. "Never mind", or no answer, sends nothing.
 - **It does not put the mistake right.** The person asks again as usual.
 - Grumbles that are not about a request, such as "you're useless", stay small talk.
 

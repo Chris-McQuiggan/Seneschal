@@ -26,6 +26,7 @@ from seneschal.api import (
     Outcome,
     OutcomeSpec,
     RequestContext,
+    Standing,
     TextFact,
     ToolSpec,
 )
@@ -211,6 +212,12 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
         """What would come of a request to the delegate tool (`seneschal.api.Rehearsing`)."""
         planned = await self._delegation.plan(text, context, stand_ins)
         return tuple(one if isinstance(one, Outcome) else one.text for one in planned)
+
+    async def standing(self, text: str, context: RequestContext) -> Standing:
+        """Whether a text is a request as it stands (`seneschal.api.Separating`)."""
+        if not self.host.home_assistant.connected:
+            return "no"
+        return await self._delegation.standing(text, context)
 
     def may_control(self, entity_id: str) -> bool:
         """For other modules' tools (`seneschal.api.ControlList`)."""

@@ -80,6 +80,14 @@ def result(expression: str) -> dict[str, str]:
         ("1,000,000 times 3", "3000000"),
         ("2 thousand plus 5", "2005"),
         ("a hundred plus one", "101"),
+        ("a hundred and five plus two", "107"),
+        ("two hundred and fifty divided by five", "50"),
+        ("a thousand and one minus two", "999"),
+        ("2 thousand and 5", "2005"),
+        ("five and six", "11"),
+        ("5 and 6", "11"),
+        ("five and six times two", "17"),
+        ("five and a half plus two and a half", "8"),
         ("two and a half times 4", "10"),
         ("50 percent", "0.5"),
         ("4 take away 1", "3"),
@@ -147,6 +155,38 @@ def test_errors(expression: str, key: str) -> None:
 def test_not_arithmetic_is_declined() -> None:
     assert maths().calculate("the temperature in the kitchen").key == DECLINED
     assert maths().calculate("a good idea").key == DECLINED
+
+
+@pytest.mark.parametrize(
+    ("expression", "several"),
+    [
+        ("six times seven and eight times nine", True),
+        ("5 plus 5 and 10 plus 10", True),
+        ("the square root of nine and the square root of sixteen", True),
+        ("10% of 50 and 20% of 80", True),
+        ("15 and 20 percent of 60", True),
+        ("a hundred and five plus two", False),
+        ("two and a half times 4 and 3", False),
+        ("ten percent of fifty and three", False),
+        ("five and six", False),
+        ("five, six and seven", False),
+        ("5 and", False),
+        ("one point and two", False),
+    ],
+)
+def test_two_sums_are_not_one(expression: str, several: bool) -> None:
+    assert p.is_several(expression) == several
+    assert (maths().calculate(expression).key == DECLINED) == several
+
+
+def test_what_is_no_sum_is_told_before_it_is_run() -> None:
+    """ "What is" begins every other question too."""
+    skill = maths()
+    for said, fits in {"five and six": True, "2 / 0": True, "the time": False, "": False}.items():
+        other = skill.not_for("core.maths.calculate", {"expression": said}, CTX)
+        assert (other is None) == fits, said
+        assert other is None or other.key == DECLINED
+    assert skill.not_for("core.maths.convert", {"amount": 3}, CTX) is None
 
 
 @pytest.mark.parametrize(

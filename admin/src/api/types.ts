@@ -1059,6 +1059,19 @@ export interface MeaningOut {
 	ends: ("always" | "listening") | null;
 	home_assistant: HomeAssistantSaysOut[];
 	last_resort: string | null;
+	requests: RequestDoesOut[];
+	tool: string | null;
+}
+/**
+ * What one of the requests in a sentence would do.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "RequestDoesOut".
+ */
+export interface RequestDoesOut {
+	home_assistant: HomeAssistantSaysOut[];
+	last_resort: string | null;
+	said: string;
 	tool: string | null;
 }
 /**
@@ -1659,6 +1672,7 @@ export interface SentenceTryOut {
 	matches: SentenceMatchOut[];
 	meaning: string | null;
 	person: string | null;
+	requests: RequestDoesOut[];
 }
 export interface SentencesIn {
 	/**

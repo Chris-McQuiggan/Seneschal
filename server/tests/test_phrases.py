@@ -172,6 +172,7 @@ async def test_checking_what_a_meaning_would_do(api: Api) -> None:
         "ends": None,
         "again": False,
         "last_resort": None,
+        "requests": [],
     }
     api.ha.handlers["get_states"] = lambda _m: [
         {"entity_id": "light.hall", "attributes": {"friendly_name": "Hall lamp"}}
