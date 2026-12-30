@@ -23,12 +23,13 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
+from itertools import islice
 from typing import Any, cast
 
 from hassil import Intents
 from hassil.expression import Expression, Group, ListReference, RuleReference
+from hassil.intents import RangeSlotList, TextSlotList, WildcardSlotList
 from hassil.intents import SlotList as HassilSlotList
-from hassil.intents import TextSlotList, WildcardSlotList
 from hassil.models import MatchEntity
 from hassil.parse_expression import parse_sentence
 from hassil.recognize import RecognizeResult, recognize_ranked
@@ -60,6 +61,9 @@ WITHOUT = "without"
 #: There too: these are tried only once Home Assistant has not understood a request, as all of a
 #: `last_resort` tool's are. "Open the lasagne" is for a recipe when nothing at home is called that.
 LAST = "last"
+#: The most numbers of a range that is said in words. Each is worked out when the range is first
+#: used, and nobody is answered meanwhile: a hundred thousand take seconds.
+MOST_IN_WORDS = 2_000
 #: How a person says who they are, per locale, before a name (design 7.3). An apostrophe also
 #: matches a typographic one, and may be left out, as speech-to-text sometimes does.
 CLAIM_PHRASES: dict[str, tuple[str, ...]] = {
@@ -193,10 +197,14 @@ def find_claim(
 
 
 def _check(intents: Intents) -> None:
-    """Parse every sentence now: hassil parses them only when first used."""
-    for intent in intents.intents.values():
-        for data in intent.data:
-            _ = data.sentences
+    """Parse every sentence and look at every range now: hassil does so only when first used."""
+    sentences = [s for i in intents.intents.values() for data in i.data for s in data.sentences]
+    for sentence in (*sentences, *intents.expansion_rules.values()):
+        for found in _references(sentence.expression, {}):
+            if isinstance(found, ListReference):
+                problem = _range_problem(found, intents.slot_lists)
+                if problem is not None:
+                    raise ValueError(problem)
 
 
 def _merge(target: dict[str, Any], source: Mapping[str, Any], where: str) -> list[str]:
@@ -274,6 +282,22 @@ def _references(
     if isinstance(expression, Group):
         return [found for item in expression.items for found in _references(item, rules, within)]
     return []
+
+
+def _range_problem(found: ListReference, lists: Mapping[str, HassilSlotList]) -> str | None:
+    """Why a range of numbers cannot be used: `{10..1}`, or more of them than `MOST_IN_WORDS`."""
+    name = found.list_name
+    numbers = lists.get(name)
+    if numbers is None and (ends := found.get_inline_range()) is not None:
+        first, last, step = ends
+        if first > last or step < 1:
+            return f"{{{name}}} has no numbers in it."
+        numbers = RangeSlotList(name=name, start=first, stop=last, step=step)
+    if not isinstance(numbers, RangeSlotList) or not numbers.words:
+        return None
+    if next(islice(numbers.get_numbers(), MOST_IN_WORDS, None), None) is None:
+        return None
+    return f"{{{name}}} has too many numbers: at most {MOST_IN_WORDS:,} can be said in words."
 
 
 class TemplateIntents(Module[IntentTemplatesSettings]):
@@ -430,13 +454,16 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             return f"It cannot be read: {err}"
         intents = self._locale(locale)
         rules = intents.expansion_rules if intents else {}
-        lists = {*self._missing, *self._lists, *(intents.slot_lists if intents else ())}
+        shipped = intents.slot_lists if intents else {}
+        lists = {**shipped, **self._missing, **self._lists}
         slots: set[str] = set()
         for found in _references(parsed.expression, rules):
             if isinstance(found, str):
                 return f"There is no <{found}>."
             if not found.is_inline_range and found.list_name not in lists:
                 return f"There is no list {{{found.list_name}}}."
+            if (problem := _range_problem(found, lists)) is not None:
+                return problem
             slots.add(found.slot_name)
         schema = {name: str(kind) for name, kind in tool.arguments.items()}
         if extra := sorted(slots - set(schema)):

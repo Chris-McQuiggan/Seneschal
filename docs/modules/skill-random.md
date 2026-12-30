@@ -36,7 +36,7 @@ Approved
 | ------------------------------------- | ------------------------------ | ---------------------------- |
 | "Flip a coin", "heads or tails?"      | Heads or tails                 | "Tails. I have swept it up." |
 | "Roll a dice", "roll a d20"           | One die, six-sided unless said | "Fourteen."                  |
-| "Roll two dice", "roll 3 d 6"         | Each die and the total         | "A four and a two: six."     |
+| "Roll a pair of dice", "roll 3 d 6"   | Each die and the total         | "A four and a two: six."     |
 | "Pick a number between 8 and 20"      | 8 to 20, both included         | "Seventeen."                 |
 | "A random number up to 100"           | 1 to 100, both included        | "Sixty-three."               |
 | "Give me a random number"             | 1 to 10                        | "Seven. Naturally."          |

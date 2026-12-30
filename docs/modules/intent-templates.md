@@ -73,6 +73,11 @@ sentences as `sentences/<locale>.json` in its package.
   administrator's phrases. The words are listed per locale.
 - **Numbers** are often written joined to the word after them. "A 10-minute timer" is matched as "a 10
   minute timer" first, and then as it was written; a wildcard keeps what was written ("7-up").
+- **Ranges:** a range of numbers, which can be said in words or in digits, holds at most 2,000 of them.
+  Every number is worked out in words when a range is first used, and nobody is answered meanwhile: a
+  hundred thousand take seconds. A source with a longer one, or with one that runs from the higher
+  number to the lower, is left out like any other mistake. A longer range in a file is marked
+  `"words": false` and matches digits only.
 - **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after
   any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
   or the name alone, answer "who's asking?".

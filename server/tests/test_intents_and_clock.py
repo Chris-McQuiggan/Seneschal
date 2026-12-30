@@ -221,6 +221,44 @@ def test_locales() -> None:
     assert not r.recognize("what time is it", CTX.model_copy(update={"language": "fr"}))
 
 
+@pytest.mark.parametrize(
+    ("sentence", "more", "why"),
+    [
+        ("count {1..2000:n} sheep", {}, None),
+        ("count {1..2001:n} sheep", {}, "{1..2001} has too many numbers"),
+        (
+            "count {n} sheep",
+            {"lists": {"n": {"range": {"from": 1, "to": 9000}}}},
+            "{n} has too many",
+        ),
+        (
+            "count {n} sheep",
+            {"lists": {"n": {"range": {"from": 1, "to": 1500, "fractions": "halves"}}}},
+            "{n} has too many numbers",
+        ),
+        (
+            "count {n} sheep",
+            {"lists": {"n": {"range": {"from": 1, "to": 9000, "words": False}}}},
+            None,
+        ),
+        ("count <n> sheep", {"expansion_rules": {"n": "{1..9000:n}"}}, "{1..9000} has too many"),
+        ("count {10..1:n} sheep", {}, "{10..1} has no numbers in it"),
+    ],
+)
+def test_a_range_that_would_hold_everyone_up_is_left_out(
+    sentence: str, more: dict[str, object], why: str | None
+) -> None:
+    """Every number of a range that is said in words is worked out when the range is first used."""
+    source = {"intents": {"test.count": {"data": [{"sentences": [sentence]}]}}, **more}
+    r, problems = recognizer(
+        {"clock": {"en": CLOCK_SENTENCES}, "x": {"en": json.dumps(source)}},
+        {**CLOCK_TOOLS, "test.count": ToolSpec(id="test.count", arguments={"n": "integer"})},
+    )
+    assert [why in p for p in problems if why] == ([True] if why else [])
+    assert bool(r.recognize("count 12 sheep", CTX)) == (why is None)
+    assert r.recognize("what time is it", CTX)
+
+
 def test_problems_leave_the_source_out() -> None:
     sources = {
         "bad json": {"en": "{"},

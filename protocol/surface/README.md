@@ -264,9 +264,10 @@ For anything else the client declares a command of its own, with an ID that does
 }
 ```
 
-The sentences use hassil's template syntax, and `{name}` for one of [the client's lists](#names). Leave
-out of them what Seneschal understands around any sentence, as above. An argument that the request leaves out is
-filled from the client's `context.update`, if it holds one of that name.
+The sentences use hassil's template syntax, and `{name}` for one of [the client's lists](#names). A range of
+numbers, such as `{1..100:level}`, holds at most 2,000 of them. Leave out of the sentences what Seneschal
+understands around any sentence, as above. An argument that the request leaves out is filled from the
+client's `context.update`, if it holds one of that name.
 
 ### Names
 

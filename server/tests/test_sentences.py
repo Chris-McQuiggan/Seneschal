@@ -4,11 +4,14 @@
 from __future__ import annotations
 
 import json
+from importlib import resources
+from importlib.metadata import entry_points
 from typing import Any
 
 import pytest
 
 from seneschal.api import ToolSpec
+from seneschal.core.modules import ENTRY_POINT_GROUP
 from tests.test_admin_api import Api
 from tests.test_intents_and_clock import CTX, EXTRA, EXTRA_TOOLS, recognizer
 from tests.test_people import World, world
@@ -74,6 +77,7 @@ async def test_an_administrators_sentence_is_matched_at_once_and_kept(api: Api) 
         ("core.timers.start", "count down <length> <somewhere>", "no <somewhere>"),
         ("core.maths.calculate", "sum {numbers}", "no list {numbers}"),
         ("core.maths.calculate", "do a sum", "also needs expression"),
+        ("core.maths.calculate", "double {1..90000:expression}", "too many numbers"),
     ],
 )
 async def test_a_sentence_that_cannot_work_is_not_saved(
@@ -166,6 +170,25 @@ def test_only_tools_that_pass_requests_on_share_sentences() -> None:
     r, problems = recognizer(sources, {**alone, "test.two": ToolSpec(id="test.two", shared=True)})
     assert problems == ()
     assert {m.tool_id for m in r.recognize("go home", CTX)} == {"test.one", "test.two"}
+
+
+def test_every_modules_sentences_load_together() -> None:
+    """No file has a mistake, no two define a list differently, and no two tools wait for the same
+    words."""
+    sources: dict[str, dict[str, str]] = {}
+    tools: dict[str, ToolSpec] = {}
+    for point in entry_points(group=ENTRY_POINT_GROUP):
+        module = point.load()
+        manifest = module.manifest()
+        tools |= {t.id: t for t in manifest.tools}
+        folder = resources.files(module.__module__) / "sentences"
+        if folder.is_dir():
+            files = [f for f in folder.iterdir() if f.name.endswith(".json")]
+            sources[manifest.id] = {f.name[:-5]: f.read_text(encoding="utf-8") for f in files}
+    assert len(sources) > 5
+    r, problems = recognizer(sources, tools)
+    assert problems == ()
+    assert r.recognize("what time is it", CTX)
 
 
 def test_a_rule_that_names_itself_ends() -> None:
