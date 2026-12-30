@@ -78,6 +78,7 @@ _WORDS = {
             "can i",
             "could i",
             "may i",
+            "may we",
             "i want to",
             "i want you to",
             "i would like to",

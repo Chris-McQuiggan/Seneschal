@@ -239,9 +239,12 @@ class Asking:
         return self._moves.search(text) is not None
 
     def _asks_leave(self, text: str) -> bool:
-        """Whether it asks if a door may be opened: "can I" is mere politeness with a light."""
-        said = _tidy(text)
-        return self._leave.search(said) is not None and self.moves(said)
+        """Whether it asks if a door may be opened. With a light "can I" is mere politeness, and
+        left out with the rest of it: "excuse me, can I turn on the lights"."""
+        said, bare = _tidy(text), self.bare(text)
+        left = self._leave.search(bare)
+        asked = left.start() == 0 if left else self._leave.search(said) is not None
+        return asked and self.moves(said)
 
     def unplaced(self, text: str, names: frozenset[str], *, like: bool = False) -> tuple[str, ...]:
         """The words of a request that are neither known nor in these names; with `like`, nor

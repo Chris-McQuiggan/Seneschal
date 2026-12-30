@@ -64,6 +64,9 @@ GIVEN = {
     "please could you turn on the reading lamp for me": [
         "please could you turn on the reading lamp for me"
     ],
+    "excuse me, can I turn on the reading lamp": ["turn on the reading lamp"],
+    "please may we close the living room blinds": ["close the living room blinds"],
+    "excuse me, could you open the garage door": ["open the garage door"],
     "turn on the kitchen lights right now": ["turn on the kitchen lights"],
     "no, turn on the lights": ["turn on the lights"],
     "also turn off the fan": ["turn off the fan"],
@@ -97,6 +100,7 @@ GIVEN = {
     "add milk to the shopping list": ["add milk to the shopping list"],
     "add milk and eggs to the shopping list": ["add milk and eggs to the shopping list"],
     "broadcast don't turn off the lights": ["broadcast don't turn off the lights"],
+    "broadcast can I open the garage door": ["broadcast can I open the garage door"],
     # In its own words.
     "turn on the telly": ["turn on the TV"],
     "hoover the kitchen": ["vacuum the kitchen"],
@@ -234,6 +238,13 @@ KEPT = {
     "should I open the garage door": "no_match.question",
     "can I open the garage door": "no_match.question",
     "ok so can I open the garage door and turn on the lights": "no_match.question",
+    # Whatever is said before it, which is left out with "can I" where that is mere politeness.
+    "excuse me, can I open the garage door": "no_match.question",
+    "good morning, can we unlock the front door please": "no_match.question",
+    "please may I open the garage door": "no_match.question",
+    "sorry, could I just unlock the front door": "no_match.question",
+    "also can I open the garage door": "no_match.question",
+    "hi, should I open the garage door": "no_match.question",
     "in ten minutes can I open the garage door": "no_match.question",
     "may we unlock the front door now please": "no_match.question",
     "is it safe to open the garage door": "no_match.question",
@@ -510,6 +521,7 @@ async def test_where_home_assistant_does_not_say_what_it_recognises() -> None:
         "who opened the garage door": [],
         "turn on the lights at seven": [],
         "can I open the garage door": [],
+        "excuse me, can I open the garage door": [],
         # It may be a sentence of an administrator's, which this cannot tell.
         "turn on the disco ball": ["turn on the disco ball"],
         "time for tea": ["time for tea"],

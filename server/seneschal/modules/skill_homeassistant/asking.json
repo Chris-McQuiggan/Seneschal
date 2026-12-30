@@ -326,7 +326,7 @@
 		],
 		"misread": "^who(?:'s| is) (?!(?:not |still |also )*(?:home|away|out|here|there|in|at|on|upstairs|downstairs|outside)\\b)",
 		"moves": "\\b(?:un)?lock(?:s|ed|ing)?\\b|\\b(?:open|close|shut)(?:s|d|ed|ing)?\\b(?!.*\\b(?:blind|curtain|shade|drape)s?\\b)",
-		"leave": "^(?:(?:so|and|well|ok|okay|hey|oh|um|er)[ ,]+)*(?:can|could|may|might|shall|should) (?:i|we)\\b",
+		"leave": "\\b(?:can|could|may|might|shall|should) (?:i|we)\\b",
 		"question": "^(?:what|what's|whats|who|who's|whose|which|when|when's|where|where's|why|how|how's|is|are|was|were|do|does|did|has|have|had|can|could|will|would|should|tell me (?:about|what|who|when|where|why|how|if|whether|the)|spell|define|translate)\\b",
 		"and": "\\s*(?:,\\s*)?\\b(?:and then|and also|and|then|also|plus)\\b\\s*|\\s*[,;]\\s*",
 		"lists": {

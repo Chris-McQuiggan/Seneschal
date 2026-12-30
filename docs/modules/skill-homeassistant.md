@@ -97,6 +97,8 @@ Optional:
     `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
     it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for
     "not understood", so that small talk may still answer.
+  - "Can I", "may we" and the like are politeness before most requests, but a question where a door or a
+    lock is concerned, whatever is said before them: "excuse me, can I open the garage door?" is not sent.
   - What a request is to do after a while is held to the same, because Home Assistant tries it as a request of
     its own when the time comes.
   - Should Home Assistant not say what it recognises, what is held back is a request whose words change
