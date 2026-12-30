@@ -324,6 +324,27 @@
 			]
 		}
 	],
+	"core.ha.done.later": [
+		{
+			"say": [
+				"I'll do it in {duration}!",
+				"[nod] In {duration}! Got it!"
+			]
+		}
+	],
+	"core.ha.done.timer_started": [
+		{
+			"when": "facts.name != none",
+			"say": "The {name} timer's set for {duration}!"
+		},
+		{
+			"when": "facts.name == none",
+			"say": [
+				"[nod] {duration}! I'll ring the bell.",
+				"A timer for {duration}!"
+			]
+		}
+	],
 	"core.ha.done.timer_cancelled": [
 		{
 			"say": "The {name} timer's cancelled!"
@@ -385,6 +406,26 @@
 				"{result}! All done!",
 				"[nod] {result}! Easy!"
 			]
+		}
+	],
+	"core.ha.partly_done": [
+		{
+			"say": [
+				"{result}! But I can't find {unknown}!",
+				"[puzzled] {result}! I don't know where {unknown} is, though!"
+			]
+		},
+		{
+			"when": "facts.unknown == none and facts.name != none",
+			"say": "{result}! But I couldn't do the {name}, sorry!"
+		},
+		{
+			"when": "facts.unknown == none and facts.name == none",
+			"say": "{result}! I couldn't do the rest, sorry!"
+		},
+		{
+			"when": "facts.result == none",
+			"say": "I did some of it! Not all of it, though, sorry!"
 		}
 	],
 	"core.ha.query_answer": [
@@ -464,9 +505,21 @@
 	],
 	"core.ha.query_answer.check": [
 		{
+			"when": "facts.answer != 'Not any'",
 			"say": [
 				"{answer}! I looked everywhere!",
 				"{answer}!"
+			]
+		},
+		{
+			"when": "facts.answer == 'Not any' and facts.domain == 'person'",
+			"say": "Nobody!"
+		},
+		{
+			"when": "facts.answer == 'Not any' and facts.domain != 'person'",
+			"say": [
+				"None! I looked everywhere!",
+				"None of them!"
 			]
 		}
 	],
@@ -484,6 +537,60 @@
 				"[puzzled] Sorry, I didn't catch what you wanted!",
 				"[puzzled] Ooh, say that again? I was running.",
 				"I'm not sure what you mean. Try another way?"
+			]
+		}
+	],
+	"core.ha.no_match.later": [
+		{
+			"say": [
+				"I can't do set times! I can do it now, though! Or in ten minutes!",
+				"[puzzled] I always muddle up o'clocks! Now's good, or in half an hour!"
+			]
+		}
+	],
+	"core.ha.no_match.rule": [
+		{
+			"say": "That needs an automation! Whoever looks after the house can make one!"
+		}
+	],
+	"core.ha.no_match.except": [
+		{
+			"say": "I can't skip any! Tell me the ones you do want!"
+		}
+	],
+	"core.ha.no_match.amount": [
+		{
+			"say": "How much is that? I need a number! Like 30 percent!"
+		}
+	],
+	"core.ha.no_match.several": [
+		{
+			"say": "One thing at a time, please! I haven't done any of them yet!"
+		}
+	],
+	"core.ha.no_match.reminder": [
+		{
+			"say": "I can do timers! I can't do alarms or reminders, sorry!"
+		}
+	],
+	"core.ha.no_match.question": [
+		{
+			"say": [
+				"I don't know that one, sorry!",
+				"[puzzled] Ooh, no idea!"
+			]
+		}
+	],
+	"core.ha.no_match.now_only": [
+		{
+			"say": "I only know how things are right now, sorry!"
+		}
+	],
+	"core.ha.left_alone": [
+		{
+			"say": [
+				"Okay! I haven't touched it!",
+				"[nod] Left it alone!"
 			]
 		}
 	],
@@ -521,8 +628,49 @@
 			]
 		},
 		{
-			"when": "facts.unknown == none and facts.ha_speech != none and facts.ha_speech != ''",
+			"when": "facts.unknown == none and facts.kind == none and facts.ha_speech != none and facts.ha_speech != ''",
 			"say": "[puzzled] {ha_speech}"
+		},
+		{
+			"when": "facts.unknown == none and facts.kind != none and facts.room != none",
+			"say": "I can't find any {kind} in the {room}!"
+		},
+		{
+			"when": "facts.unknown == none and facts.kind != none and facts.room == none",
+			"say": "I can't find any {kind} there!"
+		}
+	],
+	"core.ha.error.not_exposed": [
+		{
+			"say": "I'm not allowed near the {name}! Whoever looks after the house can change that!"
+		}
+	],
+	"core.ha.error.several": [
+		{
+			"say": "There's more than one {name}! Tell me the room too!"
+		}
+	],
+	"core.ha.error.nothing_found": [
+		{
+			"when": "facts.search != none",
+			"say": [
+				"I couldn't find {search}, sorry!",
+				"[puzzled] I looked everywhere for {search}! Nothing!"
+			]
+		},
+		{
+			"when": "facts.search == none",
+			"say": "I couldn't find anything like that, sorry!"
+		}
+	],
+	"core.ha.error.no_list": [
+		{
+			"when": "facts.lists != none",
+			"say": "I can't find a shopping list! There's {lists}, though!"
+		},
+		{
+			"when": "facts.lists == none",
+			"say": "I can't find a shopping list! Whoever looks after the house can make one!"
 		}
 	],
 	"core.ha.error.timeout": [

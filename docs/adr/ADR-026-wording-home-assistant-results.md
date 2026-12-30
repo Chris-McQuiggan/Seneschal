@@ -31,7 +31,11 @@ standard user, it named the action for the common commands tried and mostly took
    for that than for the request itself. A satellite's request is sent at the same time. One that
    names no satellite, such as a typed one, is sent once the recognition has answered or 0.3 s have
    passed: Home Assistant shares unfinished results between the two, and could say that it did not
-   follow the request when it only could not find the device.
+   follow the request when it only could not find the device. (Amended 2026-12-29.) A request in which
+   Home Assistant's looser matching could pass over a word is recognised first. It is sent only when one
+   of Home Assistant's sentences covers all of it, in other words or one part at a time if need be, or when
+   every word is known or in the name of something in the home. That matching unlocks the door for "don't
+   unlock the front door". Of a request that is not sent, the character says why.
 2. When Home Assistant did what was asked, the outcome is **one key per action**, `core.ha.done.<action>`
    (`core.ha.done.turned_on`, `core.ha.done.list_added`, `core.ha.done.playing`), with the name, room and values as
    facts. `ha_speech` stays a fact of each. A pack with no line for the action falls back to `core.ha.done`.
@@ -67,7 +71,10 @@ standard user, it named the action for the common commands tried and mostly took
 
 - The recognition command is a developer tool, not a documented API, and may change in any release.
   Replies then go back to Home Assistant's words, with one warning in the log; nothing else stops.
-- Home Assistant recognises each delegated sentence twice.
+- Home Assistant recognises each delegated sentence twice. (Amended 2026-12-29.) A request that names a
+  device is recognised before it is sent, so its reply comes that much later.
+- (Amended 2026-12-29.) The words that change what is wanted, and those that change nothing, are lists that
+  Seneschal keeps for each language, English first.
 - "Turn it off" is resolved from the conversation, which the recognition command does not see, so
   the character says Home Assistant's sentence with a line of its own round it.
 - Names go into lines as they are in Home Assistant, so "the {name}" reads oddly for a device

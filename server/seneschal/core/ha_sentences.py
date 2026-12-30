@@ -10,15 +10,15 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field, replace
 from functools import cache
 from importlib import resources
 from typing import Any, Literal, Protocol, cast
 
 from home_assistant_intents import get_intents
 
-from seneschal.api import HomeAssistantError, HomeAssistantUnavailable
+from seneschal.api import HomeAssistantError, HomeAssistantUnavailable, Outcome
 
 PACKAGE = "home-assistant-intents"
 DEBUG = "conversation/agent/homeassistant/debug"
@@ -37,8 +37,29 @@ class Understanding:
     #: Empty for an automation's.
     intent: str = ""
     values: dict[str, str] = field(default_factory=dict[str, str])
-    #: What it heard but does not know, such as a device's name: nothing would be done.
+    #: What it heard but does not know, such as a device's name.
     unknown: dict[str, str] = field(default_factory=dict[str, str])
+
+    def without(self, stand_ins: Collection[str]) -> Understanding:
+        """The same without what stands for whatever is said in its place."""
+
+        def rest(values: Mapping[str, str]) -> dict[str, str]:
+            given = set(stand_ins)
+            return {k: v for k, v in values.items() if given.isdisjoint(v.casefold().split())}
+
+        return replace(self, values=rest(self.values), unknown=rest(self.unknown))
+
+
+@dataclass(frozen=True)
+class Asked:
+    """What comes of one thing that a request wants of Home Assistant."""
+
+    #: What it is asked for, where that is not what was said.
+    text: str = ""
+    #: What it makes of that; None when none of its sentences match.
+    says: Understanding | None = None
+    #: What is said instead of asking it.
+    instead: Outcome | None = None
 
 
 @dataclass(frozen=True)

@@ -39,6 +39,7 @@ from seneschal.api import (
     Rings,
     ServerStates,
     SettingChoices,
+    TextFact,
     Voice,
     VoiceCheck,
     VoiceOption,
@@ -163,6 +164,7 @@ from seneschal.transports.character_endpoint import program_names
 
 if TYPE_CHECKING:
     from seneschal.core.app import Core, TriedSentence
+    from seneschal.core.ha_sentences import Asked
 
 log = logging.getLogger(__name__)
 
@@ -927,11 +929,18 @@ class SentenceMatchOut(Model):
 
 
 class HomeAssistantSaysOut(Model):
-    """What Home Assistant makes of a request no tool matches, without running it."""
+    """What comes of something that a request no tool matches wants of Home Assistant; nothing
+    is run."""
 
     #: `unknown`: it understands the request, but not a name in it. `no_match`: no sentence
-    #: matches, though it may still work it out. `silent`: it did not say, as when it is away.
-    status: Literal["understood", "unknown", "no_match", "silent"]
+    #: matches, though it may still work it out. `kept`: it is not asked, since it would do
+    #: something else than was said, or knows no such thing. `silent`: it did not say, as when it
+    #: is away.
+    status: Literal["understood", "unknown", "no_match", "kept", "silent"]
+    #: What it is asked, where that is in other words than were tried.
+    asks: str = ""
+    #: The outcome that is said instead of asking it.
+    instead: str = ""
     #: Its own sentences, the administrator's files or an automation's.
     source: Literal["builtin", "custom", "trigger"] | None = None
     intent: str = ""
@@ -949,15 +958,17 @@ class SentenceTryOut(Model):
     #: The tools it matches, in the order they are tried until one answers; none means that Home
     #: Assistant is asked.
     matches: list[SentenceMatchOut]
-    #: Null when a tool matches, or when Home Assistant is not asked: it always ends the
-    #: conversation, or asks for the last reply again.
-    home_assistant: HomeAssistantSaysOut | None
+    #: For each thing it wants of Home Assistant. Empty when a tool matches, the last-resort one
+    #: included if Home Assistant is not asked, and when it always ends the conversation or asks
+    #: for the last reply again.
+    home_assistant: list[HomeAssistantSaysOut]
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
     #: It asks for the last reply again; what it matches is tried only when there is none.
     again: bool
-    #: The tool that answers if Home Assistant does not understand it, such as small talk.
+    #: The tool that answers if Home Assistant does not understand it, or is not asked, such as
+    #: small talk.
     last_resort: str | None
 
 
@@ -977,15 +988,16 @@ class MeaningIn(Model):
 class MeaningOut(Model):
     """What a phrase's meaning would do; nothing is run."""
 
-    #: The tool it runs, or what Home Assistant makes of it.
+    #: The tool it runs, or what comes of each thing it wants of Home Assistant.
     tool: str | None
-    home_assistant: HomeAssistantSaysOut | None
+    home_assistant: list[HomeAssistantSaysOut]
     #: It ends the conversation: always, or only while the character is listening for more, when
     #: the rest says what it does otherwise.
     ends: Literal["always", "listening"] | None
     #: It asks for the last reply again; the tool is tried only when there is none.
     again: bool
-    #: The tool that answers if Home Assistant does not understand it, such as small talk.
+    #: The tool that answers if Home Assistant does not understand it, or is not asked, such as
+    #: small talk.
     last_resort: str | None
 
 
@@ -1172,18 +1184,26 @@ def _spaced(text: str) -> str:
     return " ".join(text.split())
 
 
-def _home_says(tried: TriedSentence) -> HomeAssistantSaysOut | None:
-    if tried.matches or tried.ends == "always" or tried.again:
-        return None
-    home = tried.home
-    if home is None:
-        return HomeAssistantSaysOut(status="silent" if tried.silent else "no_match")
+def _home_says(tried: TriedSentence) -> list[HomeAssistantSaysOut]:
+    if tried.silent:
+        return [HomeAssistantSaysOut(status="silent")]
+    return [_asked(one) for one in tried.home]
+
+
+def _asked(one: Asked) -> HomeAssistantSaysOut:
+    if one.instead is not None:
+        name = one.instead.facts.get("unknown")
+        unknown = {"name": name.value} if isinstance(name, TextFact) else {}
+        return HomeAssistantSaysOut(status="kept", instead=one.instead.key, unknown=unknown)
+    if one.says is None:
+        return HomeAssistantSaysOut(status="no_match", asks=one.text)
     return HomeAssistantSaysOut(
-        status="unknown" if home.unknown else "understood",
-        source=home.source,
-        intent=home.intent,
-        values=home.values,
-        unknown=home.unknown,
+        status="unknown" if one.says.unknown else "understood",
+        asks=one.text,
+        source=one.says.source,
+        intent=one.says.intent,
+        values=one.says.values,
+        unknown=one.says.unknown,
     )
 
 

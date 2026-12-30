@@ -171,6 +171,7 @@
 			},
 			"last": "If Home Assistant does not understand it, this runs {tool}.",
 			"none": "No sentence of Seneschal's matches, so the request goes to Home Assistant.",
+			"nothing": "No sentence of Seneschal's matches.",
 			"problems": "Problems with the sentences:",
 			"show": "Sentences",
 			"hide": "Hide sentences",
@@ -311,9 +312,24 @@
 			"understood": "Home Assistant understands: {does}.",
 			"custom": "Home Assistant understands this from a sentence file of yours: {does}. The reply is Home Assistant's.",
 			"trigger": "This starts an automation in Home Assistant, whose own reply is said.",
-			"unknown": "Home Assistant understands: {does}. But it knows nothing called “{unknown}”, or may not use it.",
-			"no_match": "None of Home Assistant's sentences match. It may still work it out, or say that it did not understand.",
-			"silent": "Home Assistant did not say what it would do."
+			"asks": "Home Assistant is asked: “{asks}”.",
+			"unknown": "Home Assistant understands: {does}. It has nothing called “{unknown}” that it may use, so it takes the name most like that, or says so.",
+			"no_match": "None of Home Assistant's sentences match. It is asked all the same, and works it out or says that it did not understand.",
+			"silent": "Home Assistant did not say what it would do.",
+			"kept": {
+				"later": "This is not passed on to Home Assistant, which would do it at once: something for a time of day needs an automation.",
+				"rule": "This is not passed on to Home Assistant, which would do it at once: something for whenever it is so needs an automation.",
+				"except": "This is not passed on to Home Assistant, which would leave nothing out.",
+				"amount": "This is not passed on to Home Assistant, which needs a number to know how much.",
+				"several": "This is not passed on to Home Assistant, because part of it is nothing that it does.",
+				"reminder": "This is not passed on to Home Assistant, which has no alarms or reminders.",
+				"question": "This is not passed on to Home Assistant, which could not answer it.",
+				"now_only": "This is not passed on to Home Assistant, which only knows how things are now.",
+				"left_alone": "This is not passed on to Home Assistant, because it asks for something to be left as it is.",
+				"no_valid_targets": "This is not passed on to Home Assistant, which has nothing called “{unknown}”.",
+				"unavailable": "This is not passed on to Home Assistant, because its module is switched off.",
+				"other": "This is not passed on to Home Assistant: it has no sentence for it, and could misread it."
+			}
 		},
 		"ha": {
 			"title": "What Home Assistant understands",

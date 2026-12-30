@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
 from typing import ClassVar, Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -630,6 +630,21 @@ class Rewording(Protocol):
     async def reword(self, calls: Sequence[IntentMatch], context: RequestContext) -> Sequence[str]:
         """How to put `context.text`, which these calls are what it means: each to be tried until
         one is understood. None when nothing that the skill passes requests to does it."""
+        ...
+
+
+@runtime_checkable
+class Rehearsing(Protocol):
+    """A skill that requests are passed on to, and that can say what it would make of one, for the
+    panel. Optional."""
+
+    async def rehearse(
+        self, text: str, context: RequestContext, stand_ins: Collection[str] = ()
+    ) -> Sequence[str | Outcome]:
+        """For each thing that a request wants, in turn, what the skill would ask for, or what
+        would come of it instead; nothing is run. The `stand_ins` are words in it that stand for
+        whatever is said in their place. Raises `HomeAssistantError` or
+        `HomeAssistantUnavailable`."""
         ...
 
 

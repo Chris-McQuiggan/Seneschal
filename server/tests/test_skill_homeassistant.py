@@ -19,12 +19,13 @@ from seneschal.api import (
 from seneschal.modules.skill_homeassistant import (
     AS_SAID,
     WORDS,
-    ConversationIds,
     HomeAssistantSkill,
     HomeAssistantSkillSettings,
-    outcome_from_response,
 )
+from seneschal.modules.skill_homeassistant.asking import asking
 from seneschal.modules.skill_homeassistant.control import DEFAULT_CONTROL, Control
+from seneschal.modules.skill_homeassistant.delegate import ConversationIds
+from seneschal.modules.skill_homeassistant.outcomes import outcome_from_response
 from seneschal.modules.skill_homeassistant.understood import (
     ACTIONS,
     QUESTIONS,
@@ -352,7 +353,7 @@ async def delegate(ha: SplitHa, **context: object) -> Any:
     host = FakeHost()
     host.ha = ha
     return await HomeAssistantSkill(host, HomeAssistantSkillSettings()).run(
-        "core.ha.delegate", {"text": "turn on the kitchen lights"}, ctx(**context)
+        "core.ha.delegate", {"text": "turn on the lights"}, ctx(**context)
     )
 
 
@@ -387,7 +388,7 @@ async def test_the_outcome_names_the_action_home_assistant_understood() -> None:
     assert out.facts["domain"].value == "light"
     assert out.facts["ha_speech"].value == "Turned on the lights"
     assert dict(ha.sent)["conversation/agent/homeassistant/debug"] == {
-        "sentences": ["turn on the kitchen lights"],
+        "sentences": ["turn on the lights"],
         "language": "en",
         "device_id": "dev1",
     }
@@ -437,7 +438,7 @@ async def test_an_action_home_assistant_does_not_name_is_given_as_it_says_it(
 async def test_a_slow_recognition_does_not_hold_up_the_reply(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("seneschal.modules.skill_homeassistant.RECOGNISE_GRACE_S", 0.01)
+    monkeypatch.setattr("seneschal.modules.skill_homeassistant.delegate.RECOGNISE_GRACE_S", 0.01)
     out = await asyncio.wait_for(delegate(SplitHa(SAID, KITCHEN_ON, slow=30)), 5)
     assert out.key == "core.ha.done"
 
@@ -513,17 +514,18 @@ def test_numbers_come_from_the_value_where_words_were_said() -> None:
     first = result["results"][0]
     first["slots"]["brightness"] = "full"
     first["details"]["brightness"] = {"name": "brightness", "value": 100, "text": "full"}
-    found = understood(result)
+    found = understood(first)
     assert found is not None
     assert found.facts["brightness"].model_dump()["value"] == "100"
     # How warm a light's white is, not degrees.
     assert "temperature" not in found.facts
     result = recognised("HassSetVolumeRelative", {"volume_step": "20"})
     result["results"][0]["details"]["volume_step"]["value"] = -20.0
-    found = understood(result)
+    found = understood(result["results"][0])
     assert found is not None
     assert action(found, frozenset()) == "volume_down"
-    found = understood(recognised("HassClimateSetTemperature", {"temperature": "20.50"}))
+    [first] = recognised("HassClimateSetTemperature", {"temperature": "20.50"})["results"]
+    found = understood(first)
     assert found is not None
     assert found.facts["temperature"].model_dump()["value"] == "20.5"
 
@@ -647,6 +649,54 @@ async def test_what_home_assistant_does_not_know_is_named() -> None:
     out = await delegate(SplitHa(sorry, KITCHEN_ON))
     assert out.key == "core.ha.error.no_valid_targets"
     assert "unknown" not in out.facts
+
+
+def failed(
+    code: str, speech: str, intent: str, slots: dict[str, Any], *targets: str, **more: Any
+) -> tuple[str, dict[str, Any]]:
+    """The outcome of a request that Home Assistant could not carry out, and its facts."""
+    [first] = recognised(intent, slots, targets, **more)["results"]
+    said = response("error", speech, code=code)
+    out = outcome_from_response(said, understood(first), asking("en"), "turn it on")
+    declared = {spec.key for spec in HomeAssistantSkill.manifest().outcomes}
+    assert out.key in declared or code == "failed_to_handle"  # one of `core.ha.error.*`
+    facts = {name: fact.model_dump()["value"] for name, fact in out.facts.items()}
+    return out.key.removeprefix("core.ha."), facts
+
+
+def test_why_home_assistant_could_not_do_it() -> None:
+    none = "no_valid_targets"
+    attic = {"area": "attic", "domain": "light"}
+    key, facts = failed(none, "No light", "HassTurnOn", attic)
+    assert key == "error.no_valid_targets"
+    assert (facts["kind"], facts["room"]) == ("lights", "attic")
+    # Named as it was said, or as Home Assistant calls the kind.
+    curtains = {"floor": "upstairs", "domain": "cover", "device_class": "curtains"}
+    key, facts = failed(none, "None", "HassTurnOn", curtains)
+    assert (facts["kind"], facts["floor"]) == ("curtains", "upstairs")
+    key, facts = failed(none, "None", "HassTurnOn", {"area": "attic", "domain": "siren"})
+    assert "kind" not in facts
+    key, facts = failed(none, "Push is not exposed", "HassTurnOn", {"name": "Push"})
+    assert (key, facts["name"]) == ("error.not_exposed", "Push")
+    lamps = ("light.a", "light.b")
+    key, facts = failed(none, "Two lamps", "HassTurnOn", {"name": "lamp"}, *lamps)
+    assert (key, facts["name"]) == ("error.several", "lamp")
+    key, facts = failed(none, "Not there", "HassTurnOn", {"name": "lamp", "area": "attic"})
+    assert key == "error.no_valid_targets"
+    assert (facts["unknown"], facts["room"]) == ("lamp", "attic")
+    song = {"search_query": "clair de lune"}
+    key, facts = failed("failed_to_handle", "An error", "HassMediaSearchAndPlay", song)
+    assert (key, facts["search"]) == ("error.nothing_found", "clair de lune")
+
+
+def test_a_reply_that_says_nothing_is_not_repeated() -> None:
+    oops = "An unexpected error occurred."
+    key, facts = failed("failed_to_handle", oops, "HassVacuumStart", {})
+    assert (key, facts["ha_speech"]) == ("error.failed_to_handle", "")
+    # What it does not know is no name: it did not follow, then.
+    nameless: dict[str, Any] = {"match": False, "unmatched_slots": {"name": "up the heating"}}
+    key, facts = failed("no_valid_targets", "Sorry", "HassTurnOn", {}, **nameless)
+    assert (key, "unknown" in facts) == ("no_match", False)
 
 
 # In Home Assistant's own words.

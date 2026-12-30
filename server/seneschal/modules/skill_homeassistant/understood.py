@@ -9,17 +9,27 @@ was asked.
 
 Only what Home Assistant's built-in sentences matched is used. An administrator's own sentences
 and sentence triggers keep the reply written for them.
+
+`result`, here, is what Home Assistant says of one sentence.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import cast
 
-from seneschal.api import CountFact, Fact, FactSpec, NumberFact, OutcomeSpec, TextFact
+from seneschal.api import (
+    CountFact,
+    DurationFact,
+    Fact,
+    FactSpec,
+    NumberFact,
+    OutcomeSpec,
+    TextFact,
+)
 
 #: Home Assistant's intents by the action they come to, where every use is the same action.
 _ACTIONS = {
@@ -48,6 +58,7 @@ _ACTIONS = {
     "HassLawnMowerDock": "docked",
     "HassCancelTimer": "timer_cancelled",
     "HassCancelAllTimers": "timer_cancelled",
+    "HassStartTimer": "timer_started",
     "HassPauseTimer": "timer_paused",
     "HassUnpauseTimer": "timer_resumed",
     "HassIncreaseTimer": "timer_changed",
@@ -106,6 +117,9 @@ _NUMBERS = {
 }
 
 
+#: The slots of a length of time, in milliseconds.
+_LENGTHS = {"hours": 3_600_000, "minutes": 60_000, "seconds": 1000}
+
 _NUMBER = re.compile(r"-?\d+(?:[.,]\d+)?")
 
 
@@ -123,6 +137,8 @@ class Understood:
     matched: frozenset[str] = frozenset()
     facts: dict[str, Fact] = field(default_factory=dict[str, Fact])
     volume_step: str = ""
+    #: What it would do after a while: "in ten minutes, turn off the lights".
+    command: str = ""
 
 
 def _mapping(value: object) -> Mapping[str, object]:
@@ -144,30 +160,34 @@ def _number(value: object) -> str | None:
 
 
 def is_administrators(result: object) -> bool:
-    """Whether the answer to one sentence says that an administrator wrote it, for Home Assistant or
-    as an automation's trigger."""
-    results = _mapping(result).get("results")
-    if not isinstance(results, list) or not results:
+    """Whether an administrator wrote the sentence, for Home Assistant or as an automation's
+    trigger."""
+    source = _mapping(result).get("source")
+    return source == "trigger" or (source == "custom" and _mapping(result).get("match") is True)
+
+
+def covers(result: object, stand_ins: Collection[str] = ()) -> bool:
+    """Whether one of Home Assistant's sentences accounts for every word, so that nothing is left
+    for its looser matcher to pass over. It may still lack a room that nobody named, and know none
+    of the `stand_ins`, which stand for a name that it does."""
+    first = _mapping(result)
+    if not first.get("intent"):
         return False
-    first = _mapping(cast(list[object], results)[0])
-    source = first.get("source")
-    return source == "trigger" or (source == "custom" and first.get("match") is True)
+    unknown = _mapping(first.get("unmatched_slots")).values()
+    return first.get("match") is True or all(_text(u).casefold() in stand_ins for u in unknown)
 
 
 def understood(result: object) -> Understood | None:
-    """What the answer to one sentence says was matched; None when it was an administrator's own
-    sentence or a trigger, whose reply was written for it. When only part of it matched, `unknown`
-    is the device, room or floor Home Assistant does not know.
+    """What was matched; None when it was an administrator's own sentence or a trigger, whose
+    reply was written for it. When only part of it matched, `unknown` is the device, room or floor
+    Home Assistant does not know.
 
     Where none of its sentences match as a whole, Home Assistant tries a looser matcher that this
-    answer does not cover, though never in place of an administrator's sentence. What that did is
-    known only from its reply."""
-    results = _mapping(result).get("results")
-    if not isinstance(results, list) or not results:
-        return None
-    if results[0] is None:
+    does not cover, though never in place of an administrator's sentence. What that did is known
+    only from its reply."""
+    if result is None:
         return Understood()
-    first = _mapping(cast(list[object], results)[0])
+    first = _mapping(result)
     if first.get("source") != "builtin":
         return None
     intent = _text(_mapping(first.get("intent")).get("name"))
@@ -191,6 +211,16 @@ def understood(result: object) -> Understood | None:
         facts.pop("temperature", None)
     if state := _text(slots.get("state")):
         facts["state"] = TextFact(value=state)
+    lengths = [
+        float(number) * ms
+        for slot, ms in _LENGTHS.items()
+        if (number := _number(_mapping(details.get(slot)).get("value"))) is not None
+    ]
+    if lengths:
+        facts["duration"] = DurationFact(ms=round(sum(lengths)))
+    command = _text(slots.get("conversation_command"))
+    if command:
+        facts["command"] = TextFact(value=command)
     found = _mapping(first.get("targets"))
     targets = frozenset(found)
     domains = {t.split(".", 1)[0] for t in targets}
@@ -205,6 +235,7 @@ def understood(result: object) -> Understood | None:
         matched=frozenset(t for t in targets if _mapping(found[t]).get("matched") is True),
         facts=facts,
         volume_step=str(step).strip() if isinstance(step, (str, int, float)) else "",
+        command=command,
     )
 
 
@@ -220,6 +251,8 @@ def action(found: Understood, changed: frozenset[str]) -> str | None:
             domain.value if isinstance(domain, TextFact) else "", ("turned_on", "turned_off")
         )
         return on if found.intent == "HassTurnOn" else off
+    if found.command:
+        return "later"
     if found.intent == "HassSetVolumeRelative":
         return "volume_down" if found.volume_step.startswith(("down", "-")) else "volume_up"
     return _ACTIONS.get(found.intent)
@@ -263,29 +296,29 @@ def media_facts(response: Mapping[str, object]) -> dict[str, Fact]:
     return {"media": TextFact(value=title)} if title else {}
 
 
-def _optional(example: Fact, description: str) -> FactSpec:
+def optional(example: Fact, description: str) -> FactSpec:
     return FactSpec(type=example.type, optional=True, example=example, description=description)
 
 
-_NAME = _optional(TextFact(value="reading lamp"), "The device's name, when it was named")
-_ROOM = _optional(TextFact(value="kitchen"), "The room, when it was named or is the speaker's")
-_FLOOR = _optional(TextFact(value="upstairs"), "The floor, when it was named")
-_DOMAIN = _optional(TextFact(value="light"), "Home Assistant's kind of device, such as `light`")
-_CLASS = _optional(TextFact(value="blinds"), "What was opened or closed, as it was said")
+_NAME = optional(TextFact(value="reading lamp"), "The device's name, when it was named")
+_ROOM = optional(TextFact(value="kitchen"), "The room, when it was named or is the speaker's")
+_FLOOR = optional(TextFact(value="upstairs"), "The floor, when it was named")
+_DOMAIN = optional(TextFact(value="light"), "Home Assistant's kind of device, such as `light`")
+_CLASS = optional(TextFact(value="blinds"), "What was opened or closed, as it was said")
 _WHERE = {"name": _NAME, "room": _ROOM, "floor": _FLOOR, "domain": _DOMAIN}
 _ITEM = {
-    "item": _optional(TextFact(value="milk"), "The item"),
-    "name": _optional(TextFact(value="shopping list"), "The list, when it was named"),
+    "item": optional(TextFact(value="milk"), "The item"),
+    "name": optional(TextFact(value="shopping list"), "The list, when it was named"),
 }
 _PLAYER = {
     "name": _NAME.model_copy(update={"example": TextFact(value="kitchen speaker")}),
     "room": _ROOM,
 }
-_TIMER = {"name": _optional(TextFact(value="pizza"), "The timer's name, if any"), "room": _ROOM}
+_TIMER = {"name": optional(TextFact(value="pizza"), "The timer's name, if any"), "room": _ROOM}
 
 
 def _percent(what: str) -> FactSpec:
-    return _optional(NumberFact(value="50"), f"{what}, in percent")
+    return optional(NumberFact(value="50"), f"{what}, in percent")
 
 
 #: Each action's facts and what it is, for the Responses page.
@@ -303,7 +336,7 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
         {
             **_WHERE,
             "brightness": _percent("The brightness"),
-            "color": _optional(TextFact(value="red"), "The colour, as it was said"),
+            "color": optional(TextFact(value="red"), "The colour, as it was said"),
         },
     ),
     "position_set": (
@@ -314,7 +347,7 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
         "Set a thermostat",
         {
             **_WHERE,
-            "temperature": _optional(NumberFact(value="20"), "The temperature, in degrees"),
+            "temperature": optional(NumberFact(value="20"), "The temperature, in degrees"),
         },
     ),
     "fan_set": (
@@ -322,7 +355,7 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
         {
             **_WHERE,
             "speed": _percent("The speed"),
-            "fan_mode": _optional(TextFact(value="low"), "The fan mode"),
+            "fan_mode": optional(TextFact(value="low"), "The fan mode"),
         },
     ),
     "list_added": ("Added to a list", _ITEM),
@@ -332,9 +365,9 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
         "Started music or other media",
         {
             **_PLAYER,
-            "media": _optional(TextFact(value="Clair de Lune"), "The title that was found"),
-            "search": _optional(TextFact(value="clair de lune"), "What was asked for"),
-            "media_class": _optional(TextFact(value="track"), "The kind asked for, if any"),
+            "media": optional(TextFact(value="Clair de Lune"), "The title that was found"),
+            "search": optional(TextFact(value="clair de lune"), "What was asked for"),
+            "media_class": optional(TextFact(value="track"), "The kind asked for, if any"),
         },
     ),
     "paused": ("Paused media", _PLAYER),
@@ -349,6 +382,19 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
     "cleaning": ("Started a vacuum cleaner", {"name": _NAME, "room": _ROOM}),
     "docked": ("Sent a vacuum cleaner or mower back to its dock", {"name": _NAME}),
     "mowing": ("Started a lawn mower", {"name": _NAME}),
+    "later": (
+        "Will do something after a while",
+        {
+            "duration": optional(DurationFact(ms=600_000), "How long it waits first"),
+            "command": optional(
+                TextFact(value="turn off the hall light"), "What it will do, as it was said"
+            ),
+        },
+    ),
+    "timer_started": (
+        "Started a timer, where Seneschal's own timers do not",
+        {**_TIMER, "duration": optional(DurationFact(ms=600_000), "How long it is for")},
+    ),
     "timer_cancelled": ("Cancelled one timer or all of them", _TIMER),
     "timer_paused": ("Paused a timer", _TIMER),
     "timer_resumed": ("Resumed a timer", _TIMER),
@@ -375,7 +421,7 @@ _ANSWER = FactSpec(
     example=TextFact(value="The back door is open"),
     description="Home Assistant's answer, without its full stop",
 )
-_STATE = _optional(TextFact(value="open"), "The state asked about, as it was said")
+_STATE = optional(TextFact(value="open"), "The state asked about, as it was said")
 
 
 def _answer(example: str) -> FactSpec:

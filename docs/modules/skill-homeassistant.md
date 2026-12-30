@@ -16,25 +16,35 @@ Approved
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ID                | `core.skill.homeassistant`                                                                                                                                                                                                           |
-| Kinds             | `skill`                                                                                                                                                                                                                              |
-| Module API        | 0 (internal)                                                                                                                                                                                                                         |
-| Isolation         | `in_process`                                                                                                                                                                                                                         |
-| Resources         | Negligible                                                                                                                                                                                                                           |
-| Tools             | `core.ha.delegate` (text, used by the router), `core.ha.call_service` (domain, action, target, data), `core.ha.state` (entity), `core.ha.announce` (room or satellite, text)                                                         |
-| Outcomes          | `core.ha.done`, `core.ha.done.<action>`, `core.ha.query_answer`, `core.ha.query_answer.<question>`, `core.ha.no_match`, `core.ha.error.<code>`, `core.ha.denied`, `core.ha.unavailable`; each carries HA's own speech as `ha_speech` |
-| Network           | `{ "setting": "url" }`, the Home Assistant instance                                                                                                                                                                                  |
-| Home Assistant    | `conversation/process`; `conversation/agent/homeassistant/debug`; actions in its declared domains; `assist_satellite.announce`; state reads                                                                                          |
-| Secrets           | `ha_token`                                                                                                                                                                                                                           |
-| Locales           | Any Home Assistant supports                                                                                                                                                                                                          |
-| Runtime libraries | None beyond the core's (`aiohttp`)                                                                                                                                                                                                   |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ID                | `core.skill.homeassistant`                                                                                                                                                                                                                                                                                                                             |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                           |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                           |
+| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                             |
+| Tools             | `core.ha.delegate` (text, used by the router), `core.ha.call_service` (domain, action, target, data), `core.ha.state` (entity), `core.ha.announce` (room or satellite, text)                                                                                                                                                                           |
+| Outcomes          | `core.ha.done`, `core.ha.done.<action>`, `core.ha.query_answer`, `core.ha.query_answer.<question>`, `core.ha.partly_done`, `core.ha.no_match`, `core.ha.no_match.<reason>`, `core.ha.left_alone`, `core.ha.error.<code>`, `core.ha.denied`, `core.ha.unavailable`; those of a request that Home Assistant answered carry its own speech as `ha_speech` |
+| Network           | `{ "setting": "url" }`, the Home Assistant instance                                                                                                                                                                                                                                                                                                    |
+| Home Assistant    | `conversation/process`; `conversation/agent/homeassistant/debug`; actions in its declared domains; `assist_satellite.announce`; state reads                                                                                                                                                                                                            |
+| Secrets           | `ha_token`                                                                                                                                                                                                                                                                                                                                             |
+| Locales           | Any Home Assistant supports                                                                                                                                                                                                                                                                                                                            |
+| Runtime libraries | None beyond the core's (`aiohttp`)                                                                                                                                                                                                                                                                                                                     |
 
 ## User experience
 
 - "Turn on the kitchen lights", "is the back door open?" and anything else Home Assistant's own
-  agent understands work, answered in the character's words.
+  agent understands work, answered in the character's words. So do requests that Home Assistant has
+  other words for ("turn off the lights in half an hour", "did I leave the garage door open?"), with words
+  in them that change nothing ("right now", "again"), and several in one: "lock the front door and turn
+  off the kitchen and hall lights".
+- What Home Assistant could misread is not left to it. "Don't unlock the front door", "turn on the lights
+  at seven" and "turn off the lights except the hall" do nothing, and the character says why: that it
+  leaves things as they are, that a time of day needs an automation, or that it cannot leave any out.
+- A thing that is not in the home is named: "I can't place disco ball". What was asked for beside it is done,
+  and the character says both.
+- "Add milk to the shopping list" works with Home Assistant's own shopping list, or else with a to-do list
+  whose name says that it is for shopping or groceries. With neither, the character names the lists there are.
 - The administrator edits what direct tools may control in the module's settings on the
   **Modules** page, with a warning while the list allows a domain denied by default.
 
@@ -69,6 +79,35 @@ Optional:
   `action_done` → `core.ha.done` with the targets; `query_answer` → `core.ha.query_answer`; `error` →
   `core.ha.error.<code>` (for example `no_intent_match` → `core.ha.no_match`). HA's speech is always kept as
   `ha_speech`, so a pack can reword it or say it as it is.
+- **What could be misread.** Where none of its sentences fits a request in English, Home Assistant tries a
+  looser matcher, which passes over a few words that it does not know, acts on the rest and does not say
+  so: it unlocks the door for "don't unlock the front door". So a request is sent at once only when there
+  is nothing in it to pass over: one thing, in words that Home Assistant makes proper sense of and those in
+  the names of its rooms and floors. Any other is recognised first, which runs nothing. Then:
+  - It is sent when one of Home Assistant's sentences covers every word of it, or an administrator wrote
+    the sentence. It is tried as it was said, without the words that change nothing or the character's name,
+    in words that Home Assistant has, and by what else a thing may go by ("light" for "lamp"). `asking.json`
+    has these for each language.
+  - Several requests in one, up to six, are sent one after the other, each with what it leaves to the
+    others to say. When one of them is nothing that Home Assistant does, none is sent.
+  - What none of its sentences covers is left to the looser matcher only when each word is known, or is in
+    the name of something in the home. A word much like one in a name counts, since names are often misheard,
+    but not where a door or a lock is concerned.
+  - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
+    `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
+    it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for
+    "not understood", so that small talk may still answer.
+  - What a request is to do after a while is held to the same, because Home Assistant tries it as a request of
+    its own when the time comes.
+  - Should Home Assistant not say what it recognises, what is held back is a request whose words change
+    what is wanted, and one about a door or a lock with a word that is not known.
+  - In a language that `asking.json` does not have, a request is sent as it was said: Home Assistant's looser
+    matcher knows English alone.
+- **Partly done.** When some of the things in a request were done and one could not be, the outcome is
+  `core.ha.partly_done`, with Home Assistant's words for what was as `result`, and `unknown` or `name` for what was
+  not. It is never tried again, with or without the character's name, or part of it would happen twice.
+- **The panel's checks** on the **Phrases** page ask this module what would come of a request (`Rehearsing`),
+  so they show the words that Home Assistant is asked in, what it makes of them, or why it is not asked.
 - **In its own words.** A request that another skill understood but passed on is put in a sentence that
   Home Assistant has, for the few that need it (`Rewording`). As they were said, it would not know "carry
   on", would take "volume five" for 5 percent, and would skip a track for "next step", because where
@@ -92,7 +131,14 @@ Optional:
   `core.ha.query_answer.<question>` in the same way, with HA's sentence as `answer` for a line to go
   round ("{answer}. I checked on my last round."), and `core.ha.query_answer.other` when it is not
   named. When HA does not know a device, room or floor, `core.ha.error.no_valid_targets` has it as
-  `unknown`.
+  `unknown`; when there is nothing of a kind in a room, it has the `kind` and the `room` or `floor`. A device
+  that is not exposed to Assist is `core.ha.error.not_exposed`, one of several by that name
+  `core.ha.error.several`, and music that is not found `core.ha.error.nothing_found`. A request for later is
+  `core.ha.done.later`, with the `duration` and the `command`.
+- **The shopping list.** Home Assistant's sentences for "the shopping list" are for its Shopping List
+  integration, and give an error where that is not set up. The item then goes to the first to-do list by
+  name that has a word for it in its name (`shopping` in `asking.json`); without one the outcome is
+  `core.ha.error.no_list`, with the `lists` there are.
 - **Music** needs nothing of its own. "Play ... in the kitchen" is Home Assistant's
   `HassMediaSearchAndPlay`, which works with any player that can search, Music Assistant's included;
   `media` is the title it found. Pausing, skipping and the volume work the same way.
@@ -135,6 +181,10 @@ Request text and the device go to Home Assistant, on the LAN. Nothing is stored 
       HA's sentence.
 - [ ] A later request that refers back ("turn it off") completes under Seneschal's own
       conversation ID, and a ULID is never used as that ID (spike S2).
+- [x] What Home Assistant could misread does nothing: a request not to do something, for a time of day, with
+      a condition or an exception, and a question (tested with its own English sentences, and against a Home
+      Assistant container). Each way of putting a request in `asking.json` is one of its sentences.
+- [x] A request that names the character, or that was partly done, is carried out once.
 - [x] What is playing and how loud reaches a speaker however it was said, unless an administrator's own
       sentence in Home Assistant takes it (tested against a Home Assistant container). Each sentence in
       `words.json` is one that Home Assistant has.

@@ -8,7 +8,16 @@ import zipfile
 
 import pytest
 
-from seneschal.api import CountFact, Fact, NumberFact, Outcome, RequestContext, TextFact
+from seneschal.api import (
+    CountFact,
+    DurationFact,
+    Fact,
+    ListFact,
+    NumberFact,
+    Outcome,
+    RequestContext,
+    TextFact,
+)
 from seneschal.core.characters import (
     PORTRAIT_FILE,
     PORTRAIT_MAX,
@@ -67,8 +76,16 @@ _LEAST: dict[str, list[dict[str, str]]] = {
     "playing": [{"media": "Clair de Lune"}, {"search": "clair de lune"}],
     "docked": [_NAMED, {}],
     "mowing": [_NAMED],
+    "later": [{"duration": "600000"}],
+    "timer_started": [{"duration": "600000"}, {"duration": "600000", "name": "pizza"}],
 }
 _NUMERIC = {"brightness", "position", "temperature", "speed", "volume"}
+
+
+def _fact(name: str, value: str) -> Fact:
+    if name == "duration":
+        return DurationFact(ms=int(value))
+    return NumberFact(value=value) if name in _NUMERIC else TextFact(value=value)
 
 
 @pytest.mark.parametrize("character_id", sorted(shipped_cast()))
@@ -80,8 +97,7 @@ def test_each_character_words_what_home_assistant_did_and_found(character_id: st
     for action in ACTIONS:
         for least in _LEAST.get(action, [{"volume": "30"} if action == "volume_set" else {}]):
             facts: dict[str, Fact] = {"ha_speech": TextFact(value=said)}
-            for name, value in least.items():
-                facts[name] = NumberFact(value=value) if name in _NUMERIC else TextFact(value=value)
+            facts |= {name: _fact(name, value) for name, value in least.items()}
             outcome = Outcome(key=f"core.ha.done.{action}", facts=facts)
             for _ in range(8):
                 line = responder.respond(outcome, context)
@@ -111,6 +127,60 @@ def test_each_character_words_what_home_assistant_did_and_found(character_id: st
     # What Home Assistant did without saying which action it was is told as it told it.
     outcome = Outcome(key="core.ha.done", facts={"ha_speech": TextFact(value=said)})
     assert responder.respond(outcome, context) == said
+
+
+_SAID = "Sorry, something"
+_KIND = {"kind": "lights"}
+#: What was not done, by its outcome's key after `core.ha.`: the facts it comes with, and what its
+#: line has to say.
+_NOT_DONE: list[tuple[str, dict[str, str], str]] = [
+    ("left_alone", {}, ""),
+    ("no_match", {}, ""),
+    ("no_match.later", {}, "now"),
+    ("no_match.rule", {}, "automation"),
+    ("no_match.except", {}, "the ones you do want"),
+    ("no_match.amount", {}, "30 percent"),
+    ("no_match.several", {}, "at a time"),
+    ("no_match.reminder", {}, "timer"),
+    ("no_match.question", {}, ""),
+    ("no_match.now_only", {}, ""),
+    ("error.no_valid_targets", {"unknown": "attic lamp"}, "ttic lamp"),
+    ("error.no_valid_targets", {"unknown": "attic lamp", "room": "attic"}, "ttic lamp"),
+    ("error.no_valid_targets", {**_KIND, "room": "attic", "ha_speech": _SAID}, "lights"),
+    ("error.no_valid_targets", {**_KIND, "floor": "upstairs", "ha_speech": _SAID}, "lights"),
+    ("error.no_valid_targets", {"ha_speech": _SAID}, _SAID),
+    ("error.not_exposed", {"name": "siren", "ha_speech": _SAID}, "siren"),
+    ("error.several", {"name": "lamp", "ha_speech": _SAID}, "lamp"),
+    ("error.nothing_found", {"search": "clair de lune", "ha_speech": _SAID}, "clair de lune"),
+    ("error.nothing_found", {"ha_speech": _SAID}, ""),
+    ("error.no_list", {}, "shopping list"),
+    ("error.no_list", {"lists": "Jobs"}, "Jobs"),
+    ("error.failed_to_handle", {"ha_speech": ""}, ""),
+]
+
+
+@pytest.mark.parametrize("character_id", sorted(shipped_cast()))
+def test_each_character_says_why_nothing_was_done(character_id: str) -> None:
+    responder = TemplateResponder(FakeHost(), ResponderTemplatesSettings())
+    responder.load_packs(character_id, shipped_cast()[character_id].packs)
+    context = RequestContext(character_id=character_id, language="en", text="x")
+    for key, facts, has in _NOT_DONE:
+        given = {name: _fact(name, value) for name, value in facts.items()}
+        if "lists" in facts:
+            given["lists"] = ListFact(items=(facts["lists"],))
+        outcome = Outcome(key=f"core.ha.{key}", facts=given, severity="warning")
+        for _ in range(6):
+            line = responder.respond(outcome, context) or ""
+            assert has.casefold() in line.casefold(), (key, facts)
+            assert line.strip(" .!") != "Done", (key, facts)
+            assert has == _SAID or _SAID not in line, (key, facts)
+    # "Not any" is Home Assistant's word for it.
+    for domain in ("person", "light"):
+        facts = {"answer": "Not any", "domain": domain}
+        given = {name: _fact(name, value) for name, value in facts.items()}
+        line = responder.respond(Outcome(key="core.ha.query_answer.check", facts=given), context)
+        assert line
+        assert "any" not in line
 
 
 def test_portraits_are_checked() -> None:

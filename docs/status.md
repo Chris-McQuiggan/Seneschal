@@ -112,6 +112,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   Home Assistant's answers to questions and what it did without naming it (`core.ha.done.other`,
   `core.ha.query_answer.other`). The recognition was tried on a production HA; the whole path runs against a real
   one in CI (below).
+- What Home Assistant could misread is not left to its looser matching, which unlocks a door for "don't
+  unlock the front door": a request is recognised first and sent when all of it is accounted for, in Home
+  Assistant's words or one part at a time ("turn off the kitchen and hall lights"). Of any other, the
+  character says why nothing was done. The panel's checks show the same. English; tried with several hundred
+  requests on a Home Assistant development version with invented devices, not on a home in use.
 - `core.stt.wyoming` with failover that replays the utterance, and `core.tts.wyoming` with voice lookup,
   failover before the first audio and volume.
 - Character endpoints over Wyoming with the address allow-list, the plain responder, the default

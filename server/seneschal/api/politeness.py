@@ -25,6 +25,8 @@ class _Words:
     apart: tuple[str, ...]
     #: Those that may come after one.
     after: tuple[str, ...]
+    #: The words after which those are no politeness: "an hour from now".
+    joined: tuple[str, ...]
     #: What makes a question of what follows, when that begins with one of `questions`: "I wonder
     #: what time it is", but not "I wonder if I should lock the door".
     wondering: tuple[str, ...]
@@ -186,6 +188,7 @@ _WORDS = {
             "ok",
             "okay",
         ),
+        joined=("from", "until", "till", "by"),
         wondering=(
             "i wonder",
             "i was wondering",
@@ -257,7 +260,11 @@ class _Around:
             rf"^{_GAP}*(?:{before}{_GAP}*|{apart}(?:\s*[,.;:!?\-]{_GAP}*|\s+(?={before})))+",
             re.IGNORECASE,
         )
-        self._after = re.compile(rf"(?:{_GAP}+(?:{_any(words.after)}))+{_GAP}*$", re.IGNORECASE)
+        self._after = re.compile(
+            "".join(rf"(?<!\b{re.escape(word)})" for word in words.joined)
+            + rf"(?:{_GAP}+(?:{_any(words.after)}))+{_GAP}*$",
+            re.IGNORECASE,
+        )
         self._asked = re.compile(
             rf"^{words.asks}{_GAP}+({_any(words.doing)}){_WORD_ENDS}", re.IGNORECASE
         )

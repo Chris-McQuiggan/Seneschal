@@ -33,6 +33,7 @@ pytestmark = [
     pytest.mark.asyncio(loop_scope="module"),
 ]
 LIGHT = "light.kitchen_lights"
+BED = "light.bed_light"
 PLAYER = "media_player.parlour_speaker"
 BRAMBLEWICK_VOICE = "en_GB-vctk-medium"
 
@@ -159,15 +160,54 @@ async def test_the_character_words_a_command_home_assistant_carries_out(home: Ho
 
 
 async def test_what_home_assistant_did_without_naming_it_is_said_in_a_line(home: Home) -> None:
-    said, outcome = await home.ask("dim the bed light to 20 percent")
+    # A name that was heard wrongly is for its looser matching, which does not say what it did.
+    said, outcome = await home.ask("dim the kitchin lights to 20 percent")
     assert outcome == "core.ha.done.other", said
     assert said.startswith("Brightness set")
     assert said != "Brightness set"
     # "It" is known only from the conversation.
     first = await home.owner.run(home.pipeline, "turn on the bed light")
     then = await home.owner.run(home.pipeline, "turn it off", conversation=first.conversation)
-    assert (await home.owner.state("light.bed_light"))["state"] == "off"
+    assert (await home.owner.state(BED))["state"] == "off"
     assert await home.outcome() == "core.ha.done.other", then.said
+
+
+async def test_what_home_assistant_could_misread_does_nothing(home: Home) -> None:
+    await home.owner.act("light", "turn_off", BED)
+    for text, key in (
+        ("don't turn on the bed light", "core.ha.left_alone"),
+        ("turn on the bed light at seven", "core.ha.no_match.later"),
+        ("turn on the bed light when I get home", "core.ha.no_match.rule"),
+        ("who turned on the bed light", "core.ha.no_match.question"),
+    ):
+        said, outcome = await home.ask(text)
+        assert outcome == key, (text, said)
+        assert (await home.owner.state(BED))["state"] == "off", text
+    # Its own agent passes over the word that matters. Should it learn better, this can go.
+    await home.home_assistant_says("don't turn on the bed light")
+    assert (await home.owner.state(BED))["state"] == "on"
+
+
+async def test_a_request_is_put_in_words_home_assistant_has(home: Home) -> None:
+    """And in as many parts as it has."""
+
+    async def lit(*lights: str) -> list[bool]:
+        return [(await home.owner.state(light))["state"] == "on" for light in lights]
+
+    await home.owner.act("light", "turn_off", LIGHT)
+    await home.owner.act("light", "turn_off", BED)
+    said, outcome = await home.ask("put the bed light on right now Isabeau")
+    assert (outcome, await lit(BED)) == ("core.ha.done.turned_on", [True]), said
+    said, outcome = await home.ask("turn on the kitchen lights and kill the bed light")
+    assert (outcome, await lit(LIGHT, BED)) == ("core.ha.done.other", [True, False]), said
+    said, outcome = await home.ask("turn off the kitchen lights and the disco ball")
+    assert (outcome, await lit(LIGHT)) == ("core.ha.partly_done", [False]), said
+    assert "disco ball" in said
+    said, outcome = await home.ask("did I leave the kitchen lights on")
+    assert outcome is not None
+    assert outcome.startswith("core.ha.query_answer"), said
+    said, outcome = await home.ask("turn on the bed light in half an hour", device=True)
+    assert (outcome, await lit(BED)) == ("core.ha.done.later", [False]), said
 
 
 async def test_the_character_answers_questions_about_the_home(home: Home) -> None:
@@ -230,9 +270,9 @@ async def test_a_speaker_is_asked_for_the_same_as_a_display(home: Home) -> None:
         said, outcome = await home.ask(text, device=True)
         assert outcome == f"core.ha.done.{key}", (text, said)
         assert (await home.owner.state(PLAYER))["state"] == state, text
-    await home.owner.act("light", "turn_off", "light.bed_light")
+    await home.owner.act("light", "turn_off", BED)
     said, _ = await home.ask("crank it up", device=True)
-    assert (await home.owner.state("light.bed_light"))["state"] == "on", said
+    assert (await home.owner.state(BED))["state"] == "on", said
     assert (await home.owner.state(PLAYER))["attributes"]["volume_level"] == pytest.approx(0.7)
 
 
@@ -240,7 +280,8 @@ async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Hom
     async def check(means: str) -> dict[str, Any]:
         status, out = await home.api.call("POST", "/api/admin/phrases/check", {"means": means})
         assert status == 200, out
-        return out["home_assistant"]
+        [says] = out["home_assistant"]
+        return says
 
     says = await check("turn off the kitchen lights")
     assert (says["status"], says["source"], says["intent"]) == (
@@ -252,9 +293,12 @@ async def test_a_phrase_of_the_administrators_is_answered_in_character(home: Hom
     assert (says["status"], says["intent"]) == ("understood", "HassTurnOn"), says
     says = await check("set the kitchen brightness to {level} percent")
     assert (says["status"], says["intent"]) == ("understood", "HassLightSet"), says
+    says = await check("hoover the kitchen")
+    assert (says["status"], says["asks"]) == ("understood", "vacuum the kitchen"), says
     says = await check("turn on the attic chandelier")
-    assert says["status"] == "unknown", says
-    assert (await check("colourless green ideas sleep furiously"))["status"] == "no_match"
+    assert (says["status"], says["unknown"]) == ("kept", {"name": "attic chandelier"}), says
+    says = await check("colourless green ideas sleep furiously")
+    assert (says["status"], says["instead"]) == ("kept", "core.ha.no_match"), says
 
     given = [
         {"says": ["time for bed"], "means": "turn off the kitchen lights"},

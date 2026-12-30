@@ -2626,8 +2626,18 @@
 		},
 		"HomeAssistantSaysOut": {
 			"additionalProperties": false,
-			"description": "What Home Assistant makes of a request no tool matches, without running it.",
+			"description": "What comes of something that a request no tool matches wants of Home Assistant; nothing\nis run.",
 			"properties": {
+				"asks": {
+					"default": "",
+					"title": "Asks",
+					"type": "string"
+				},
+				"instead": {
+					"default": "",
+					"title": "Instead",
+					"type": "string"
+				},
 				"intent": {
 					"default": "",
 					"title": "Intent",
@@ -2655,6 +2665,7 @@
 						"understood",
 						"unknown",
 						"no_match",
+						"kept",
 						"silent"
 					],
 					"title": "Status",
@@ -2881,14 +2892,11 @@
 					"title": "Ends"
 				},
 				"home_assistant": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/HomeAssistantSaysOut"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"items": {
+						"$ref": "#/$defs/HomeAssistantSaysOut"
+					},
+					"title": "Home Assistant",
+					"type": "array"
 				},
 				"last_resort": {
 					"anyOf": [
@@ -5285,14 +5293,11 @@
 					"title": "Ends"
 				},
 				"home_assistant": {
-					"anyOf": [
-						{
-							"$ref": "#/$defs/HomeAssistantSaysOut"
-						},
-						{
-							"type": "null"
-						}
-					]
+					"items": {
+						"$ref": "#/$defs/HomeAssistantSaysOut"
+					},
+					"title": "Home Assistant",
+					"type": "array"
 				},
 				"last_resort": {
 					"anyOf": [

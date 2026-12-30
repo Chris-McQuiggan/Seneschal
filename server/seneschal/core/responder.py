@@ -11,8 +11,27 @@ from seneschal.api import Outcome, TextFact, formatting
 
 PLAIN_LINES: dict[str, str] = {
     "core.ha.done": "Done.",
+    "core.ha.partly_done": "{result}. I couldn't do the rest.",
     "core.ha.query_answer": "Here's what I found.",
     "core.ha.no_match": "Sorry, I didn't understand that.",
+    "core.ha.no_match.later": "I can't do that at a set time. I can do it now, or in ten minutes, "
+    "for example.",
+    "core.ha.no_match.rule": "That needs an automation. An administrator can set one up.",
+    "core.ha.no_match.except": "I can't leave any out. Please name the ones you mean.",
+    "core.ha.no_match.amount": "I need a number for that, such as 30 percent.",
+    "core.ha.no_match.several": "One thing at a time, please. I haven't done any of that.",
+    "core.ha.no_match.reminder": "I can set timers, but no alarms or reminders.",
+    "core.ha.no_match.question": "Sorry, I can't tell you that.",
+    "core.ha.no_match.now_only": "I only know how things are now.",
+    "core.ha.left_alone": "All right. I haven't changed anything.",
+    "core.ha.done.later": "I'll do that in {duration}.",
+    "core.ha.done.timer_started": "The timer is set for {duration}.",
+    "core.ha.error.no_valid_targets": "Sorry, I don't know of anything like that here.",
+    "core.ha.error.not_exposed": "I'm not allowed to use the {name}. An administrator can change "
+    "that.",
+    "core.ha.error.several": "There is more than one {name}. Please name the room as well.",
+    "core.ha.error.nothing_found": "Sorry, I couldn't find that.",
+    "core.ha.error.no_list": "There's no shopping list here.",
     "core.ha.denied": "Sorry, I'm not allowed to do that.",
     "core.ha.unavailable": "Sorry, I can't reach the house right now.",
     "core.ha.state": "{entity} is {state}.",
@@ -185,6 +204,7 @@ PLAIN_LINES: dict[str, str] = {
 
 #: Lines for outcomes whose usual line needs an optional fact the outcome lacks.
 BARE_LINES: dict[str, str] = {
+    "core.ha.partly_done": "I've done some of that, but not all of it.",
     "core.calls.message": "A message for you: {message}",
     "core.calls.question": "A question for you: {question}",
     "core.calls.told": "I'll pass it on.",
