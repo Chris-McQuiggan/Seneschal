@@ -146,9 +146,11 @@ class Deciding:
     async def _several(self, text: str, parts: Sequence[str]) -> Sequence[Request | Outcome]:
         """The same for the `parts` of a request, each with what it leaves to the others to say:
         "turn off the kitchen lights and the hall lights". Nothing is asked for when one of them
-        is no request to Home Assistant."""
+        is no request to Home Assistant, or takes back what comes before it."""
         how = self._how
-        if len(parts) > MOST_PARTS:
+        if how.takes_back(parts[-1]):
+            return (doubtful("left_alone"),)
+        if len(parts) > MOST_PARTS or any(how.takes_back(part) for part in parts[1:]):
             return (doubtful("several"),)
         each: list[Request | Outcome] = []
         before: str | None = None
@@ -158,6 +160,11 @@ class Deciding:
             one = await self._covered(ways, await self._recognise(ways) or ())
             if one is None:
                 one = await self._accounted(full.likely)
+                if not how.begins(full.likely) and (
+                    one.severity == "error" if isinstance(one, Outcome) else how.moves(text)
+                ):
+                    # "The kids want" is no name, but may be about what comes after it.
+                    one = doubtful("", how.asks(text))
             if isinstance(one, Outcome) and one.severity != "error":
                 doubt = how.doubt(text)
                 if doubt is not None and doubt.kind in OF_ALL:

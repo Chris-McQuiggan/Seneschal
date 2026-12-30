@@ -194,6 +194,11 @@ def test_ending_it(recognizer: TemplateIntents, said: str, name: str | None) -> 
         "remind me in ten minutes to take the bread out",
         "give me ten minutes",
         "give me a minute",
+        # Nobody asks for one.
+        "do not set a timer for ten minutes",
+        "do you think I should set a timer for ten minutes",
+        "have I set a timer for ten minutes",
+        "do not start a pasta timer for ten minutes",
         # Several at once.
         "set a timer for five and ten minutes",
         "set two timers for five minutes",

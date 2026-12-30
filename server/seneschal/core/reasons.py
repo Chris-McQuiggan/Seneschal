@@ -71,6 +71,12 @@ _TAKES_BACK = re.compile(
     r"\b(?:mean|meant|said|told|asked|joking|kidding|serious|wrong|mistake|sorry|instead|but)\b",
     re.IGNORECASE,
 )
+#: What a statement does not end with, so that more of it follows: "I can't, open the door".
+_UNFINISHED = re.compile(
+    r"(?:\b(?:to|i|we|he|she|they|not|never|always|can|could|will|would|shall|should|may|might"
+    r"|must)|n't|'(?:ll|d|ve|re|m))$",
+    re.IGNORECASE,
+)
 #: What a request does not end with: "turn on the lights when" was cut off.
 _CUT_OFF = re.compile(
     r"\b(?:when|whenever|if|until|till|unless|while|before|after|once|that|whether|and|or|but|to"
@@ -148,6 +154,7 @@ def _explains(clause: str) -> bool:
         len(clause.split()) <= _MOST_WORDS
         and _STATEMENT.match(clause) is not None
         and _NO_REASON.search(clause) is None
+        and _UNFINISHED.search(clause) is None
     )
 
 
