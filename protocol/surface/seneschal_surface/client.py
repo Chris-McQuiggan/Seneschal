@@ -19,6 +19,7 @@ from seneschal_surface import (
     INTERNAL_ERROR,
     METHOD_NOT_FOUND,
     PATH,
+    PEOPLE_PATH,
     Availability,
     ClientList,
     Command,
@@ -57,12 +58,38 @@ class Refused(Exception):
         self.data = data or {}
 
 
+class _Core:
+    """The core that a pairing is with: only the server with its certificate is sent the token."""
+
+    def __init__(self, pairing: Pairing) -> None:
+        self._url = pairing.url
+        self._pin = aiohttp.Fingerprint(bytes.fromhex(pairing.fingerprint.replace(":", "")))
+        self._headers = {"Authorization": f"Bearer {pairing.token}"}
+
+    async def connect(self, session: aiohttp.ClientSession) -> aiohttp.ClientWebSocketResponse:
+        return await session.ws_connect(
+            self._url + PATH, ssl=self._pin, headers=self._headers, heartbeat=15.0
+        )
+
+    async def get(self, session: aiohttp.ClientSession, path: str) -> bytes:
+        """Fetch a path over HTTPS; raises Refused with the status where the core gives nothing."""
+        async with session.get(self._url + path, ssl=self._pin, headers=self._headers) as response:
+            if not response.ok:
+                raise Refused(response.status, response.reason or "")
+            return await response.read()
+
+
+async def people_known(pairing: Pairing) -> tuple[Named, ...]:
+    """The people the core knows, for a settings page: without connecting, which only one can.
+    Raises Refused where the administrator does not let the client be told who asked."""
+    async with aiohttp.ClientSession() as session:
+        return People.model_validate_json(await _Core(pairing).get(session, PEOPLE_PATH)).people
+
+
 class SurfaceClient:
     def __init__(self, pairing: Pairing, hello: Hello) -> None:
         """A client with the pairing the administrator's code gives (`Pairing.read`)."""
-        self._url = pairing.url + PATH
-        self._token = pairing.token
-        self._pin = aiohttp.Fingerprint(bytes.fromhex(pairing.fingerprint.replace(":", "")))
+        self._core = _Core(pairing)
         self.hello = hello
         #: The core's requests this client answers, by method.
         self.handlers: dict[str, Handler] = {}
@@ -81,12 +108,7 @@ class SurfaceClient:
         """Connect and say hello; raises Refused with the core's reason."""
         self._session = aiohttp.ClientSession()
         try:
-            self._ws = await self._session.ws_connect(
-                self._url,
-                ssl=self._pin,
-                headers={"Authorization": f"Bearer {self._token}"},
-                heartbeat=15.0,
-            )
+            self._ws = await self._core.connect(self._session)
         except aiohttp.WSServerHandshakeError as err:
             await self._session.close()
             raise Refused(err.status, err.message) from err
@@ -102,14 +124,12 @@ class SurfaceClient:
         """Fetch a portrait an `assistant.character` names; None when there is none."""
         if self._session is None:
             raise RuntimeError("connect first")
-        url = self._url.removesuffix(PATH) + path
-        async with self._session.get(
-            url, ssl=self._pin, headers={"Authorization": f"Bearer {self._token}"}
-        ) as response:
-            if response.status == 404:
+        try:
+            return await self._core.get(self._session, path)
+        except Refused as refused:
+            if refused.code == 404:
                 return None
-            response.raise_for_status()
-            return await response.read()
+            raise
 
     async def people(self) -> tuple[Named, ...]:
         """`people.list`: the people the core knows; raises Refused where the administrator does

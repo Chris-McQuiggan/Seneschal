@@ -208,6 +208,10 @@ class NotAllowed(surface.SurfaceError):
     """A request for what the administrator has not allowed the client."""
 
 
+async def _nobody(_instance: str | None) -> surface.People:
+    raise NotAllowed("this core lists nobody")
+
+
 #: Answers one request from a client: a message for its result, or None for an empty one.
 #: Raises `surface.SurfaceError` for params that do not fit, and `NotAllowed`.
 type Handler = Callable[[Display, surface.Envelope], Awaitable[surface.Message | None]]
@@ -222,6 +226,7 @@ class Displays:
         audit: Callable[[str, str, dict[str, object]], Awaitable[None]],
         portraits: Callable[[str, str | None], bytes | None] = lambda _c, _n: None,
         places: Callable[[DisplayPairing], surface.Place] = lambda _p: surface.Place(),
+        people: Callable[[str | None], Awaitable[surface.People]] = _nobody,
     ) -> None:
         self._pairings = pairings
         self._audit = audit
@@ -229,6 +234,8 @@ class Displays:
         self.portraits = portraits
         #: Where a pairing's client is, with Home Assistant's names.
         self.places = places
+        #: The people a client may know of, by its instance name; raises `NotAllowed`.
+        self.people = people
         self.connected: dict[int, Display] = {}
         #: Requests clients may send after hello, by method; modules add theirs.
         self.handlers: dict[str, Handler] = {}
@@ -248,6 +255,7 @@ class Displays:
                 "lists.update": self._lists,
                 "context.update": self._context,
                 "offers.update": self._offers,
+                "people.list": self._people,
             }
         )
 
@@ -272,6 +280,7 @@ class Displays:
         app.router.add_get(surface.PATH, self.handle)
         for path in (surface.PORTRAIT_PATH, surface.PORTRAITS_PATH):
             app.router.add_get(path, self.portrait)
+        app.router.add_get(surface.PEOPLE_PATH, self.people_known)
 
     async def _paired(self, request: web.Request) -> DisplayPairing | None:
         auth = request.headers.get("Authorization", "")
@@ -279,11 +288,11 @@ class Displays:
         return await self._pairings.find(token)
 
     @staticmethod
-    def _not_paired() -> web.Response:
-        return web.json_response(
-            {"error": {"code": "not_paired", "message": "Not paired with this core."}},
-            status=401,
-        )
+    def _problem(status: int, code: str, message: str) -> web.Response:
+        return web.json_response({"error": {"code": code, "message": message}}, status=status)
+
+    def _not_paired(self) -> web.Response:
+        return self._problem(401, "not_paired", "Not paired with this core.")
 
     async def portrait(self, request: web.Request) -> web.Response:
         """A character's portrait, or its picture of a state or a mood, for a paired client
@@ -293,14 +302,32 @@ class Displays:
         which = request.match_info
         data = await asyncio.to_thread(self.portraits, which["id"], which.get("name"))
         if data is None:
-            return web.json_response(
-                {"error": {"code": "not_found", "message": "There is no portrait."}}, status=404
-            )
+            return self._problem(404, "not_found", "There is no portrait.")
         return web.Response(
             body=data,
             content_type="image/webp",
             headers={"Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff"},
         )
+
+    async def people_known(self, request: web.Request) -> web.Response:
+        """What `people.list` answers, for a paired client's settings page. That is often another
+        program, which cannot connect while the client is."""
+        pairing = await self._paired(request)
+        if pairing is None:
+            return self._not_paired()
+        client = self.connected.get(pairing.id) or self.gone.get(pairing.id)
+        seen = None if client else (await self._pairings.remembered()).get(pairing.id)
+        instance = client.instance if client else seen.hello.key if seen else None
+        try:
+            known = await self.people(instance)
+        except NotAllowed as err:
+            return self._problem(403, "not_allowed", str(err))
+        return web.json_response(
+            known.model_dump(mode="json"), headers={"Cache-Control": "no-store"}
+        )
+
+    async def _people(self, display: Display, _message: surface.Envelope) -> surface.Message:
+        return await self.people(display.instance)
 
     def _follow(self, pairing: DisplayPairing) -> None:
         for display in (self.connected.get(pairing.id), self.gone.get(pairing.id)):

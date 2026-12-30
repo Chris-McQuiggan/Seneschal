@@ -144,7 +144,8 @@ The Surface API (`protocol/surface/`), at 0.x until the v1 release
   person's own app. `command.invoke` then carries the person's ID and name, if the administrator turned
   that on for this client and somebody is known, by voice or because they said so. Otherwise the command
   runs without it: nobody is asked who they are. A client that may be told can also ask who there is, so that
-  its own settings can say which of its people each one is. It is context, never permission
+  its own settings can say which of its people each one is. Its settings page may ask the same over HTTPS,
+  without connecting. It is context, never permission
   ([ADR-006](../adr/ADR-006-speaker-identification.md)).
 - **Context.** The client's reported context fills arguments of its own commands: one the request leaves
   out takes the context's value of the same name. An action comes without it ("close that" has no

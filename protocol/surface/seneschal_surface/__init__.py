@@ -40,6 +40,9 @@ PATH = "/api/surface"
 PORTRAIT_PATH = PATH + "/characters/{id}/portrait"
 #: The same for each of its pictures of a state or a mood.
 PORTRAITS_PATH = PATH + "/characters/{id}/portraits/{name}"
+#: Where a client's settings page gets what `people.list` answers, in the same way: it need not be
+#: the program that is connected, and only one can be.
+PEOPLE_PATH = PATH + "/people"
 
 #: What a client can do (design 12): show things; render the assistant's presence; show what was
 #: heard and said as text; play media it can duck while the assistant listens or speaks; and end
@@ -533,9 +536,9 @@ class Invoke(Message):
 
 
 class People(Message):
-    """The core's answer to `people.list`: the people it knows, so that the client's own settings
-    can say which of its people each one is. `NOT_ALLOWED` unless the administrator lets this
-    client be told who asked."""
+    """The core's answer to `people.list`, and at `PEOPLE_PATH`: the people it knows, so that the
+    client's own settings can say which of its people each one is. `NOT_ALLOWED` unless the
+    administrator lets this client be told who asked."""
 
     people: tuple[Named, ...] = ()
 

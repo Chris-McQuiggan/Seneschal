@@ -819,7 +819,7 @@
 			"type": "object"
 		},
 		"People": {
-			"description": "The core's answer to `people.list`: the people it knows, so that the client's own settings\ncan say which of its people each one is. `NOT_ALLOWED` unless the administrator lets this\nclient be told who asked.",
+			"description": "The core's answer to `people.list`, and at `PEOPLE_PATH`: the people it knows, so that the\nclient's own settings can say which of its people each one is. `NOT_ALLOWED` unless the\nadministrator lets this client be told who asked.",
 			"properties": {
 				"people": {
 					"default": [],
