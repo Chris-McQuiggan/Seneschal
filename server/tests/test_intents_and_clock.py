@@ -114,6 +114,23 @@ def test_unfit_arguments_are_not_matched() -> None:
     assert not r.recognize("convert 200 grams", CTX)
 
 
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("say H. G. Wells", "H. G. Wells"),
+        ("say milk, eggs,  and bread, please.", "milk, eggs, and bread"),
+        ("say it's time \u2014 at last!", "it's time \u2014 at last"),
+        ("say don\u2019t stop the music", "don't stop the music"),
+    ],
+)
+def test_a_wildcard_has_the_words_as_they_were_said(text: str, words: str) -> None:
+    data = [{"sentences": ["say {words}"]}]
+    more = {"intents": {"test.say": {"data": data}}, "lists": {"words": {"wildcard": True}}}
+    r, _ = recognizer({"more": {"en": json.dumps(more)}})
+    [match] = r.recognize(text, CTX)
+    assert match.arguments == {"words": words}
+
+
 def test_a_wildcard_never_holds_the_words_its_sentences_leave_out() -> None:
     data = [
         {"sentences": ["how much {words}"], "metadata": {"without": {"words": ["is", "do"]}}},
