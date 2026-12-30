@@ -261,6 +261,13 @@ class ModuleHost(Protocol):
         point 5). Nothing may be while the module that keeps that list is off."""
         ...
 
+    async def delegate(self, text: str, context: RequestContext) -> Outcome:
+        """What comes of a request to Home Assistant's own agent, put in `text`, for the character,
+        the satellite and the conversation of the one at hand. For a tool that `delegates`: what
+        Home Assistant has no words for as it was said, it may have in others. The character needs
+        the same permission as for any request that is passed on."""
+        ...
+
     def report_health(self, health: Health) -> None: ...
 
 
@@ -630,6 +637,16 @@ class Rewording(Protocol):
     async def reword(self, calls: Sequence[IntentMatch], context: RequestContext) -> Sequence[str]:
         """How to put `context.text`, which these calls are what it means: each to be tried until
         one is understood. None when nothing that the skill passes requests to does it."""
+        ...
+
+
+@runtime_checkable
+class OwnSentences(Protocol):
+    """A skill that requests are passed on to, and that knows which of them an administrator wrote
+    a sentence for there. Optional: the core asks before a tool that `delegates` runs."""
+
+    async def written(self, context: RequestContext) -> bool:
+        """Whether there is such a sentence for `context.text`, as it was said."""
         ...
 
 

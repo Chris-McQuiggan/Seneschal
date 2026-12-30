@@ -116,10 +116,10 @@ async def test_a_timer_starts_in_the_room_named(house: Api) -> None:
 
 
 async def test_without_a_room_home_assistant_starts_it_on_the_satellite(house: Api) -> None:
-    reply = await say(house, "set a timer for five minutes", "dev-hall")
-    assert reply.outcome_key == "core.ha.done"
+    reply = await say(house, "set a timer for an hour and a quarter", "dev-hall")
+    assert reply.outcome_key == "core.ha.done.timer_started"
     sent = [m for m in house.ha.received if m.get("type") == "conversation/process"]
-    assert sent[-1]["text"] == "set a timer for five minutes"
+    assert sent[-1]["text"] == "set a timer for 1 hour 15 minutes"  # in words that it has
     assert sent[-1]["device_id"] == "dev-hall"
     assert created(house) == []
     # Other timer requests are Home Assistant's own too.

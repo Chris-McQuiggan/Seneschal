@@ -131,6 +131,38 @@ def test_a_wildcard_has_the_words_as_they_were_said(text: str, words: str) -> No
     assert match.arguments == {"words": words}
 
 
+def test_a_number_may_be_joined_to_the_word_after_it() -> None:
+    """As speech is often written down: "a 10-minute timer"."""
+    more = {
+        "intents": {
+            "test.convert": {"data": [{"sentences": ["a {n} {unit} bag"]}]},
+            "test.say": {"data": [{"sentences": ["say {words}", "a 7-seat {words}"]}]},
+        },
+        "lists": {
+            "n": {"range": {"from": 0, "to": 1000}},
+            "unit": {"values": ["gram", "ounce"]},
+            "words": {"wildcard": True},
+        },
+    }
+    r, problems = recognizer({"more": {"en": json.dumps(more)}})
+    assert problems == ()
+    heard: dict[str, dict[str, object]] = {
+        "a 200-gram bag": {"n": 200, "unit": "gram"},
+        "A 5-ounce bag, please.": {"n": 5, "unit": "ounce"},
+        "a 200 gram bag": {"n": 200, "unit": "gram"},
+        "a two-gram bag": {"n": 2, "unit": "gram"},
+        # A sentence that has one is still matched, and a name keeps its own.
+        "a 7-seat car": {"words": "car"},
+        "say 7-up": {"words": "7-up"},
+        "say it is a 10-minute walk": {"words": "it is a 10-minute walk"},
+    }
+    for text, arguments in heard.items():
+        assert [m.arguments for m in r.recognize(text, CTX)] == [arguments], text
+    # No other hyphen is one.
+    for text in ("a 200 - gram bag", "a 200--gram bag"):
+        assert r.recognize(text, CTX) == (), text
+
+
 def test_a_wildcard_never_holds_the_words_its_sentences_leave_out() -> None:
     data = [
         {"sentences": ["how much {words}"], "metadata": {"without": {"words": ["is", "do"]}}},

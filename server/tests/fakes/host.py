@@ -5,7 +5,16 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
-from seneschal.api import ActivityFeed, Announcements, DisplayClients, FeedbackBox, Health, Places
+from seneschal.api import (
+    ActivityFeed,
+    Announcements,
+    DisplayClients,
+    FeedbackBox,
+    Health,
+    Outcome,
+    Places,
+    RequestContext,
+)
 from seneschal.core.modules import NoActivity, NoAnnouncements, NoDisplays, NoFeedback, NoPlaces
 
 
@@ -53,6 +62,9 @@ class FakeHost:
         self.speaking: Announcements = NoAnnouncements()
         self.where: Places = NoPlaces()
         self.denied: set[str] = set()
+        #: What Home Assistant's own agent was asked, and what came of it.
+        self.delegated: list[str] = []
+        self.agent: Callable[[str], Outcome] = lambda _text: Outcome(key="core.ha.done")
 
     @property
     def logger(self) -> logging.Logger:
@@ -84,6 +96,10 @@ class FakeHost:
 
     def may_control(self, entity_id: str) -> bool:
         return entity_id not in self.denied
+
+    async def delegate(self, text: str, context: RequestContext) -> Outcome:
+        self.delegated.append(text)
+        return self.agent(text)
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)

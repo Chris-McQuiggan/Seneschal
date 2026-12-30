@@ -28,6 +28,8 @@ from seneschal.api import (
     Responder,
     RoomFact,
     TextFact,
+    TimerItem,
+    TimersFact,
     WorldState,
 )
 from seneschal.api import formatting as fmt
@@ -62,6 +64,7 @@ FACTS: dict[str, Fact] = {
     "level": NumberFact(value="21.5"),
     "names": ListFact(items=("lamp", "fan")),
     "agenda": AgendaFact(items=(AgendaItem(iso="2026-12-16", name="Soup", slot="lunch"),)),
+    "timers": TimersFact(items=(TimerItem(name="pasta", length_ms=600_000, left_ms=60_000),)),
     "said": TextFact(value="hello"),
     "when": InstantFact(epoch_ms=0),
 }
@@ -106,6 +109,7 @@ def check(source: str) -> bool:
         ("facts.names.items == facts.names", True),
         ("'Soup' in facts.agenda and 'lunch' not in facts.agenda", True),
         ("facts.agenda.items == facts.agenda", True),
+        ("'pasta' in facts.timers and 'rice' not in facts.timers", True),
         ("facts.count.unit == None", True),
         ("'b' > 'a'", True),
         ("'b' > 3", False),
@@ -317,6 +321,65 @@ def test_an_agenda_whose_line_says_which_week() -> None:
         said(("17", "Pie", None), ("23", "Soup", "lunch"))
         == "tomorrow, Pie; and on Wednesday, Soup for lunch"
     )
+
+
+def timers(*items: tuple[str | None, float, float] | TimerItem) -> TimersFact:
+    """Timers, each as its name, its length and what is left, in minutes."""
+    return TimersFact(
+        items=tuple(
+            item
+            if isinstance(item, TimerItem)
+            else TimerItem(
+                name=item[0], length_ms=round(item[1] * 60_000), left_ms=round(item[2] * 60_000)
+            )
+            for item in items
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("items", "called", "said"),
+    [
+        ([("pasta", 10, 4)], "the pasta timer", "four minutes on the pasta timer"),
+        ([(None, 10, 1)], "the ten minute timer", "one minute on the ten minute timer"),
+        (
+            [(None, 30, 1.5), ("rice", 12, 12)],
+            "the half hour timer and the rice timer",
+            "one and a half minutes on the half hour timer and twelve minutes on the rice timer",
+        ),
+        # A name that another has too tells nothing.
+        (
+            [("egg", 5, 2), ("Egg", 6, 3), ("tea", 4, 4)],
+            "the five minute egg timer, the six minute Egg timer and the tea timer",
+            "two minutes on the five minute egg timer, three minutes on the six minute Egg timer "
+            "and four minutes on the tea timer",
+        ),
+    ],
+)
+def test_timers_are_said_by_name_or_length(
+    items: list[tuple[str | None, float, float]], called: str, said: str
+) -> None:
+    fact = timers(*items)
+    assert fmt.fact(fact, "UTC", spec="names") == called
+    assert fmt.fact(fact, "UTC", spec="or") == called.replace(" and ", " or ")
+    assert fmt.fact(fact, "UTC") == said
+
+
+def test_timers_that_are_paused_or_in_another_room() -> None:
+    rice = TimerItem(name="rice", length_ms=600_000, left_ms=300_000, paused=True)
+    cake = TimerItem(name="cake", length_ms=3_600_000, left_ms=900_000, room="Kitchen")
+    assert fmt.fact(timers(rice), "UTC") == "the rice timer is paused with five minutes left"
+    said = fmt.fact(timers(rice, cake), "UTC")
+    assert said == (
+        "fifteen minutes on the cake timer in the Kitchen, and the rice timer is paused with "
+        "five minutes left"
+    )
+    # A name that is said of one in each room needs no length.
+    here = TimerItem(name="cake", length_ms=600_000, left_ms=60_000)
+    assert fmt.fact(timers(here, cake), "UTC", spec="names") == (
+        "the cake timer and the cake timer in the Kitchen"
+    )
+    assert fmt.fact(timers(), "UTC") == ""
 
 
 def test_fact_formatting() -> None:

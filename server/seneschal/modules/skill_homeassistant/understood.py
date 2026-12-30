@@ -314,7 +314,19 @@ _PLAYER = {
     "name": _NAME.model_copy(update={"example": TextFact(value="kitchen speaker")}),
     "room": _ROOM,
 }
-_TIMER = {"name": optional(TextFact(value="pizza"), "The timer's name, if any"), "room": _ROOM}
+_TIMER = {
+    "name": optional(TextFact(value="pizza"), "The timer's name, if any"),
+    "room": optional(TextFact(value="kitchen"), "The room, when it is in another or was named"),
+}
+#: Of a timer that something was done to, where Seneschal knew which one it was.
+_THAT_TIMER = {
+    **_TIMER,
+    "duration": optional(
+        DurationFact(ms=600_000), "How long it was started for, when only that tells it from others"
+    ),
+    "count": optional(CountFact(value=3), "How many timers, when it was more than one"),
+}
+_LEFT = {**_THAT_TIMER, "left": optional(DurationFact(ms=240_000), "What it has left")}
 
 
 def _percent(what: str) -> FactSpec:
@@ -392,13 +404,20 @@ _SPECS: dict[str, tuple[str, dict[str, FactSpec]]] = {
         },
     ),
     "timer_started": (
-        "Started a timer, where Seneschal's own timers do not",
+        "Started a timer on the satellite that was asked",
         {**_TIMER, "duration": optional(DurationFact(ms=600_000), "How long it is for")},
     ),
-    "timer_cancelled": ("Cancelled one timer or all of them", _TIMER),
-    "timer_paused": ("Paused a timer", _TIMER),
-    "timer_resumed": ("Resumed a timer", _TIMER),
-    "timer_changed": ("Added time to a timer, or took some off", _TIMER),
+    "timer_cancelled": ("Cancelled one timer or all of them", _THAT_TIMER),
+    "timer_paused": ("Paused a timer", _LEFT),
+    "timer_resumed": ("Resumed a timer", _LEFT),
+    "timer_changed": (
+        "Added time to a timer, or took some off",
+        {
+            **_LEFT,
+            "added": optional(DurationFact(ms=300_000), "What was added"),
+            "taken": optional(DurationFact(ms=120_000), "What was taken off"),
+        },
+    ),
     "announced": ("Passed on a message to the other satellites", {}),
     "never_mind": ("The speaker changed their mind", {}),
     "other": (

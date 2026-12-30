@@ -42,6 +42,7 @@ from seneschal.api import (
     LastResortRecognizer,
     ListFact,
     Outcome,
+    OwnSentences,
     PersonNeed,
     PersonRef,
     RequestContext,
@@ -65,6 +66,7 @@ from seneschal.core.ending import (
     ends,
     only_called,
     refuses,
+    undoes,
     without_name,
     woken_by,
 )
@@ -109,6 +111,8 @@ _UNHEARD = {NO_MATCH, f"{NO_MATCH}.question", f"{NO_MATCH}.now_only"}
 PENDING_S = 30.0
 #: How long a reply can be said again (design 6.5).
 AGAIN_S = 300.0
+#: How long "it" is what the last reply was about.
+AFTER_S = 60.0
 #: The request being answered, filled in on the way: each request has a context of its own.
 _exchange: ContextVar[Exchange] = ContextVar("exchange")
 
@@ -400,6 +404,7 @@ class Conversation:
             person=turn.person,
             timezone=self.timezone,
             world=self._world_now(),
+            after=self._after(place(device_id, conversation_id)),
         )
         key = conversation_id or device_id
         asked = _Request(character, context, turn, key)
@@ -411,16 +416,26 @@ class Conversation:
         pending = self._take_pending(key, character, turn)
         listening = self._listening.take(key, character.id)
         ask = pending.ask if pending is not None else None
-        if pending is not None and ask is not None and (value := self._answer_to(ask, asked)):
-            return await self._fill(pending, ask.argument, value)
+        if (
+            pending is not None
+            and ask is not None
+            and (value := self._answer_to(ask, asked))
+            and (filled := await self._fill(pending, ask.argument, value)) is not None
+        ):
+            return filled
         # After the choices, one of which may be such a word; before what else could be an answer.
-        about = await self._about_itself(asked, ask, listening=listening is not None)
+        about = await self._about_itself(
+            asked, ask, listening=listening is not None, waiting=pending is not None
+        )
         if about is not None:
             return about
         if pending is not None and ask is not None:
             value = text.strip() if ask.words else _chosen(ask, text, part=True)
-            if value is not None:
-                return await self._fill(pending, ask.argument, value)
+            if (
+                value is not None
+                and (filled := await self._fill(pending, ask.argument, value)) is not None
+            ):
+                return filled
         elif pending is not None and pending.need == "room":
             answered = await self._answer_room(pending, text)
             if answered is not None:
@@ -490,19 +505,22 @@ class Conversation:
     # What someone says about the conversation itself (design 6.5).
 
     async def _about_itself(
-        self, request: _Request, ask: Ask | None, *, listening: bool
+        self, request: _Request, ask: Ask | None, *, listening: bool, waiting: bool
     ) -> Reply | None:
         """The reply to words that end the conversation or ask to hear the last reply again, or
-        to a phrase of the administrator's that means such words; None for any other."""
+        to a phrase of the administrator's that means such words; None for any other. While a
+        question is `waiting`, "cancel that" is for the question."""
         ways, name = self._said_as(request.context.text), request.character.name
         meant = ways[-1]
         request = replace(request, context=request.context.model_copy(update={"text": meant}))
         refused = ask is not None and ask.yes is not None and any(refuses(w, name) for w in ways)
         if refused or any(ends(words, name, listening=listening) for words in ways):
             # Something may be sounding meanwhile: "stop" is for the timer that rings first.
-            quiet = await self._silence(request)
+            done = await self._silence(request)
+            if done is None and not waiting and any(undoes(words, name) for words in ways):
+                done = await self._undone(request)
             cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
-            return self._reply(quiet or cancelled, request.context)
+            return self._reply(done or cancelled, request.context)
         if (again := asks_again(meant, name)) is not None:
             return await self._again(request, read=again == "read")
         # Where any words are the answer, those that end a sound still do.
@@ -539,6 +557,14 @@ class Conversation:
         whoever did not catch it says "say that again" there."""
         reply = Reply(text=text, outcome_key=outcome.key)
         self._said[device_id] = _Said(device_id, reply, None, self._clock(), None, None)
+
+    def _after(self, where: str | None) -> str | None:
+        """What was last said on a satellite or in a chat, as an outcome's key; None when that was
+        too long ago for "it" to be about it."""
+        said = self._said.get(where or "")
+        if said is None or self._clock() - said.at >= AFTER_S:
+            return None
+        return said.reply.outcome_key
 
     def forget_old(self) -> None:
         """Drop the replies that are too old to be said again."""
@@ -781,10 +807,10 @@ class Conversation:
             return self._reply(outcome, pending.request.context)
         return await self._fill(pending, "room", area_id)
 
-    async def _fill(self, pending: _Pending, argument: str, value: str) -> Reply:
+    async def _fill(self, pending: _Pending, argument: str, value: str) -> Reply | None:
         """Go on with the waiting request, the answer filled in as the tools' argument. Only
         those that take it are tried, and Home Assistant is not asked: it would hear the request
-        without the answer."""
+        without the answer. None for words that are no answer to the tool that asked."""
         _answered(pending)
         calls: list[_ToolCall] = []
         for n, (skill, match) in enumerate(pending.calls):
@@ -793,6 +819,9 @@ class Conversation:
                 arguments = {**match.arguments, argument: value}
                 calls.append((skill, match.model_copy(update={"arguments": arguments})))
         tried = await self._try(tuple(calls), pending.request)
+        if tried is None and pending.ask is not None and pending.ask.words:
+            _exchange.get().first = ""
+            return None
         outcome = Outcome(key="core.error.internal", severity="error")
         if tried is not None:
             tool, outcome = tried
@@ -894,13 +923,15 @@ class Conversation:
 
     async def _ways(self, calls: tuple[_ToolCall, ...], request: _Request) -> Sequence[str]:
         """How to ask Home Assistant for what these calls passed on: it may not know the words
-        that a tool here does, or may take them for something else."""
+        that a tool here does, or may take them for something else. A tool that asks it itself
+        has found nothing there to ask for."""
         skill = self._modules.instance(DELEGATE_MODULE)
         said = (request.context.text,)
-        if not isinstance(skill, Rewording):
+        matches = [match for _, match in calls if not self._delegates(match.tool_id)]
+        if not isinstance(skill, Rewording) or not matches:
             return said
         try:
-            return await skill.reword([match for _, match in calls], request.context)
+            return await skill.reword(matches, request.context)
         except Exception:
             log.exception("could not put a request in Home Assistant's words")
             return said
@@ -922,9 +953,23 @@ class Conversation:
         ended = [(t[0], t[1].model_copy(update={"ends": True})) for t in tried if t is not None]
         return sorted(ended, key=lambda t: not _did(t[1]))
 
+    async def _undone(self, request: _Request) -> Outcome | None:
+        """What a tool did about words such as "cancel that", for what was just done; None when no
+        tool takes them so."""
+        calls = tuple(c for c in self._matches(request.context) if not self._silences(c))
+        tried = await self._first(calls, request)
+        if tried is None or not _did(tried[1]):
+            return None
+        _note_tool(tried[0])
+        return tried[1]
+
     def _silences(self, call: _ToolCall) -> bool:
         spec = self._spec(call[1].tool_id)
         return spec is not None and spec.silences
+
+    def _delegates(self, tool: str) -> bool:
+        spec = self._spec(tool)
+        return spec is not None and spec.delegates
 
     async def _try(
         self, calls: tuple[_ToolCall, ...], request: _Request
@@ -959,6 +1004,8 @@ class Conversation:
             if not anyones and not character.permissions.allows(owner, tool):
                 refused = refused or (tool, self._not_permitted(character, owner, tool))
                 continue
+            if self._delegates(tool) and await self._written(request.context):
+                continue
             outcome = await self._run(calls[n:], request)
             if outcome.key == DECLINED:
                 continue
@@ -979,6 +1026,18 @@ class Conversation:
             log.exception("could not tell whether the request is for %s", match.tool_id)
             return None
         return None if instead is None else instead.model_copy(update={"yields": True})
+
+    async def _written(self, context: RequestContext) -> bool:
+        """Whether an administrator wrote a sentence in Home Assistant for what was said, which
+        then comes before a tool that would ask it for the same in other words."""
+        skill = self._modules.instance(DELEGATE_MODULE)
+        if not isinstance(skill, OwnSentences):
+            return False
+        try:
+            return await skill.written(context)
+        except Exception:
+            log.exception("could not tell whether Home Assistant has a sentence for a request")
+            return False
 
     async def _run(self, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
         """The outcome of the first of the calls, or the question it needs answered first. The
@@ -1119,6 +1178,18 @@ class Conversation:
             if isinstance(skill, Skill):
                 calls.append((skill, match))
         return tuple(calls)
+
+    async def delegate(self, text: str, context: RequestContext) -> Outcome:
+        """What comes of a request to Home Assistant's own agent that a tool puts in other words
+        (`seneschal.api.ModuleHost.delegate`)."""
+        character = next((c for c in self._characters() if c.id == context.character_id), None)
+        if character is None:
+            return Outcome(key="core.ha.unavailable", severity="error")
+        by = _noted_tool()
+        asked = context.model_copy(update={"text": text, "nameless": None})
+        outcome = await self._delegate(character, asked)
+        _note_tool(by)
+        return outcome
 
     async def _delegate(self, character: Character, context: RequestContext) -> Outcome:
         if not character.permissions.allows(DELEGATE_MODULE, DELEGATE_TOOL):

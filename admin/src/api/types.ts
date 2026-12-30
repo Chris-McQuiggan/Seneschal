@@ -362,10 +362,21 @@ export interface FactSpec {
 				| RoomFact
 				| ListFact
 				| AgendaFact
+				| TimersFact
 		  )
 		| null;
 	optional?: boolean;
-	type: "text" | "count" | "number" | "duration" | "instant" | "date" | "room" | "list" | "agenda";
+	type:
+		| "text"
+		| "count"
+		| "number"
+		| "duration"
+		| "instant"
+		| "date"
+		| "room"
+		| "list"
+		| "agenda"
+		| "timers";
 }
 /**
  * Free text that a responder may say as it is, such as Home Assistant's own speech.
@@ -449,6 +460,29 @@ export interface RoomFact {
 export interface ListFact {
 	items: string[];
 	type?: "list";
+}
+/**
+ * Timers and what is left of each, such as all those that are running.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TimersFact".
+ */
+export interface TimersFact {
+	items: TimerItem[];
+	type?: "timers";
+}
+/**
+ * A timer of a `TimersFact`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "TimerItem".
+ */
+export interface TimerItem {
+	left_ms: number;
+	length_ms: number;
+	name?: string | null;
+	paused?: boolean;
+	room?: string | null;
 }
 /**
  * A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
@@ -1209,6 +1243,7 @@ export interface PackPreviewIn {
 			| RoomFact
 			| ListFact
 			| AgendaFact
+			| TimersFact
 			| null
 			| undefined;
 	};
@@ -1228,6 +1263,7 @@ export interface PackPreviewOut {
 			| RoomFact
 			| ListFact
 			| AgendaFact
+			| TimersFact
 			| undefined;
 	};
 	lines: LinePreviewOut[];
@@ -1278,6 +1314,7 @@ export interface PackSampleOut {
 			| RoomFact
 			| ListFact
 			| AgendaFact
+			| TimersFact
 			| undefined;
 	};
 	key: string;

@@ -1,0 +1,640 @@
+"""What people want of the timers that run: to cancel one, pause it, give it more time, or hear how
+long is left (docs/modules/skill-timers.md).
+
+The lists say which timers there are, and so which one is meant; Home Assistant's own agent does
+what is asked, told in words of its own that are for that very timer. What it has no words for is
+done here: asking which, telling of several, taking back what was just done, and what is said of one
+that has rung.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from whenever import Instant
+
+from seneschal.api import (
+    DECLINED,
+    Ask,
+    CountFact,
+    DurationFact,
+    Fact,
+    ModuleHost,
+    Outcome,
+    RequestContext,
+    SatellitePlace,
+    TextFact,
+    TimersFact,
+)
+from seneschal.modules.skill_timers.lists import Here, Status, Timer, TimerLists, about, lengths
+from seneschal.modules.skill_timers.ringing import LONGEST_S
+from seneschal.modules.skill_timers.words import STATUS, Way, Words, words_for
+
+#: Starts a timer like one there was, for so many seconds.
+type Again = Callable[[int, RequestContext], Awaitable[Outcome]]
+
+#: What comes of asking Home Assistant for a timer that it does not find, or finds several of.
+NOT_FOUND = "core.ha.error.failed_to_handle"
+#: What comes of each thing that is asked for. Home Assistant's outcomes, so that a character says
+#: the same whoever understood the request.
+STARTED = "core.ha.done.timer_started"
+CANCELLED = "core.ha.done.timer_cancelled"
+PAUSED = "core.ha.done.timer_paused"
+CHANGED = "core.ha.done.timer_changed"
+DONE: Mapping[Way, str] = {
+    "cancel": CANCELLED,
+    "pause": PAUSED,
+    "resume": "core.ha.done.timer_resumed",
+    "add": CHANGED,
+    "take": CHANGED,
+    "left": "core.ha.query_answer.timer",
+}
+#: What becomes of a timer.
+AFTER: Mapping[Way, Status] = {"pause": "paused", "resume": "active"}
+#: Which ways to change a timer, by the `way` argument, give it more time or less.
+BY: Mapping[str | None, Way] = {"add": "add", "take": "take"}
+#: What takes each back.
+OPPOSITE: Mapping[Way, Way] = {"pause": "resume", "resume": "pause", "add": "take", "take": "add"}
+#: After these replies "it" is a timer; after a timer was started or changed, a length alone puts
+#: that right: "no, fifteen minutes".
+ABOUT_TIMERS = ("core.timer.", "core.ha.done.timer_", "core.ha.query_answer.timer")
+STARTING = frozenset({STARTED, CHANGED, "core.timer.started", "core.timer.started_ringing"})
+#: Said in the other rooms that a timer rings in.
+RINGS = "core.timer.finished"
+#: For how long, in seconds, "stop the timer" and "five more minutes" are for one that has rung
+#: rather than for another that runs; for how long the latter is when none does; and for how long it
+#: is told that one of a name has rung.
+JUST_RUNG_S = 60.0
+RUNG_S = 300.0
+OVER_S = 3600.0
+#: How long the timers that a place spoke of last are remembered, in seconds.
+REMEMBERED_S = 600.0
+
+
+@dataclass(frozen=True)
+class Request:
+    """A request about running timers, with what there is to know of them."""
+
+    arguments: Mapping[str, object]
+    context: RequestContext
+    words: Words
+    here: Here
+    #: All of them, those that finished not long ago as well.
+    timers: Sequence[Timer]
+
+    @property
+    def running(self) -> list[Timer]:
+        return [t for t in self.timers if t.running]
+
+    def text(self, name: str) -> str | None:
+        return text(self.arguments, name)
+
+    @property
+    def of_length(self) -> int:
+        """How long the timer that is meant was started for; 0 when that was not said."""
+        return seconds(self.arguments, "of_")
+
+    @property
+    def nth(self) -> int | None:
+        """The place of the timer that is meant among those spoken of last, from 1."""
+        nth = self.arguments.get("nth")
+        return nth if isinstance(nth, int) else None
+
+    @property
+    def names_one(self) -> bool:
+        """Whether something in it tells the timer that is meant from others."""
+        said = ("timer", "name", "room", "newest", "other", "every")
+        told = self.of_length > 0 or self.nth is not None
+        return told or any(self.text(name) is not None for name in said)
+
+    @property
+    def for_all(self) -> bool:
+        """Whether it is for every timer that it may mean: it says so, or it is the answer to
+        which."""
+        said = (self.text("every"), self.text("timer"))
+        return self.text("it") in {"them", "paused"} or any(s is not None for s in said)
+
+
+type Undo = Callable[[Request], Awaitable[Outcome]]
+
+
+@dataclass(frozen=True)
+class Spoken:
+    """The timers last spoken of in a place."""
+
+    at: Instant
+    #: None for the one started last there, as Home Assistant does not say its ID.
+    timer_ids: tuple[str, ...] | None
+    #: Takes back what was done to them; None when nothing was, as after a question.
+    undo: Undo | None
+
+
+def text(values: Mapping[str, object], name: str) -> str | None:
+    value = values.get(name)
+    return value.strip() or None if isinstance(value, str) else None
+
+
+def seconds(arguments: Mapping[str, object], prefix: str = "") -> int:
+    """A length from its `hours`, `minutes` and `seconds` arguments."""
+    total = 0
+    for name, scale in (("hours", 3600), ("minutes", 60), ("seconds", 1)):
+        value = arguments.get(prefix + name)
+        if isinstance(value, int | float) and not isinstance(value, bool):
+            total += round(value * scale)
+    return total
+
+
+def lasting(total: float) -> DurationFact:
+    return DurationFact(ms=round(total * 1000))
+
+
+def done(outcome: Outcome) -> bool:
+    """Whether Home Assistant did what it was asked."""
+    return outcome.key == "core.ha.done" or outcome.key.startswith("core.ha.done.")
+
+
+class Changing:
+    """Which timer a request means, and what becomes of it."""
+
+    def __init__(
+        self,
+        host: ModuleHost,
+        lists: TimerLists,
+        start_like: Callable[[Timer], Again],
+        hush: Callable[[SatellitePlace], Awaitable[bool]],
+    ) -> None:
+        self._host = host
+        self._lists = lists
+        self._start_like = start_like
+        #: Stops a satellite that rings; whether it did, or had until just now.
+        self._hush = hush
+        #: By satellite or chat.
+        self._spoken: dict[str, Spoken] = {}
+
+    def spoke_of(
+        self, context: RequestContext, timer_ids: Iterable[str] | None, undo: Undo | None = None
+    ) -> None:
+        """Note which timers are "it" from now on; None for the newest."""
+        now = Instant.now()
+        self._spoken = {
+            place: s
+            for place, s in self._spoken.items()
+            if (now - s.at).total("seconds") < REMEMBERED_S
+        }
+        ids = None if timer_ids is None else tuple(timer_ids)
+        self._spoken[_place(context)] = Spoken(now, ids, undo)
+
+    def started(self, context: RequestContext, timer_id: str | None = None) -> None:
+        """Note a timer that was started just now, which "cancel that" cancels."""
+
+        async def undo(request: Request) -> Outcome:
+            timers = self._last(request)
+            return await self._each(request, "cancel", timers) if timers else self.none(request)
+
+        self.spoke_of(context, None if timer_id is None else (timer_id,), undo)
+
+    async def request(
+        self, arguments: Mapping[str, object], context: RequestContext
+    ) -> Request | None:
+        """What a request is about; None in a language that Home Assistant's sentences for it are
+        not known in."""
+        if (words := words_for(context.language)) is None:
+            return None
+        timers = await self._lists.read()
+        return Request(arguments, context, words, self._lists.here(context), timers)
+
+    async def run(
+        self, tool: str, arguments: Mapping[str, object], context: RequestContext
+    ) -> Outcome:
+        if not _for_a_timer(arguments, context):
+            return Outcome(key=DECLINED)
+        request = await self.request(arguments, context)
+        if request is None:
+            return Outcome(key=DECLINED)
+        match tool:
+            case "core.timers.cancel":
+                return await self._taken_back(request) or await self._cancel(request)
+            case "core.timers.pause":
+                return await self._switch(request, "pause")
+            case "core.timers.resume":
+                return await self._switch(request, "resume")
+            case "core.timers.change":
+                return await self._change(request)
+            case "core.timers.left":
+                return await self._left(request)
+            case _:
+                return Outcome(key=DECLINED)
+
+    # Which timer is meant.
+
+    def meant(self, request: Request, status: Status | None = None) -> list[Timer]:
+        """The timers that a request may mean: more than one when it does not tell them apart. One
+        of a `status` is meant rather than any other, such as a paused one to go on."""
+        running, here = request.running, request.here
+        if (chosen := request.text("timer")) is not None:
+            return [t for t in running if t.timer_id in chosen.split(",")]
+        if not request.names_one and self._follows(request):
+            last, it = self._last(request), request.text("it")
+            if last or (it is not None and _place(request.context) in self._spoken):
+                return last  # "it" is no other timer when that one has ended
+        running, last = self._fitting(request, running), self._last(request)
+        if (nth := request.nth) is not None:
+            return self._in_order(request, last or here.nearest(running))[nth - 1 : nth]
+        if request.text("other") is not None and last:
+            running = [t for t in running if t not in last]
+        if (every := request.text("every")) is not None:
+            everywhere = every == "all" or request.text("room") is not None
+            return running if everywhere else here.nearest(running)
+        if request.text("newest") is not None:
+            return sorted(running, key=lambda t: t.created)[-1:]
+        if status is not None:
+            running = [t for t in running if t.status == status] or running
+        return here.nearest(running)
+
+    def _fitting(self, request: Request, timers: Iterable[Timer]) -> list[Timer]:
+        """Those of some timers with the room, the name or the length that a request says."""
+        timers = list(timers)
+        if (room := request.text("room")) is not None:
+            timers = [t for t in timers if t.satellite.area_id == room]
+        if (name := request.text("name")) is not None:
+            return self._lists.called(name, timers, only=request.text("maybe") is not None)
+        if length := request.of_length:
+            return [t for t in timers if round(t.length) == length]
+        return timers
+
+    def _follows(self, request: Request) -> bool:
+        """Whether the last reply here was about timers, and the request is for one of them unless
+        it names another: not "how long is left?", which is about them all, nor "cancel a timer"."""
+        about_one = request.text("bare") is None or request.text("way") is not None
+        if request.text("any") is not None and request.text("it") is None:
+            return False
+        after = request.context.after or ""
+        return about_one and after != RINGS and after.startswith(ABOUT_TIMERS)
+
+    def _last(self, request: Request) -> list[Timer]:
+        """The timers last spoken of here that still run."""
+        spoken = self._spoken.get(_place(request.context))
+        if spoken is None:
+            return []
+        if spoken.timer_ids is not None:
+            return [t for t in request.running if t.timer_id in spoken.timer_ids]
+        return sorted(request.here.nearest(request.running), key=lambda t: t.created)[-1:]
+
+    def _in_order(self, request: Request, timers: Iterable[Timer]) -> list[Timer]:
+        """Timers in the order in which they are told: the nearest first, and what ends first."""
+        return sorted(timers, key=lambda t: (request.here.nearness(t), t.left))
+
+    def listed(self, request: Request, timers: Iterable[Timer]) -> TimersFact:
+        told = self._in_order(request, timers)
+        return TimersFact(items=tuple(self._lists.item(t, request.here) for t in told))
+
+    def _rung(self, request: Request, within: float) -> Timer | None:
+        """The timer that rang last, within some seconds, if a request may be for that. One that
+        tells which it means is for one like it that still runs, if there is one; any other is for
+        one that rang here, unless a timer was spoken of since."""
+        apart = ("timer", "every", "newest", "other")
+        if request.nth is not None or any(request.text(said) is not None for said in apart):
+            return None
+        now = Instant.now()
+        rung = [
+            (t, t.ended)
+            for t in request.timers
+            if t.ended is not None and (now - t.ended).total("seconds") < within
+        ]
+        if request.names_one:
+            alike = self._fitting(request, (t for t, _ in rung))
+            fits = [] if self._fitting(request, request.running) else alike
+            rung = [(t, ended) for t, ended in rung if t in fits]
+        else:
+            spoken = self._spoken.get(_place(request.context))
+            since = spoken.at if spoken is not None and self._last(request) else Instant.MIN
+            anywhere = request.context.after == RINGS
+            rung = [
+                (t, ended)
+                for t, ended in rung
+                if ended > since and (anywhere or request.here.nearness(t) <= 1)
+            ]
+        return max(rung, key=lambda t: t[1])[0] if rung else None
+
+    def none(self, request: Request) -> Outcome:
+        """That there is no such timer: that it has rung, or which ones there are."""
+        facts: dict[str, Fact] = {}
+        rung = self._rung(request, OVER_S if request.names_one else RUNG_S)
+        if rung is not None and rung.ended is not None:
+            if rung.name is not None:
+                facts["name"] = TextFact(value=rung.name)
+            facts["ago"] = lasting(about((Instant.now() - rung.ended).total("seconds")))
+            return Outcome(key="core.timer.over", facts=facts)
+        if request.text("maybe") is not None:  # "is the pasta ready?", which may be no timer's
+            return Outcome(key=DECLINED)
+        if (name := request.text("name")) is not None:
+            facts["name"] = TextFact(value=name)
+        elif length := request.of_length:
+            facts["duration"] = lasting(length)
+        if request.running:
+            facts["timers"] = self.listed(request, request.running)
+        # "How long is left?" does not say of what.
+        yields = request.text("bare") is not None
+        return Outcome(key="core.timer.not_found", severity="warning", facts=facts, yields=yields)
+
+    def which(self, request: Request, timers: Iterable[Timer], way: Way | None = None) -> Outcome:
+        """Ask which timer is meant: by its name, its length, its room, or its place in the
+        question."""
+        timers = self._in_order(request, timers)
+        said: dict[str, list[str]] = {}
+        for timer in timers:
+            long, name = lengths(timer.length), timer.name
+            labels = [name, *long, *(f"{length} {name}" for length in long)] if name else long
+            for label in dict.fromkeys([*labels, *self._lists.rooms(timer)]):
+                for called in request.words.called(label):
+                    said.setdefault(called, []).append(timer.timer_id)
+        ways = {called: ids[0] for called, ids in said.items() if len(ids) == 1}
+        if not ways:
+            return self._alike(request, timers, way)
+        for place, timer in zip(request.words.order, timers, strict=False):
+            ways.setdefault(place, timer.timer_id)
+        for called in request.words.all:
+            ways.setdefault(called, ",".join(t.timer_id for t in timers))
+        facts: dict[str, Fact] = {"timers": self.listed(request, timers)}
+        return Outcome(key="core.timer.which", facts=facts, ask=Ask(argument="timer", choices=ways))
+
+    def _alike(self, request: Request, timers: Sequence[Timer], way: Way | None) -> Outcome:
+        """That nothing tells these timers apart, for Home Assistant no more than for anyone; all
+        of them can be cancelled together, where that cancels no other."""
+        facts: dict[str, Fact] = {"timers": self.listed(request, timers)}
+        if way != "cancel" or request.for_all or self._all_of(request, timers) is None:
+            return Outcome(key="core.timer.alike", severity="warning", facts=facts)
+        every = ",".join(t.timer_id for t in timers)
+        ask = Ask(argument="timer", yes=every, choices=dict.fromkeys(request.words.all, every))
+        return Outcome(key="core.timer.cancel_alike", facts=facts, ask=ask)
+
+    # Having Home Assistant do it.
+
+    async def _tell(
+        self, request: Request, timers: Sequence[Timer], timer: Timer, way: Way, length: str = ""
+    ) -> Outcome:
+        """What comes of asking Home Assistant for something of one of the timers there are. It is
+        not asked when it has no words for that very one."""
+        areas = self._host.places.areas()
+        calling = request.words.calling(way, timer, timers, request.here, areas)
+        for called in calling:
+            said = request.words.about(way, called, length)
+            outcome = await self._host.delegate(said, request.context)
+            if outcome.key != NOT_FOUND:
+                return outcome
+        if calling:  # it has ended meanwhile
+            named: dict[str, Fact] = {"name": TextFact(value=timer.name)} if timer.name else {}
+            return Outcome(key="core.timer.not_found", severity="warning", facts=named)
+        same = [
+            t for t in timers if t.name == timer.name and round(t.length) == round(timer.length)
+        ]
+        return self._alike(request, same, way)
+
+    async def _unlisted(self, request: Request, way: Way, amount: int = 0) -> Outcome:
+        """What comes of a request that no timer on the lists is meant by. With none on them at
+        all, Home Assistant may have one on a device that keeps its timers in another way."""
+        nothing, words = self.none(request), request.words
+        known = nothing.key != "core.timer.not_found" or nothing.yields
+        if known or request.running or request.text("it") is not None:
+            return nothing
+        if way == "cancel" and request.text("every") is not None:
+            outcome = await self._host.delegate(words.cancel_all(None), request.context)
+            count = _number(outcome, "ha_speech")
+            if not done(outcome) or count is None:
+                return nothing
+            some: dict[str, Fact] = {"count": CountFact(value=count)} if count > 1 else {}
+            return Outcome(key=CANCELLED, facts=some)
+        called = words.unlisted(request.text("name"), request.of_length)
+        outcome = nothing
+        for part in words.amounts(amount) if way in {"add", "take"} else [""]:
+            outcome = await self._host.delegate(words.about(way, called, part), request.context)
+            if outcome.key == NOT_FOUND:
+                return nothing
+        # "No timers", it answers when asked how long is left.
+        return nothing if way == "left" and _number(outcome, "answer") is None else outcome
+
+    def _did(self, request: Request, way: Way, timers: Sequence[Timer], **more: Fact) -> Outcome:
+        """What to say once Home Assistant did something to timers: to which, and what is left."""
+        facts: dict[str, Fact] = dict(more)
+        if len(timers) > 1:
+            facts["count"] = CountFact(value=len(timers))
+            return Outcome(key=DONE[way], facts=facts)
+        [timer] = timers
+        item = self._lists.item(timer, request.here)
+        if item.name is not None:
+            facts["name"] = TextFact(value=item.name)
+        elif len(request.running) > 1:
+            facts["duration"] = lasting(timer.length)
+        if item.room is not None:
+            facts["room"] = TextFact(value=item.room)
+        if way != "cancel":
+            facts["left"] = lasting(about(timer.left))
+        return Outcome(key=DONE[way], facts=facts)
+
+    # What is asked for.
+
+    async def _taken_back(self, request: Request) -> Outcome | None:
+        """What comes of "undo that", and of "cancel that", which is for what was just done where
+        something was. None when it is a timer that is to be cancelled."""
+        said, cancelled = request.text("it"), request.context.after == CANCELLED
+        if said not in {"that", "done", "undo"}:
+            return None
+        spoken = self._spoken.get(_place(request.context))
+        if spoken is not None and spoken.undo is not None and (said == "undo" or not cancelled):
+            return await spoken.undo(request)
+        return None if said == "that" and not cancelled else Outcome(key=DECLINED)
+
+    async def _cancel(self, request: Request) -> Outcome:
+        if (rung := self._rung(request, LONGEST_S)) is not None:
+            # It is that which is to stop, unless it was dealt with long ago.
+            just = not request.names_one and self._rung(request, JUST_RUNG_S) is not None
+            if await self._hush(rung.satellite) or just:
+                return Outcome(key="core.timer.silenced")
+        timers = self.meant(request)
+        if not timers:
+            return await self._unlisted(request, "cancel")
+        if len(timers) > 1 and not request.for_all:
+            return self.which(request, timers, "cancel")
+        said = self._all_of(request, timers) if len(timers) > 1 else None
+        if said is None:
+            return await self._each(request, "cancel", timers)
+        undo = self._undoing(request, "cancel", timers)
+        outcome = await self._host.delegate(said, request.context)
+        if not done(outcome):
+            return outcome
+        self.spoke_of(request.context, (t.timer_id for t in timers), undo)
+        return self._did(request, "cancel", timers)
+
+    def _all_of(self, request: Request, timers: Sequence[Timer]) -> str | None:
+        """Home Assistant's words to cancel these timers at once; None when that would cancel
+        others too."""
+        running = request.running
+        if len(timers) == len(running):
+            return request.words.cancel_all(None)
+        areas = {t.area_id for t in timers}
+        area = self._lists.area(areas.pop()) if len(areas) == 1 else None
+        if area is None or len(timers) < sum(t.area_id == area.id for t in running):
+            return None
+        return request.words.cancel_all(area.name)
+
+    async def _each(self, request: Request, way: Way, timers: Sequence[Timer]) -> Outcome:
+        """Have Home Assistant cancel timers, pause them or let them go on, one after another.
+        What stops it is said only when it did nothing before."""
+        now = {t.timer_id: t for t in request.running}
+        undo = self._undoing(request, way, timers)
+        changed: list[Timer] = []
+        for timer in timers:
+            outcome = await self._tell(request, list(now.values()), timer, way)
+            if not done(outcome):
+                if changed:
+                    break
+                return outcome
+            changed.append(timer)
+            if way == "cancel":
+                del now[timer.timer_id]
+            else:
+                now[timer.timer_id] = replace(timer, status=AFTER[way])
+        self.spoke_of(request.context, (t.timer_id for t in changed), undo)
+        return self._did(request, way, changed)
+
+    def _undoing(
+        self, request: Request, way: Way, timers: Sequence[Timer], amount: int = 0
+    ) -> Undo:
+        """What takes back something that is about to be done to timers."""
+        if way != "cancel":
+            ids, back = {t.timer_id for t in timers}, OPPOSITE[way]
+
+            async def undo(request: Request) -> Outcome:
+                left = [t for t in request.running if t.timer_id in ids]
+                if not left:
+                    return self.none(request)
+                if back in {"add", "take"}:
+                    return await self._lengthen(request, left, amount, back)
+                return await self._each(request, back, left)
+
+            return undo
+        # What each is like is asked now: once it is cancelled, where it rings is forgotten.
+        again = [(max(1, round(t.left)), self._start_like(t)) for t in timers]
+
+        async def restore(request: Request) -> Outcome:
+            outcomes = [await start(left, request.context) for left, start in again]
+            failed = next((o for o in outcomes if o.severity != "info"), None)
+            if failed is not None or len(outcomes) == 1:
+                return failed or outcomes[0]
+            return self._did(request, "resume", timers)
+
+        return restore
+
+    async def _switch(self, request: Request, way: Literal["pause", "resume"]) -> Outcome:
+        """Pause timers, or let them go on."""
+        timers = self.meant(request, STATUS[way])
+        if not timers:
+            return await self._unlisted(request, way)
+        if len(timers) > 1 and not request.for_all:
+            return self.which(request, timers)
+        to_do = [t for t in timers if t.status == STATUS[way]]
+        # One that is so already is as it was wanted.
+        return await self._each(request, way, to_do) if to_do else self._did(request, way, timers)
+
+    async def _change(self, request: Request) -> Outcome:
+        """Give a timer more time or less, or have it start anew."""
+        way, amount = request.text("way"), seconds(request.arguments)
+        if (said := request.text("length")) is not None:
+            if (heard := request.words.heard(said)) is None:
+                return Outcome(key=DECLINED)
+            amount = seconds(heard)
+        timers, by = self.meant(request, "paused" if way == "again" else None), BY.get(way)
+        rung = self._rung(request, JUST_RUNG_S if timers else RUNG_S) if by == "add" else None
+        if rung is not None and amount:
+            return await self._start_like(rung)(amount, request.context)
+        if not timers:
+            return (
+                await self._unlisted(request, by, amount) if by and amount else self.none(request)
+            )
+        if len(timers) > 1 and not request.for_all:
+            return self.which(request, timers)
+        if by is not None and amount:
+            return await self._lengthen(request, timers, amount, by)
+        if by is not None:
+            facts: dict[str, Fact] = {"less": CountFact(value=1)} if by == "take" else {}
+            ask = Ask(argument="length", words=True)
+            return Outcome(key="core.timer.how_much", facts=facts, ask=ask)
+        if way == "again" and all(t.status == "paused" for t in timers):
+            return await self._each(request, "resume", timers)
+        outcomes = [await self._replace(request, timer, amount) for timer in timers]
+        failed = next((o for o in outcomes if o.severity != "info"), None)
+        if failed is not None or len(outcomes) == 1:
+            return failed or outcomes[0]
+        return self._did(request, "add", timers)
+
+    async def _lengthen(
+        self, request: Request, timers: Sequence[Timer], amount: int, way: Way
+    ) -> Outcome:
+        """Give timers more time, or less, but not so little that one would ring."""
+        if way == "take" and (short := next((t for t in timers if t.left <= amount), None)):
+            facts: dict[str, Fact] = {"left": lasting(about(short.left))}
+            if short.name is not None:
+                facts["name"] = TextFact(value=short.name)
+            return Outcome(key="core.timer.too_much", severity="warning", facts=facts)
+        for timer in timers:
+            for part in request.words.amounts(amount):
+                outcome = await self._tell(request, request.running, timer, way, part)
+                if not done(outcome):
+                    return outcome
+        undo = self._undoing(request, way, timers, amount)
+        self.spoke_of(request.context, (t.timer_id for t in timers), undo)
+        by = amount if way == "add" else -amount
+        changed = {"added" if way == "add" else "taken": lasting(amount)}
+        return self._did(request, way, [replace(t, left=t.left + by) for t in timers], **changed)
+
+    async def _replace(self, request: Request, timer: Timer, amount: int) -> Outcome:
+        """Start a timer anew, for another length when one is given: "no, fifteen minutes"."""
+        number = request.arguments.get("number")
+        if isinstance(number, int) and not amount:
+            length = round(timer.length)  # "no, fifteen" is in what the timer was said in
+            amount = number * next((u for u in (3600, 60) if length % u == 0), 1)
+        start = self._start_like(timer)
+        outcome = await self._tell(request, request.running, timer, "cancel")
+        if not done(outcome):
+            return outcome
+        return await start(amount or round(timer.length), request.context)
+
+    async def _left(self, request: Request) -> Outcome:
+        """How long is left: Home Assistant says it of one timer, and this of several."""
+        timers = self.meant(request)
+        if not timers:
+            return await self._unlisted(request, "left")
+        self.spoke_of(request.context, (t.timer_id for t in timers))
+        if len(timers) == 1 and request.text("every") is None:
+            outcome = await self._tell(request, request.running, timers[0], "left")
+            if not outcome.key.startswith("core.timer."):
+                return outcome
+        facts: dict[str, Fact] = {
+            "timers": self.listed(request, timers),
+            "count": CountFact(value=len(timers)),
+        }
+        return Outcome(key="core.timer.left", facts=facts)
+
+
+def _place(context: RequestContext) -> str:
+    return context.device_id or context.conversation_id or ""
+
+
+def _number(outcome: Outcome, fact: str) -> int | None:
+    """The first number above none that Home Assistant says in its answer."""
+    said = outcome.facts.get(fact)
+    found = re.search(r"[1-9]\d*", said.value) if isinstance(said, TextFact) else None
+    return None if found is None else int(found.group())
+
+
+def _for_a_timer(arguments: Mapping[str, object], context: RequestContext) -> bool:
+    """Whether "it", or a length alone, can be a timer's: only just after one was spoken of."""
+    after, it = context.after or "", text(arguments, "it")
+    if it == "paused":  # "go on"
+        return after == PAUSED
+    if text(arguments, "way") == "to" and text(arguments, "bare") is not None:
+        return after in STARTING
+    return it is None or after.startswith(ABOUT_TIMERS)

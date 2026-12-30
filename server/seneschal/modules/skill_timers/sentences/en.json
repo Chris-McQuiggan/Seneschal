@@ -4,34 +4,221 @@
 			"data": [
 				{
 					"sentences": [
-						"<start> [a|an] timer for <length> [<where>]",
-						"<start> [a|an] <length> timer [<where>]",
-						"<start> [a|an] <length> {name} timer [<where>]",
-						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} [<where>]",
-						"<start> [a|an] {name} timer for <length> [<where>]",
-						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} [<where>]",
-						"<start> [a|an] timer <where> for <length>",
-						"<start> [a|an] timer for <length> [<where>] <timer_too>",
-						"<start> [a|an] <length> timer [<where>] <timer_too>",
-						"<start> [a|an] <length> {name} timer [<where>] <timer_too>",
-						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} [<where>] <timer_too>",
-						"<start> [a|an] {name} timer for <length> [<where>] <timer_too>",
-						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} [<where>] <timer_too>",
-						"<start> [a|an] timer <where> for <length> <timer_too>",
-						"<start> [a|an] timer for <length> <timer_all_over>",
-						"<start> [a|an] <length> timer <timer_all_over>",
-						"<start> [a|an] <length> {name} timer <timer_all_over>",
-						"<start> [a|an] <length> timer (called|named|for) [the|my] {name} <timer_all_over>",
-						"<start> [a|an] {name} timer for <length> <timer_all_over>",
-						"<start> [a|an] timer for <length> (called|named|for) [the|my] {name} <timer_all_over>",
-						"<start> [a|an] timer <timer_all_over> for <length>",
-						"<start> [a|an] <length> timer <where> (called|named|for) [the|my] {name}",
-						"<start> [a|an] timer <where> for <length> (called|named|for) [the|my] {name}",
-						"<start> [a|an] <length> timer in [the|my] {timer_nowhere:nowhere}",
-						"<start> [a|an] timer for <length> in [the|my] {timer_nowhere:nowhere}",
-						"<start> [a|an] <length> timer [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}",
-						"<start> [a|an] timer for <length> [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}"
-					]
+						"<timer_set> timer [for|of|to] <length> [<where>]",
+						"<timer_set> <length> timer [<where>]",
+						"<timer_set> <length> {name} timer [<where>]",
+						"<timer_set> <length> timer <timer_for> {name} [<where>]",
+						"<timer_set> {name} timer [for|of|to] <length> [<where>]",
+						"<timer_set> timer [for|of|to] <length> <timer_for> {name} [<where>]",
+						"<timer_set> timer <where> for <length>",
+						"<timer_set> timer [for|of|to] <length> [<where>] <timer_too>",
+						"<timer_set> <length> timer [<where>] <timer_too>",
+						"<timer_set> <length> {name} timer [<where>] <timer_too>",
+						"<timer_set> <length> timer <timer_for> {name} [<where>] <timer_too>",
+						"<timer_set> {name} timer [for|of|to] <length> [<where>] <timer_too>",
+						"<timer_set> timer [for|of|to] <length> <timer_for> {name} [<where>] <timer_too>",
+						"<timer_set> timer <where> for <length> <timer_too>",
+						"<timer_set> timer [for|of|to] <length> <timer_all_over>",
+						"<timer_set> <length> timer <timer_all_over>",
+						"<timer_set> <length> {name} timer <timer_all_over>",
+						"<timer_set> <length> timer <timer_for> {name} <timer_all_over>",
+						"<timer_set> {name} timer [for|of|to] <length> <timer_all_over>",
+						"<timer_set> timer [for|of|to] <length> <timer_for> {name} <timer_all_over>",
+						"<timer_set> timer <timer_all_over> for <length>",
+						"<timer_set> <length> timer <where> <timer_for> {name}",
+						"<timer_set> timer <where> for <length> <timer_for> {name}",
+						"<timer_set> <length> timer in [the|my] {timer_nowhere:nowhere}",
+						"<timer_set> timer [for|of|to] <length> in [the|my] {timer_nowhere:nowhere}",
+						"<timer_set> <length> timer [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}",
+						"<timer_set> timer [for|of|to] <length> [<where>] <timer_and_ring_it> in [the|my] {timer_nowhere:nowhere}",
+						"<timer_set> timer <timer_for> {name} (for|of|to|at) <length> [<where>]",
+						"<timer_set> timer <timer_for> {name} (for|of|to|at) <length> [<where>] <timer_too>",
+						"[<timer_a>] timer [for|of] <length> [<where>]",
+						"[<timer_a>] <length> timer [<where>]",
+						"[<timer_a>] <length> {name} timer [<where>]",
+						"[<timer_a>] <length> timer <timer_for> {name} [<where>]",
+						"[<timer_a>] timer [for|of] <length> <timer_for> {name} [<where>]",
+						"[<timer_a>] timer <timer_for> {name} (for|of) <length> [<where>]",
+						"[<timer_go>] [<timer_a>] (countdown|count down) (of|from|for) <length>",
+						"[<timer_go>] [<timer_a>] <length> (countdown|count down)",
+						"count down [from|for] <length>",
+						"(time|clock) <length>",
+						"(time|clock) (me|us|it|this|that) for <length>",
+						"(time|clock) [the|my|our|some] {name} for <length>",
+						"<timer_tell> (in|after) <length> [from now]",
+						"<timer_tell> when <length> (is|are|has|have) (up|over|passed|gone|gone by|done)",
+						"(in|after) <length> <timer_tell>",
+						"[<timer_go>] [a|an|the|my|another] alarm (for|in) <length> [from now]",
+						"<timer_set> timer (for|of|to) {minutes} [<where>]",
+						"[<timer_a>] timer [for] {minutes} [<where>]",
+						"<timer_set> {name} timer (for|of|to) {minutes} [<where>]"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"{name} timer [for|of] <length> [<where>]"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"the",
+								"my",
+								"set",
+								"start",
+								"cancel",
+								"stop",
+								"pause",
+								"resume",
+								"add",
+								"turn",
+								"is",
+								"how",
+								"what",
+								"when",
+								"for"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"[<timer_go>] [<timer_a>] timer [<where>]",
+						"<timer_go> [<timer_a>] {name} timer [<where>]",
+						"<timer_go> [<timer_a>] timer <timer_for> {name} [<where>]",
+						"(set|start|begin|run|use) {timer_the:the} timer [<where>]",
+						"(set|start|begin|run|use) {timer_the:the} {name} timer [<where>]",
+						"(set|start|begin) [a|the] countdown"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"one",
+								"two",
+								"three",
+								"four",
+								"five",
+								"six",
+								"seven",
+								"eight",
+								"nine",
+								"ten",
+								"eleven",
+								"twelve",
+								"fifteen",
+								"twenty",
+								"thirty",
+								"forty",
+								"forty-five",
+								"fifty",
+								"past",
+								"a",
+								"an",
+								"the",
+								"my",
+								"our",
+								"that",
+								"another"
+							]
+						}
+					}
 				}
 			]
 		},
@@ -72,6 +259,1931 @@
 						"(turn|switch|shut) off (the|my|that|this) {name} timer",
 						"(turn|switch|shut) (the|my|that|this) {name} timer off"
 					]
+				}
+			]
+		},
+		"core.timers.cancel": {
+			"data": [
+				{
+					"sentences": [
+						"<timer_cancel> (<timer_ref>|<timer_every>)",
+						"(turn|switch|shut) (<timer_ref>|<timer_every>) off",
+						"(i|we) (don't|do not|no longer) need (<timer_ref>|<timer_every>) [any more|anymore|any longer]",
+						"stop (timing|counting|counting down)"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<timer_cancel> <timer_one>",
+						"(turn|switch|shut) <timer_one> off"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "it"
+					}
+				},
+				{
+					"sentences": [
+						"(cancel|stop|end|clear|delete|remove|scrap) {timer_pronoun:it}"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"cancel"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "done"
+					}
+				},
+				{
+					"sentences": [
+						"undo [it|that|this]",
+						"(bring|put|get) (it|that) back",
+						"restore (it|that)"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "undo"
+					}
+				}
+			]
+		},
+		"core.timers.pause": {
+			"data": [
+				{
+					"sentences": [
+						"<timer_pause> (<timer_ref>|<timer_every>)",
+						"(put|place) (<timer_ref>|<timer_every>) on (hold|pause)"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<timer_pause> {timer_pronoun:it}",
+						"put {timer_pronoun:it} on (hold|pause)"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<timer_pause> <timer_one>"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "it"
+					}
+				}
+			]
+		},
+		"core.timers.resume": {
+			"data": [
+				{
+					"sentences": [
+						"(resume|continue|unpause|carry on with|go on with) (<timer_ref>|<timer_every>)",
+						"(start|set|get|keep) (<timer_ref>|<timer_every>) (again|going|going again|running|running again)"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(resume|continue|unpause|carry on with) {timer_pronoun:it}",
+						"(start|set|get) {timer_pronoun:it} (again|going again|running again)"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(resume|continue|unpause|carry on with) <timer_one>"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "it"
+					}
+				},
+				{
+					"sentences": [
+						"(resume|continue|unpause|carry on|go on)"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "paused"
+					}
+				}
+			]
+		},
+		"core.timers.change": {
+			"data": [
+				{
+					"sentences": [
+						"(add|put) <timer_more> [(to|on|onto) <timer_that>]",
+						"(add|put) <timer_more> [more] time (to|on|onto) <timer_that>",
+						"give (me|us) (<timer_longer>|a (bit|little) (more time|longer))",
+						"give (<timer_ref>|<timer_every>) <timer_more>",
+						"(i|we) need <timer_longer> [(on|for) <timer_that>]",
+						"(extend|lengthen|prolong|increase) <timer_that> by <length>",
+						"(make|let) <timer_that> <length> longer",
+						"<timer_longer> (on|for) <timer_that>",
+						"(extend|lengthen|prolong) (<timer_ref>|<timer_every>)",
+						"(add|put) <timer_some> (to|on|onto) <timer_that>",
+						"give (<timer_ref>|<timer_every>) <timer_some>"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "add"
+					}
+				},
+				{
+					"sentences": [
+						"give {timer_pronoun:it} (<timer_more>|<timer_some>)",
+						"(extend|lengthen|prolong) {timer_pronoun:it}"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "add"
+					}
+				},
+				{
+					"sentences": [
+						"(add|put) (<timer_more>|<timer_some>) (to|on|onto) <timer_one>",
+						"give <timer_one> (<timer_more>|<timer_some>)",
+						"(extend|lengthen|prolong) <timer_one> [by <length>]"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "add",
+						"it": "it"
+					}
+				},
+				{
+					"sentences": [
+						"<timer_longer>"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "add",
+						"bare": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(add|put) <timer_more> (to|on|onto|for) (the|my|our) {name}",
+						"give (the|my|our) {name} <timer_more>",
+						"(i|we) need <timer_longer> (on|for) (the|my|our) {name}",
+						"<timer_longer> (on|for) (the|my|our) {name}"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "add",
+						"maybe": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(take|remove|subtract|knock|shave|cut|deduct) <length> (off|from|off of|out of) <timer_that>",
+						"(take|knock|shave|cut) <length> off",
+						"(take|knock|shave|cut) off <length>",
+						"(shorten|reduce|decrease|cut) <timer_that> by <length>",
+						"(shorten|reduce) (<timer_ref>|<timer_every>)",
+						"(take|remove|subtract|knock|shave|cut) <timer_some> (off|from|off of|out of) <timer_that>",
+						"make <timer_that> <length> shorter"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "take"
+					}
+				},
+				{
+					"sentences": [
+						"(shorten|reduce) {timer_pronoun:it}"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "take"
+					}
+				},
+				{
+					"sentences": [
+						"(make|change|reset|adjust|correct|switch) <timer_ref> [to|for] <length>"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "to"
+					}
+				},
+				{
+					"sentences": [
+						"(make|change|reset|adjust|correct|switch|set) {timer_pronoun:it} [to|for] <length> [instead]",
+						"(make|change|switch) {timer_pronoun:it} [to] {minutes:number} [instead]"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "to"
+					}
+				},
+				{
+					"sentences": [
+						"(change|switch) to <length>",
+						"(i meant|i mean|it should be|that should be|it should have been|that should have been|rather|try) (<length>|{minutes:number}) [instead]",
+						"[no|nope|sorry|wait|oops] <length> [instead]",
+						"[no|nope|sorry|wait|oops] {minutes:number} [instead]"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "to",
+						"bare": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(reset|start over) <timer_ref>",
+						"start <timer_ref> (over|from the beginning|from the start|from scratch|afresh|over again)",
+						"(reset|start) {timer_pronoun:it} (over|from the beginning|from the start|from scratch|over again)"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "over"
+					}
+				},
+				{
+					"sentences": [
+						"restart <timer_ref>",
+						"restart {timer_pronoun:it}"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"way": "again"
+					}
+				}
+			]
+		},
+		"core.timers.left": {
+			"data": [
+				{
+					"sentences": [
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for|in|with) <timer_ref>",
+						"<timer_how_long> (does|has|have) <timer_ref> (have|got|need) [<timer_left>]",
+						"<timer_how_long> (until|till|before|is it until) <timer_ref> <timer_ends>",
+						"what (is|'s) (left|remaining|the time|the time left) on <timer_ref>",
+						"what's (left|remaining|the time|the time left) on <timer_ref>",
+						"[the] time (left|remaining) on <timer_ref>",
+						"how (is|'s) <timer_ref> [doing|going|coming along|getting on]",
+						"how's <timer_ref> [doing|going|coming along|getting on]",
+						"(check|check on|read) <timer_ref>",
+						"(what is|what's) <timer_ref> (at|on|up to)",
+						"(what is|what's) (the status of|the state of) <timer_ref>",
+						"<timer_ref> status",
+						"(where is|where's) <timer_ref> [at]",
+						"when (does|will|is) <timer_ref> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
+						"is <timer_ref> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for|in|with) {timer_pronoun:it}",
+						"<timer_how_long> (does|do|has|have) {timer_pronoun:it} (have|got|need) [<timer_left>]",
+						"<timer_how_long> (until|till|before|is it until) {timer_pronoun:it} <timer_ends>",
+						"when (does|do|will|is|are) {timer_pronoun:it} [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
+						"is {timer_pronoun:it} (still running|still going|running|paused|<timer_over>) [yet|now]",
+						"(check|check on) {timer_pronoun:it}"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for|in|with) <timer_one>",
+						"(what|how) about <timer_one>"
+					],
+					"metadata": {
+						"first": true,
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"it": "it"
+					}
+				},
+				{
+					"sentences": [
+						"<timer_how_long> [<timer_has>] <timer_left> [now]",
+						"<timer_how_long> <timer_has> [now]",
+						"how much (time|longer)",
+						"time (left|remaining)",
+						"how much time have i got",
+						"is it (time|up|over) yet"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"bare": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(how many|what|which) timers (are|do|have) [there|i|we] [have|got] [<timer_running>]",
+						"(what|which) timers",
+						"how many timers",
+						"(list|show|show me|tell me|tell me about|read|read me|read out|what are|check) (all|all of|the|my|our|all my|all the|all of my|all of the) timers",
+						"(do i have|have i got|do we have|have we got|are there|is there) (any|a|any more|any other) (timer|timers) [<timer_running>]",
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for) [all|all of] [the|my|our] timers",
+						"how are [all] (my|the|our) timers [doing|going]",
+						"(what is|what's) (left|remaining) on [all|all of] [the|my|our] timers",
+						"when (do|will|are) [all|all of] [the|my|our] timers [be] (go off|finish|end|ring|run out|stop|<timer_over>)",
+						"are [all|all of] [the|my|our] timers (still running|still going|running|<timer_over>) [yet|now]"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"every": "all"
+					}
+				},
+				{
+					"sentences": [
+						"(is|are) [the|my|our] {name} <timer_over> [yet|now]",
+						"<timer_how_long> (until|till|before) [the|my|our] {name} (is|are) <timer_over>",
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for) (the|my|our) {name}",
+						"<timer_how_long> [<timer_has>] <timer_left> (on|for) {name}",
+						"<timer_how_long> (does|do|has|have) (the|my|our) {name} (have|got|need) [<timer_left>]",
+						"when (is|are|will) (the|my|our) {name} [be] <timer_over>",
+						"(how is|how's|how are) (the|my|our) {name} (doing|going|coming along|getting on)"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same"
+							]
+						}
+					},
+					"slots": {
+						"maybe": "yes"
+					}
 				}
 			]
 		}
@@ -126,6 +2238,30 @@
 				{
 					"in": "half hour",
 					"out": 30
+				},
+				{
+					"in": "a half hour",
+					"out": 30
+				},
+				{
+					"in": "quarter of an hour",
+					"out": 15
+				},
+				{
+					"in": "a quarter of an hour",
+					"out": 15
+				},
+				{
+					"in": "quarter hour",
+					"out": 15
+				},
+				{
+					"in": "a quarter hour",
+					"out": 15
+				},
+				{
+					"in": "three quarters of an hour",
+					"out": 45
 				}
 			]
 		},
@@ -161,6 +2297,10 @@
 				},
 				{
 					"in": "half minute",
+					"out": 30
+				},
+				{
+					"in": "a half minute",
 					"out": 30
 				}
 			]
@@ -329,13 +2469,440 @@
 				{
 					"in": "my",
 					"out": "yes"
+				},
+				{
+					"in": "our",
+					"out": "yes"
+				},
+				{
+					"in": "that",
+					"out": "yes"
+				}
+			]
+		},
+		"couple": {
+			"values": [
+				{
+					"in": "a couple of",
+					"out": 2
+				},
+				{
+					"in": "a couple",
+					"out": 2
+				},
+				{
+					"in": "couple of",
+					"out": 2
+				},
+				{
+					"in": "couple",
+					"out": 2
+				}
+			]
+		},
+		"decimal_hours": {
+			"values": [
+				{
+					"in": "0.5",
+					"out": 30
+				},
+				{
+					"in": "1.5",
+					"out": 90
+				},
+				{
+					"in": "2.5",
+					"out": 150
+				},
+				{
+					"in": "3.5",
+					"out": 210
+				},
+				{
+					"in": "4.5",
+					"out": 270
+				},
+				{
+					"in": "5.5",
+					"out": 330
+				},
+				{
+					"in": "6.5",
+					"out": 390
+				},
+				{
+					"in": "7.5",
+					"out": 450
+				},
+				{
+					"in": "8.5",
+					"out": 510
+				},
+				{
+					"in": "9.5",
+					"out": 570
+				},
+				{
+					"in": "10.5",
+					"out": 630
+				},
+				{
+					"in": "11.5",
+					"out": 690
+				},
+				{
+					"in": "12.5",
+					"out": 750
+				}
+			]
+		},
+		"decimal_minutes": {
+			"values": [
+				{
+					"in": "0.5",
+					"out": 30
+				},
+				{
+					"in": "1.5",
+					"out": 90
+				},
+				{
+					"in": "2.5",
+					"out": 150
+				},
+				{
+					"in": "3.5",
+					"out": 210
+				},
+				{
+					"in": "4.5",
+					"out": 270
+				},
+				{
+					"in": "5.5",
+					"out": 330
+				},
+				{
+					"in": "6.5",
+					"out": 390
+				},
+				{
+					"in": "7.5",
+					"out": 450
+				},
+				{
+					"in": "8.5",
+					"out": 510
+				},
+				{
+					"in": "9.5",
+					"out": 570
+				},
+				{
+					"in": "10.5",
+					"out": 630
+				},
+				{
+					"in": "11.5",
+					"out": 690
+				},
+				{
+					"in": "12.5",
+					"out": 750
+				},
+				{
+					"in": "13.5",
+					"out": 810
+				},
+				{
+					"in": "14.5",
+					"out": 870
+				},
+				{
+					"in": "15.5",
+					"out": 930
+				},
+				{
+					"in": "16.5",
+					"out": 990
+				},
+				{
+					"in": "17.5",
+					"out": 1050
+				},
+				{
+					"in": "18.5",
+					"out": 1110
+				},
+				{
+					"in": "19.5",
+					"out": 1170
+				},
+				{
+					"in": "20.5",
+					"out": 1230
+				},
+				{
+					"in": "21.5",
+					"out": 1290
+				},
+				{
+					"in": "22.5",
+					"out": 1350
+				},
+				{
+					"in": "23.5",
+					"out": 1410
+				},
+				{
+					"in": "24.5",
+					"out": 1470
+				},
+				{
+					"in": "25.5",
+					"out": 1530
+				},
+				{
+					"in": "26.5",
+					"out": 1590
+				},
+				{
+					"in": "27.5",
+					"out": 1650
+				},
+				{
+					"in": "28.5",
+					"out": 1710
+				},
+				{
+					"in": "29.5",
+					"out": 1770
+				},
+				{
+					"in": "30.5",
+					"out": 1830
+				}
+			]
+		},
+		"timer_pronoun": {
+			"values": [
+				{
+					"in": "it",
+					"out": "it"
+				},
+				{
+					"in": "that one",
+					"out": "it"
+				},
+				{
+					"in": "this one",
+					"out": "it"
+				},
+				{
+					"in": "that",
+					"out": "that"
+				},
+				{
+					"in": "this",
+					"out": "that"
+				},
+				{
+					"in": "them",
+					"out": "them"
+				},
+				{
+					"in": "those",
+					"out": "them"
+				},
+				{
+					"in": "these",
+					"out": "them"
+				}
+			]
+		},
+		"timer_last": {
+			"values": [
+				{
+					"in": "last",
+					"out": "yes"
+				},
+				{
+					"in": "latest",
+					"out": "yes"
+				},
+				{
+					"in": "newest",
+					"out": "yes"
+				},
+				{
+					"in": "most recent",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_other": {
+			"values": [
+				{
+					"in": "other",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_any": {
+			"values": [
+				{
+					"in": "a",
+					"out": "yes"
+				},
+				{
+					"in": "any",
+					"out": "yes"
+				},
+				{
+					"in": "one of the",
+					"out": "yes"
+				},
+				{
+					"in": "one of my",
+					"out": "yes"
+				},
+				{
+					"in": "one of our",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_one_of": {
+			"values": [
+				{
+					"in": "one of them",
+					"out": "yes"
+				},
+				{
+					"in": "one of those",
+					"out": "yes"
+				},
+				{
+					"in": "one of these",
+					"out": "yes"
+				}
+			]
+		},
+		"timer_all": {
+			"values": [
+				{
+					"in": "all",
+					"out": "all"
+				},
+				{
+					"in": "all of",
+					"out": "all"
+				},
+				{
+					"in": "every",
+					"out": "all"
+				},
+				{
+					"in": "every single",
+					"out": "all"
+				},
+				{
+					"in": "each",
+					"out": "all"
+				}
+			]
+		},
+		"timer_mine": {
+			"values": [
+				{
+					"in": "my",
+					"out": "here"
+				},
+				{
+					"in": "the",
+					"out": "here"
+				},
+				{
+					"in": "our",
+					"out": "here"
+				},
+				{
+					"in": "both",
+					"out": "here"
+				},
+				{
+					"in": "both of",
+					"out": "here"
+				},
+				{
+					"in": "both the",
+					"out": "here"
+				},
+				{
+					"in": "both my",
+					"out": "here"
+				},
+				{
+					"in": "both of the",
+					"out": "here"
+				},
+				{
+					"in": "both of my",
+					"out": "here"
+				},
+				{
+					"in": "these",
+					"out": "here"
+				},
+				{
+					"in": "those",
+					"out": "here"
+				}
+			]
+		},
+		"timer_several": {
+			"values": [
+				{
+					"in": "timers",
+					"out": "here"
+				}
+			]
+		},
+		"timer_nth": {
+			"values": [
+				{
+					"in": "first",
+					"out": 1
+				},
+				{
+					"in": "second",
+					"out": 2
+				},
+				{
+					"in": "third",
+					"out": 3
+				},
+				{
+					"in": "fourth",
+					"out": 4
+				},
+				{
+					"in": "fifth",
+					"out": 5
+				}
+			]
+		},
+		"timer_another": {
+			"values": [
+				{
+					"in": "another",
+					"out": 1
 				}
 			]
 		}
 	},
 	"expansion_rules": {
-		"start": "(set|start|make)",
-		"length": "({hours} hour[s] [and] [{minutes} minute[s]]|{hours} hour[s] and {fraction:minutes}|{hours} and {fraction:minutes} hour[s]|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes}|{minutes} minute[s])]|{half:minutes}|{minutes} minute[s] [and {seconds} second[s]]|{minutes} minute[s] and {fraction:seconds}|{minutes} and {fraction:seconds} minute[s]|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds}|{seconds} second[s])]|{half_minute:seconds}|{seconds} second[s])",
+		"length": "({hours} <hour> [and] [{minutes} [<minute>]]|{hours} <hour> and {fraction:minutes}|{hours} and {fraction:minutes} <hour>|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes})]|{one:hours} hour [and] {minutes} [<minute>]|{couple:hours} hours|{decimal_hours:minutes} <hour>|{half:minutes}|{minutes} <minute> [and] [{seconds} [<second>]]|{minutes} <minute> and {fraction:seconds}|{minutes} and {fraction:seconds} <minute>|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds})]|{one:minutes} minute [and] {seconds} [<second>]|{couple:minutes} minutes|{decimal_minutes:seconds} <minute>|{half_minute:seconds}|{seconds} <second>)",
 		"where": "(in|for) [the] {area:room}",
 		"timer_there": "((in|for) [the] {area:ring}|(in|for) [the] {area:ring} and [(in|for)] [the] {area:also}|{timer_here:ring}|{timer_here:ring} and [(in|for)] [the] {area:also}|{timer_everywhere:ring}|<timer_floor>)",
 		"timer_too": "(<timer_and_ring_it> <timer_there> [too|as well|also]|(that|which) (rings|goes off|sounds) <timer_there> [too|as well|also]|(and|then|and then) (tell|warn|call|alert) (me|us) <timer_there> [<timer_done>]|(and|then|and then) let (me|us) know <timer_there> [<timer_done>]|(and|then|and then) (tell|warn|call|alert) <timer_whom> [<timer_done>]|(and|then|and then) let <timer_whom> know [<timer_done>])",
@@ -346,6 +2913,33 @@
 		"timer_is_done": "(when|once|as soon as) (({timer_it:it}|(the|my|that|this) timer|(the|my|that|this) {name} timer|{timer_the:it} {name}) ((is|has|are) (done|finished|up|ready|over|complete|ended)|(finishes|ends|rings|goes off))|({timer_its:it}|(the|my|that|this) timer's|(the|my|that|this) {name} timer's|{timer_the:it} {name}'s) (done|finished|up|ready|over|complete|ended))",
 		"timer_sounding": "[the|my|this|that] (timer|timers|alarm|ringing|noise|beeping|buzzing)",
 		"timer_and_ring_it": "(and|then|and then) (ring|ring it|(make|have|let) it (ring|go off))",
-		"timer_whom": "({timer_me:ring}|{timer_everyone:ring}|[the] {area:ring}|[the] {area:ring} and [the] {area:also}|<timer_floor>)"
+		"timer_whom": "({timer_me:ring}|{timer_everyone:ring}|[the] {area:ring}|[the] {area:ring} and [the] {area:also}|<timer_floor>)",
+		"hour": "(hour[s]|hr[s])",
+		"minute": "(minute[s]|min[s])",
+		"second": "(second[s]|sec[s])",
+		"timer_long": "({hours:of_hours} <hour> [and] [{minutes:of_minutes} [<minute>]]|{hours:of_hours} <hour> and {fraction:of_minutes}|{hours:of_hours} and {fraction:of_minutes} <hour>|{one:of_hours} hour [and ({fraction:of_minutes}|[a] {half:of_minutes})]|{one:of_hours} hour [and] {minutes:of_minutes} [<minute>]|{couple:of_hours} hours|{decimal_hours:of_minutes} <hour>|{half:of_minutes}|{minutes:of_minutes} <minute> [and] [{seconds:of_seconds} [<second>]]|{minutes:of_minutes} <minute> and {fraction:of_seconds}|{minutes:of_minutes} and {fraction:of_seconds} <minute>|{one:of_minutes} minute [and ({fraction:of_seconds}|[a] {half_minute:of_seconds})]|{one:of_minutes} minute [and] {seconds:of_seconds} [<second>]|{couple:of_minutes} minutes|{decimal_minutes:of_seconds} <minute>|{half_minute:of_seconds}|{seconds:of_seconds} <second>)",
+		"timer_go": "((set|start|make|create|begin|run|have|get|give|put on|add|do|use) [me|us]|(i|we) (need|want)|(i'd|we'd) like)",
+		"timer_a": "(a|an|another|one more|(a|an|one|the|another) (new|quick|second|third|extra|countdown))",
+		"timer_set": "<timer_go> [<timer_a>|the|my|our]",
+		"timer_for": "(called|named|for|labelled|labeled) [the|my|our|some]",
+		"timer_tell": "((tell|warn|alert|remind|wake|call|ping|notify|nudge|buzz|beep) (me|us) [up]|let (me|us) know)",
+		"timer_art": "(the|my|our|that|this)",
+		"timer_in": "[in|on] [the|my] {area:room}",
+		"timer_ref": "(([<timer_art>] (timer|countdown)|{timer_any:any} (timer|countdown|timers)) [i (set|started)|that's (running|on|going)|that is (running|on|going)]|[<timer_art>] timer in [the|my] {area:room}|[<timer_art>] {name} timer|[<timer_art>] timer (called|named|for|on) [the|my|our] {name}|[<timer_art>] <timer_long> timer [in [the|my] {area:room}]|[<timer_art>] timer for <timer_long>|[<timer_art>] {timer_last:newest} timer [i (set|started)]|[<timer_art>] {timer_other:other} timer)",
+		"timer_one": "(the {name} one|the <timer_long> one|the one (for|called) [the|my|our] {name}|the one in [the|my] {area:room}|the {timer_nth:nth} [one]|the {timer_last:newest} one|the {timer_other:other} one|{timer_one_of:any})",
+		"timer_every": "({timer_all:every} [the|my|our] (timer|timers)|{timer_mine:every} timers|{timer_several:every}) [in [the|my] {area:room}|that are (running|on|going)]",
+		"timer_cancel": "(cancel|stop|end|clear|delete|remove|kill|quit|scrap|forget|forget about|abort|dismiss|get rid of|turn off|switch off|shut off|never mind)",
+		"timer_pause": "(pause|hold|freeze|suspend)",
+		"timer_extra": "(more|extra|additional)",
+		"timer_longer": "(<length> (more|extra|longer)|another <length>|(an|a) (extra|additional) <length>|{minutes} <timer_extra> <minute>|{hours} <timer_extra> <hour>|{seconds} <timer_extra> <second>|{one:minutes} <timer_extra> minute|{one:hours} <timer_extra> hour|{timer_another:minutes} minute|{timer_another:hours} hour|{couple:minutes} <timer_extra> minutes|another {couple:minutes} minutes)",
+		"timer_more": "(<length>|<timer_longer>)",
+		"timer_that": "(it|that|this|<timer_ref>|<timer_every>)",
+		"timer_some": "([some|a (bit|little) [of]] [more|extra] time|a (bit|little) (more|extra|longer))",
+		"timer_how_long": "how (long|much time|much longer|many minutes|much)",
+		"timer_has": "(is|are|have i got|have we got|do i have|do we have|is there)",
+		"timer_left": "(left|to go|remaining|still left|still to go)",
+		"timer_over": "(done|finished|up|ready|over|complete|ended|through|cooked|baked)",
+		"timer_ends": "(is <timer_over>|goes off|finishes|ends|rings|runs out|stops)",
+		"timer_running": "(running|set|on|going|active|left)"
 	}
 }

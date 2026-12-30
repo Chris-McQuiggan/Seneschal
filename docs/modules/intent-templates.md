@@ -71,6 +71,8 @@ sentences as `sentences/<locale>.json` in its package.
   me". A request is matched without such words around it first, and then as it was said, so that a wildcard
   takes in no "please" and a sentence that has such words of its own is still heard. The same is so for the
   administrator's phrases. The words are listed per locale.
+- **Numbers** are often written joined to the word after them. "A 10-minute timer" is matched as "a 10
+  minute timer" first, and then as it was written; a wildcard keeps what was written ("7-up").
 - **Claims:** "it's {person}", "this is {person}" and "I'm {person}" are accepted before or after
   any sentence, per locale, and give the request a claimed person (design 7.3). The same phrases,
   or the name alone, answer "who's asking?".

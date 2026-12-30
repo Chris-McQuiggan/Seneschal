@@ -123,6 +123,29 @@ class AgendaFact(_Fact):
     items: tuple[AgendaItem, ...]
 
 
+class TimerItem(BaseModel):
+    """A timer of a `TimersFact`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: None for one that was given none: it goes by how long it was started for.
+    name: str | None = None
+    #: How long it was started for, in milliseconds.
+    length_ms: int
+    #: How much of that is left, in milliseconds.
+    left_ms: int
+    paused: bool = False
+    #: The room it is in, when that is not where it is asked about.
+    room: str | None = None
+
+
+class TimersFact(_Fact):
+    """Timers and what is left of each, such as all those that are running."""
+
+    type: Literal["timers"] = "timers"
+    items: tuple[TimerItem, ...]
+
+
 Fact = Annotated[
     TextFact
     | CountFact
@@ -132,7 +155,8 @@ Fact = Annotated[
     | DateFact
     | RoomFact
     | ListFact
-    | AgendaFact,
+    | AgendaFact
+    | TimersFact,
     Field(discriminator="type"),
 ]
 
@@ -149,7 +173,8 @@ class Ask(BaseModel):
     keeps the tool call and, when the next request names one of the choices, runs it again
     with that value (design 6.5). With `yes`, so does an answer that agrees, and one that refuses
     ends the question as "never mind" does. With `words`, the next request is the value, whatever
-    it is, and is not acted on in any other way."""
+    it is, and is not acted on in any other way; a tool that declines it, as no answer to what it
+    asked, leaves it to be a request of its own."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

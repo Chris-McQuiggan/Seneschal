@@ -19,6 +19,7 @@ from seneschal_surface import ACTIONS, REPLIES
 from seneschal.api import (
     AreaRef,
     DisplayClients,
+    IntentMatch,
     Module,
     RequestContext,
     TextFact,
@@ -138,9 +139,18 @@ def understands(*clients: Client) -> TemplateIntents:
 HOUSE = understands(Client("kitchen", "Kitchen display", "kitchen"), Client("hall", "Hall", "hall"))
 
 
+def matches(text: str) -> list[IntentMatch]:
+    """The tools a request is for, when no timer was just spoken of: "it" would be that."""
+    return [
+        match
+        for match in HOUSE.recognize(text, CTX)
+        if not (match.tool_id.startswith("core.timers.") and "it" in match.arguments)
+    ]
+
+
 def meant(text: str) -> tuple[str, dict[str, Value]] | None:
     """The first tool a request is for, and its arguments."""
-    found = HOUSE.recognize(text, CTX)
+    found = matches(text)
     return (found[0].tool_id, found[0].arguments) if found else None
 
 
@@ -151,9 +161,9 @@ def meant(text: str) -> tuple[str, dict[str, Value]] | None:
     ("said", "action"), [(said, a.id) for a in ACTIONS.values() for said in a.examples]
 )
 def test_what_the_catalogue_says_people_may_say(said: str, action: str) -> None:
-    tools = [match.tool_id for match in HOUSE.recognize(said, CTX)]
+    found = [match.tool_id for match in matches(said)]
     # These two may be for a sound first.
-    assert tools[:1] == [action] or (said in ("stop", "mute") and action in tools)
+    assert found[:1] == [action] or (said in ("stop", "mute") and action in found)
 
 
 #: The action each request is for, with its arguments.

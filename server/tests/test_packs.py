@@ -21,6 +21,7 @@ from seneschal.api import (
     PackEditor,
     RequestContext,
     TextFact,
+    TimersFact,
 )
 from seneschal.core.characters import shipped_cast
 from seneschal.core.modules import ENTRY_POINT_GROUP
@@ -113,6 +114,7 @@ def test_sample_facts_by_type_and_example() -> None:
         "room": FactSpec(type="room"),
         "list": FactSpec(type="list"),
         "agenda": FactSpec(type="agenda"),
+        "timers": FactSpec(type="timers"),
         "maybe": FactSpec(type="count", optional=True),
     }
     entry = CatalogueEntry(key="a.b", source="test", facts=specs)
@@ -127,6 +129,8 @@ def test_sample_facts_by_type_and_example() -> None:
     assert isinstance(facts["list"], ListFact)
     assert isinstance(facts["agenda"], AgendaFact)
     assert [item.iso for item in facts["agenda"].items] == ["2026-12-17", "2026-12-18"]
+    assert isinstance(facts["timers"], TimersFact)
+    assert [item.name for item in facts["timers"].items] == ["pasta", None]
     assert "maybe" in facts
     assert "maybe" not in sample_facts(entry, NOW, "UTC", optional=False)
     assert sample_facts(None, NOW, "UTC") == {}

@@ -29,6 +29,8 @@ from seneschal.api import (
     OutcomeSpec,
     RoomFact,
     TextFact,
+    TimerItem,
+    TimersFact,
 )
 from seneschal.core import markup
 from seneschal.core.responder import says_more
@@ -298,6 +300,13 @@ def sample_fact(name: str, spec: FactSpec, now: Instant, timezone: str) -> Fact:
             today = now.to_tz(timezone).date()  # pyright: ignore[reportUnknownMemberType]
             days = ((today, "the first thing"), (today.add(days=1), "the second"))
             return AgendaFact(items=tuple(AgendaItem(iso=d.format_iso(), name=n) for d, n in days))
+        case "timers":
+            return TimersFact(
+                items=(
+                    TimerItem(name="pasta", length_ms=600_000, left_ms=240_000),
+                    TimerItem(length_ms=900_000, left_ms=480_000),
+                )
+            )
 
 
 def sample_facts(

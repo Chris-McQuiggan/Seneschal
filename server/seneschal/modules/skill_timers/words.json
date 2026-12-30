@@ -1,0 +1,60 @@
+{
+	"en": {
+		"units": {
+			"hours": [
+				"{n} hour",
+				"{n} hours"
+			],
+			"minutes": [
+				"{n} minute",
+				"{n} minutes"
+			],
+			"seconds": [
+				"{n} second",
+				"{n} seconds"
+			]
+		},
+		"start": "set a timer for {length}",
+		"start_named": "set a timer for {length} called {name}",
+		"cancel": "cancel {timer}",
+		"cancel_all": "cancel all timers",
+		"cancel_room": "cancel all timers in the {room}",
+		"pause": "pause {timer}",
+		"resume": "resume {timer}",
+		"add": "add {length} to {timer}",
+		"take": "take {length} off {timer}",
+		"left": "how long is left on {timer}",
+		"the": "the timer",
+		"the_named": "the {name} timer",
+		"the_called": "the timer called {name}",
+		"the_long": "the {length} timer",
+		"the_in": "the timer in the {room}",
+		"all": [
+			"both",
+			"both of them",
+			"all",
+			"all of them",
+			"all of those",
+			"every one",
+			"every one of them",
+			"everything"
+		],
+		"order": [
+			"first",
+			"second",
+			"third",
+			"fourth",
+			"fifth"
+		],
+		"called": [
+			"{way} timer"
+		],
+		"answers": [
+			"[(for|make it|about|say|it's|let's say|try|do)] <length> [(more|extra|longer)]",
+			"[(for|make it|about|say|it's|let's say|try|do)] {minutes}",
+			"[(for|make it|about|say|it's|let's say|try|do)] <length> <timer_for> {name}",
+			"<timer_set> timer (for|of|to) <length>",
+			"<timer_longer>"
+		]
+	}
+}

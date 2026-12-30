@@ -12,6 +12,8 @@ describe("preview facts", () => {
 		const cases: [Fact, string][] = [
 			[{ items: ["a"] }, "list"],
 			[{ items: [{ iso: "2026-01-02", name: "a" }] }, "agenda"],
+			[{ items: [{ length_ms: 1, left_ms: 1 }] }, "timers"],
+			[{ items: [] }, "list"],
 			[{ area_id: "k", name: "K" }, "room"],
 			[{ epoch_ms: 0 }, "instant"],
 			[{ iso: "2026-01-02" }, "date"],
@@ -45,6 +47,28 @@ describe("preview facts", () => {
 					],
 				},
 				"2026-01-02 lunch: Fish; chips: a pie; 2026-01-03: Soup",
+			],
+			[
+				{
+					type: "timers",
+					items: [
+						{
+							name: "beef lasagne",
+							length_ms: 5_400_000,
+							left_ms: 4_205_000,
+							paused: false,
+							room: null,
+						},
+						{
+							name: null,
+							length_ms: 600_000,
+							left_ms: 5_000,
+							paused: true,
+							room: "Living room",
+						},
+					],
+				},
+				"beef lasagne 1:30:00 1:10:05; 10:00 0:05 paused in Living room",
 			],
 			[instant as Fact, "2026-01-02T03:04"],
 		];
@@ -88,6 +112,9 @@ describe("preview facts", () => {
 			["agenda", "Soup"],
 			["agenda", "2026-01-02 lunch"],
 			["agenda", "2026-01-02: Soup; 2026-01-03"],
+			["timers", ""],
+			["timers", "pasta 10:00"],
+			["timers", "pasta 10:00 4:00; rice"],
 		] as const) {
 			expect(fromText(type, text), `${type} ${text}`).toBeNull();
 		}
@@ -101,5 +128,6 @@ describe("preview facts", () => {
 		expect(inputType("date")).toBe("date");
 		expect(inputType("list")).toBe("text");
 		expect(inputType("agenda")).toBe("text");
+		expect(inputType("timers")).toBe("text");
 	});
 });

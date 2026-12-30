@@ -69,6 +69,8 @@ _GAP = r"[\s,.;:!?\-]"
 _END = r"[\s.!?]*$"
 #: A name not among the people, in an answer: one or two words.
 _ANY_NAME = r"[^\W\d_][\w'\u2019\-]*(?:\s+[^\W\d_][\w'\u2019\-]*)?"
+#: A number joined to the word after it, as speech is often written down.
+_JOINED = re.compile(r"(?<=\d)-(?=[^\W\d_])")
 #: A list a sentence uses: `{name}` or `{name:slot}`.
 _LIST_REF = re.compile(r"\{\s*([A-Za-z0-9_]+)\s*(?::[^}]*)?\}")
 
@@ -380,7 +382,8 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     ) -> tuple[IntentMatch, ...]:
         """Each tool's best sentence whose arguments fit, the best tool first, and before it one
         whose sentence is marked `FIRST`. The bare request comes before the polite one, so that no
-        wildcard takes in the "please" after it."""
+        wildcard takes in the "please" after it; and "a 10-minute timer" is first one of 10 minutes,
+        and then as it is written, which a thing may be called."""
         if intents is None or not text.strip():
             return ()
         lists = {**self._missing, **self._lists}
@@ -389,7 +392,8 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         ranked = (
             (said, result)
             for said in dict.fromkeys((without_politeness(text, language), text))
-            for result in recognize_ranked(said, intents, slot_lists=lists, best_metadata_key=FIRST)
+            for way in dict.fromkeys((_JOINED.sub(" ", said), said))
+            for result in recognize_ranked(way, intents, slot_lists=lists, best_metadata_key=FIRST)
         )
         for said, result in ranked:
             tool = result.intent.name

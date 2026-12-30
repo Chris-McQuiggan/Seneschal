@@ -2,7 +2,7 @@
 
 import pytest
 
-from seneschal.core.ending import agrees, ends, refuses
+from seneschal.core.ending import agrees, ends, refuses, undoes
 
 
 @pytest.mark.parametrize(
@@ -27,6 +27,17 @@ def test_ends_at_any_time(text: str) -> None:
 def test_ends_only_while_listening(text: str) -> None:
     assert ends(text, "Isabeau", listening=True)
     assert not ends(text, "Isabeau", listening=False)
+
+
+@pytest.mark.parametrize("text", ["Cancel that, thanks", "stop that", "cancel", "Cancel it!"])
+def test_what_may_be_for_what_was_just_done(text: str) -> None:
+    assert undoes(text, "Isabeau")
+    assert ends(text, "Isabeau", listening=True)
+
+
+@pytest.mark.parametrize("text", ["stop", "No", "never mind", "stop talking", "that's all", ""])
+def test_what_is_only_for_the_conversation(text: str) -> None:
+    assert not undoes(text, "Isabeau")
 
 
 @pytest.mark.parametrize(

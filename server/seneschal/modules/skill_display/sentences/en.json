@@ -41,6 +41,9 @@
 					],
 					"slots": {
 						"kind": "timer"
+					},
+					"metadata": {
+						"first": true
 					}
 				},
 				{

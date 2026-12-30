@@ -25,6 +25,8 @@ from seneschal.api.outcome import (
     NumberFact,
     RoomFact,
     TextFact,
+    TimerItem,
+    TimersFact,
 )
 
 _ONES = [
@@ -138,7 +140,7 @@ def _in_zone(moment: Instant, zone: str) -> ZonedDateTime:
 
 
 #: Format specs a placeholder may name, as `{name:spec}`.
-SPECS = frozenset({"time", "date", "day", "relative", "or"})
+SPECS = frozenset({"time", "date", "day", "relative", "or", "names"})
 #: A day by how far off it is, where it has a word of its own.
 _NEAR = {-1: "yesterday", 0: "today", 1: "tomorrow"}
 
@@ -191,6 +193,37 @@ def agenda(items: Sequence[AgendaItem], today: Date, spec: str | None = None) ->
             words = f"{when}, {words}"
         said.append(words)
     return f"{'; '.join(said[:-1])}; and {said[-1]}" if said[1:] else "".join(said)
+
+
+def _timer(item: TimerItem, items: Sequence[TimerItem]) -> str:
+    """ "the pasta timer", "the ten minute timer in the kitchen". Where another of them has the same
+    name, its length tells it from that: "the five minute pasta timer"."""
+
+    def known(timer: TimerItem) -> tuple[str, str | None]:
+        return (timer.name or "").casefold(), timer.room
+
+    words = item.name or ""
+    if not words or sum(known(other) == known(item) for other in items) > 1:
+        length = duration(item.length_ms).replace("half an ", "half ").replace("half a ", "half ")
+        words = f"{length.removesuffix('s')} {words}".rstrip()
+    called = _the(f"{words} timer", noun=True)
+    if not item.room:
+        return called
+    place = _the(item.room, noun=False)
+    return f"{called} {_before('in', place)}{place}"
+
+
+def timers(items: Sequence[TimerItem], spec: str | None = None) -> str:
+    """ "four minutes on the pasta timer and eight minutes on the ten minute timer"; with `names`
+    or `or` only what they are called: "the pasta timer or the ten minute timer"."""
+    called = [_timer(item, items) for item in items]
+    if spec is not None:
+        return _join(called, "or" if spec == "or" else "and")
+    left = [duration(item.left_ms) for item in items]
+    each = list(zip(items, called, left, strict=True))
+    running = [f"{left} on {name}" for item, name, left in each if not item.paused]
+    paused = [f"{name} is paused with {left} left" for item, name, left in each if item.paused]
+    return ", and ".join(_join(part) for part in (running, paused) if part)
 
 
 def _zoned(
@@ -273,6 +306,8 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
             return _join(list(items), "or" if spec == "or" else "and")
         case AgendaFact(items=items):
             return agenda(items, _zoned(0, timezone, now)[1].date(), spec)
+        case TimersFact(items=items):
+            return timers(items, spec)
 
 
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")

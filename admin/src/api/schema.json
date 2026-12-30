@@ -2067,7 +2067,8 @@
 									"list": "#/$defs/ListFact",
 									"number": "#/$defs/NumberFact",
 									"room": "#/$defs/RoomFact",
-									"text": "#/$defs/TextFact"
+									"text": "#/$defs/TextFact",
+									"timers": "#/$defs/TimersFact"
 								},
 								"propertyName": "type"
 							},
@@ -2098,6 +2099,9 @@
 								},
 								{
 									"$ref": "#/$defs/AgendaFact"
+								},
+								{
+									"$ref": "#/$defs/TimersFact"
 								}
 							]
 						},
@@ -2123,7 +2127,8 @@
 						"date",
 						"room",
 						"list",
-						"agenda"
+						"agenda",
+						"timers"
 					],
 					"title": "Type",
 					"type": "string"
@@ -3642,7 +3647,8 @@
 											"list": "#/$defs/ListFact",
 											"number": "#/$defs/NumberFact",
 											"room": "#/$defs/RoomFact",
-											"text": "#/$defs/TextFact"
+											"text": "#/$defs/TextFact",
+											"timers": "#/$defs/TimersFact"
 										},
 										"propertyName": "type"
 									},
@@ -3673,6 +3679,9 @@
 										},
 										{
 											"$ref": "#/$defs/AgendaFact"
+										},
+										{
+											"$ref": "#/$defs/TimersFact"
 										}
 									]
 								},
@@ -3723,7 +3732,8 @@
 								"list": "#/$defs/ListFact",
 								"number": "#/$defs/NumberFact",
 								"room": "#/$defs/RoomFact",
-								"text": "#/$defs/TextFact"
+								"text": "#/$defs/TextFact",
+								"timers": "#/$defs/TimersFact"
 							},
 							"propertyName": "type"
 						},
@@ -3754,6 +3764,9 @@
 							},
 							{
 								"$ref": "#/$defs/AgendaFact"
+							},
+							{
+								"$ref": "#/$defs/TimersFact"
 							}
 						]
 					},
@@ -3829,7 +3842,8 @@
 								"list": "#/$defs/ListFact",
 								"number": "#/$defs/NumberFact",
 								"room": "#/$defs/RoomFact",
-								"text": "#/$defs/TextFact"
+								"text": "#/$defs/TextFact",
+								"timers": "#/$defs/TimersFact"
 							},
 							"propertyName": "type"
 						},
@@ -3860,6 +3874,9 @@
 							},
 							{
 								"$ref": "#/$defs/AgendaFact"
+							},
+							{
+								"$ref": "#/$defs/TimersFact"
 							}
 						]
 					},
@@ -6099,6 +6116,55 @@
 			"title": "TextFact",
 			"type": "object"
 		},
+		"TimerItem": {
+			"additionalProperties": false,
+			"description": "A timer of a `TimersFact`.",
+			"properties": {
+				"left_ms": {
+					"title": "Left Ms",
+					"type": "integer"
+				},
+				"length_ms": {
+					"title": "Length Ms",
+					"type": "integer"
+				},
+				"name": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Name"
+				},
+				"paused": {
+					"default": false,
+					"title": "Paused",
+					"type": "boolean"
+				},
+				"room": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Room"
+				}
+			},
+			"required": [
+				"length_ms",
+				"left_ms"
+			],
+			"title": "TimerItem",
+			"type": "object"
+		},
 		"TimerSatellite": {
 			"additionalProperties": false,
 			"description": "The satellite to hold a room's timers; None goes back to the first by name.",
@@ -6118,6 +6184,30 @@
 				}
 			},
 			"title": "TimerSatellite",
+			"type": "object"
+		},
+		"TimersFact": {
+			"additionalProperties": false,
+			"description": "Timers and what is left of each, such as all those that are running.",
+			"properties": {
+				"items": {
+					"items": {
+						"$ref": "#/$defs/TimerItem"
+					},
+					"title": "Items",
+					"type": "array"
+				},
+				"type": {
+					"const": "timers",
+					"default": "timers",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"title": "TimersFact",
 			"type": "object"
 		},
 		"TlsOut": {

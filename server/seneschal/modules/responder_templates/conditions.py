@@ -32,6 +32,7 @@ from seneschal.api import (
     RequestContext,
     RoomFact,
     TextFact,
+    TimersFact,
 )
 
 MAX_LENGTH = 500
@@ -283,7 +284,7 @@ def _fact_value(fact: Fact) -> Value:
             return a
         case ListFact(items=items):
             return items
-        case AgendaFact(items=items):
+        case AgendaFact(items=items) | TimersFact(items=items):
             return tuple(item.name for item in items)
 
 
