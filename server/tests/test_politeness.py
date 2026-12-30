@@ -27,6 +27,7 @@ __all__ = ["house"]
         ("I\u2019d like to see the calendar", "see the calendar"),
         ("id like to see the calendar", "see the calendar"),
         ("ok, so can you please stop", "stop"),
+        ("may we see the calendar", "see the calendar"),
         ("Go ahead and pause it, if you don't mind.", "pause it"),
         ("Good morning! What time is it?", "What time is it?"),
         ("good evening turn on the lights", "turn on the lights"),
@@ -339,6 +340,8 @@ async def test_a_request_may_come_with_a_reason(house: Api) -> None:
     [
         ("can I open the garage door", "question"),
         ("it's Robin, can I open the garage door", "question"),
+        ("excuse me, can I open the garage door", "question"),
+        ("Isabeau, good morning, may we unlock the front door please", "question"),
         ("could you close the garage door at seven", "later"),
         ("we're going out, open the blinds when it gets light", "rule"),
     ],
