@@ -65,6 +65,11 @@ sentences as `sentences/<locale>.json` in its package.
   alias), the names of the people on the **People** page (`{person}`, each giving the name as it is written
   there), and lists a module or client declares. A client's lists can change while it is connected (design 12);
   an update recompiles no sentences, and a list that has not changed is not built again.
+- **Changes:** nobody is answered while sentences are parsed, so a file stays parsed when another changes. A
+  display client that connects or declares other commands, a renamed area or a new sentence of the
+  administrator's costs only its own.
+- **Expansion rules:** a file may use those of another. A rule that no file has matches nothing, and is named
+  in the problems with the file that uses it.
 - **Regions:** a language's sentences are also those of its regions: a request in `en-GB` matches the
   sentences of `en` and any of `en-GB`'s own, whose lists and expansion rules replace those of the same name.
 - **Politeness:** no sentence needs to allow for "good morning", "thank you", "could you", "please" or "for

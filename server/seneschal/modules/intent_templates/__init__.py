@@ -22,13 +22,22 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import replace
+from functools import lru_cache
 from itertools import islice
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 from hassil import Intents
-from hassil.expression import Expression, Group, ListReference, RuleReference
-from hassil.intents import RangeSlotList, TextSlotList, WildcardSlotList
+from hassil.expression import (
+    Alternative,
+    Expression,
+    Group,
+    ListReference,
+    RuleReference,
+    Sentence,
+)
+from hassil.intents import Intent, RangeSlotList, TextSlotList, WildcardSlotList
 from hassil.intents import SlotList as HassilSlotList
 from hassil.models import MatchEntity
 from hassil.parse_expression import parse_sentence
@@ -51,7 +60,8 @@ from seneschal.api import (
     without_politeness,
 )
 
-SECTIONS = ("intents", "lists", "expansion_rules")
+#: What the files of a language share: a sentence of one may use a list or a rule of another.
+SHARED = ("lists", "expansion_rules")
 #: In the `metadata` of a group of sentences: where several tools have the same words, the one these
 #: are for is tried first. "Next" is for a page on the screen before it is for the music.
 FIRST = "first"
@@ -64,6 +74,11 @@ LAST = "last"
 #: The most numbers of a range that is said in words. Each is worked out when the range is first
 #: used, and nobody is answered meanwhile: a hundred thousand take seconds.
 MOST_IN_WORDS = 2_000
+#: How many files are kept parsed: every module's, each display client's and the administrator's,
+#: in more than one language.
+FILES_KEPT = 64
+#: A rule that nothing matches, for one that no file has: hassil gives up on a request over those.
+_NOTHING = Sentence(Alternative())
 #: How a person says who they are, per locale, before a name (design 7.3). An apostrophe also
 #: matches a typographic one, and may be left out, as speech-to-text sometimes does.
 CLAIM_PHRASES: dict[str, tuple[str, ...]] = {
@@ -196,71 +211,109 @@ def find_claim(
     return None
 
 
-def _check(intents: Intents) -> None:
-    """Parse every sentence and look at every range now: hassil does so only when first used."""
+def _check(intents: Intents) -> frozenset[str]:
+    """Parse every sentence and look at every range now: hassil does so only when first used. The
+    names of the rules they use."""
+    rules: set[str] = set()
     sentences = [s for i in intents.intents.values() for data in i.data for s in data.sentences]
     for sentence in (*sentences, *intents.expansion_rules.values()):
         for found in _references(sentence.expression, {}):
-            if isinstance(found, ListReference):
-                problem = _range_problem(found, intents.slot_lists)
-                if problem is not None:
-                    raise ValueError(problem)
+            if isinstance(found, str):
+                rules.add(found)
+            elif (problem := _range_problem(found, intents.slot_lists)) is not None:
+                raise ValueError(problem)
+    return frozenset(rules)
+
+
+class _UnusableError(Exception):
+    """Says why a sentence file cannot be used."""
+
+
+class _File(NamedTuple):
+    """A sentence file, as it is written and as it is matched. It is used again whenever sentences
+    are loaded, so nothing may change it."""
+
+    data: Mapping[str, Any]
+    intents: Intents
+    #: The rules that it uses, its own and others'.
+    uses: frozenset[str]
+
+
+@lru_cache(maxsize=FILES_KEPT)
+def _parsed(locale: str, text: str, rules: str = "") -> _File:
+    """A sentence file, parsed; raises `_UnusableError`. That takes nearly all of the time that
+    loading does, and nobody is answered meanwhile. So a file stays parsed when another changes: a
+    display client declares its commands whenever it connects. hassil keeps in each sentence what
+    the rules make of it, so a file that uses other files' `rules` is parsed for just those."""
+    try:
+        raw = json.loads(text)
+    except ValueError as err:
+        raise _UnusableError(f"not valid JSON: {err}") from err
+    if not isinstance(raw, dict):
+        raise _UnusableError("a sentence file is an object")
+    data = cast("dict[str, Any]", raw)
+    try:
+        intents = Intents.from_dict({"intents": {}, **data, "language": locale})
+        return _File(data, intents, _check(intents))
+    except Exception as err:
+        raise _UnusableError(f"{type(err).__name__}: {err}") from err
+
+
+def _with_rules(locale: str, text: str, rules: Mapping[str, str]) -> Intents:
+    """A sentence file's sentences, for matching with the `rules` of all files."""
+    file = _parsed(locale, text)
+    own = file.data.get("expansion_rules", {})
+    if any(own.get(name) != rules.get(name) for name in file.uses):
+        file = _parsed(locale, text, json.dumps(rules, sort_keys=True))
+    return file.intents
 
 
 def _merge(target: dict[str, Any], source: Mapping[str, Any], where: str) -> list[str]:
+    """Add a file's lists and rules to those of its language; returns those it defines otherwise."""
     problems: list[str] = []
-    for section in SECTIONS:
-        part = source.get(section, {})
-        if not isinstance(part, dict):
-            problems.append(f"{where}: {section} is not an object")
-            continue
+    for section in SHARED:
         into = cast("dict[str, Any]", target.setdefault(section, {}))
-        for key, value in cast("dict[str, Any]", part).items():
-            if section == "intents" and key in into:
-                existing = cast("dict[str, Any]", into[key])
-                data = cast("list[Any]", existing.setdefault("data", []))
-                data.extend(cast("dict[str, Any]", value).get("data", []))
-            elif key in into and into[key] != value:
+        for key, value in cast("dict[str, Any]", source.get(section, {})).items():
+            if into.setdefault(key, value) != value:
                 problems.append(f"{where}: {section} {key!r} is already defined differently")
-            else:
-                into[key] = value
     return problems
 
 
-def _used_lists(data: Mapping[str, Any]) -> set[str]:
-    """The lists a locale's sentences use that its own `lists` do not define."""
-    defined = set(cast("dict[str, Any]", data.get("lists", {})))
-    used: set[str] = set()
-    for intent in cast("dict[str, Any]", data.get("intents", {})).values():
-        for entry in cast("dict[str, Any]", intent).get("data", []):
-            for sentence in cast("dict[str, Any]", entry).get("sentences", []):
-                used |= set(_LIST_REF.findall(str(sentence)))
-    for rule in cast("dict[str, Any]", data.get("expansion_rules", {})).values():
-        used |= set(_LIST_REF.findall(str(rule)))
-    return used - defined
+def _used_lists(intents: Intents) -> set[str]:
+    """The lists the sentences use that no file defines."""
+    texts = [rule.text or "" for rule in intents.expansion_rules.values()]
+    for intent in intents.intents.values():
+        for data in intent.data:
+            texts += data.sentence_texts
+    used = {name for text in texts for name in _LIST_REF.findall(text)}
+    return used - intents.slot_lists.keys()
 
 
 def _in_turn(
-    intents: Mapping[str, Any], tools: Mapping[str, ToolSpec]
-) -> tuple[dict[str, Any], dict[str, Any]]:
-    """The sentences to try before Home Assistant is asked, and those to try after it (`LAST`)."""
-    turns: tuple[dict[str, Any], dict[str, Any]] = {}, {}
-    for tool, intent in intents.items():
-        for entry in intent.get("data", []):
-            last = tools[tool].last_resort or bool(entry.get("metadata", {}).get(LAST))
-            turns[last].setdefault(tool, {**intent, "data": []})["data"].append(entry)
+    files: Iterable[Intents], tools: Mapping[str, ToolSpec]
+) -> tuple[dict[str, Intent], dict[str, Intent]]:
+    """These tools' sentences to try before Home Assistant is asked, and those to try after it
+    (`LAST`)."""
+    turns: tuple[dict[str, Intent], dict[str, Intent]] = {}, {}
+    for file in files:
+        for tool, intent in file.intents.items():
+            if tool not in tools:
+                continue
+            for data in intent.data:
+                last = tools[tool].last_resort or bool((data.metadata or {}).get(LAST))
+                turns[last].setdefault(tool, Intent(tool)).data.append(data)
     return turns
 
 
-def _repeated(intents: Mapping[str, Any], where: str) -> list[str]:
+def _repeated(intents: Mapping[str, Intent], where: str) -> list[str]:
     """The sentences that two of the tools share, word for word, when neither passes on what is
     not for it: only one of them is ever called."""
     owners: dict[str, str] = {}
     problems: list[str] = []
     for tool, intent in sorted(intents.items()):
-        for entry in intent.get("data", []):
-            for sentence in entry.get("sentences", []):
-                owner = owners.setdefault(" ".join(str(sentence).casefold().split()), tool)
+        for data in intent.data:
+            for sentence in data.sentence_texts:
+                owner = owners.setdefault(" ".join(sentence.casefold().split()), tool)
                 if owner != tool:
                     problems.append(f"{where}: {sentence!r} is a sentence of {owner} and {tool}")
     return problems
@@ -330,54 +383,53 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         self, sources: Mapping[str, Mapping[str, str]], tools: Mapping[str, ToolSpec]
     ) -> tuple[str, ...]:
         problems: list[str] = []
-        merged: dict[str, dict[str, Any]] = {}
+        texts: dict[str, list[tuple[str, str]]] = {}
+        shared: dict[str, dict[str, Any]] = {}
         for source, locales in sorted(sources.items()):
             for locale, text in sorted(locales.items()):
                 where = f"{source} ({locale})"
                 try:
-                    raw = json.loads(text)
-                except ValueError as err:
-                    problems.append(f"{where}: not valid JSON: {err}")
+                    data = _parsed(locale, text).data
+                except _UnusableError as err:
+                    problems.append(f"{where}: {err}")
                     continue
-                if not isinstance(raw, dict):
-                    problems.append(f"{where}: a sentence file is an object")
-                    continue
-                data = cast("dict[str, Any]", raw)
-                try:
-                    _check(Intents.from_dict({"language": locale, "intents": {}, **data}))
-                except Exception as err:
-                    problems.append(f"{where}: {type(err).__name__}: {err}")
-                    continue
-                target = merged.setdefault(locale, {"language": locale, "intents": {}})
-                problems.extend(_merge(target, data, where))
-        for locale, data in merged.items():
-            language = merged.get(locale.split("-")[0], data)
-            if language is not data:
-                _merge(data, language, locale)
+                texts.setdefault(locale, []).append((where, text))
+                problems.extend(_merge(shared.setdefault(locale, {}), data, where))
         compiled: dict[str, Intents] = {}
         last: dict[str, Intents] = {}
-        usable = set(tools) - set(self.settings.disabled_tools)
-        for locale, data in merged.items():
-            intents = cast("dict[str, Any]", data.get("intents", {}))
-            data["intents"] = {t: i for t, i in intents.items() if t in usable}
-            now, then = _in_turn(data["intents"], tools)
-            alone = {t: i for t, i in now.items() if not tools[t].shared}
-            problems.extend(_repeated(alone, locale))
-            try:
-                compiled[locale] = Intents.from_dict({**data, "intents": now})
-                last[locale] = Intents.from_dict({**data, "intents": then})
-            except Exception as err:
-                problems.append(f"{locale}: {type(err).__name__}: {err}")
+        missing: set[str] = set()
+        usable = {t: spec for t, spec in tools.items() if t not in self.settings.disabled_tools}
+        for locale, own in texts.items():
+            language = locale.split("-")[0]
+            regional = language != locale and language in texts
+            if regional:
+                _merge(shared[locale], shared[language], locale)
+            rules = cast("dict[str, str]", shared[locale]["expansion_rules"])
+            files: list[Intents] = []
+            unknown: set[str] = set()
+            for where, text in (*own, *(texts[language] if regional else ())):
+                files.append(_with_rules(locale, text, rules))
+                no_rule = _parsed(locale, text).uses - rules.keys()
+                problems += [f"{where}: there is no rule <{name}>" for name in sorted(no_rule)]
+                unknown |= no_rule
+            now, then = _in_turn(files, usable)
+            problems += _repeated({t: i for t, i in now.items() if not tools[t].shared}, locale)
+            # The first file to define a list or rule is the one that counts.
+            compiled[locale] = Intents(
+                language=locale,
+                intents=now,
+                slot_lists={n: found for f in reversed(files) for n, found in f.slot_lists.items()},
+                expansion_rules=dict.fromkeys(unknown, _NOTHING)
+                | {n: found for f in reversed(files) for n, found in f.expansion_rules.items()},
+            )
+            last[locale] = replace(compiled[locale], intents=then)
+            missing |= _used_lists(compiled[locale]) | _used_lists(last[locale])
         self._intents = compiled
         self._last = last
-        self._missing = {
-            name: TextSlotList(name=name, values=[])
-            for data in merged.values()
-            for name in _used_lists(data)
-        }
+        self._missing = {name: TextSlotList(name=name, values=[]) for name in missing}
         self._tools = dict(tools)
-        self._problems = tuple(problems)
-        for p in problems:
+        self._problems = tuple(dict.fromkeys(problems))
+        for p in self._problems:
             self.host.logger.warning("sentence problem: %s", p)
         self.host.report_health(self.health())
         return self._problems

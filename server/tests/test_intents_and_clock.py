@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 from importlib import resources
+from typing import Any
 
 import pytest
+from hassil.parse_expression import parse_sentence
 from whenever import Instant
 
 from seneschal.api import (
@@ -60,6 +62,12 @@ EXTRA_TOOLS = {
     "test.convert": ToolSpec(id="test.convert", arguments={"n": "integer", "unit": "string"}),
     "test.say": ToolSpec(id="test.say", arguments={"words": "string", "loud": "boolean?"}),
 }
+
+
+def said_with(*sentences: str) -> str:
+    """A file with these sentences for `test.say`."""
+    intents = {"test.say": {"data": [{"sentences": sentences}]}}
+    return json.dumps({"intents": intents, "lists": {"words": {"wildcard": True}}})
 
 
 def recognizer(
@@ -287,6 +295,71 @@ def test_intents_from_several_sources_merge() -> None:
     assert problems == ()
     assert r.recognize("time check", CTX)
     assert r.recognize("what time is it", CTX)
+
+
+def test_only_a_file_that_changed_is_parsed_again(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Nobody is answered while sentences are parsed, and a display declares its own each time it
+    connects."""
+
+    def display(sentence: str) -> dict[str, dict[str, str]]:
+        own = {"intents": {"test.convert": {"data": [{"sentences": [sentence]}]}}}
+        return {"clock": {"en": CLOCK_SENTENCES}, "display": {"en": json.dumps(own)}}
+
+    parsed: list[str] = []
+
+    def parse(text: str, **more: Any) -> Any:
+        parsed.append(text)
+        return parse_sentence(text, **more)
+
+    monkeypatch.setattr("hassil.intents.parse_sentence", parse)
+    tools = {**CLOCK_TOOLS, "test.convert": ToolSpec(id="test.convert")}
+    r, _ = recognizer(display("show the first thing"), tools)
+    assert r.recognize("show the first thing", CTX)
+    parsed.clear()
+    assert r.load_sentences(display("show the other thing"), tools) == ()
+    assert [m.tool_id for m in r.recognize("show the other thing", CTX)] == ["test.convert"]
+    assert [m.tool_id for m in r.recognize("what time is it", CTX)] == ["core.clock.time"]
+    assert not r.recognize("show the first thing", CTX)
+    assert parsed == ["show the other thing"]
+
+
+def test_a_sentence_follows_a_rule_of_another_file() -> None:
+    """What the rule was before is not kept with the sentence."""
+
+    def sources(**rules: str) -> dict[str, dict[str, str]]:
+        return {
+            "own": {"en": said_with("<greet> {words}")},
+            "rules": {"en": json.dumps({"expansion_rules": rules})},
+        }
+
+    r, _ = recognizer(sources(greet="<good> morning", good="good"), EXTRA_TOOLS)
+    assert r.recognize("good morning everyone", CTX)
+    for rules, said in (
+        ({"greet": "<good> evening", "good": "good"}, "good evening everyone"),
+        ({"greet": "<good> evening", "good": "lovely"}, "lovely evening everyone"),
+        ({"greet": "<good> morning", "good": "good"}, "good morning everyone"),
+    ):
+        assert r.load_sentences(sources(**rules), EXTRA_TOOLS) == ()
+        [match] = r.recognize(said, CTX)
+        assert match.arguments == {"words": "everyone"}
+    assert not r.recognize("good evening everyone", CTX)
+
+
+def test_a_rule_that_no_file_has_matches_nothing() -> None:
+    """hassil gives up on the whole request over one."""
+    own = {"en": said_with("<greeting> {words}", "say {words}")}
+    regional = {"en-GB": json.dumps({"expansion_rules": {"other": "what"}})}
+    r, problems = recognizer({"clock": {"en": CLOCK_SENTENCES}, "own": own, "more": regional})
+    assert problems == ("own (en): there is no rule <greeting>",)
+    for language in ("en", "en-GB"):
+        ctx = CTX.model_copy(update={"language": language})
+        assert not r.recognize("good morning everyone", ctx)
+        assert [m.tool_id for m in r.recognize("say good morning", ctx)] == ["test.say"]
+        assert [m.tool_id for m in r.recognize("what time is it", ctx)] == ["core.clock.time"]
+    # Once a file has it, it is matched.
+    rule = {"en": json.dumps({"expansion_rules": {"greeting": "good morning"}})}
+    assert r.load_sentences({"own": own, "rule": rule}, EXTRA_TOOLS) == ()
+    assert r.recognize("good morning everyone", CTX)
 
 
 def test_no_sentences_is_down() -> None:
