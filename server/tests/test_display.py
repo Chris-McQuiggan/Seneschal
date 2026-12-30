@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 import seneschal_surface as surface
 from pydantic import ValidationError
-from seneschal_surface.client import Refused, SurfaceClient
+from seneschal_surface.client import Refused, SurfaceClient, people_known
 from whenever import Instant
 
 from seneschal.api import Fact, Outcome, RequestContext, TextFact
@@ -991,18 +991,38 @@ async def test_a_display_is_told_who_asked_only_where_allowed(house: Api, kitche
     with pytest.raises(Refused) as refused:
         await kitchen.display.people()
     assert refused.value.code == surface.NOT_ALLOWED
+    # The display's settings page may be a program of its own, which cannot connect beside it.
+    page = surface.Pairing.read(kitchen.token)
+    with pytest.raises(Refused) as refused:
+        await people_known(page)
+    assert refused.value.code == 403
     status, _ = await house.call("PUT", voice, {"tell_who": True})
     assert status == 204
+    # It counts for this display, not for another that has only been paired.
+    _, other = await pair(house, "Study display")
+    with pytest.raises(Refused) as refused:
+        await people_known(surface.Pairing.read(other))
+    assert refused.value.code == 403
     assert await told("it's Sam, open my videos", "c-2") == sam
     assert await kitchen.display.people() == (sam,)
+    assert await people_known(page) == (sam,)
     assert await told("it's Sam, go home", "c-3") is None
     # Nobody known: the command still runs, and nobody is asked who they are.
     assert await told("open my videos", "c-4") is None
+    # The page need not wait for the display to be connected.
+    await kitchen.display.close()
+    await wait_for(lambda: not house.core.displays.connected)
+    assert await people_known(page) == (sam,)
+    house.core.displays.gone.clear()
+    assert await people_known(page) == (sam,)
     # Revoking the pairing takes the permission with it: another display of that name has none.
     status, _ = await house.call("DELETE", voice.removesuffix("/voice"))
     assert status == 204
     commands, _ = await house.core.display_voice()
     assert commands.tell_who == ()
+    with pytest.raises(Refused) as refused:
+        await people_known(page)
+    assert refused.value.code == 401
 
 
 async def test_offline_displays_are_remembered_until_forgotten(house: Api, kitchen: Screen) -> None:

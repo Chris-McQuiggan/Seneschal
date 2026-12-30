@@ -339,8 +339,8 @@ class Core:
             self.audit.record,
             portraits=self.characters_portrait,
             places=self._display_place,
+            people=self._display_people,
         )
-        self.displays.handlers["people.list"] = self._display_people
         #: The kinds of companion service set up (`in_use`); the others are not.
         self.paired_kinds: set[str] = set()
         self.people = People(self.db, self.secrets)
@@ -755,11 +755,11 @@ class Core:
             await self.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
         )
 
-    async def _display_people(self, display: Display, _message: surface.Envelope) -> surface.People:
+    async def _display_people(self, instance: str | None) -> surface.People:
         """The people Seneschal knows, for a display that may be told who asked, so that its own
         settings can say which of its people each one is."""
         commands, _presence = await self.display_voice()
-        if display.instance not in commands.tell_who:
+        if instance not in commands.tell_who:
             raise NotAllowed("the administrator has not let this display be told who asked")
         people = sorted((await self.identity.names()).items(), key=lambda p: p[1].casefold())
         return surface.People(people=tuple(surface.Named(id=i, name=n) for i, n in people))

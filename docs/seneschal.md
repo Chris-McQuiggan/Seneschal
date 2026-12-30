@@ -1225,8 +1225,8 @@ client says what it can do.
   (section 6.5), and the command is invoked again with the one chosen.
 - **Who asked.** A command may say that it needs to know who asked, such as to open that person's own
   app. The client is then given their name, only if the administrator turned that on for it, and only
-  with that command. While it is on, the client can also list the people Seneschal knows, for its own
-  settings. It is off by default, and proves nothing about who they are (section 7.3).
+  with that command. While it is on, the client and its settings page can also list the people Seneschal
+  knows, for its own settings. It is off by default, and proves nothing about who they are (section 7.3).
 - **Context.** The client reports what it is showing, for commands of its own that are about it. What
   "close that" closes is for the client to know.
 - **Dynamic content.** What a display shows changes, so its voice vocabulary can too, without
