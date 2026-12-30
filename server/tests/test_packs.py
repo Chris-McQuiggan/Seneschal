@@ -84,6 +84,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_music_assistant import MusicSkill
     from seneschal.modules.skill_random import RandomSkill
     from seneschal.modules.skill_timers import TimersSkill
+    from seneschal.modules.skill_weather import WeatherSkill
 
     skills = (
         CallsSkill,
@@ -97,6 +98,7 @@ def test_every_built_in_outcome_is_declared() -> None:
         MusicSkill,
         RandomSkill,
         TimersSkill,
+        WeatherSkill,
     )
     keys = {e.key for e in catalogue([s.manifest() for s in skills])}
     assert set(PLAIN_LINES) <= keys

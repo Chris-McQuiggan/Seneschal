@@ -837,8 +837,9 @@ and answers each as if it had been said alone, in the order they were said.
   is only polite, a name or a reason is passed over. When a part is not understood, all of it is answered as one
   request, as if it had not been cut. Finding out runs nothing.
 - **What a part leaves out** is in the one before it: what to do ("turn off the music and the lights"), what it
-  is about ("a timer for five minutes and one for ten", "a ten minute one for the rice") or what a number
-  counts ("a five and a ten minute timer").
+  is about ("a timer for five minutes and one for ten", "a ten minute one for the rice"), what a number
+  counts ("a five and a ten minute timer") or what is asked of another time or place ("is it raining here and in
+  Leeds?").
 - **"And" is also in names, numbers and messages.** What one tool takes for one request stays one, so "an hour
   and ten minutes", "five and six" and "Simon and Garfunkel" are not cut. A name that could be anything, such as
   a song's, ends where another request or a new sentence begins. Somebody's own words do not (`verbatim`,
@@ -1517,7 +1518,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast; lists; calendars; alarms, reminders and requests for later; telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast (built); lists; calendars; alarms, reminders and requests for later; telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.

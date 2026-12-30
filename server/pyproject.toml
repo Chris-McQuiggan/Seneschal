@@ -44,6 +44,7 @@ seneschal = "seneschal.__main__:main"
 "core.skill.chat" = "seneschal.modules.skill_chat:ChatSkill"
 "core.skill.feedback" = "seneschal.modules.skill_feedback:FeedbackSkill"
 "core.skill.timers" = "seneschal.modules.skill_timers:TimersSkill"
+"core.skill.weather" = "seneschal.modules.skill_weather:WeatherSkill"
 "core.skill.display" = "seneschal.modules.skill_display:DisplaySkill"
 "core.surface.display" = "seneschal.modules.surface_display:DisplayPresence"
 

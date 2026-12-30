@@ -40,6 +40,25 @@ PLAIN_LINES: dict[str, str] = {
     "core.clock.time": "It's {now:time}.",
     "core.clock.date": "It's {date}.",
     "core.clock.day": "It's {date:day}.",
+    "core.weather.now": "It's {now}. Expect {later:expect}.",
+    "core.weather.day": "{weather:when} it will be {weather}.",
+    "core.weather.days": "{weather:when} it will be {weather}.",
+    "core.weather.yes": "Yes, {reason:expect}.",
+    "core.weather.perhaps": "Perhaps, {reason:expect}.",
+    "core.weather.no": "No, {reason:expect}.",
+    "core.weather.no.now": "No, it's {weather}.",
+    "core.weather.starts": "{weather:expect}.",
+    "core.weather.stops": "It stops {at}.",
+    "core.weather.stops.none": "There is none now. It's {weather}.",
+    "core.weather.not_in_sight": "The forecast has {weather:expect}.",
+    "core.weather.not_in_sight.end": "The forecast has no end to it until {until:relative}.",
+    "core.weather.measured": "{weather:expect}.",
+    "core.weather.sunrise": "The sun rises {at}.",
+    "core.weather.sunset": "The sun sets {at}.",
+    "core.weather.too_far": "I only have the forecast until {until:relative}.",
+    "core.weather.unknown_place": "I only know the weather at home.",
+    "core.weather.unknown": "The weather service doesn't say.",
+    "core.weather.unavailable": "Sorry, I can't get the forecast right now.",
     "core.maths.result": "That's {result}.",
     "core.maths.converted": "{from} is {to}.",
     "core.maths.error.not_understood": "Sorry, I couldn't work that out.",
@@ -222,6 +241,7 @@ BARE_LINES: dict[str, str] = {
     "core.calls.fire": "There is a fire at home. Please leave the house now, and ring the fire "
     "service from outside.",
     "core.chat.who": "I'm your assistant.",
+    "core.weather.now": "It's {now}.",
     "core.timer.started_ringing": "The timer is running, but it can only ring where it is.",
     "core.timer.ringing_changed": "It will only ring where it is.",
     "core.timer.finished": "A timer has finished.",
@@ -258,7 +278,8 @@ def plain_reply(outcome: Outcome, timezone: str = "UTC") -> str:
     for line in (_line(outcome.key), BARE_LINES.get(outcome.key)):
         try:
             if line is not None:
-                return formatting.render(line, outcome.facts, timezone)
+                said = formatting.render(line, outcome.facts, timezone)
+                return said[:1].upper() + said[1:] if line.startswith("{") else said
         except KeyError:
             continue
     return generic

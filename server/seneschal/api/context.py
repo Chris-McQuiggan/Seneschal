@@ -37,6 +37,8 @@ class WorldState(BaseModel):
     #: integration reports them; None while it reports nothing.
     sunrise_ms: int | None = None
     sunset_ms: int | None = None
+    #: The weather entity that the world's bridges name, which is the weather at home.
+    weather: str | None = None
 
 
 class RequestContext(BaseModel):

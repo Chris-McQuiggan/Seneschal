@@ -43,7 +43,7 @@ from tests.test_timers import house, say
 __all__ = ["house"]
 
 CTX = RequestContext(character_id="alpha", language="en-GB", text="", timezone="Europe/London")
-SKILLS = ("chat", "clock", "display", "feedback", "maths", "random", "timers")
+SKILLS = ("chat", "clock", "display", "feedback", "maths", "random", "timers", "weather")
 
 
 def named(*names: str) -> surface.ClientList:

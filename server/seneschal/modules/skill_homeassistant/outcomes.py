@@ -44,7 +44,7 @@ _DOUBTED = {
     ),
     "reminder": ("An alarm or a reminder, which there is nothing for", "remind me at eight"),
     "question": ("A question with no answer here", "who opened the garage door"),
-    "now_only": ("A question about another time than now", "what's the weather tomorrow"),
+    "now_only": ("A question about another time than now", "how warm will the study be tonight"),
 }
 
 

@@ -2068,7 +2068,8 @@
 									"number": "#/$defs/NumberFact",
 									"room": "#/$defs/RoomFact",
 									"text": "#/$defs/TextFact",
-									"timers": "#/$defs/TimersFact"
+									"timers": "#/$defs/TimersFact",
+									"weather": "#/$defs/WeatherFact"
 								},
 								"propertyName": "type"
 							},
@@ -2102,6 +2103,9 @@
 								},
 								{
 									"$ref": "#/$defs/TimersFact"
+								},
+								{
+									"$ref": "#/$defs/WeatherFact"
 								}
 							]
 						},
@@ -2128,7 +2132,8 @@
 						"room",
 						"list",
 						"agenda",
-						"timers"
+						"timers",
+						"weather"
 					],
 					"title": "Type",
 					"type": "string"
@@ -3656,7 +3661,8 @@
 											"number": "#/$defs/NumberFact",
 											"room": "#/$defs/RoomFact",
 											"text": "#/$defs/TextFact",
-											"timers": "#/$defs/TimersFact"
+											"timers": "#/$defs/TimersFact",
+											"weather": "#/$defs/WeatherFact"
 										},
 										"propertyName": "type"
 									},
@@ -3690,6 +3696,9 @@
 										},
 										{
 											"$ref": "#/$defs/TimersFact"
+										},
+										{
+											"$ref": "#/$defs/WeatherFact"
 										}
 									]
 								},
@@ -3741,7 +3750,8 @@
 								"number": "#/$defs/NumberFact",
 								"room": "#/$defs/RoomFact",
 								"text": "#/$defs/TextFact",
-								"timers": "#/$defs/TimersFact"
+								"timers": "#/$defs/TimersFact",
+								"weather": "#/$defs/WeatherFact"
 							},
 							"propertyName": "type"
 						},
@@ -3775,6 +3785,9 @@
 							},
 							{
 								"$ref": "#/$defs/TimersFact"
+							},
+							{
+								"$ref": "#/$defs/WeatherFact"
 							}
 						]
 					},
@@ -3851,7 +3864,8 @@
 								"number": "#/$defs/NumberFact",
 								"room": "#/$defs/RoomFact",
 								"text": "#/$defs/TextFact",
-								"timers": "#/$defs/TimersFact"
+								"timers": "#/$defs/TimersFact",
+								"weather": "#/$defs/WeatherFact"
 							},
 							"propertyName": "type"
 						},
@@ -3885,6 +3899,9 @@
 							},
 							{
 								"$ref": "#/$defs/TimersFact"
+							},
+							{
+								"$ref": "#/$defs/WeatherFact"
 							}
 						]
 					},
@@ -6774,6 +6791,370 @@
 			"title": "VoicesOut",
 			"type": "object"
 		},
+		"WeatherFact": {
+			"additionalProperties": false,
+			"description": "The weather at one time or at several, in order.",
+			"properties": {
+				"items": {
+					"items": {
+						"$ref": "#/$defs/WeatherItem"
+					},
+					"minItems": 1,
+					"title": "Items",
+					"type": "array"
+				},
+				"place": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Place"
+				},
+				"span": {
+					"anyOf": [
+						{
+							"enum": [
+								"weekend",
+								"week",
+								"next_week",
+								"days"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Span"
+				},
+				"type": {
+					"const": "weather",
+					"default": "weather",
+					"title": "Type",
+					"type": "string"
+				}
+			},
+			"required": [
+				"items"
+			],
+			"title": "WeatherFact",
+			"type": "object"
+		},
+		"WeatherItem": {
+			"additionalProperties": false,
+			"description": "The weather now, at another moment, or for a day or a part of one. What is not known, or was\nnot asked for, is None. Degrees are whole ones, in whichever unit the home uses.",
+			"properties": {
+				"at_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "At Ms"
+				},
+				"dark": {
+					"default": false,
+					"title": "Dark",
+					"type": "boolean"
+				},
+				"degrees": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Degrees"
+				},
+				"high": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "High"
+				},
+				"humidity": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Humidity"
+				},
+				"iso": {
+					"anyOf": [
+						{
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Iso"
+				},
+				"last": {
+					"anyOf": [
+						{
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Last"
+				},
+				"low": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Low"
+				},
+				"mostly": {
+					"default": false,
+					"title": "Mostly",
+					"type": "boolean"
+				},
+				"part": {
+					"anyOf": [
+						{
+							"enum": [
+								"morning",
+								"afternoon",
+								"evening",
+								"night"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Part"
+				},
+				"rest": {
+					"default": false,
+					"title": "Rest",
+					"type": "boolean"
+				},
+				"sky": {
+					"anyOf": [
+						{
+							"enum": [
+								"clear-night",
+								"cloudy",
+								"exceptional",
+								"fog",
+								"hail",
+								"lightning",
+								"lightning-rainy",
+								"partlycloudy",
+								"pouring",
+								"rainy",
+								"snowy",
+								"snowy-rainy",
+								"sunny",
+								"windy",
+								"windy-variant"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Sky"
+				},
+				"spells": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/WeatherSpell"
+					},
+					"title": "Spells",
+					"type": "array"
+				},
+				"uv": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Uv"
+				},
+				"wind": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Wind"
+				},
+				"wind_unit": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Wind Unit"
+				}
+			},
+			"title": "WeatherItem",
+			"type": "object"
+		},
+		"WeatherSpell": {
+			"additionalProperties": false,
+			"description": "Rain, snow or the like, for all or some of the time of a `WeatherItem`.",
+			"properties": {
+				"amount": {
+					"anyOf": [
+						{
+							"enum": [
+								"none",
+								"trace",
+								"light",
+								"heavy"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Amount"
+				},
+				"chance": {
+					"anyOf": [
+						{
+							"maximum": 100,
+							"minimum": 0,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Chance"
+				},
+				"days": {
+					"default": [],
+					"items": {
+						"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+						"type": "string"
+					},
+					"title": "Days",
+					"type": "array"
+				},
+				"from_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "From Ms"
+				},
+				"lasting": {
+					"anyOf": [
+						{
+							"enum": [
+								"throughout",
+								"on_and_off"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Lasting"
+				},
+				"until_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Until Ms"
+				},
+				"what": {
+					"enum": [
+						"rain",
+						"snow",
+						"sleet",
+						"rain_or_snow",
+						"hail",
+						"thunder",
+						"storm",
+						"fog",
+						"sun",
+						"wind",
+						"frost"
+					],
+					"title": "What",
+					"type": "string"
+				}
+			},
+			"required": [
+				"what"
+			],
+			"title": "WeatherSpell",
+			"type": "object"
+		},
 		"WorldDayOut": {
 			"additionalProperties": false,
 			"description": "One coming day with something on: the real days, days off and world events.",
@@ -7132,6 +7513,18 @@
 					],
 					"default": null,
 					"title": "Sunset Ms"
+				},
+				"weather": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Weather"
 				}
 			},
 			"required": [

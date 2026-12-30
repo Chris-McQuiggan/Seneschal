@@ -146,6 +146,111 @@ class TimersFact(_Fact):
     items: tuple[TimerItem, ...]
 
 
+#: What the sky is like, as Home Assistant names what weather services say of it.
+Sky = Literal[
+    "clear-night",
+    "cloudy",
+    "exceptional",
+    "fog",
+    "hail",
+    "lightning",
+    "lightning-rainy",
+    "partlycloudy",
+    "pouring",
+    "rainy",
+    "snowy",
+    "snowy-rainy",
+    "sunny",
+    "windy",
+    "windy-variant",
+]
+PartOfDay = Literal["morning", "afternoon", "evening", "night"]
+
+
+class WeatherSpell(BaseModel):
+    """Rain, snow or the like, for all or some of the time of a `WeatherItem`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    what: Literal[
+        "rain",
+        "snow",
+        "sleet",
+        "rain_or_snow",
+        "hail",
+        "thunder",
+        "storm",
+        "fog",
+        "sun",
+        "wind",
+        "frost",
+    ]
+    #: `none` says that there will be none of it, and `trace` that it is hardly worth the name.
+    amount: Literal["none", "trace", "light", "heavy"] | None = None
+    #: How likely it is, in percent, where it may not come.
+    chance: int | None = Field(default=None, ge=0, le=100)
+    #: When it starts and stops, in epoch milliseconds. None where that is before or after the time
+    #: of the item, or not known.
+    from_ms: int | None = None
+    until_ms: int | None = None
+    #: Whether it goes on for all of that time, or comes and goes in it.
+    lasting: Literal["throughout", "on_and_off"] | None = None
+    #: Of several days, those that have it, as ISO dates.
+    days: tuple[Annotated[str, Field(pattern=_DATE)], ...] = ()
+
+
+class WeatherItem(BaseModel):
+    """The weather now, at another moment, or for a day or a part of one. What is not known, or was
+    not asked for, is None. Degrees are whole ones, in whichever unit the home uses."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: The day, as an ISO date: a night's is the one that it begins on, but today for a night that
+    #: has begun. None for now.
+    iso: str | None = Field(default=None, pattern=_DATE)
+    #: The last day, of several together.
+    last: str | None = Field(default=None, pattern=_DATE)
+    part: PartOfDay | None = None
+    #: A moment of that day, in epoch milliseconds.
+    at_ms: int | None = None
+    #: Whether it is for what is left of the day.
+    rest: bool = False
+    #: Whether the sun is down for it.
+    dark: bool = False
+    sky: Sky | None = None
+    #: Whether the sky is like that for most of the time, and not for all of it.
+    mostly: bool = False
+    degrees: int | None = None
+    low: int | None = None
+    high: int | None = None
+    #: The strongest wind.
+    wind: int | None = None
+    wind_unit: str | None = None
+    #: In percent.
+    humidity: int | None = None
+    uv: int | None = None
+    spells: tuple[WeatherSpell, ...] = ()
+
+    @property
+    def moment(self) -> bool:
+        """Whether it is for now or for another moment, and not for a day or a part of one."""
+        return self.at_ms is not None or self.iso is None
+
+    def date(self) -> Date | None:
+        return Date.parse_iso(self.iso) if self.iso else None
+
+
+class WeatherFact(_Fact):
+    """The weather at one time or at several, in order."""
+
+    type: Literal["weather"] = "weather"
+    items: tuple[WeatherItem, ...] = Field(min_length=1)
+    #: Where it is, when that is not at home.
+    place: str | None = None
+    #: What several days are called.
+    span: Literal["weekend", "week", "next_week", "days"] | None = None
+
+
 Fact = Annotated[
     TextFact
     | CountFact
@@ -156,7 +261,8 @@ Fact = Annotated[
     | RoomFact
     | ListFact
     | AgendaFact
-    | TimersFact,
+    | TimersFact
+    | WeatherFact,
     Field(discriminator="type"),
 ]
 

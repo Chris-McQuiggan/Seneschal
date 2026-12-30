@@ -267,6 +267,12 @@
 					"mealie": {
 						"shopping_list": "Shopping list for recipes' ingredients",
 						"shopping_listHint": "One of Mealie's lists; Default is the only one. The lists show while the module is on and Home Assistant has Mealie."
+					},
+					"weather": {
+						"weather": "Weather at home",
+						"weatherHint": "Default is the one that your characters' world uses, else the first with a forecast for both hours and days.",
+						"outside": "Thermometer outside",
+						"outsideHint": "A temperature sensor of your own, for how warm it is now. Default is what the weather service says."
 					}
 				},
 				"surface": {

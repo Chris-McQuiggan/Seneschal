@@ -2746,5 +2746,262 @@
 		{
 			"say": "Music Assistant did not respond correctly. Please try again."
 		}
+	],
+	"core.weather.now": [
+		{
+			"when": "facts.later != none",
+			"say": [
+				"It's {now}. Expect {later:expect}.",
+				"{now}, by the instruments. Expect {later:expect}."
+			]
+		},
+		{
+			"when": "facts.later != none",
+			"say": "It's {now}. The model expects {later:expect}."
+		},
+		{
+			"when": "facts.later == none",
+			"say": [
+				"It's {now}.",
+				"{now}, by the instruments."
+			]
+		}
+	],
+	"core.weather.day": [
+		{
+			"say": [
+				"{weather:when} it will be {weather}.",
+				"The model says that {weather:when} it will be {weather}."
+			]
+		}
+	],
+	"core.weather.days": [
+		{
+			"say": [
+				"{weather:when} it will be {weather}.",
+				"I've run it forward: {weather:when} it will be {weather}."
+			]
+		}
+	],
+	"core.weather.yes": [
+		{
+			"when": "facts.what not in ['umbrella', 'coat', 'suncream', 'dry']",
+			"say": [
+				"Yes, {reason:expect}.",
+				"Yes. The model expects {reason:expect}."
+			]
+		},
+		{
+			"when": "facts.what in ['umbrella', 'coat']",
+			"say": "Yes, I'd take one: {reason:expect}."
+		},
+		{
+			"when": "facts.what == 'suncream'",
+			"say": "Yes, I'd put some on: {reason:expect}."
+		},
+		{
+			"when": "facts.what == 'dry'",
+			"say": "Yes, it should stay dry: {reason:expect}."
+		}
+	],
+	"core.weather.yes.now": [
+		{
+			"when": "facts.until != none or facts.what == 'wind' or (facts.what == 'sun' and 'sunny' not in facts.weather)",
+			"say": [
+				"Yes, {reason:expect}.",
+				"Confirmed: {reason:expect}."
+			]
+		},
+		{
+			"when": "not (facts.until != none or facts.what == 'wind' or (facts.what == 'sun' and 'sunny' not in facts.weather))",
+			"say": [
+				"Yes, it's {weather}.",
+				"Confirmed: it's {weather}."
+			]
+		}
+	],
+	"core.weather.perhaps": [
+		{
+			"when": "facts.what not in ['umbrella', 'coat', 'suncream', 'dry']",
+			"say": [
+				"Possibly: {reason:expect}.",
+				"It isn't certain: {reason:expect}."
+			]
+		},
+		{
+			"when": "facts.what in ['umbrella', 'coat']",
+			"say": "I'd take one to be safe: {reason:expect}."
+		},
+		{
+			"when": "facts.what == 'suncream'",
+			"say": "I'd put some on to be safe: {reason:expect}."
+		},
+		{
+			"when": "facts.what == 'dry'",
+			"say": "I couldn't promise it: {reason:expect}."
+		}
+	],
+	"core.weather.no": [
+		{
+			"when": "facts.what in ['rain', 'snow', 'hail', 'storm', 'fog']",
+			"say": [
+				"No, {reason:expect}.",
+				"Not according to the model: {reason:expect}."
+			]
+		},
+		{
+			"when": "facts.what in ['wind', 'frost', 'sun', 'clear', 'dry']",
+			"say": [
+				"No, {reason:expect}.",
+				"No. The model has {reason:expect}."
+			]
+		},
+		{
+			"when": "facts.what in ['umbrella', 'coat']",
+			"say": [
+				"No, you can leave it here: {reason:expect}.",
+				"No need: {reason:expect}."
+			]
+		},
+		{
+			"when": "facts.what == 'suncream'",
+			"say": "No need: {reason:expect}."
+		}
+	],
+	"core.weather.no.now": [
+		{
+			"say": [
+				"No, it's {weather}.",
+				"Not at present: it's {weather}."
+			]
+		}
+	],
+	"core.weather.starts": [
+		{
+			"say": [
+				"Expect {weather:expect}.",
+				"The model has {weather:expect}."
+			]
+		}
+	],
+	"core.weather.stops": [
+		{
+			"say": [
+				"It should stop {at}.",
+				"It should stop {at}, give or take."
+			]
+		}
+	],
+	"core.weather.stops.none": [
+		{
+			"say": [
+				"There's none right now. It's {weather}.",
+				"Nothing to stop: it's {weather}."
+			]
+		}
+	],
+	"core.weather.not_in_sight": [
+		{
+			"say": [
+				"The forecast has {weather:expect}.",
+				"Nothing in the data: {weather:expect}."
+			]
+		}
+	],
+	"core.weather.not_in_sight.end": [
+		{
+			"say": [
+				"Not within the forecast, which runs until {until:relative}.",
+				"It outlasts the model, which only goes as far as {until:relative}."
+			]
+		}
+	],
+	"core.weather.measured": [
+		{
+			"when": "facts.what != 'temperature'",
+			"say": [
+				"{weather:expect}.",
+				"I'm reading {weather:expect}."
+			]
+		},
+		{
+			"when": "facts.what == 'temperature'",
+			"say": "{weather:expect}."
+		},
+		{
+			"when": "facts.what == 'temperature' and facts.feels in ['freezing', 'cold'] and facts.weather.place == none",
+			"say": "{weather:expect}. Hard on the seals, that."
+		},
+		{
+			"when": "facts.what == 'temperature' and facts.feels in ['cool', 'mild', 'warm']",
+			"say": "{weather:expect}. Well within tolerance."
+		},
+		{
+			"when": "facts.what == 'temperature' and facts.feels == 'hot' and facts.weather.place == none",
+			"say": "{weather:expect}. The workshop will be an oven."
+		}
+	],
+	"core.weather.sunrise": [
+		{
+			"when": "facts.light == none",
+			"say": [
+				"The sun rises {at}.",
+				"Sunrise is {at}, to the minute."
+			]
+		},
+		{
+			"when": "facts.light != none",
+			"say": "It gets light {light}. Sunrise itself is at {at:time}."
+		}
+	],
+	"core.weather.sunset": [
+		{
+			"when": "facts.dark == none",
+			"say": [
+				"The sun sets {at}.",
+				"Sunset is {at}, to the minute."
+			]
+		},
+		{
+			"when": "facts.dark != none",
+			"say": "It'll be dark {dark}. Sunset itself is at {at:time}."
+		}
+	],
+	"core.weather.too_far": [
+		{
+			"say": [
+				"The forecast only runs until {until:relative}.",
+				"The model stops after {until:relative}. Past that it would be guesswork."
+			]
+		}
+	],
+	"core.weather.unknown_place": [
+		{
+			"when": "facts.places == none",
+			"say": [
+				"I only know the weather at home.",
+				"My instruments only cover home, I'm afraid."
+			]
+		},
+		{
+			"when": "facts.places != none",
+			"say": "I have no readings for {place}."
+		}
+	],
+	"core.weather.unknown": [
+		{
+			"say": [
+				"The forecast doesn't say.",
+				"That isn't in the data."
+			]
+		}
+	],
+	"core.weather.unavailable": [
+		{
+			"say": [
+				"I can't get the forecast right now.",
+				"The forecast feed's gone quiet. I'll keep an eye on it."
+			]
+		}
 	]
 }

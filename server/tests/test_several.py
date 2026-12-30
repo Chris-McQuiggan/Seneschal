@@ -137,6 +137,29 @@ APART = {
     "pause the music and the timer": "pause the music | pause the timer",
     "what's the weather and the time": "what's the weather | what's the time",
     "tell me a joke and the weather": "tell me a joke | tell me the weather",
+    # Of the weather, by its times and places.
+    "what's the weather today and tomorrow": (
+        "what's the weather today | what's the weather tomorrow"
+    ),
+    "what's the weather this afternoon and this evening": (
+        "what's the weather this afternoon | what's the weather this evening"
+    ),
+    "what's the weather in Paris and in London": (
+        "what's the weather in Paris | what's the weather in London"
+    ),
+    "is it raining here and in Leeds": "is it raining here | is it raining in Leeds",
+    "is it going to rain and do I need a coat": "is it going to rain | do I need a coat",
+    "when is sunrise and sunset": "when is sunrise | when is sunset",
+    "when does the sun rise and set": "when does the sun rise | when does the sun set",
+    "how warm is it outside and in the kitchen": (
+        "how warm is it outside | how warm is it in the kitchen"
+    ),
+    "what's the temperature in the kitchen and outside": (
+        "what's the temperature in the kitchen | what's the temperature outside"
+    ),
+    "will it rain this evening, turn off the lights": (
+        "will it rain this evening | turn off the lights"
+    ),
     "play jazz in the kitchen and the hall": "play jazz in the kitchen | play jazz in the hall",
     "play jazz in the kitchen and in the hall": "play jazz in the kitchen | play jazz in the hall",
     "play jazz in the kitchen and rock in the hall": (
@@ -335,6 +358,7 @@ WHOLE = [
     "if it's dark then turn on the lights",
     "play some jazz and if it rains, close the garage door",
     "play some jazz and this evening, turn off the lights",
+    "what's the weather in Paris and turn on the lights if it gets dark",
     # Nobody asks for it, or it is not said who does.
     "he wants to play some jazz and open the garage door",
     "I can't play some jazz and open the garage door",

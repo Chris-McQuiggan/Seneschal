@@ -296,6 +296,7 @@ def test_the_state_of_the_world() -> None:
             "cooks": "busy",
             "sky": "rain",
         },
+        weather="weather.home",
     )
     # The household's time zone decides the date.
     late = world.state(Instant.from_utc(2027, 12, 25, 23, 30), "Pacific/Kiritimati")

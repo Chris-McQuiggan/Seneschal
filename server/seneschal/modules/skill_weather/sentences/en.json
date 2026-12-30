@@ -1,0 +1,2424 @@
+{
+	"intents": {
+		"core.weather.report": {
+			"data": [
+				{
+					"sentences": [
+						"<weather_what_is> <weather_forecast> [like|looking|looking like|doing|say|saying] [<weather_outside>] [<weather_about>]",
+						"<weather_what_is> the weather (going to|gonna|meant to|supposed to|expected to) (be|be like|do|look like) [<weather_about>]",
+						"(what|how) (will|does|should|is) the weather (be|be like|look|look like|do) [<weather_about>]",
+						"what (does|do) <weather_forecast> (say|look like|hold) [<weather_about>]",
+						"<weather_tell> [about] <weather_forecast> [<weather_about>]",
+						"<weather_forecast> [<weather_about>] [please]",
+						"[what's|what is|how's|how is|<weather_tell>] {weather_day:day}['s] (weather|forecast|weather forecast) [like|looking|looking like|going to be like] [<weather_where>]",
+						"[what's|what is|how's|how is|<weather_tell>] {weather_today:part}['s] (weather|forecast|weather forecast) [like|looking|looking like|going to be like] [<weather_where>]",
+						"<weather_what_is> it [like|looking] <weather_outside> [there] [<weather_about>]",
+						"(what will it|(what's|what is|how's|how is) it (going to|gonna)) be like [<weather_outside>] <weather_about>",
+						"(what will|what's|what is|how will|how's|how is) {weather_day:day} [going to|gonna] be [like] [<weather_where>]",
+						"[what's|what is|how's|how is|give me|tell me|read me] [the] {weather_span:day} (weather|forecast|weather forecast) [<weather_where>]",
+						"(what kind of|what sort of|what|which) weather (are|do|can|will|should) (we|i) [be] (expecting|expect|getting|get|having|have) [<weather_about>]",
+						"check <weather_forecast> [<weather_about>]",
+						"(is|are) there [any] (bad|good|nice|severe) weather [<weather_coming>] [<weather_about>]",
+						"(is|any) (bad|good|nice|severe) weather <weather_coming> [<weather_about>]",
+						"(is it|will it be|is it going to be) [a] (good|nice|ok|okay|fine|warm enough|dry enough|too cold|too hot|too wet|too windy) [day|weather|evening|time] (for|to) <weather_doing> [<weather_about>]",
+						"(is|will) {weather_day:day} [going to] [be] [a] (good|nice|ok|okay|fine|warm enough|dry enough) [day] (for|to) <weather_doing> [<weather_where>]",
+						"(is it|will it be) (barbecue|bbq|beach|shorts|picnic|t-shirt) weather [<weather_about>]",
+						"(can|could|should|shall) <weather_people> (sit|eat|play|have (breakfast|lunch|dinner|tea|a barbecue|a bbq|a picnic)) [<weather_outside>] <weather_when>",
+						"(can|could|should|shall) <weather_people> (sit|eat|play|have (breakfast|lunch|dinner|tea)) <weather_outside>",
+						"what (will|is) the weather {weather_day:day} [going to] be [like]",
+						"(is|will) the weather [going to] [be|look|looking|get|stay] <weather_nice> [<weather_outside>] [<weather_about>]",
+						"<weather_will_it> be <weather_nice> [<weather_outside>] [<weather_about>]",
+						"is it <weather_nice> <weather_outside> [<weather_about>]",
+						"(will|is) {weather_day:day} [going to] be <weather_nice> [<weather_where>]",
+						"<weather_will_it> be (cloudy|overcast|grey|gray|dull) [<weather_outside>] [<weather_about>]",
+						"is it (cloudy|overcast|grey|gray|dull) [<weather_outside>] [<weather_about>]",
+						"what (should|shall|do|could|can) <weather_people> [need to|have to] (wear|put on) [<weather_outside>] [<weather_about>]",
+						"how should <weather_people> dress [<weather_about>]",
+						"<weather_what_is> <weather_forecast> [like] <weather_all_of> [<weather_where>]",
+						"<weather_will_it> (be|stay|get|turn) [both] <weather_sort> (and|or|but) [also] <weather_sort> [<weather_outside>] [<weather_about>]",
+						"is it [both] <weather_sort> (and|or|but) [also] <weather_sort> [<weather_outside>] [<weather_about>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) <weather_sort> (and|or|but) <weather_sort> [<weather_where>]"
+					],
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"[and|so|ok|okay] (what|how) about [the weather] <weather_about>",
+						"[and|so] [(what|how) about] <weather_outside>",
+						"[and|so] (what|how) about {weather_place:place}",
+						"and [the weather] <weather_about>",
+						"<weather_when>",
+						"[and|so] [(what|how) about] {weather_following:day}"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"show [me|us] <weather_forecast> [<weather_about>]",
+						"show [me|us] {weather_day:day}['s] (weather|forecast|weather forecast) [<weather_where>]",
+						"<weather_what_is> {weather_day:day} [looking|like|looking like]",
+						"(what|how) does {weather_day:day} look [like]"
+					],
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"<weather_what_is> it like <weather_there> [<weather_when>]"
+					],
+					"slots": {
+						"known": "yes"
+					}
+				}
+			]
+		},
+		"core.weather.expect": {
+			"data": [
+				{
+					"sentences": [
+						"<weather_will_it> [still] (rain|pour|pour down|pour with rain|drizzle|chuck it down|tip it down|bucket down) [heavily|hard|a lot|much|a bit] [again|at all] [then|that day] [<weather_about>]",
+						"<weather_will_it> [still] (rain|pour|pour down|pour with rain|drizzle|chuck it down|tip it down|bucket down) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> [start|start to|begin|begin to] (rain|pour|pour down|pour with rain|drizzle|chuck it down|tip it down|bucket down) [again] <weather_then>",
+						"<weather_will_it> [still] be (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [then] [<weather_about>]",
+						"<weather_will_it> (be|keep|keep on|carry on) (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> (start|begin) (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [again] <weather_then>",
+						"is it (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [<weather_outside>] <weather_when> [<weather_where>]",
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [<weather_about>]",
+						"(when|what time) (is|will|does) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (rainy|wet|showery|drizzly|damp) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (rainy|wet|showery|drizzly|damp) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (rainy|wet|showery|drizzly|damp) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (rainy|wet|showery|drizzly|damp) [<weather_about>]",
+						"is it (rainy|wet|showery|drizzly|damp) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still|already|actually] (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [<weather_outside>] [again] [{weather_now:day}] [<weather_where>]",
+						"has it [already|just] started (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [<weather_outside>] [again|already] [<weather_where>]",
+						"is it [still] (rainy|wet|showery|drizzly|damp) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_will_it> [still] (snow|sleet) [heavily|hard|a lot|much|a bit] [again|at all] [then|that day] [<weather_about>]",
+						"<weather_will_it> [still] (snow|sleet) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> [start|start to|begin|begin to] (snow|sleet) [again] <weather_then>",
+						"<weather_will_it> [still] be (snowing|sleeting) [then] [<weather_about>]",
+						"<weather_will_it> (be|keep|keep on|carry on) (snowing|sleeting) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> (start|begin) (snowing|sleeting) [again] <weather_then>",
+						"is it (snowing|sleeting) [<weather_outside>] <weather_when> [<weather_where>]",
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (snow|snowfall|sleet|a blizzard|snow showers) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (snow|snowfall|sleet|a blizzard|snow showers) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (snow|snowfall|sleet|a blizzard|snow showers) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (snow|snowfall|sleet|a blizzard|snow showers) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (snow|snowfall|sleet|a blizzard|snow showers) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (snow|snowfall|sleet|a blizzard|snow showers) [<weather_about>]",
+						"(when|what time) (is|will|does) the (snow|snowfall|sleet|a blizzard|snow showers) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (snowy) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (snowy) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (snowy) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (snowy) [<weather_about>]",
+						"is it (snowy) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "snow"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still|already|actually] (snowing|sleeting) [<weather_outside>] [again] [{weather_now:day}] [<weather_where>]",
+						"has it [already|just] started (snowing|sleeting) [<weather_outside>] [again|already] [<weather_where>]",
+						"is it [still] (snowy) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "snow",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_will_it> [still] (hail) [heavily|hard|a lot|much|a bit] [again|at all] [then|that day] [<weather_about>]",
+						"<weather_will_it> [still] (hail) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> [start|start to|begin|begin to] (hail) [again] <weather_then>",
+						"<weather_will_it> [still] be (hailing) [then] [<weather_about>]",
+						"<weather_will_it> (be|keep|keep on|carry on) (hailing) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> (start|begin) (hailing) [again] <weather_then>",
+						"is it (hailing) [<weather_outside>] <weather_when> [<weather_where>]",
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (hail|hailstones) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (hail|hailstones) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (hail|hailstones) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (hail|hailstones) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (hail|hailstones) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (hail|hailstones) [<weather_about>]",
+						"(when|what time) (is|will|does) the (hail|hailstones) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>"
+					],
+					"slots": {
+						"what": "hail"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still|already|actually] (hailing) [<weather_outside>] [again] [{weather_now:day}] [<weather_where>]",
+						"has it [already|just] started (hailing) [<weather_outside>] [again|already] [<weather_where>]"
+					],
+					"slots": {
+						"what": "hail",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_will_it> [still] (storm|thunder) [heavily|hard|a lot|much|a bit] [again|at all] [then|that day] [<weather_about>]",
+						"<weather_will_it> [still] (storm|thunder) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> [start|start to|begin|begin to] (storm|thunder) [again] <weather_then>",
+						"<weather_will_it> [still] be (thundering|storming) [then] [<weather_about>]",
+						"<weather_will_it> (be|keep|keep on|carry on) (thundering|storming) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> (start|begin) (thundering|storming) [again] <weather_then>",
+						"is it (thundering|storming) [<weather_outside>] <weather_when> [<weather_where>]",
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) <weather_coming> [<weather_about>]",
+						"any [more|sign of] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [<weather_about>]",
+						"(when|what time) (is|will|does) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (stormy|thundery) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (stormy|thundery) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (stormy|thundery) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (stormy|thundery) [<weather_about>]",
+						"is it (stormy|thundery) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "storm"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still|already|actually] (thundering|storming) [<weather_outside>] [again] [{weather_now:day}] [<weather_where>]",
+						"has it [already|just] started (thundering|storming) [<weather_outside>] [again|already] [<weather_where>]",
+						"is it [still] (stormy|thundery) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "storm",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] ([strong|high] winds|[strong] wind|[a] gale|gales) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] ([strong|high] winds|[strong] wind|[a] gale|gales) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] ([strong|high] winds|[strong] wind|[a] gale|gales) <weather_coming> [<weather_about>]",
+						"any [more|sign of] ([strong|high] winds|[strong] wind|[a] gale|gales) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] ([strong|high] winds|[strong] wind|[a] gale|gales) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] ([strong|high] winds|[strong] wind|[a] gale|gales) [<weather_about>]",
+						"(when|what time) (is|will|does) the ([strong|high] winds|[strong] wind|[a] gale|gales) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) ([very|too|really] (windy|blustery|breezy|gusty|blowy)) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [<weather_about>]",
+						"is it ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still] ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_will_it> [still] (freeze|freeze over|(go|get|drop|fall) below (zero|freezing)) [heavily|hard|a lot|much|a bit] [again|at all] [then|that day] [<weather_about>]",
+						"<weather_will_it> [still] (freeze|freeze over|(go|get|drop|fall) below (zero|freezing)) <weather_all_of> [<weather_where>]",
+						"<weather_when_it> [start|start to|begin|begin to] (freeze|freeze over|(go|get|drop|fall) below (zero|freezing)) [again] <weather_then>",
+						"is it (freezing) [<weather_outside>] <weather_when> [<weather_where>]",
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] ([a] [ground] frost|ice) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] ([a] [ground] frost|ice) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] ([a] [ground] frost|ice) <weather_coming> [<weather_about>]",
+						"any [more|sign of] ([a] [ground] frost|ice) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] ([a] [ground] frost|ice) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] ([a] [ground] frost|ice) [<weather_about>]",
+						"(when|what time) (is|will|does) the ([a] [ground] frost|ice) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (frosty|icy|freezing|below (zero|freezing)) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (frosty|icy|freezing|below (zero|freezing)) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (frosty|icy|freezing|below (zero|freezing)) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (frosty|icy|freezing|below (zero|freezing)) [<weather_about>]",
+						"is it (frosty|icy|freezing|below (zero|freezing)) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "frost"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still|already|actually] (freezing) [<weather_outside>] [again] [{weather_now:day}] [<weather_where>]",
+						"has it [already|just] started (freezing) [<weather_outside>] [again|already] [<weather_where>]",
+						"is it [still] (frosty|icy|freezing|below (zero|freezing)) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "frost",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (fog|mist) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (fog|mist) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (fog|mist) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (fog|mist) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (fog|mist) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (fog|mist) [<weather_about>]",
+						"(when|what time) (is|will|does) the (fog|mist) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (foggy|misty) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (foggy|misty) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (foggy|misty) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (foggy|misty) [<weather_about>]",
+						"is it (foggy|misty) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "fog"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still] (foggy|misty) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "fog",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (sun|sunshine|sunny (spells|weather)) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (sun|sunshine|sunny (spells|weather)) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (sun|sunshine|sunny (spells|weather)) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (sun|sunshine|sunny (spells|weather)) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (sun|sunshine|sunny (spells|weather)) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (sun|sunshine|sunny (spells|weather)) [<weather_about>]",
+						"(when|what time) (is|will|does) the (sun|sunshine|sunny (spells|weather)) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) ([nice and] (sunny|bright)) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) ([nice and] (sunny|bright)) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) ([nice and] (sunny|bright)) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) ([nice and] (sunny|bright)) [<weather_about>]",
+						"is it ([nice and] (sunny|bright)) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "sun"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still] ([nice and] (sunny|bright)) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "sun",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_get> [<weather_some>] [more|heavy|light|bad] (clear (skies|sky)) [<weather_coming>] [then|that day|at all] [<weather_about>]",
+						"<weather_get> [<weather_some>] (clear (skies|sky)) <weather_all_of> [<weather_where>]",
+						"(any|any more|is) [the] (clear (skies|sky)) <weather_coming> [<weather_about>]",
+						"any [more|sign of] (clear (skies|sky)) [then|at all] [<weather_about>]",
+						"(and|what about|how about|and what about) [the|any] (clear (skies|sky)) [<weather_about>]",
+						"does it look like [there will be|there'll be|we'll get|we will get] [<weather_some>] (clear (skies|sky)) [<weather_about>]",
+						"(when|what time) (is|will|does) the (clear (skies|sky)) [going to|due to] (start|begin|come|arrive|get here|starting|coming|due|expected) <weather_then>",
+						"<weather_will_it> (be|get|turn|stay|look) (clear|cloudless) [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|stay) (clear|cloudless) <weather_all_of> [<weather_where>]",
+						"(will|is) {weather_day:day} [going to] (be|look|looking) (clear|cloudless) [<weather_where>]",
+						"(is|will) the weather [going to] (be|get|turn|stay) (clear|cloudless) [<weather_about>]",
+						"is it (clear|cloudless) [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "clear"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still] (clear|cloudless) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "clear",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_will_it> (stay|be|remain|keep) dry [again|at all] [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (stay|be|remain|keep) dry <weather_all_of> [<weather_where>]",
+						"(is|will) {weather_day:day} [going to] (be|stay) dry [<weather_where>]",
+						"will the rain (hold off|stay away|keep off) [<weather_about>]",
+						"(can|could|should|shall) <weather_people> (hang|put|leave) [out] the washing [out|outside] [<weather_about>]",
+						"(can|could|should|shall) <weather_people> (hang|put|leave) the washing out [<weather_about>]",
+						"will the washing dry [<weather_outside>] [<weather_about>]",
+						"(do|should|shall) (i|we) [need to|have to] water the (garden|lawn|grass|flower beds|vegetables|allotment) [<weather_about>]",
+						"is it dry <weather_outside> <weather_when>"
+					],
+					"slots": {
+						"what": "dry"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is it [still] dry [<weather_outside>] [{weather_now:day}] [<weather_where>]",
+						"has it stopped raining [<weather_outside>] [yet|now] [<weather_where>]",
+						"has the rain (stopped|gone|passed|cleared|ended) [yet|now] [<weather_where>]"
+					],
+					"slots": {
+						"what": "dry",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_need> [<weather_a>] (umbrella|umbrellas|brolly|brollies|raincoat|raincoats|rain coat|rain jacket|waterproof|waterproofs|waterproof jacket|waterproof coat|mac|wellies|rain boots) [with me|with us|along] [then|that day] [<weather_about>]",
+						"(will|are|am) (i|we) [going to] get wet [<weather_outside>] [<weather_about>]",
+						"is it umbrella weather [<weather_about>]"
+					],
+					"slots": {
+						"what": "umbrella"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_need> [<weather_a>] [warm|thick|winter|light|big] (coat|coats|jacket|jackets|jumper|jumpers|sweater|hoodie|cardigan|scarf|gloves|hat|hat and scarf|hat and gloves|fleece) [with me|with us|along|on] [<weather_outside>] [then|that day] [<weather_about>]",
+						"(do|will|should) <weather_people> (need|have|want|) [to] (wrap up|wrap up warm|dress warmly) [<weather_about>]",
+						"is it coat weather [<weather_about>]"
+					],
+					"slots": {
+						"what": "coat"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_need> [<weather_a>] (sun cream|suncream|sunscreen|sun screen|sunblock|sun block|sun lotion|sun protection) [on] [<weather_outside>] [then|that day] [<weather_about>]",
+						"(will|are|am) <weather_people> [going to] (burn|get (burnt|burned|sunburnt|sunburned|sun burn|sunburn)) [<weather_outside>] [<weather_about>]"
+					],
+					"slots": {
+						"what": "suncream"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_need> [<weather_a>] (sunglasses|sun glasses|shades) [with me|with us|along] [<weather_about>]",
+						"(will|is) the sun [going to] (shine|come out|be out|be shining|show) [at all] [<weather_about>]",
+						"(will|is) the sun [going to] (shine|be out|be shining) <weather_all_of> [<weather_where>]",
+						"<weather_will_it> (brighten up|be nice and sunny) [<weather_about>]"
+					],
+					"slots": {
+						"what": "sun"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"is the sun [still] (shining|out|up there) [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "sun",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(will|is) the sky [going to] (be|stay) clear [<weather_about>]",
+						"(will|can) (i|we) [be able to] see (the|any) (stars|moon|northern lights) [<weather_about>]"
+					],
+					"slots": {
+						"what": "clear"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"do (i|we) (need|have) to (scrape|defrost|de-ice|de ice) (the|my|our) (car|windscreen|windshield|ice) [<weather_about>]",
+						"(will|are) the roads [going to] be icy [<weather_about>]",
+						"(should|shall|do) (i|we) [need to|have to] (cover|cover up|bring in|protect) the plants [<weather_about>]"
+					],
+					"slots": {
+						"what": "frost"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(will|is) the wind [going to] (pick up|get up|be (strong|bad)) [<weather_about>]"
+					],
+					"slots": {
+						"what": "wind"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				}
+			]
+		},
+		"core.weather.when": {
+			"data": [
+				{
+					"sentences": [
+						"<weather_when_it> [next|start to|begin to] (rain|pour|pour down|pour with rain|drizzle|chuck it down|tip it down|bucket down) [next|again] [<weather_where>]",
+						"how long (until|till|before) it (rains|pours) [again] [<weather_where>]",
+						"<weather_when_it> (start|begin) (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [again] [<weather_where>]",
+						"how long (until|till|before) it starts (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [again] [<weather_where>]",
+						"(when is|when's) (the|our) (next|first) (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [again|next] [<weather_where>]",
+						"(when is|when's) [the] (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) (rainy|wet|showery|drizzly|damp) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> (stop|finish) (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [today|tonight] [<weather_where>]",
+						"<weather_will_it> [ever] stop (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (be|keep|carry on|go on) (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [for] [<weather_where>]",
+						"how long (until|till|before) it stops (raining|pouring|pouring down|pouring with rain|drizzling|spitting|chucking it down|tipping it down|bucketing down) [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (rain|pour|pour down|pour with rain|drizzle|chuck it down|tip it down|bucket down) [for] [<weather_where>]",
+						"when (will|does|is|'s) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [going to|due to|supposed to] (stop|end|finish|pass|clear|clear up|let up|ease|ease off|ease up|be over|blow over|go away|move on|move off) [today|tonight] [<weather_where>]",
+						"(will|is) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [going to] (stop|end|finish|pass|clear|clear up|let up|ease|ease off|ease up|be over|blow over|go away|move on|move off) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the (rain|rainfall|showers|a shower|drizzle|downpours|a downpour|wet weather) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> [next|start to|begin to] (snow|sleet) [next|again] [<weather_where>]",
+						"how long (until|till|before) it snows [again] [<weather_where>]",
+						"<weather_when_it> (start|begin) (snowing|sleeting) [again] [<weather_where>]",
+						"how long (until|till|before) it starts (snowing|sleeting) [again] [<weather_where>]",
+						"(when is|when's) (the|our) (next|first) (snow|snowfall|sleet|a blizzard|snow showers) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] (snow|snowfall|sleet|a blizzard|snow showers) [again|next] [<weather_where>]",
+						"(when is|when's) [the] (snow|snowfall|sleet|a blizzard|snow showers) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the (snow|snowfall|sleet|a blizzard|snow showers) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) (snowy) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "snow"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> (stop|finish) (snowing|sleeting) [today|tonight] [<weather_where>]",
+						"<weather_will_it> [ever] stop (snowing|sleeting) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (be|keep|carry on|go on) (snowing|sleeting) [for] [<weather_where>]",
+						"how long (until|till|before) it stops (snowing|sleeting) [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (snow|sleet) [for] [<weather_where>]",
+						"when (will|does|is|'s) the (snow|snowfall|sleet|a blizzard|snow showers) [going to|due to|supposed to] (stop|end|finish|pass|let up|ease off|ease up|be over) [today|tonight] [<weather_where>]",
+						"(will|is) the (snow|snowfall|sleet|a blizzard|snow showers) [going to] (stop|end|finish|pass|let up|ease off|ease up|be over) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the (snow|snowfall|sleet|a blizzard|snow showers) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the (snow|snowfall|sleet|a blizzard|snow showers) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "snow",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> [next|start to|begin to] (hail) [next|again] [<weather_where>]",
+						"how long (until|till|before) it hails [again] [<weather_where>]",
+						"<weather_when_it> (start|begin) (hailing) [again] [<weather_where>]",
+						"how long (until|till|before) it starts (hailing) [again] [<weather_where>]",
+						"(when is|when's) (the|our) (next|first) (hail|hailstones) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] (hail|hailstones) [again|next] [<weather_where>]",
+						"(when is|when's) [the] (hail|hailstones) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the (hail|hailstones) (start|begin|come|arrive|hit|get here) [<weather_where>]"
+					],
+					"slots": {
+						"what": "hail"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> (stop|finish) (hailing) [today|tonight] [<weather_where>]",
+						"<weather_will_it> [ever] stop (hailing) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (be|keep|carry on|go on) (hailing) [for] [<weather_where>]",
+						"how long (until|till|before) it stops (hailing) [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (hail) [for] [<weather_where>]",
+						"when (will|does|is|'s) the (hail|hailstones) [going to|due to|supposed to] (stop|end|finish|pass) [today|tonight] [<weather_where>]",
+						"(will|is) the (hail|hailstones) [going to] (stop|end|finish|pass) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the (hail|hailstones) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the (hail|hailstones) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "hail",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> [next|start to|begin to] (storm|thunder) [next|again] [<weather_where>]",
+						"how long (until|till|before) it (storms|thunders) [again] [<weather_where>]",
+						"<weather_when_it> (start|begin) (thundering|storming) [again] [<weather_where>]",
+						"how long (until|till|before) it starts (thundering|storming) [again] [<weather_where>]",
+						"(when is|when's) (the|our) (next|first) ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [again|next] [<weather_where>]",
+						"(when is|when's) [the] ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) (stormy|thundery) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "storm"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> (stop|finish) (thundering|storming) [today|tonight] [<weather_where>]",
+						"<weather_will_it> [ever] stop (thundering|storming) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (be|keep|carry on|go on) (thundering|storming) [for] [<weather_where>]",
+						"how long (until|till|before) it stops (thundering|storming) [<weather_where>]",
+						"how (long|much longer) (will|is) it [going to] (storm|thunder) [for] [<weather_where>]",
+						"when (will|does|is|'s) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [going to|due to|supposed to] (stop|end|finish|pass|clear|let up|be over|blow over|die down|go away|move on) [today|tonight] [<weather_where>]",
+						"(will|is) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [going to] (stop|end|finish|pass|clear|let up|be over|blow over|die down|go away|move on) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the ([a] storm|storms|[a] thunderstorm|thunderstorms|thunder|lightning|thunder and lightning) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "storm",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(when is|when's) (the|our) (next|first) ([strong|high] winds|[strong] wind|[a] gale|gales) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] ([strong|high] winds|[strong] wind|[a] gale|gales) [again|next] [<weather_where>]",
+						"(when is|when's) [the] ([strong|high] winds|[strong] wind|[a] gale|gales) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the ([strong|high] winds|[strong] wind|[a] gale|gales) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) ([very|too|really] (windy|blustery|breezy|gusty|blowy)) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"when (will|does|is|'s) the ([strong|high] winds|[strong] wind|[a] gale|gales) [going to|due to|supposed to] (stop|drop|end|die down|ease|ease off|let up|calm down|settle|settle down|be over) [today|tonight] [<weather_where>]",
+						"(will|is) the ([strong|high] winds|[strong] wind|[a] gale|gales) [going to] (stop|drop|end|die down|ease|ease off|let up|calm down|settle|settle down|be over) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the ([strong|high] winds|[strong] wind|[a] gale|gales) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the ([strong|high] winds|[strong] wind|[a] gale|gales) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<weather_when_it> [next|start to|begin to] (freeze|freeze over|(go|get|drop|fall) below (zero|freezing)) [next|again] [<weather_where>]",
+						"how long (until|till|before) it freezes [again] [<weather_where>]",
+						"(when is|when's) (the|our) (next|first) ([a] [ground] frost|ice) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] ([a] [ground] frost|ice) [again|next] [<weather_where>]",
+						"(when is|when's) [the] ([a] [ground] frost|ice) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the ([a] [ground] frost|ice) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) (frosty|icy|freezing|below (zero|freezing)) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "frost"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(when is|when's) (the|our) (next|first) (fog|mist) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] (fog|mist) [again|next] [<weather_where>]",
+						"(when is|when's) [the] (fog|mist) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the (fog|mist) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) (foggy|misty) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "fog"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"when (will|does|is|'s) the (fog|mist) [going to|due to|supposed to] (lift|clear|clear up|go|go away|burn off|end|be gone) [today|tonight] [<weather_where>]",
+						"(will|is) the (fog|mist) [going to] (lift|clear|clear up|go|go away|burn off|end|be gone) [soon|today|tonight] [<weather_where>]",
+						"how (long|much longer) (will|is) the (fog|mist) [going to] (last|go on|carry on|keep up|be here) [for] [<weather_where>]",
+						"how long (until|till|before) the (fog|mist) (stops|ends|passes|clears|lifts|drops) [<weather_where>]"
+					],
+					"slots": {
+						"what": "fog",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(when is|when's) (the|our) (next|first) (sun|sunshine|sunny (spells|weather)) [<weather_coming>] [<weather_where>]",
+						"when (will there be|are we expecting|are we getting|do we expect|can we expect|will we (get|have|see)|is there going to be) [<weather_some>] (sun|sunshine|sunny (spells|weather)) [again|next] [<weather_where>]",
+						"(when is|when's) [the] (sun|sunshine|sunny (spells|weather)) [going to|due to] (coming|due|expected|forecast|starting|arriving|start|arrive|come|get here|begin) [<weather_where>]",
+						"when (does|will) the (sun|sunshine|sunny (spells|weather)) (start|begin|come|arrive|hit|get here) [<weather_where>]",
+						"when (will it|is it (going to|due to|supposed to)) [next] (be|get|turn) ([nice and] (sunny|bright)) [again|next] [<weather_where>]"
+					],
+					"slots": {
+						"what": "sun"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"when (will|is|does) the sun [going to] (come out|come back|show|be out|shine|be back) [again|next] [<weather_where>]",
+						"when (will|can) (i|we) [next] see the sun [again|next] [<weather_where>]",
+						"when (will it|is it (going to|due to)) (brighten up|be bright) [<weather_where>]"
+					],
+					"slots": {
+						"what": "sun"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"when (will it|is it (going to|due to|supposed to)) (be dry|dry up|clear up|be nice|be fine) [again] [<weather_where>]",
+						"<weather_will_it> (clear up|dry up) [soon|later|today|tonight] [<weather_where>]",
+						"how long until it (is|gets) dry [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain",
+						"stops": "yes"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how long (will|is) it [going to] (stay|be|remain|keep) dry [for] [<weather_where>]",
+						"how long will (this|the) (dry|good|nice|fine) weather last [<weather_where>]",
+						"how long (will|is) the rain [going to] (hold off|stay away|keep off) [for] [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"when (will|does|is) the wind [going to|due to] (pick up|get up|start) [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				}
+			]
+		},
+		"core.weather.measure": {
+			"data": [
+				{
+					"sentences": [
+						"how <weather_warm> is it <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"is it <weather_warm> <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"(what's|what is) the [current] temperature [like] <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"(what's|what is) the [current] (outside|outdoor) temperature [{weather_now:day}] [<weather_where>]",
+						"(what|which) temperature is it <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"how many degrees is it <weather_outside> [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "temperature",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (windy|breezy|blustery) is it [<weather_outside>] [{weather_now:day}] [<weather_where>]",
+						"how (strong|fast|bad) is the wind [<weather_outside>] [{weather_now:day}] [<weather_where>]",
+						"(what's|what is|how's|how is) the wind [speed|strength] [like|doing] [<weather_outside>] [{weather_now:day}] [<weather_where>]",
+						"how much wind is there [<weather_outside>] [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (humid|muggy|sticky) is it <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"is it (humid|muggy|sticky) <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"(what's|what is) the humidity [like] <weather_outside> [{weather_now:day}] [<weather_where>]",
+						"(what's|what is) the (outside|outdoor) humidity [{weather_now:day}] [<weather_where>]"
+					],
+					"slots": {
+						"what": "humidity",
+						"day": "now"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how <weather_warm> is it [<weather_outside>] (<weather_when> [<weather_where>]|<weather_where> <weather_when>)",
+						"is it <weather_warm> [<weather_outside>] (<weather_when> [<weather_where>]|<weather_where> <weather_when>)",
+						"(what's|what is) the temperature [going to be|like] [<weather_outside>] (<weather_when> [<weather_where>]|<weather_where> <weather_when>)",
+						"how <weather_warm> (will it|is it (going to|gonna)|does it) (be|feel) [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (be|get|turn|feel) <weather_warm> [<weather_outside>] [then|that day] [<weather_about>]",
+						"<weather_will_it> (warm up|heat up|cool down|(be|get|turn) (warmer|colder|hotter|cooler|milder|chillier)) [<weather_about>]",
+						"(will|is) {weather_day:day} [going to] be <weather_warm> [<weather_where>]",
+						"what (will|is) the temperature [going to] be [like] [<weather_outside>] [<weather_about>]",
+						"(what|which) temperature (will it|is it going to) be [<weather_outside>] [<weather_about>]",
+						"how many degrees (will it|is it going to) be [<weather_outside>] [<weather_about>]",
+						"(what's|what is|what are) [the] {weather_day:day}['s] (temperature|temperatures|high and low|highs and lows)",
+						"(what's|what is|what are) the (temperatures|high and low|highs and lows) [<weather_about>]"
+					],
+					"slots": {
+						"what": "temperature"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (cold|chilly|cool) (will it|is it (going to|gonna)|does it) get [<weather_outside>] [then|that day] [<weather_about>]",
+						"(what's|what is|what will|what are) the (low|lows|minimum|minimum temperature|lowest temperature|coldest) [going to be|be|it will get|it's going to get] [<weather_about>]",
+						"(what's|what is) {weather_day:day}['s] low"
+					],
+					"slots": {
+						"what": "low"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (hot|warm|mild) (will it|is it (going to|gonna)|does it) get [<weather_outside>] [then|that day] [<weather_about>]",
+						"(what's|what is|what will|what are) the (high|highs|maximum|maximum temperature|highest temperature|warmest|hottest) [going to be|be|it will get|it's going to get] [<weather_about>]",
+						"(what's|what is) {weather_day:day}['s] high"
+					],
+					"slots": {
+						"what": "high"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (windy|breezy|blustery) is it [<weather_outside>] <weather_when> [<weather_where>]",
+						"how (windy|breezy|blustery) (will it|is it (going to|gonna)) (be|get) [<weather_outside>] [then|that day] [<weather_about>]",
+						"how (strong|fast|bad) (is|will) the wind [be|going to be] [<weather_outside>] [then|that day] [<weather_about>]",
+						"(what's|what is|how's|how is|what will) the wind [speed|strength] [be|going to be] [like|doing] [<weather_outside>] <weather_about>",
+						"how much wind (will there be|is there going to be) [<weather_about>]"
+					],
+					"slots": {
+						"what": "wind"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"how (humid|muggy|sticky) (will it|is it going to) be [<weather_outside>] [<weather_about>]",
+						"<weather_will_it> be (humid|muggy|sticky) [<weather_outside>] [<weather_about>]",
+						"what (will|is) the humidity [going to] be [like] [<weather_outside>] [<weather_about>]",
+						"(what's|what is) the humidity [<weather_outside>] <weather_when> [<weather_where>]"
+					],
+					"slots": {
+						"what": "humidity"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|how high is|how's|how is|what will) the (uv|u v|u.v.) [index|level|rating] [be|going to be] [like] [<weather_outside>] [<weather_about>]",
+						"how strong (is|will) the sun [be|going to be] [<weather_outside>] [<weather_about>]"
+					],
+					"slots": {
+						"what": "uv"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|what are|what're) the [percentage] (chance|chances|odds|likelihood|probability) (of ((rain|rainfall|showers)|it raining)|[that] it (will rain|'ll rain|is going to rain|rains)) [<weather_about>]",
+						"how likely is ((rain|rainfall|showers)|it to rain|it [that] (it will|it'll|it's going to) rain|it going to rain) [<weather_about>]",
+						"how much (rain|rainfall|showers) (will there be|is there [going to be]|will (we|i) (get|have)|are we (getting|expecting|going to get)|is (coming|expected|forecast|due|on the way)|will fall|do we expect|should we expect|can we expect) [<weather_about>]",
+						"how (much|heavily|hard) (will it|is it going to) rain [<weather_about>]",
+						"how many (millimetres|millimeters|mm|centimetres|centimeters|inches) of (rain|rainfall|showers) (will there be|will we get|are we getting|are we expecting|is expected|is forecast) [<weather_about>]"
+					],
+					"slots": {
+						"what": "rain"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|what are|what're) the [percentage] (chance|chances|odds|likelihood|probability) (of ((snow|snowfall)|it snowing)|[that] it (will snow|'ll snow|is going to snow|snows)) [<weather_about>]",
+						"how likely is ((snow|snowfall)|it to snow|it [that] (it will|it'll|it's going to) snow|it going to snow) [<weather_about>]",
+						"how much (snow|snowfall) (will there be|is there [going to be]|will (we|i) (get|have)|are we (getting|expecting|going to get)|is (coming|expected|forecast|due|on the way)|will fall|do we expect|should we expect|can we expect) [<weather_about>]",
+						"how (much|heavily|hard) (will it|is it going to) snow [<weather_about>]",
+						"how many (millimetres|millimeters|mm|centimetres|centimeters|inches) of (snow|snowfall) (will there be|will we get|are we getting|are we expecting|is expected|is forecast) [<weather_about>]"
+					],
+					"slots": {
+						"what": "snow"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (warmest|hottest|mildest) day [of the week] [<weather_where>]",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (warmest|hottest|mildest) [<weather_where>]",
+						"(which|what) day (will it|is it going to) be [the] (warmest|hottest|mildest) [<weather_where>]"
+					],
+					"slots": {
+						"what": "high",
+						"day": "week"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (warmest|hottest|mildest) day [of the week] <weather_then>",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (warmest|hottest|mildest) <weather_then>",
+						"(which|what) day (will it|is it going to) be [the] (warmest|hottest|mildest) <weather_then>"
+					],
+					"slots": {
+						"what": "high"
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (coldest|chilliest|coolest) day [of the week] [<weather_where>]",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (coldest|chilliest|coolest) [<weather_where>]",
+						"(which|what) day (will it|is it going to) be [the] (coldest|chilliest|coolest) [<weather_where>]"
+					],
+					"slots": {
+						"what": "low",
+						"day": "week"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (coldest|chilliest|coolest) day [of the week] <weather_then>",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (coldest|chilliest|coolest) <weather_then>",
+						"(which|what) day (will it|is it going to) be [the] (coldest|chilliest|coolest) <weather_then>"
+					],
+					"slots": {
+						"what": "low"
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (windiest|breeziest) day [of the week] [<weather_where>]",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (windiest|breeziest) [<weather_where>]",
+						"(which|what) day (will it|is it going to) be [the] (windiest|breeziest) [<weather_where>]"
+					],
+					"slots": {
+						"what": "wind",
+						"day": "week"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(what's|what is|which is|which's|when's|when is) the (windiest|breeziest) day [of the week] <weather_then>",
+						"(which|what) day (will be|is|is going to be|looks|looks like being|is looking) [the] (windiest|breeziest) <weather_then>",
+						"(which|what) day (will it|is it going to) be [the] (windiest|breeziest) <weather_then>"
+					],
+					"slots": {
+						"what": "wind"
+					}
+				},
+				{
+					"sentences": [
+						"(which|what) (day|days) (will it|is it going to|is it due to|is it supposed to|might it) (rain|be raining|be wet|be rainy) [<weather_where>]",
+						"(which|what) (day|days) (will be|is going to be|are going to be|is|are|look) (wet|rainy) [<weather_where>]",
+						"(which|what) (day|days) (will there be|will we (get|have)|are we (getting|expecting)) (rain|showers) [<weather_where>]",
+						"on (which|what) (day|days) (will it|is it going to) (rain|be raining|be wet|be rainy) [<weather_where>]"
+					],
+					"slots": {
+						"what": "rain",
+						"day": "week"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(which|what) (day|days) (will it|is it going to|is it due to|is it supposed to|might it) (rain|be raining|be wet|be rainy) <weather_then>",
+						"(which|what) (day|days) (will be|is going to be|are going to be|is|are|look) (wet|rainy) <weather_then>",
+						"(which|what) (day|days) (will there be|will we (get|have)|are we (getting|expecting)) (rain|showers) <weather_then>",
+						"on (which|what) (day|days) (will it|is it going to) (rain|be raining|be wet|be rainy) <weather_then>"
+					],
+					"slots": {
+						"what": "rain"
+					}
+				},
+				{
+					"sentences": [
+						"(which|what) (day|days) (will it|is it going to|is it due to|is it supposed to|might it) (snow|be snowing|be snowy) [<weather_where>]",
+						"(which|what) (day|days) (will be|is going to be|are going to be|is|are|look) (snowy) [<weather_where>]",
+						"(which|what) (day|days) (will there be|will we (get|have)|are we (getting|expecting)) snow [<weather_where>]",
+						"on (which|what) (day|days) (will it|is it going to) (snow|be snowing|be snowy) [<weather_where>]"
+					],
+					"slots": {
+						"what": "snow",
+						"day": "week"
+					},
+					"metadata": {
+						"without": {
+							"place": "weather_no_place"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(which|what) (day|days) (will it|is it going to|is it due to|is it supposed to|might it) (snow|be snowing|be snowy) <weather_then>",
+						"(which|what) (day|days) (will be|is going to be|are going to be|is|are|look) (snowy) <weather_then>",
+						"(which|what) (day|days) (will there be|will we (get|have)|are we (getting|expecting)) snow <weather_then>",
+						"on (which|what) (day|days) (will it|is it going to) (snow|be snowing|be snowy) <weather_then>"
+					],
+					"slots": {
+						"what": "snow"
+					}
+				},
+				{
+					"sentences": [
+						"how <weather_warm> is it",
+						"is it <weather_warm>",
+						"[and] (what's|what is|what about|how about|and) the temperature",
+						"(what|which) temperature is it",
+						"how many degrees is it"
+					],
+					"slots": {
+						"what": "temperature",
+						"again": "yes",
+						"day": "now"
+					}
+				},
+				{
+					"sentences": [
+						"[and] (what's|what is|what about|how about|and) the humidity",
+						"(how|is it) humid [is it]"
+					],
+					"slots": {
+						"what": "humidity",
+						"again": "yes",
+						"day": "now"
+					}
+				},
+				{
+					"sentences": [
+						"[and] (what about|how about|and) the temperature <weather_when>"
+					],
+					"slots": {
+						"what": "temperature",
+						"again": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"how <weather_warm> is it [{weather_home:place}]",
+						"is it <weather_warm> [{weather_home:place}]",
+						"(what's|what is) the temperature [{weather_home:place}]",
+						"(what|which) temperature is it [{weather_home:place}]",
+						"how many degrees is it [{weather_home:place}]"
+					],
+					"slots": {
+						"what": "temperature",
+						"day": "now"
+					},
+					"metadata": {
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"how humid is it [{weather_home:place}]",
+						"(what's|what is) the humidity [{weather_home:place}]"
+					],
+					"slots": {
+						"what": "humidity",
+						"day": "now"
+					},
+					"metadata": {
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"how <weather_warm> is it [{weather_now:day}] <weather_there> [{weather_now:day}]",
+						"is it <weather_warm> <weather_there> [{weather_now:day}]",
+						"(what's|what is) the [current] temperature [like] <weather_there> [{weather_now:day}]",
+						"(what|which) temperature is it <weather_there> [{weather_now:day}]",
+						"how many degrees is it <weather_there> [{weather_now:day}]"
+					],
+					"slots": {
+						"what": "temperature",
+						"day": "now",
+						"known": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"how humid is it <weather_there> [{weather_now:day}]",
+						"(what's|what is) the humidity [like] <weather_there> [{weather_now:day}]"
+					],
+					"slots": {
+						"what": "humidity",
+						"day": "now",
+						"known": "yes"
+					}
+				}
+			]
+		},
+		"core.weather.sun": {
+			"data": [
+				{
+					"sentences": [
+						"(when is|when's|[at] what time is|what time's) [the] [next] (sunrise|sun rise|sunup|dawn) [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"(when|[at] what time) (does|will|is) the sun [going to] (rise|come up|be up) [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"how long (until|till|before) [the] (sunrise|dawn|the sun (rises|comes up))",
+						"(what's|what is) the sunrise [time] [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]"
+					],
+					"slots": {
+						"what": "rises"
+					}
+				},
+				{
+					"sentences": [
+						"(when is|when's|[at] what time is|what time's) [the] [next] (sunset|sun set|sundown) [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"(when|[at] what time) (does|will|is) the sun [going to] (set|go down) [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"how long (until|till|before) [the] (sunset|sundown|the sun (sets|goes down))",
+						"(what's|what is) the sunset [time] [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"how (much daylight|much light|many hours of daylight) (is|do we have|have we got|are|is there) [left] [today]"
+					],
+					"slots": {
+						"what": "sets"
+					}
+				},
+				{
+					"sentences": [
+						"(when|[at] what time) (does|will|is) it [going to] (get|be|become) light [again|outside] [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"(when is|when's|what time is) [the] first light [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"how long (until|till|before) it (gets|is) light [again|outside]"
+					],
+					"slots": {
+						"what": "rises",
+						"light": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(when|[at] what time) (does|will|is) it [going to] (get|be|become) dark [outside] [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"(when is|when's|what time is) [the] (dusk|nightfall|last light) [today|tonight|this evening|this morning|{weather_sun_day:day}|in the morning|{weather_sun_day:day} (morning|evening|night)]",
+						"how long (until|till|before) it (gets|is) dark [outside]"
+					],
+					"slots": {
+						"what": "sets",
+						"light": "yes"
+					}
+				}
+			]
+		}
+	},
+	"lists": {
+		"weather_day": {
+			"values": [
+				{
+					"in": "(today|[the] rest of [the] day|[the] rest of today|later [on] [today]|[any time|anytime] soon)",
+					"out": "today"
+				},
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "[the] day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "monday",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "friday",
+					"out": "friday"
+				},
+				{
+					"in": "saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				},
+				{
+					"in": "([the|this] [coming] weekend|[the] rest of the weekend|saturday and sunday)",
+					"out": "weekend"
+				},
+				{
+					"in": "next weekend",
+					"out": "next-weekend"
+				},
+				{
+					"in": "([the|this] [coming] week|[the] week ahead|[the] rest of (the|this) week|the next week|[the] (next|coming) (five|six|seven|eight|nine|ten|5|6|7|8|9|10) days)",
+					"out": "week"
+				},
+				{
+					"in": "next week",
+					"out": "next-week"
+				},
+				{
+					"in": "[the] (next|coming) (few|couple of|two|three|four|2|3|4) days",
+					"out": "days"
+				},
+				{
+					"in": "christmas eve",
+					"out": "12-24"
+				},
+				{
+					"in": "christmas [day]",
+					"out": "12-25"
+				},
+				{
+					"in": "boxing day",
+					"out": "12-26"
+				},
+				{
+					"in": "new year's eve",
+					"out": "12-31"
+				},
+				{
+					"in": "new year's day",
+					"out": "01-01"
+				},
+				{
+					"in": "(next|this) (month|year|spring|summer|autumn|fall|winter)",
+					"out": "far"
+				},
+				{
+					"in": "in (a|one|two|three|four|six|2|3|4|6) (month|months|weeks|fortnight)",
+					"out": "far"
+				}
+			]
+		},
+		"weather_now": {
+			"values": [
+				{
+					"in": "(now|right now|just now|at the moment|at this moment|currently|at present)",
+					"out": "now"
+				}
+			]
+		},
+		"weather_following": {
+			"values": [
+				{
+					"in": "[on] [the] (day after|next day|following day|day after that)",
+					"out": "following"
+				}
+			]
+		},
+		"weather_part": {
+			"values": [
+				{
+					"in": "morning",
+					"out": "morning"
+				},
+				{
+					"in": "afternoon",
+					"out": "afternoon"
+				},
+				{
+					"in": "evening",
+					"out": "evening"
+				},
+				{
+					"in": "night",
+					"out": "night"
+				}
+			]
+		},
+		"weather_today": {
+			"values": [
+				{
+					"in": "this morning",
+					"out": "this-morning"
+				},
+				{
+					"in": "this afternoon",
+					"out": "this-afternoon"
+				},
+				{
+					"in": "this evening",
+					"out": "this-evening"
+				},
+				{
+					"in": "([later|late] tonight|overnight)",
+					"out": "tonight"
+				}
+			]
+		},
+		"weather_first_thing": {
+			"values": [
+				{
+					"in": "first thing",
+					"out": "morning"
+				}
+			]
+		},
+		"weather_span": {
+			"values": [
+				{
+					"in": "(weekly|extended|long range|long term|(three|five|six|seven|ten|3|5|6|7|10) day)",
+					"out": "week"
+				},
+				{
+					"in": "weekend",
+					"out": "weekend"
+				},
+				{
+					"in": "daily",
+					"out": "today"
+				}
+			]
+		},
+		"weather_night": {
+			"values": [
+				{
+					"in": "(at|by) night",
+					"out": "night"
+				}
+			]
+		},
+		"weather_hour": {
+			"range": {
+				"from": 0,
+				"to": 23
+			}
+		},
+		"weather_minute": {
+			"range": {
+				"from": 0,
+				"to": 59
+			}
+		},
+		"weather_past": {
+			"values": [
+				{
+					"in": "half past",
+					"out": 30
+				},
+				{
+					"in": "[a] quarter past",
+					"out": 15
+				},
+				{
+					"in": "[a] quarter to",
+					"out": -15
+				},
+				{
+					"in": "ten past",
+					"out": 10
+				},
+				{
+					"in": "ten to",
+					"out": -10
+				},
+				{
+					"in": "twenty past",
+					"out": 20
+				},
+				{
+					"in": "twenty to",
+					"out": -20
+				},
+				{
+					"in": "five past",
+					"out": 5
+				},
+				{
+					"in": "five to",
+					"out": -5
+				}
+			]
+		},
+		"weather_noon": {
+			"values": [
+				{
+					"in": "(noon|midday|lunchtime|lunch time|lunch)",
+					"out": 12
+				},
+				{
+					"in": "midnight",
+					"out": 0
+				}
+			]
+		},
+		"weather_half": {
+			"values": [
+				{
+					"in": "(am|a.m.|a.m|a m|in the morning|this morning)",
+					"out": "am"
+				},
+				{
+					"in": "(pm|p.m.|p.m|p m|in the afternoon|this afternoon|in the evening|this evening|at night|tonight)",
+					"out": "pm"
+				}
+			]
+		},
+		"weather_ahead": {
+			"values": [
+				{
+					"in": "(half an|a half) hour",
+					"out": 30
+				},
+				{
+					"in": "(an|one|1) hour",
+					"out": 60
+				},
+				{
+					"in": "(an hour and a half|one and a half hours)",
+					"out": 90
+				},
+				{
+					"in": "a couple of hours",
+					"out": 120
+				},
+				{
+					"in": "a few hours",
+					"out": 180
+				},
+				{
+					"in": "(2|two) hours",
+					"out": 120
+				},
+				{
+					"in": "(3|three) hours",
+					"out": 180
+				},
+				{
+					"in": "(4|four) hours",
+					"out": 240
+				},
+				{
+					"in": "(5|five) hours",
+					"out": 300
+				},
+				{
+					"in": "(6|six) hours",
+					"out": 360
+				},
+				{
+					"in": "(7|seven) hours",
+					"out": 420
+				},
+				{
+					"in": "(8|eight) hours",
+					"out": 480
+				},
+				{
+					"in": "(9|nine) hours",
+					"out": 540
+				},
+				{
+					"in": "(10|ten) hours",
+					"out": 600
+				},
+				{
+					"in": "(11|eleven) hours",
+					"out": 660
+				},
+				{
+					"in": "(12|twelve) hours",
+					"out": 720
+				},
+				{
+					"in": "(13|thirteen) hours",
+					"out": 780
+				},
+				{
+					"in": "(14|fourteen) hours",
+					"out": 840
+				},
+				{
+					"in": "(15|fifteen) hours",
+					"out": 900
+				},
+				{
+					"in": "(16|sixteen) hours",
+					"out": 960
+				},
+				{
+					"in": "(17|seventeen) hours",
+					"out": 1020
+				},
+				{
+					"in": "(18|eighteen) hours",
+					"out": 1080
+				},
+				{
+					"in": "(19|nineteen) hours",
+					"out": 1140
+				},
+				{
+					"in": "(20|twenty) hours",
+					"out": 1200
+				},
+				{
+					"in": "(21|twenty one) hours",
+					"out": 1260
+				},
+				{
+					"in": "(22|twenty two) hours",
+					"out": 1320
+				},
+				{
+					"in": "(23|twenty three) hours",
+					"out": 1380
+				},
+				{
+					"in": "(24|twenty four) hours",
+					"out": 1440
+				},
+				{
+					"in": "(36|thirty six) hours",
+					"out": 2160
+				},
+				{
+					"in": "(48|forty eight) hours",
+					"out": 2880
+				},
+				{
+					"in": "(5|five) minutes",
+					"out": 5
+				},
+				{
+					"in": "(10|ten) minutes",
+					"out": 10
+				},
+				{
+					"in": "(15|fifteen) minutes",
+					"out": 15
+				},
+				{
+					"in": "(20|twenty) minutes",
+					"out": 20
+				},
+				{
+					"in": "(25|twenty five) minutes",
+					"out": 25
+				},
+				{
+					"in": "(30|thirty) minutes",
+					"out": 30
+				},
+				{
+					"in": "(40|forty) minutes",
+					"out": 40
+				},
+				{
+					"in": "(45|forty five) minutes",
+					"out": 45
+				},
+				{
+					"in": "(50|fifty) minutes",
+					"out": 50
+				},
+				{
+					"in": "(60|sixty) minutes",
+					"out": 60
+				},
+				{
+					"in": "(90|ninety) minutes",
+					"out": 90
+				}
+			]
+		},
+		"weather_within": {
+			"values": [
+				{
+					"in": "half [an] hour",
+					"out": 30
+				},
+				{
+					"in": "hour",
+					"out": 60
+				},
+				{
+					"in": "hour or (so|two)",
+					"out": 120
+				},
+				{
+					"in": "couple of hours",
+					"out": 120
+				},
+				{
+					"in": "few hours",
+					"out": 180
+				},
+				{
+					"in": "(2|two) hours",
+					"out": 120
+				},
+				{
+					"in": "(3|three) hours",
+					"out": 180
+				},
+				{
+					"in": "(4|four) hours",
+					"out": 240
+				},
+				{
+					"in": "(5|five) hours",
+					"out": 300
+				},
+				{
+					"in": "(6|six) hours",
+					"out": 360
+				},
+				{
+					"in": "(7|seven) hours",
+					"out": 420
+				},
+				{
+					"in": "(8|eight) hours",
+					"out": 480
+				},
+				{
+					"in": "(9|nine) hours",
+					"out": 540
+				},
+				{
+					"in": "(10|ten) hours",
+					"out": 600
+				},
+				{
+					"in": "(11|eleven) hours",
+					"out": 660
+				},
+				{
+					"in": "(12|twelve) hours",
+					"out": 720
+				},
+				{
+					"in": "(13|thirteen) hours",
+					"out": 780
+				},
+				{
+					"in": "(14|fourteen) hours",
+					"out": 840
+				},
+				{
+					"in": "(15|fifteen) hours",
+					"out": 900
+				},
+				{
+					"in": "(16|sixteen) hours",
+					"out": 960
+				},
+				{
+					"in": "(17|seventeen) hours",
+					"out": 1020
+				},
+				{
+					"in": "(18|eighteen) hours",
+					"out": 1080
+				},
+				{
+					"in": "(19|nineteen) hours",
+					"out": 1140
+				},
+				{
+					"in": "(20|twenty) hours",
+					"out": 1200
+				},
+				{
+					"in": "(21|twenty one) hours",
+					"out": 1260
+				},
+				{
+					"in": "(22|twenty two) hours",
+					"out": 1320
+				},
+				{
+					"in": "(23|twenty three) hours",
+					"out": 1380
+				},
+				{
+					"in": "(24|twenty four) hours",
+					"out": 1440
+				},
+				{
+					"in": "(36|thirty six) hours",
+					"out": 2160
+				},
+				{
+					"in": "(48|forty eight) hours",
+					"out": 2880
+				},
+				{
+					"in": "(5|five) minutes",
+					"out": 5
+				},
+				{
+					"in": "(10|ten) minutes",
+					"out": 10
+				},
+				{
+					"in": "(15|fifteen) minutes",
+					"out": 15
+				},
+				{
+					"in": "(20|twenty) minutes",
+					"out": 20
+				},
+				{
+					"in": "(25|twenty five) minutes",
+					"out": 25
+				},
+				{
+					"in": "(30|thirty) minutes",
+					"out": 30
+				},
+				{
+					"in": "(40|forty) minutes",
+					"out": 40
+				},
+				{
+					"in": "(45|forty five) minutes",
+					"out": 45
+				},
+				{
+					"in": "(50|fifty) minutes",
+					"out": 50
+				},
+				{
+					"in": "(60|sixty) minutes",
+					"out": 60
+				},
+				{
+					"in": "(90|ninety) minutes",
+					"out": 90
+				}
+			]
+		},
+		"weather_date": {
+			"values": [
+				{
+					"in": "(1st|first)",
+					"out": 1
+				},
+				{
+					"in": "(2nd|second)",
+					"out": 2
+				},
+				{
+					"in": "(3rd|third)",
+					"out": 3
+				},
+				{
+					"in": "(4th|fourth)",
+					"out": 4
+				},
+				{
+					"in": "(5th|fifth)",
+					"out": 5
+				},
+				{
+					"in": "(6th|sixth)",
+					"out": 6
+				},
+				{
+					"in": "(7th|seventh)",
+					"out": 7
+				},
+				{
+					"in": "(8th|eighth)",
+					"out": 8
+				},
+				{
+					"in": "(9th|ninth)",
+					"out": 9
+				},
+				{
+					"in": "(10th|tenth)",
+					"out": 10
+				},
+				{
+					"in": "(11th|eleventh)",
+					"out": 11
+				},
+				{
+					"in": "(12th|twelfth)",
+					"out": 12
+				},
+				{
+					"in": "(13th|thirteenth)",
+					"out": 13
+				},
+				{
+					"in": "(14th|fourteenth)",
+					"out": 14
+				},
+				{
+					"in": "(15th|fifteenth)",
+					"out": 15
+				},
+				{
+					"in": "(16th|sixteenth)",
+					"out": 16
+				},
+				{
+					"in": "(17th|seventeenth)",
+					"out": 17
+				},
+				{
+					"in": "(18th|eighteenth)",
+					"out": 18
+				},
+				{
+					"in": "(19th|nineteenth)",
+					"out": 19
+				},
+				{
+					"in": "(20th|twentieth)",
+					"out": 20
+				},
+				{
+					"in": "(21st|twenty first)",
+					"out": 21
+				},
+				{
+					"in": "(22nd|twenty second)",
+					"out": 22
+				},
+				{
+					"in": "(23rd|twenty third)",
+					"out": 23
+				},
+				{
+					"in": "(24th|twenty fourth)",
+					"out": 24
+				},
+				{
+					"in": "(25th|twenty fifth)",
+					"out": 25
+				},
+				{
+					"in": "(26th|twenty sixth)",
+					"out": 26
+				},
+				{
+					"in": "(27th|twenty seventh)",
+					"out": 27
+				},
+				{
+					"in": "(28th|twenty eighth)",
+					"out": 28
+				},
+				{
+					"in": "(29th|twenty ninth)",
+					"out": 29
+				},
+				{
+					"in": "(30th|thirtieth)",
+					"out": 30
+				},
+				{
+					"in": "(31st|thirty first)",
+					"out": 31
+				}
+			]
+		},
+		"weather_month": {
+			"values": [
+				{
+					"in": "january",
+					"out": 1
+				},
+				{
+					"in": "february",
+					"out": 2
+				},
+				{
+					"in": "march",
+					"out": 3
+				},
+				{
+					"in": "april",
+					"out": 4
+				},
+				{
+					"in": "may",
+					"out": 5
+				},
+				{
+					"in": "june",
+					"out": 6
+				},
+				{
+					"in": "july",
+					"out": 7
+				},
+				{
+					"in": "august",
+					"out": 8
+				},
+				{
+					"in": "september",
+					"out": 9
+				},
+				{
+					"in": "october",
+					"out": 10
+				},
+				{
+					"in": "november",
+					"out": 11
+				},
+				{
+					"in": "december",
+					"out": 12
+				}
+			]
+		},
+		"weather_all": {
+			"values": [
+				{
+					"in": "(all|the whole|the entire|all through the)",
+					"out": "yes"
+				}
+			]
+		},
+		"weather_all_day": {
+			"values": [
+				{
+					"in": "day",
+					"out": "today"
+				},
+				{
+					"in": "weekend",
+					"out": "weekend"
+				},
+				{
+					"in": "week",
+					"out": "week"
+				}
+			]
+		},
+		"weather_place": {
+			"wildcard": true
+		},
+		"weather_outdoors": {
+			"values": [
+				{
+					"in": "(outside|out|out there|outdoors)",
+					"out": "outside"
+				}
+			]
+		},
+		"weather_home": {
+			"values": [
+				{
+					"in": "([around|round|near|over] here|near me|nearby|locally|where (i|we) live|[at] home|(in|for) (our|my|this) area|(in|on) (the|our|my) [back|front] (garden|yard|terrace|balcony|patio|street))",
+					"out": "home"
+				}
+			]
+		},
+		"weather_sun_day": {
+			"values": [
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				}
+			]
+		},
+		"weather_no_place": {
+			"values": [
+				"add",
+				"afternoon",
+				"and",
+				"april",
+				"are",
+				"august",
+				"because",
+				"bedtime",
+				"breakfast",
+				"cancel",
+				"close",
+				"dawn",
+				"day",
+				"days",
+				"december",
+				"dim",
+				"dinner",
+				"dinnertime",
+				"dusk",
+				"evening",
+				"february",
+				"find",
+				"friday",
+				"hour",
+				"hours",
+				"how",
+				"i",
+				"i'm",
+				"if",
+				"inside",
+				"is",
+				"it",
+				"it's",
+				"january",
+				"july",
+				"june",
+				"later",
+				"lock",
+				"lunch",
+				"make",
+				"march",
+				"may",
+				"me",
+				"midday",
+				"midnight",
+				"minute",
+				"minutes",
+				"moment",
+				"monday",
+				"month",
+				"months",
+				"morning",
+				"night",
+				"noon",
+				"november",
+				"now",
+				"o'clock",
+				"october",
+				"open",
+				"out",
+				"outside",
+				"pause",
+				"play",
+				"please",
+				"put",
+				"remind",
+				"resume",
+				"saturday",
+				"september",
+				"set",
+				"show",
+				"shut",
+				"skip",
+				"soon",
+				"stop",
+				"sunday",
+				"sunrise",
+				"sunset",
+				"supper",
+				"switch",
+				"tea",
+				"teatime",
+				"tell",
+				"that",
+				"that's",
+				"then",
+				"there's",
+				"thursday",
+				"time",
+				"to",
+				"today",
+				"tomorrow",
+				"tonight",
+				"tuesday",
+				"turn",
+				"unless",
+				"unlock",
+				"until",
+				"us",
+				"we",
+				"wednesday",
+				"week",
+				"weekend",
+				"weeks",
+				"what",
+				"what's",
+				"when",
+				"while",
+				"who",
+				"why",
+				"year",
+				"years",
+				"yesterday"
+			]
+		}
+	},
+	"expansion_rules": {
+		"weather_on": "(on|for|over|during|at|through|throughout|this|this coming)",
+		"weather_clock": "({weather_hour:hour} [o'clock]|{weather_hour:hour}[ ]{weather_half:half}|{weather_hour:hour} o'clock {weather_half:half}|{weather_hour:hour}(:|.| ){weather_minute:minute}|{weather_hour:hour}(:|.| ){weather_minute:minute}[ ]{weather_half:half}|{weather_past:minute} {weather_hour:hour} [{weather_half:half}]|{weather_noon:hour})",
+		"weather_at": "(at|around|about|at about|at around) <weather_clock>",
+		"weather_when": "([<weather_on>] {weather_day:day}|[<weather_on>] [early|late|later] {weather_day:day} [in the] {weather_part:part}|{weather_first_thing:part} [{weather_day:day}|in the morning|{weather_day:day} morning]|[<weather_on>] {weather_day:day} {weather_night:part}|[<weather_on>] {weather_today:part}|{weather_night:part}|(in|during|over|through|for) the {weather_part:part} [(of|on) {weather_day:day}]|<weather_at>|<weather_at> [<weather_on>] {weather_day:day} [{weather_part:part}]|[<weather_on>] {weather_day:day} [{weather_part:part}] <weather_at>|in {weather_ahead:ahead} [time|from now]|(in|within|over|during|for) the next {weather_within:within}|[on] the {weather_date:date} [of {weather_month:month}]|[on] {weather_month:month} [the] {weather_date:date}|{weather_now:day})",
+		"weather_where": "((in|for|at|near|around|over in|up in|down in|out in) {weather_place:place}|{weather_home:place})",
+		"weather_there": "((in|at|over in|up in|down in|out in) {weather_place:place})",
+		"weather_about": "(<weather_when>|<weather_where>|<weather_when> <weather_where>|<weather_where> <weather_when>)",
+		"weather_then": "(<weather_when> [<weather_where>]|<weather_where> <weather_when>)",
+		"weather_all_of": "({weather_all:whole} {weather_all_day:day}|{weather_all:whole} {weather_part:part}|{weather_all:whole} day {weather_day:day})",
+		"weather_outside": "{weather_outdoors:place}",
+		"weather_what_is": "(what's|what is|how's|how is)",
+		"weather_tell": "((give|tell|read) (me|us)|read [out])",
+		"weather_forecast": "([the|our] [local|current|latest] (weather|forecast|weather forecast|weather report|weather update|outlook))",
+		"weather_will_it": "(will it|is it (going to|gonna|due to|likely to|supposed to|meant to|expected to|set to)|could it|might it|should it|won't it|isn't it going to|(do you think|do you reckon|does it look like|do you know (if|whether)|(tell me|let me know|check) (if|whether)|i wonder (if|whether)) (it will|it'll|it is going to|it's going to|it might))",
+		"weather_get": "((is|are) there [going to be]|will there be|(are|am) (we|i) (expecting|getting|having|due|in for|going to (get|have|see))|(do|can|should|shall|will) (we|i) (expect|get|have|see)|have we got)",
+		"weather_some": "(any|some|a|an|the|more|any more|much|a lot of|lots of|a bit of)",
+		"weather_coming": "(coming|coming up|on the way|on its way|on their way|forecast|expected|due|likely|about|around|in the forecast|on the cards)",
+		"weather_when_it": "(when|when's|[at] what time) (will it|is it (going to|due to|supposed to|likely to|meant to)|does it|it (going to|due to))",
+		"weather_people": "(i|we|you|they|the kids|the children|the boys|the girls)",
+		"weather_need": "((do|will|would|should|shall) <weather_people> [really] (need|want|[need to|have to|want to] (take|bring|pack|carry|wear|put|put on|use|grab))|(am i|are we) going to (need|want)|is it worth (taking|bringing|wearing|packing))",
+		"weather_a": "(a|an|my|our|your|the|their|any|some)",
+		"weather_sort": "([nice and|very|too|really|quite] (sunny|cloudy|rainy|wet|dry|windy|breezy|cold|warm|hot|cool|mild|chilly|icy|frosty|foggy|snowy|stormy|humid|bright|clear|dull|grey|gray|fine|raining|snowing))",
+		"weather_nice": "([a|any] (nice|good|lovely|beautiful|pleasant|decent|fine|okay|ok|bad|horrible|nasty|awful|miserable|terrible) [day|weather])",
+		"weather_doing": "(a barbecue|a barbeque|a bbq|a walk|a picnic|a run|a bike ride|a ride|a swim|a day out|the beach|shorts|a t-shirt|a tshirt|sandals|gardening|camping|cycling|running|swimming|sunbathing|hiking|fishing|sailing|skiing|football|golf|tennis|go (out|outside|for a walk|for a run|for a swim|to the beach|swimming|cycling|running)|(sit|eat|play|be|work) (outside|out|in the garden)|have (a barbecue|a bbq|a picnic)|wear shorts|mow the lawn|cut the grass|wash the car|paint the fence)",
+		"weather_warm": "([very|too|really|that|quite] (hot|cold|warm|chilly|cool|mild|boiling|roasting|baking))"
+	}
+}

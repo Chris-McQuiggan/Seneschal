@@ -1410,7 +1410,8 @@ class Conversation:
     ) -> Outcome:
         """Home Assistant's outcome for the first of these ways to ask that it understands; or,
         when it understood none or could not be asked, that of the first tool to answer with a
-        sentence that is tried last, such as small talk. One that was `tried` has passed it on."""
+        sentence that is tried last, such as small talk. One that was `tried` has passed it on,
+        unless the request was not for it as it was understood then."""
         character, context = request.character, request.context
         outcome = Outcome(key=NO_MATCH, severity="warning")
         for words in ways:
@@ -1423,7 +1424,9 @@ class Conversation:
         if not left_to_last(outcome):
             return outcome
         said = context.model_copy(update={"text": without_name(context.text, character.name)})
-        before = {match.tool_id for _, match in tried}
+        before = {
+            match.tool_id for skill, match in tried if self._not_for(skill, match, context) is None
+        }
         calls = tuple(
             call
             for call in self._matches(said, last=True)

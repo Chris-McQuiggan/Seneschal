@@ -8,8 +8,9 @@ evaluated by walking it, never by Python's `eval`.
 
 In a comparison a fact stands for its value: text, count and number facts for their value,
 a duration for its length in seconds, an instant for its epoch milliseconds, a date for its
-ISO text, a room for its area ID and a list for its items. Attribute access reaches a fact's
-fields (`facts.room.name`). A name that is not there is `none`; ordering against `none` is false.
+ISO text, a room for its area ID, a list for its items, and the weather for its skies and what
+falls ("cloudy", "rain"). Attribute access reaches a fact's fields (`facts.room.name`). A name that
+is not there is `none`; ordering against `none` is false.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from seneschal.api import (
     RoomFact,
     TextFact,
     TimersFact,
+    WeatherFact,
 )
 
 MAX_LENGTH = 500
@@ -286,6 +288,10 @@ def _fact_value(fact: Fact) -> Value:
             return items
         case AgendaFact(items=items) | TimersFact(items=items):
             return tuple(item.name for item in items)
+        case WeatherFact(items=items):
+            skies = (item.sky for item in items)
+            falls = (s.what for item in items for s in item.spells if s.amount != "none")
+            return tuple(dict.fromkeys(name for name in (*skies, *falls) if name))
 
 
 def _fact_field(fact: Fact, name: str) -> Value:

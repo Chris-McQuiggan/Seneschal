@@ -25,7 +25,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import replace
 from functools import lru_cache
-from itertools import islice
+from itertools import islice, zip_longest
 from typing import Any, NamedTuple, cast
 
 from hassil import Intents
@@ -36,6 +36,7 @@ from hassil.expression import (
     ListReference,
     RuleReference,
     Sentence,
+    TextChunk,
 )
 from hassil.intents import Intent, RangeSlotList, TextSlotList, WildcardSlotList
 from hassil.intents import SlotList as HassilSlotList
@@ -65,8 +66,8 @@ SHARED = ("lists", "expansion_rules")
 #: In the `metadata` of a group of sentences: where several tools have the same words, the one these
 #: are for is tried first. "Next" is for a page on the screen before it is for the music.
 FIRST = "first"
-#: There too, by wildcard: words that it never holds. "How much {ingredient}" is not for "how much
-#: time is left".
+#: There too, by wildcard: words that it never holds, or the name of the file's list of them. "How
+#: much {ingredient}" is not for "how much time is left".
 WITHOUT = "without"
 #: There too: these are tried only once Home Assistant has not understood a request, as all of a
 #: `last_resort` tool's are. "Open the lasagne" is for a recipe when nothing at home is called that.
@@ -211,12 +212,28 @@ def find_claim(
     return None
 
 
+def _end_words(expression: Expression, *, ends: bool = True) -> None:
+    """Let a wildcard at the end of a rule or a group stop only where a word does, as hassil does
+    elsewhere: without this, "in London tomorrow" is also in "Lond", "on tomorrow". `ends`: whether
+    no letter follows it."""
+    if isinstance(expression, ListReference):
+        expression.is_end_of_word = ends
+    elif isinstance(expression, Alternative):
+        for item in expression.items:
+            _end_words(item, ends=ends)
+    elif isinstance(expression, Group):
+        for item, after in zip_longest(expression.items, expression.items[1:]):
+            space = isinstance(after, TextChunk) and after.text[:1].isspace()
+            _end_words(item, ends=ends if after is None else space)
+
+
 def _check(intents: Intents) -> frozenset[str]:
     """Parse every sentence and look at every range now: hassil does so only when first used. The
     names of the rules they use."""
     rules: set[str] = set()
     sentences = [s for i in intents.intents.values() for data in i.data for s in data.sentences]
     for sentence in (*sentences, *intents.expansion_rules.values()):
+        _end_words(sentence.expression)
         for found in _references(sentence.expression, {}):
             if isinstance(found, str):
                 rules.add(found)
@@ -239,6 +256,16 @@ class _File(NamedTuple):
     uses: frozenset[str]
 
 
+def _name_words(data: Mapping[str, Any]) -> None:
+    """Put a list's words in place of its name, where a group of sentences leaves those out."""
+    groups = (group for intent in data.get("intents", {}).values() for group in intent["data"])
+    for group in groups:
+        never = group.get("metadata", {}).get(WITHOUT, {})
+        for slot, words in never.items():
+            if isinstance(words, str):
+                never[slot] = data["lists"][words]["values"]
+
+
 @lru_cache(maxsize=FILES_KEPT)
 def _parsed(locale: str, text: str, rules: str = "") -> _File:
     """A sentence file, parsed; raises `_UnusableError`. That takes nearly all of the time that
@@ -253,6 +280,7 @@ def _parsed(locale: str, text: str, rules: str = "") -> _File:
         raise _UnusableError("a sentence file is an object")
     data = cast("dict[str, Any]", raw)
     try:
+        _name_words(data)
         intents = Intents.from_dict({"intents": {}, **data, "language": locale})
         return _File(data, intents, _check(intents))
     except Exception as err:

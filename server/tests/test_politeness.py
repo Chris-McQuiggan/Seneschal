@@ -337,6 +337,9 @@ def test_a_part_that_only_explains() -> None:
         "the cat is asleep on",
         "I'm tired and",
         "",
+        # A time, of which "this" is no beginning of a reason.
+        "this evening",
+        "that weekend",
     ):
         assert not explains(said), said
 

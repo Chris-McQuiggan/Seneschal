@@ -1,6 +1,7 @@
 // Outcome facts as the Responses page's preview edits them: each fact as one text an
 // administrator can change, and back. The core checks every fact it is sent.
 import type { FactSpec, PackPreviewOut } from "./api/types";
+import { toWeather, type Weather, weatherText } from "./weather";
 
 export type Fact = NonNullable<PackPreviewOut["facts"][string]>;
 export type FactType = FactSpec["type"];
@@ -11,7 +12,8 @@ export function factType(fact: Fact): FactType {
 	if ("items" in fact) {
 		const [first] = fact.items;
 		if (first === undefined || typeof first === "string") return "list";
-		return "iso" in first ? "agenda" : "timers";
+		if ("length_ms" in first) return "timers";
+		return "name" in first ? "agenda" : "weather";
 	}
 	if ("area_id" in fact) return "room";
 	if ("epoch_ms" in fact) return "instant";
@@ -133,12 +135,13 @@ function toTimers(text: string): Extract<Fact, { type?: "timers" }> | null {
 	};
 }
 
-/** One of what a list, an agenda or timers hold, as their field shows it. */
+/** One of what a list, an agenda, timers or the weather hold, as their field shows it. */
 function itemText(
 	item: Extract<Fact, { items: unknown[] }>["items"][number],
 ): string {
 	if (typeof item === "string") return item;
-	if ("iso" in item) {
+	if (!("length_ms" in item)) {
+		if (!("name" in item)) return weatherText(item);
 		return `${[item.iso, item.slot].filter(Boolean).join(" ")}: ${item.name}`;
 	}
 	const { name, length_ms, left_ms, paused, room } = item;
@@ -152,9 +155,10 @@ function itemText(
  * household's, in which the lines say it. */
 export function editText(fact: Fact, timeZone = "UTC"): string {
 	if ("items" in fact) {
-		return fact.items
+		const said = fact.items
 			.map(itemText)
 			.join(factType(fact) === "list" ? ", " : "; ");
+		return "place" in fact && fact.place ? `${said} in ${fact.place}` : said;
 	}
 	if ("area_id" in fact) return fact.name;
 	if ("epoch_ms" in fact) {
@@ -207,6 +211,11 @@ export function fromText(
 			return toAgenda(value);
 		case "timers":
 			return toTimers(value);
+		case "weather":
+			return toWeather(
+				value,
+				was && factType(was) === type ? (was as Weather) : undefined,
+			);
 		case "list":
 			return {
 				type,

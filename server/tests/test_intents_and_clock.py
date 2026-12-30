@@ -193,6 +193,59 @@ def test_a_wildcard_never_holds_the_words_its_sentences_leave_out() -> None:
         assert [m.arguments for m in found] == ([] if words is None else [{"words": words}]), text
 
 
+def test_a_wildcard_ends_where_a_word_does() -> None:
+    """Also as the last of a rule or a group, which say nothing of what comes after it."""
+    more = {
+        "intents": {
+            "test.say": {
+                "data": [
+                    {"sentences": ["news <from> [<when>]", "news of (it|{words}) <when>"]},
+                    {"sentences": ["<whose>'s news"]},
+                ]
+            }
+        },
+        "expansion_rules": {
+            "from": "(in|from) {words}",
+            "when": "[on] (monday|friday)",
+            "whose": "{words}",
+        },
+        "lists": {"words": {"wildcard": True}},
+    }
+    r, problems = recognizer({"more": {"en": json.dumps(more)}})
+    assert problems == ()
+    heard = {
+        "news in London on Monday": "London",
+        # Not in "Lond", "on Monday".
+        "news in London Monday": "London",
+        "news of London Friday": "London",
+        "news from New London": "New London",
+        # But where letters follow it, that is where it ends.
+        "London's news": "London",
+    }
+    for text, words in heard.items():
+        assert [m.arguments for m in r.recognize(text, CTX)] == [{"words": words}], text
+
+
+def test_the_words_that_a_wildcard_never_holds_can_be_a_list() -> None:
+    def loaded(name: str) -> tuple[TemplateIntents, tuple[str, ...]]:
+        groups = [
+            {"sentences": [f"{verb} {{words}}"], "metadata": {"without": {"words": name}}}
+            for verb in ("tell", "say")
+        ]
+        lists = {"words": {"wildcard": True}, "never": {"values": ["and", "if"]}}
+        more = {"intents": {"test.say": {"data": groups}}, "lists": lists}
+        return recognizer({"more": {"en": json.dumps(more)}})
+
+    r, problems = loaded("never")
+    assert problems == ()
+    for verb in ("tell", "say"):
+        assert [m.arguments for m in r.recognize(f"{verb} hello", CTX)] == [{"words": "hello"}]
+        assert not r.recognize(f"{verb} hello and goodbye", CTX)
+    # A name that no list has is said to whoever wrote the file.
+    _, problems = loaded("nothing")
+    assert problems == ("more (en): KeyError: 'nothing'",)
+
+
 def test_sentences_that_are_tried_last_are_kept_apart() -> None:
     data = [
         {"sentences": ["say {words}"]},
@@ -450,9 +503,9 @@ def test_date_formatting_and_specs() -> None:
     assert (
         formatting.fact(DateFact(iso="2026-12-16"), zone, now) == "Wednesday the 16th of December"
     )
-    assert (
-        formatting.fact(DateFact(iso="2027-01-01"), zone, now) == "Friday the 1st of January 2027"
-    )
+    assert formatting.fact(DateFact(iso="2027-01-01"), zone, now) == "Friday the 1st of January"
+    said = formatting.fact(DateFact(iso="2028-01-01"), zone, now)
+    assert said == "Saturday the 1st of January 2028"
     assert formatting.fact(DateFact(iso="2026-12-16"), zone, now, "day") == "Wednesday"
     stamp = InstantFact.of(now)
     assert formatting.fact(stamp, zone, now, "date") == "Wednesday the 16th of December"
