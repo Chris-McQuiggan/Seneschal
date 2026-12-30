@@ -58,7 +58,7 @@ None.
 
 ## Future work
 
-- Sunrise and sunset from Home Assistant's location.
+- None planned. Sunrise and sunset are said by [`core.skill.weather`](skill-weather.md).
 
 ## Definition of done
 

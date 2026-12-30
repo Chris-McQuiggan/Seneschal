@@ -59,9 +59,11 @@ _DO_IT = re.compile(
 )
 #: Nothing called "it" goes on a list.
 _ADD_IT = re.compile(rf"^(?:add|order|buy|get) {_IT}", re.IGNORECASE)
-#: What sets a condition, names what is meant ("it's the one in the hall"), or is somebody else's.
+#: What sets a condition, names what is meant ("it's the one in the hall") or only a time ("this
+#: evening"), or is somebody else's.
 _NO_REASON = re.compile(
     r"\b(?:if|when|whenever|unless|until|till|except)\b"
+    r"|^(?:this|that) (?:morning|afternoon|evening|night|week(?:end)?|month|year|time|one)$"
     r"|^(?:it|this|that)(?:'s| is| was) (?:not )?(?:the|that|this|those|these|one)\b"
     r"|^(?!i\b).*\b(?:said|says|told|asked)\b",
     re.IGNORECASE,

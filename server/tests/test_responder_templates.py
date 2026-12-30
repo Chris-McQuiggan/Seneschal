@@ -220,7 +220,8 @@ def test_instant_relative() -> None:
     assert fmt.instant(at(15, 7), zone, NOW) == "yesterday at 7 am"
     assert fmt.instant(at(19, 9), zone, NOW) == "on Saturday at 9 am"
     assert fmt.instant(at(30, 9), zone, NOW) == "on 30 December at 9 am"
-    assert fmt.instant(at(2, 9, 1, 2027), zone, NOW) == "on 2 January 2027 at 9 am"
+    assert fmt.instant(at(2, 9, 1, 2027), zone, NOW) == "on 2 January at 9 am"
+    assert fmt.instant(at(2, 9, 8, 2027), zone, NOW) == "on 2 August 2027 at 10 am"
     assert fmt.instant(at(16, 15), "Not/AZone", NOW) == "at 3 pm"
     assert fmt.instant(at(16, 15), "America/New_York", NOW) == "at 10 am"
     assert fmt.instant(at(16, 15), zone).startswith(("at", "on", "tomorrow", "yesterday"))
@@ -243,7 +244,9 @@ def agenda(*items: tuple[str, str, str | None]) -> AgendaFact:
         ("2026-12-22", "Tuesday"),
         ("2026-12-23", "Wednesday the 23rd of December"),
         ("2026-12-14", "Monday the 14th of December"),
-        ("2027-01-02", "Saturday the 2nd of January 2027"),
+        ("2027-01-02", "Saturday the 2nd of January"),
+        ("2027-08-07", "Saturday the 7th of August 2027"),
+        ("2025-12-20", "Saturday the 20th of December 2025"),
     ],
 )
 def test_a_day_that_is_near_is_said_by_name(iso: str, said: str) -> None:

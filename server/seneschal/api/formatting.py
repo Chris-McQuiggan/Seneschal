@@ -27,6 +27,7 @@ from seneschal.api.outcome import (
     TextFact,
     TimerItem,
     TimersFact,
+    WeatherFact,
 )
 
 _ONES = [
@@ -94,7 +95,7 @@ def _unit(n: int, singular: str) -> str:
     return f"{number_words(n)} {singular}{'' if n == 1 else 's'}"
 
 
-def _join(parts: list[str], last: str = "and") -> str:
+def join(parts: list[str], last: str = "and") -> str:
     if len(parts) <= 1:
         return "".join(parts)
     return f"{', '.join(parts[:-1])} {last} {parts[-1]}"
@@ -121,7 +122,7 @@ def duration(ms: int) -> str:
         parts.append(_unit(minutes, "minute"))
     if secs:
         parts.append(_unit(secs, "second"))
-    return _join(parts)
+    return join(parts)
 
 
 def clock(hour: int, minute: int) -> str:
@@ -140,9 +141,13 @@ def _in_zone(moment: Instant, zone: str) -> ZonedDateTime:
 
 
 #: Format specs a placeholder may name, as `{name:spec}`.
-SPECS = frozenset({"time", "date", "day", "relative", "or", "names"})
+SPECS = frozenset({"time", "date", "day", "relative", "or", "names", "when", "expect"})
 #: A day by how far off it is, where it has a word of its own.
 _NEAR = {-1: "yesterday", 0: "today", 1: "tomorrow"}
+
+
+#: In days: a date no further off than this needs no year.
+_HALF_A_YEAR = 182
 
 
 def ordinal(n: int) -> str:
@@ -151,11 +156,15 @@ def ordinal(n: int) -> str:
 
 
 def date(day: Date, today: Date | None = None) -> str:
-    """ "Wednesday the 16th of December", with the year when it is not this year."""
+    """ "Wednesday the 16th of December", with the year when it is another one and months away."""
     words = f"{day.day_of_week().name.title()} the {ordinal(day.day)} of {_MONTHS[day.month - 1]}"
-    if today is not None and day.year != today.year:
-        words += f" {day.year}"
-    return words
+    return words if today is None else words + _year(day, today)
+
+
+def _year(day: Date, today: Date) -> str:
+    """The year of a day, where the day could be taken for another one of that name."""
+    near = abs(int(today.until(day, total="days"))) <= _HALF_A_YEAR
+    return "" if near or day.year == today.year else f" {day.year}"
 
 
 def relative(day: Date, today: Date) -> str:
@@ -181,11 +190,11 @@ def agenda(items: Sequence[AgendaItem], today: Date, spec: str | None = None) ->
     said: list[str] = []
     for day, slots in days.items():
         each = [
-            _join(names) + (f" {_THERE_FOR.get(slot, f'for {slot}')}" if slot else "")
+            join(names) + (f" {_THERE_FOR.get(slot, f'for {slot}')}" if slot else "")
             for slot, names in slots.items()
         ]
         clear = any(len(names) > 1 for names in slots.values())
-        words = f"{', '.join(each[:-1])}, and {each[-1]}" if clear and each[1:] else _join(each)
+        words = f"{', '.join(each[:-1])}, and {each[-1]}" if clear and each[1:] else join(each)
         if len(days) > 1 or spec == "day":
             when = relative(day, today)
             if when not in _NEAR.values():
@@ -218,12 +227,12 @@ def timers(items: Sequence[TimerItem], spec: str | None = None) -> str:
     or `or` only what they are called: "the pasta timer or the ten minute timer"."""
     called = [_timer(item, items) for item in items]
     if spec is not None:
-        return _join(called, "or" if spec == "or" else "and")
+        return join(called, "or" if spec == "or" else "and")
     left = [duration(item.left_ms) for item in items]
     each = list(zip(items, called, left, strict=True))
     running = [f"{left} on {name}" for item, name, left in each if not item.paused]
     paused = [f"{name} is paused with {left} left" for item, name, left in each if item.paused]
-    return ", and ".join(_join(part) for part in (running, paused) if part)
+    return ", and ".join(join(part) for part in (running, paused) if part)
 
 
 def _zoned(
@@ -262,9 +271,7 @@ def instant(
         return f"yesterday at {at}"
     if 1 < days < 7:
         return f"on {local.date().day_of_week().name.title()} at {at}"
-    day = f"{local.day} {_MONTHS[local.month - 1]}"
-    if local.year != today.year:
-        day += f" {local.year}"
+    day = f"{local.day} {_MONTHS[local.month - 1]}{_year(local.date(), today.date())}"
     return f"on {day} at {at}"
 
 
@@ -303,11 +310,15 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
         case RoomFact(name=name):
             return name
         case ListFact(items=items):
-            return _join(list(items), "or" if spec == "or" else "and")
+            return join(list(items), "or" if spec == "or" else "and")
         case AgendaFact(items=items):
             return agenda(items, _zoned(0, timezone, now)[1].date(), spec)
         case TimersFact(items=items):
             return timers(items, spec)
+        case WeatherFact():
+            from seneschal.api.weather import weather  # noqa: PLC0415 - it says times as here
+
+            return weather(value, timezone, now, spec)
 
 
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([a-z_][a-z0-9_]*)(?::([a-z]+))?\}")
@@ -380,7 +391,7 @@ def _after_the(said: re.Match[str], names: list[str], last: str, rest: str) -> s
             places = [f"{b}{p}" for b, p in zip(before, places, strict=True)]
         else:
             places[0] = f"{before[0]}{places[0]}"
-    words = _join(places, last)
+    words = join(places, last)
     start = said.group(0)[0]
     return f"{words[:1].upper()}{words[1:]}" if start.isupper() else words
 

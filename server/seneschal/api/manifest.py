@@ -66,7 +66,17 @@ class ToolSpec(BaseModel):
 
 
 FactType = Literal[
-    "text", "count", "number", "duration", "instant", "date", "room", "list", "agenda", "timers"
+    "text",
+    "count",
+    "number",
+    "duration",
+    "instant",
+    "date",
+    "room",
+    "list",
+    "agenda",
+    "timers",
+    "weather",
 ]
 
 

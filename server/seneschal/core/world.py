@@ -490,6 +490,7 @@ class World:
             facts=facts,
             sunrise_ms=_ms(sky.next_rising if sky else None),
             sunset_ms=_ms(sky.next_setting if sky else None),
+            weather=next(iter(self.weather_entities()), None),
         )
 
 

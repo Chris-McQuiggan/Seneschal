@@ -64,6 +64,11 @@ _ONE_NUMBER = re.compile(
 _SUM = re.compile(r"plus|minus|times|x|divided|multiplied|over|of|to|point|squared|cubed")
 #: Those that belong to the verb before them: "turn off".
 _PARTICLE = re.compile(r"on|off|up|down|out|in|back|over")
+#: What says where, or begins with that: "how warm is it *outside* and *in* the kitchen".
+_WHERE = re.compile(r"in|at|outside|inside|outdoors|indoors|upstairs|downstairs|here|there")
+#: What a question begins with, and leaves out before a word that takes the place of its last one:
+#: "when does the sun rise and set", "when is sunrise and sunset".
+_ASKS = re.compile(r"what|when|where|who|how|is|are|will|does|do|did|was|were|can|should")
 #: What no name ends with.
 _GOES_ON = re.compile(rf"and|then|also|{_SMALL.pattern}")
 #: How many of something there are, as far as a sentence has parts.
@@ -654,10 +659,11 @@ class _Sentence:
 
     def _is_like(self, step: _Step, call: Call, after: _Step | None) -> bool:
         """Whether a request with what the one before it says is one like that. A part that begins
-        with neither "the" nor a number is only one more name, for what was named there too: "play
-        Thriller and Beat It", but not "set a timer for ten and tomato soup"."""
+        with neither "the", a number nor where it is to be is only one more name, for what was named
+        there too: "play Thriller and Beat It", but not "set a timer for ten and tomato soup"."""
         said = _words(self._said(step.first))
-        if after is None or step.thing or _THING.fullmatch(said[0]) or _NUMBER.fullmatch(said[0]):
+        plain = any(some.fullmatch(said[0]) for some in (_THING, _NUMBER, _WHERE))
+        if after is None or step.thing or plain:
             return True
         texts = ((name, value) for name, value in call.arguments.items() if isinstance(value, str))
         starts = {name: _where(said[:2], _words(value)) for name, value in texts}
@@ -779,8 +785,9 @@ def _frames(before: str, said: str, names: Collection[Sequence[str]] = ()) -> li
     """What a part may leave out before and after it, of the request before it, which has these
     `names`. That is all before the word that the part begins with too ("turn off the music *in the
     kitchen* and in the study"), what is to be done ("turn off"), or all before a thing or a number
-    ("how long is left on") or a name ("find a recipe for"); and the end of "turn the music off",
-    but not of "play shut up"."""
+    ("how long is left on") or a name ("find a recipe for"); of a question, all but its last word;
+    and the end of "turn the music off", but not of "play shut up". For another place it is all
+    before the first: "how warm is it *outside* and in the kitchen"."""
     spoken = before.split()
     low = [_first(word) for word in spoken]
     verb = 1
@@ -791,7 +798,11 @@ def _frames(before: str, said: str, names: Collection[Sequence[str]] = ()) -> li
     named = [n for name in names for n in range(len(low)) if name == low[n : n + len(name)]]
     named = [n - 1 if _SMALL.fullmatch(low[n - 1]) else n for n in named if n > 0]
     things = (n for n, word in enumerate(low) if _THING.fullmatch(word) or _NUMBER.fullmatch(word))
-    cuts = dict.fromkeys(n for n in (next(same, 0), verb, *things, *named) if 0 < n < len(spoken))
+    places = [n for n, word in enumerate(low) if _WHERE.fullmatch(first) and _WHERE.fullmatch(word)]
+    last = len(low) - 1 if _ASKS.fullmatch(low[0]) and len(said.split()) == 1 else 0
+    likely = [n for n in reversed(places) if n >= verb]
+    cuts = likely or [next(same, 0), verb, *things, *named, last]
+    cuts = dict.fromkeys(n for n in cuts if 0 < n < len(spoken))
     separate = _PARTICLE.fullmatch(low[-1]) and not any(low[-1] in name for name in names)
     ends = [spoken[-1], ""] if verb == 1 and separate else [""]
     return [(" ".join(spoken[:n]), end) for end in ends for n in cuts] or [("", "")]

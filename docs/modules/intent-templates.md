@@ -93,7 +93,8 @@ sentences as `sentences/<locale>.json` in its package.
   {recipe} recipe"), as a hassil wildcard. Every supported upstream STT hears free speech
   (design 7.1). A group of sentences can name words that a wildcard never holds, by slot:
   `"metadata": {"without": {"ingredient": ["is", "do"]}}`. "How much {ingredient}" is then not matched
-  by "how much time is left".
+  by "how much time is left". Groups that leave out the same words can name a list of the file instead:
+  `{"without": {"place": "no_place"}}`.
 - **Result:** each tool the text matches, the most specific sentence first, with arguments
   validated against the tool's argument schema. Where two tools have the same words, the one whose group
   of sentences has `"metadata": {"first": true}` comes first: "next" is for a page on the screen before it
@@ -108,7 +109,9 @@ sentences as `sentences/<locale>.json` in its package.
   `"metadata": {"last": true}`, are compiled apart. They are tried only when Home Assistant did not
   understand the request, has nothing by the name said, or cannot be reached: "open the lasagne" is for a
   recipe once nothing at home is called that. A tool that passes such a request on, or has already passed it
-  on, leaves the reply as it was.
+  on, leaves the reply as it was. One that the request was not for, as it was understood before, is still
+  asked: "what's the humidity?" is about the weather when that was just spoken of, and otherwise once nothing at
+  home measures it.
 - **The character's name** is left out by the core, for Home Assistant too: at once before a request
   ("Isabeau, open the blinds") or set apart after it ("open the blinds, Isabeau"). After one with nothing
   between, which is how some speech-to-text writes both, it is left out only when nothing followed the

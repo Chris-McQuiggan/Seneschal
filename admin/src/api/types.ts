@@ -363,6 +363,7 @@ export interface FactSpec {
 				| ListFact
 				| AgendaFact
 				| TimersFact
+				| WeatherFact
 		  )
 		| null;
 	optional?: boolean;
@@ -376,7 +377,8 @@ export interface FactSpec {
 		| "room"
 		| "list"
 		| "agenda"
-		| "timers";
+		| "timers"
+		| "weather";
 }
 /**
  * Free text that a responder may say as it is, such as Home Assistant's own speech.
@@ -483,6 +485,90 @@ export interface TimerItem {
 	name?: string | null;
 	paused?: boolean;
 	room?: string | null;
+}
+/**
+ * The weather at one time or at several, in order.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WeatherFact".
+ */
+export interface WeatherFact {
+	/**
+	 * @minItems 1
+	 */
+	items: [WeatherItem, ...WeatherItem[]];
+	place?: string | null;
+	span?: ("weekend" | "week" | "next_week" | "days") | null;
+	type?: "weather";
+}
+/**
+ * The weather now, at another moment, or for a day or a part of one. What is not known, or was
+ * not asked for, is None. Degrees are whole ones, in whichever unit the home uses.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WeatherItem".
+ */
+export interface WeatherItem {
+	at_ms?: number | null;
+	dark?: boolean;
+	degrees?: number | null;
+	high?: number | null;
+	humidity?: number | null;
+	iso?: string | null;
+	last?: string | null;
+	low?: number | null;
+	mostly?: boolean;
+	part?: ("morning" | "afternoon" | "evening" | "night") | null;
+	rest?: boolean;
+	sky?:
+		| (
+				| "clear-night"
+				| "cloudy"
+				| "exceptional"
+				| "fog"
+				| "hail"
+				| "lightning"
+				| "lightning-rainy"
+				| "partlycloudy"
+				| "pouring"
+				| "rainy"
+				| "snowy"
+				| "snowy-rainy"
+				| "sunny"
+				| "windy"
+				| "windy-variant"
+		  )
+		| null;
+	spells?: WeatherSpell[];
+	uv?: number | null;
+	wind?: number | null;
+	wind_unit?: string | null;
+}
+/**
+ * Rain, snow or the like, for all or some of the time of a `WeatherItem`.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "WeatherSpell".
+ */
+export interface WeatherSpell {
+	amount?: ("none" | "trace" | "light" | "heavy") | null;
+	chance?: number | null;
+	days?: string[];
+	from_ms?: number | null;
+	lasting?: ("throughout" | "on_and_off") | null;
+	until_ms?: number | null;
+	what:
+		| "rain"
+		| "snow"
+		| "sleet"
+		| "rain_or_snow"
+		| "hail"
+		| "thunder"
+		| "storm"
+		| "fog"
+		| "sun"
+		| "wind"
+		| "frost";
 }
 /**
  * A read-only tool that can fetch real facts for an outcome, and the arguments it takes:
@@ -1257,6 +1343,7 @@ export interface PackPreviewIn {
 			| ListFact
 			| AgendaFact
 			| TimersFact
+			| WeatherFact
 			| null
 			| undefined;
 	};
@@ -1277,6 +1364,7 @@ export interface PackPreviewOut {
 			| ListFact
 			| AgendaFact
 			| TimersFact
+			| WeatherFact
 			| undefined;
 	};
 	lines: LinePreviewOut[];
@@ -1328,6 +1416,7 @@ export interface PackSampleOut {
 			| ListFact
 			| AgendaFact
 			| TimersFact
+			| WeatherFact
 			| undefined;
 	};
 	key: string;
@@ -2116,6 +2205,7 @@ export interface WorldState {
 	};
 	sunrise_ms?: number | null;
 	sunset_ms?: number | null;
+	weather?: string | null;
 }
 /**
  * The household's settings for the world, stored under `world`: these describe the real

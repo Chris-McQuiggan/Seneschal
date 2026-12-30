@@ -407,6 +407,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   Home Assistant, which needs a list of that name. Tried by text with Mealie 3.33.0; not with a large
   cookbook or speech.
 
+- The weather (v2), `core.skill.weather`: what it is like and what it will be, today, on a day, in a part of
+  one, at the weekend or this week; whether it will rain, snow, freeze or be windy, with the reason; when that
+  starts and stops; whether an umbrella, a coat or sun cream is needed; how warm, windy or humid it is; and when
+  the sun rises and sets. "And on Friday?" is about the last question. It is on from the start and uses the
+  forecasts of the home's weather entities, also for the other places that the home has one for. Tried by text
+  with the forecasts of six weather services and the development version of Home Assistant 2027.1; not with
+  speech.
+
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
   reference client. The panel's **Display clients** page names a display and pairs it with a satellite

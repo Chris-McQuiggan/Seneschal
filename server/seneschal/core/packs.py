@@ -31,6 +31,9 @@ from seneschal.api import (
     TextFact,
     TimerItem,
     TimersFact,
+    WeatherFact,
+    WeatherItem,
+    WeatherSpell,
 )
 from seneschal.core import markup
 from seneschal.core.responder import says_more
@@ -307,6 +310,11 @@ def sample_fact(name: str, spec: FactSpec, now: Instant, timezone: str) -> Fact:
                     TimerItem(length_ms=900_000, left_ms=480_000),
                 )
             )
+        case "weather":
+            tomorrow = now.to_tz(timezone).date().add(days=1)  # pyright: ignore[reportUnknownMemberType]
+            rain = WeatherSpell(what="rain", amount="light")
+            item = WeatherItem(iso=tomorrow.format_iso(), sky="cloudy", low=4, high=11)
+            return WeatherFact(items=(item.model_copy(update={"spells": (rain,)}),))
 
 
 def sample_facts(

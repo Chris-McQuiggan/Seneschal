@@ -7,12 +7,15 @@ import {
 	inputType,
 } from "../src/facts";
 
+type WeatherItem = Extract<Fact, { type?: "weather" }>["items"][number];
+
 describe("preview facts", () => {
 	it("knows a fact's type without its type field", () => {
 		const cases: [Fact, string][] = [
 			[{ items: ["a"] }, "list"],
 			[{ items: [{ iso: "2026-01-02", name: "a" }] }, "agenda"],
 			[{ items: [{ length_ms: 1, left_ms: 1 }] }, "timers"],
+			[{ items: [{ iso: "2026-01-02", sky: "cloudy" }] }, "weather"],
 			[{ items: [] }, "list"],
 			[{ area_id: "k", name: "K" }, "room"],
 			[{ epoch_ms: 0 }, "instant"],
@@ -83,6 +86,57 @@ describe("preview facts", () => {
 		});
 	});
 
+	it("shows the weather in words, and keeps what they leave out", () => {
+		const rain = { what: "rain", amount: "light", from_ms: 5 } as const;
+		const cases: [string, WeatherItem[], string?][] = [
+			["cloudy, 4 to 11", [{ sky: "cloudy", low: 4, high: 11 }]],
+			["-3, with frost", [{ degrees: -3, spells: [{ what: "frost" }] }]],
+			[
+				"2026-01-02 evening: rainy, from 4, with light rain and a little fog",
+				[
+					{
+						iso: "2026-01-02",
+						part: "evening",
+						sky: "rainy",
+						low: 4,
+						wind: 30,
+						spells: [rain, { what: "fog", amount: "trace" }],
+					},
+				],
+			],
+			[
+				"2026-01-02: up to 9; 2026-01-03: with no rain or snow in New York",
+				[
+					{ iso: "2026-01-02", high: 9 },
+					{
+						iso: "2026-01-03",
+						spells: [{ what: "rain_or_snow", amount: "none" }],
+					},
+				],
+				"New York",
+			],
+		];
+		for (const [text, [first, ...rest], place] of cases) {
+			const fact = {
+				type: "weather",
+				items: [first as WeatherItem, ...rest],
+				place: place ?? null,
+			} satisfies Fact;
+			expect(editText(fact)).toBe(text);
+			expect(fromText("weather", text, fact)).toMatchObject(fact);
+		}
+		const [text, items] = cases[2] as [string, WeatherItem[]];
+		const was = { items: [items[0] as WeatherItem] } satisfies Fact;
+		const changed = fromText("weather", text.replace("light", "heavy"), was);
+		expect(changed).toMatchObject({
+			items: [{ wind: 30, spells: [{ ...rain, amount: "heavy" }, {}] }],
+		});
+		// Of something else than rain, when that starts is not known.
+		const snow = fromText("weather", text.replace("light rain", "snow"), was);
+		expect(snow).toMatchObject({ items: [{ wind: 30 }] });
+		expect(JSON.stringify(snow)).not.toContain("from_ms");
+	});
+
 	it("reads and shows instants in the household's time zone", () => {
 		const cases: [string, string, number][] = [
 			["Europe/London", "2026-06-01T07:45", Date.UTC(2026, 5, 1, 6, 45)],
@@ -115,6 +169,14 @@ describe("preview facts", () => {
 			["timers", ""],
 			["timers", "pasta 10:00"],
 			["timers", "pasta 10:00 4:00; rice"],
+			["weather", ""],
+			["weather", "2026-01-02:"],
+			["weather", "lovely"],
+			["weather", "cloudy, warm"],
+			["weather", "cloudy, with frogs"],
+			["weather", "cloudy, with light rain and frogs"],
+			["weather", "cloudy; "],
+			["weather", "tomorrow: cloudy"],
 		] as const) {
 			expect(fromText(type, text), `${type} ${text}`).toBeNull();
 		}
@@ -129,5 +191,6 @@ describe("preview facts", () => {
 		expect(inputType("list")).toBe("text");
 		expect(inputType("agenda")).toBe("text");
 		expect(inputType("timers")).toBe("text");
+		expect(inputType("weather")).toBe("text");
 	});
 });
