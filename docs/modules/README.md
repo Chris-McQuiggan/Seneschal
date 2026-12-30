@@ -21,6 +21,7 @@ is built.
 | `core.skill.calls`                | [skill-calls.md](skill-calls.md)                       | Approved |
 | `core.skill.weather` (v2)         | [skill-weather.md](skill-weather.md)                   | Approved |
 | `core.skill.lists` (v2)           | [skill-lists.md](skill-lists.md)                       | Approved |
+| `core.skill.calendar` (v2)        | [skill-calendar.md](skill-calendar.md)                 | Approved |
 | `core.skill.music_assistant` (v2) | [skill-music-assistant.md](skill-music-assistant.md)   | Approved |
 | `core.skill.mealie` (v2)          | [skill-mealie.md](skill-mealie.md)                     | Approved |
 | `surface.ha_satellite`            | [surface-ha-satellite.md](surface-ha-satellite.md)     | Approved |
