@@ -85,6 +85,7 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
     Value,
+    amounts,
     area_of,
 )
 from seneschal.modules.skill_display.choosing import (
@@ -302,6 +303,13 @@ def render(line: str, facts: Mapping[str, FactValue]) -> str:
         return ", ".join(value) if isinstance(value, tuple) else str(value)
 
     return re.sub(r"\{([a-z][a-z0-9_]*)\}", said, line)
+
+
+def _in_full(value: FactValue) -> FactValue:
+    """Words with the amounts in them said in full; a number as it is."""
+    if isinstance(value, tuple):
+        return tuple(map(amounts.in_full, value))
+    return amounts.in_full(value) if isinstance(value, str) else value
 
 
 def in_locale(texts: Mapping[str, str], language: str) -> str | None:
@@ -1095,9 +1103,13 @@ class DisplaySkill(Module[DisplaySettings]):
         if given is None or given.outcome is None:
             return None
         ends = False
+        values = given.facts
         if (reply := REPLIES.get(given.outcome)) is not None:
             key, lines, ends = reply.key, reply.lines, reply.ends
             kinds = {name: fact.type for name, fact in reply.facts.items()}
+            if context.language.replace("_", "-").split("-")[0] == "en":
+                written = {name for name, fact in reply.facts.items() if fact.amounts}
+                values = {n: _in_full(v) if n in written else v for n, v in values.items()}
         else:
             # An offer belongs to no command: its result may name any of the client's outcomes.
             commands = [command] if command is not None else list(client.commands.values())
@@ -1106,7 +1118,6 @@ class DisplaySkill(Module[DisplaySettings]):
             if declared is None:
                 return None
             key, lines, kinds = declared.key, declared.lines, declared.facts
-        values = given.facts
         facts = self._place(client)
         room = facts.get("room")
         for name, kind in kinds.items():

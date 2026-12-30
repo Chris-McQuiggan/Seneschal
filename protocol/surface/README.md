@@ -186,7 +186,8 @@ sends the lists they take:
 | `core.meal.open`          | "open tonight's dinner", "show me what's for lunch"              | `meal`                                          |           |
 | `core.recipe.next`        | "next step", "what do I do next"                                 |                                                 | yes       |
 | `core.recipe.back`        | "previous step"                                                  |                                                 | yes       |
-| `core.recipe.read`        | "read that step again", "what do I do now"                       |                                                 | yes       |
+| `core.recipe.go`          | "go to step three", "start the recipe again"                     | `step`                                          | yes       |
+| `core.recipe.read`        | "read that step again", "what do I do now", "start cooking"      |                                                 | yes       |
 | `core.recipe.ingredients` | "read me the ingredients", "what do I need for this step"        | `step`, true for one step's; `recipe`, if named | yes       |
 | `core.recipe.amount`      | "how much butter do I need"                                      | `ingredient`; `recipe`, if named                | yes       |
 | `core.media.pause`        | "pause", "pause the video"                                       |                                                 | yes       |
@@ -204,16 +205,22 @@ sends the lists they take:
 - **Arguments.** `app`, `camera`, `list`, `recipe` and `item` are values from the client's [list](#names)
   of that name, except that the `app` of a search is from the list `search_app`: those it can
   search. `query` and `ingredient` hold the words said. `meal` is one of today's: `breakfast`, `lunch`,
-  `dinner`, `side`, `dessert` or `snack`. `direction` is `up`, `down`, `left`, `right`, `top` or `bottom`.
-  `kind` is `music`, `video`, `book`, `podcast` or `radio`.
+  `dinner`, `side`, `dessert` or `snack`. `step` is a step's number, from 1. `direction` is `up`, `down`,
+  `left`, `right`, `top` or `bottom`. `kind` is `music`, `video`, `book`, `podcast` or `radio`.
 - **Any recipe.** The list `recipe` may be a wildcard, for a client that looks its recipes up itself:
   `recipe` then holds the words said. No other of these lists may usefully be one, since "open the …" could
   then be about anything.
+- **What may be for the home** is tried only when neither Seneschal's skills nor Home Assistant understands
+  it: "open the lasagne" for any recipe, "what's on the shopping list" and "what's for dinner". So `recipe` may
+  hold something that is no recipe, such as "garage door": pass on what you do not find, and the character
+  answers as if you had not been asked.
 - **What it is about** is for the client to know: "close that" comes without an `app`, and `core.recipe.next`
   names no recipe.
 - **A recipe that is named** when its ingredients are asked for, as in "what do I need for the lasagne", comes in
   the words said, not as a value from the list. Answer if it is the recipe on the screen, and pass the request on
-  if it is not: a skill of Seneschal's may know it.
+  if it is not, with `core.recipe.another_open`: a skill of Seneschal's may know it.
+- **"Start cooking"** is `core.recipe.read`. While the open recipe has not been started, it is about the first
+  step, so begin there. "Start the recipe again" is `core.recipe.go`, with step 1.
 - **"Passes on"** marks what may be for something else in the room, [as below](#passing-a-request-on).
 - **"Stop" and "mute"** reach `core.sound.silence` before `core.media.stop` and `core.volume.mute`, on
   every display in the room and before the character's own conversation, so that one word ends an alarm
@@ -422,20 +429,30 @@ that has none says a neutral line.
 | `core.recipe.opened`          | `recipe`                                               | A recipe was opened                                             |
 | `core.recipe.unknown`         | `recipe`                                               | There is no such recipe                                         |
 | `core.recipe.none_open`       |                                                        | It was about a recipe, and none is open                         |
-| `core.recipe.step`            | `recipe`, `step` and `steps` (counts), `text`          | A step is read out, as `text` gives it                          |
+| `core.recipe.step`            | `recipe`, `step` and `steps` (counts), `text`          | A step is read out                                              |
 | `core.recipe.first_step`      | `recipe`                                               | There is no step before                                         |
 | `core.recipe.last_step`       | `recipe`                                               | There is no step after                                          |
 | `core.recipe.ingredients`     | `recipe`, `ingredients` (a list)                       | Ingredients are read out: all, a step's, or the one asked about |
 | `core.recipe.no_ingredient`   | `recipe`, `ingredient`                                 | The recipe does not use that                                    |
+| `core.recipe.no_ingredients`  | `recipe`, `step` (a count, if it was about a step)     | No ingredients are listed, for the recipe or for the step       |
+| `core.recipe.no_steps`        | `recipe`                                               | The recipe has no steps                                         |
+| `core.recipe.no_such_step`    | `recipe`, `steps` (a count)                            | It has no step of the number asked for                          |
+| `core.recipe.another_open`    | `recipe`, the open one                                 | It was about another recipe than the open one                   |
 | `core.meal.none`              | `meal`                                                 | No such meal is planned                                         |
+| `core.meal.no_recipe`         | `meal`, `title`                                        | What is planned for that meal has no recipe                     |
 | `core.timer.started`          | `duration` (in seconds), `name` (left out if none)     | A timer was started                                             |
 | `core.screen.confirm`         |                                                        | It waits for someone to agree on the screen                     |
 | `core.screen.in_use`          |                                                        | Someone is using the screen, so nothing changed                 |
 | `core.screen.no_more`         |                                                        | There is no more to show or play, before or after               |
+| `core.screen.gone`            |                                                        | What was asked for is not on the screen any more                |
 | `core.service.unreachable`    | `service`                                              | Something the display needs for it is not answering             |
 
 Facts are `text` unless said otherwise. The core adds `display`, the client's name, and `room`, its
 room when known. In Python these are `REPLIES`.
+
+Give a step and its ingredients as the screen shows them. Seneschal has their amounts, times and
+temperatures said in full, for a request in English: "1½ tbsp butter" is "1 and a half tablespoons butter",
+and "200°C for 20-25 min" is "200 degrees for 20 to 25 minutes".
 
 ### Saying no
 

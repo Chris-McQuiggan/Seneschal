@@ -187,6 +187,19 @@
 			"passes": true
 		},
 		{
+			"id": "core.recipe.go",
+			"description": "Go to a step of the open recipe by its number",
+			"examples": [
+				"go to step three",
+				"skip to step two",
+				"start the recipe again"
+			],
+			"arguments": {
+				"step": "integer"
+			},
+			"passes": true
+		},
+		{
 			"id": "core.recipe.ingredients",
 			"description": "Read out the open recipe's ingredients, or only this step's",
 			"examples": [
@@ -515,6 +528,25 @@
 			}
 		},
 		{
+			"key": "core.meal.no_recipe",
+			"description": "Asked for the recipe of a planned meal that has none",
+			"facts": {
+				"meal": {
+					"type": "text",
+					"description": "Which meal",
+					"example": "lunch"
+				},
+				"title": {
+					"type": "text",
+					"description": "What is planned",
+					"example": "Leftovers"
+				}
+			},
+			"lines": {
+				"en": "{title} is planned for {meal}, without a recipe."
+			}
+		},
+		{
 			"key": "core.meal.none",
 			"description": "Asked for a planned meal, and none is planned",
 			"facts": {
@@ -558,6 +590,20 @@
 			"ends": true
 		},
 		{
+			"key": "core.recipe.another_open",
+			"description": "Asked about another recipe than the open one",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The name of the one that is open",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "The recipe that is open is {recipe}."
+			}
+		},
+		{
 			"key": "core.recipe.first_step",
 			"description": "Asked for the step before the first",
 			"facts": {
@@ -582,12 +628,13 @@
 				},
 				"ingredients": {
 					"type": "list",
-					"description": "Each with its amount, as it is to be read",
+					"description": "Each with its amount, as the display shows it",
 					"example": [
-						"500 grams of minced beef",
+						"500 g minced beef",
 						"2 onions",
 						"12 lasagne sheets"
-					]
+					],
+					"amounts": true
 				}
 			},
 			"lines": {
@@ -624,7 +671,60 @@
 				}
 			},
 			"lines": {
-				"en": "There is no {ingredient} in {recipe}."
+				"en": "{recipe} has no {ingredient}."
+			}
+		},
+		{
+			"key": "core.recipe.no_ingredients",
+			"description": "Asked for ingredients, and none are listed, for the recipe or for a step",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				},
+				"step": {
+					"type": "count",
+					"description": "The step's number, when it was about a step",
+					"example": 3,
+					"optional": true
+				}
+			},
+			"lines": {
+				"en": "{recipe} lists no ingredients for that."
+			}
+		},
+		{
+			"key": "core.recipe.no_steps",
+			"description": "Asked for a step of a recipe that has none",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				}
+			},
+			"lines": {
+				"en": "{recipe} has no steps."
+			}
+		},
+		{
+			"key": "core.recipe.no_such_step",
+			"description": "Asked for a step by a number that the recipe does not have",
+			"facts": {
+				"recipe": {
+					"type": "text",
+					"description": "The recipe's name",
+					"example": "Lasagne"
+				},
+				"steps": {
+					"type": "count",
+					"description": "How many steps there are",
+					"example": 8
+				}
+			},
+			"lines": {
+				"en": "{recipe} ends at step {steps}."
 			}
 		},
 		{
@@ -669,8 +769,9 @@
 				},
 				"text": {
 					"type": "text",
-					"description": "What to do, as it is to be read",
-					"example": "Simmer for 20 minutes, stirring now and then."
+					"description": "What to do, as the display shows it",
+					"example": "Simmer for 20 minutes, stirring now and then.",
+					"amounts": true
 				}
 			},
 			"lines": {
@@ -696,6 +797,13 @@
 			"description": "It waits for someone to agree on the screen",
 			"lines": {
 				"en": "It needs a yes on the screen first."
+			}
+		},
+		{
+			"key": "core.screen.gone",
+			"description": "What was asked for is not on the screen any more",
+			"lines": {
+				"en": "That is not on the screen any more."
 			}
 		},
 		{

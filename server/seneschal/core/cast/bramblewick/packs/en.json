@@ -1448,9 +1448,19 @@
 			"say": "[nod] The {list} list's on the screen."
 		}
 	],
+	"core.meal.no_recipe": [
+		{
+			"say": "It's {title} for {meal}, and there's no recipe with it."
+		}
+	],
 	"core.meal.none": [
 		{
 			"say": "There's nowt planned for {meal}."
+		}
+	],
+	"core.recipe.another_open": [
+		{
+			"say": "It's {recipe} that's open on the screen."
 		}
 	],
 	"core.media.stopped": [
@@ -1504,6 +1514,26 @@
 			"say": "There's no {ingredient} in {recipe}."
 		}
 	],
+	"core.recipe.no_ingredients": [
+		{
+			"when": "facts.step == none",
+			"say": "{recipe} doesn't say what goes in it."
+		},
+		{
+			"when": "facts.step != none",
+			"say": "{recipe} doesn't say what you need for step {step}."
+		}
+	],
+	"core.recipe.no_steps": [
+		{
+			"say": "There's nowt written down to do for {recipe}."
+		}
+	],
+	"core.recipe.no_such_step": [
+		{
+			"say": "{recipe} only goes up to step {steps}."
+		}
+	],
 	"core.recipe.first_step": [
 		{
 			"say": "That's the first step of {recipe}. Nothing before it."
@@ -1527,6 +1557,11 @@
 	"core.screen.confirm": [
 		{
 			"say": "You'll need to tap yes on the screen first."
+		}
+	],
+	"core.screen.gone": [
+		{
+			"say": "That's gone from the screen."
 		}
 	],
 	"core.screen.in_use": [

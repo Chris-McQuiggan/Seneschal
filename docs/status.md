@@ -410,11 +410,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   the reference client, and through an example client in Node that is written from the SDK's guide
   alone. Skyhold's plugin is the first real display client. It was tried on a development machine with
   typed requests, for apps, what plays, its volume and what sounds, and not with speech.
-- Display voice commands (`core.skill.display`): 32 actions that any display may do have Seneschal's own
+- Display voice commands (`core.skill.display`): 33 actions that any display may do have Seneschal's own
   sentences ([ADR-032](adr/ADR-032-words-for-any-display.md)), which a client declares by ID:
   apps, lists, cameras, searching, choosing from the screen and moving through it, recipes, what is playing,
   its volume, and ending an alarm. English only. Over 200 ways of saying them, and requests that must
-  stay Home Assistant's, are tested as text; none was tried with real speech. Those for what is playing and
+  stay Home Assistant's, are tested as text; none was tried with real speech. "Open the lasagne", "what's on the
+  shopping list" and "what's for dinner" reach a display only when Home Assistant does not understand them. A
+  recipe's step and ingredients are said with their amounts in full. Those for what is playing and
   how loud also work for a speaker, put to Home Assistant in sentences it has; tried in text with Home
   Assistant 2026.12.4 and a stand-in for a speaker. A client's own commands
   become tools with its sentences. Either is aimed at the client named, else the one with the requesting
@@ -425,7 +427,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   an unavailable command gets the client's reason or outcome, and so does a refusal; context fills "close that"; "start the timer"
   or "start the pasta timer" accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
   characters already word, or its own, which the Responses page offers for wording. Every shipped
-  character words the 33 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
+  character words the 39 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
   that is switched on for it on the **Display clients** page. A request tries every tool its words match, best first: in a room with no display
   that has the command, and for "stop" with nothing playing on the display, it goes on to the other tools
   and Home Assistant, and only when nothing understands it does the character say so. A display may ask which

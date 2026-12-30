@@ -94,13 +94,15 @@ AGAIN = "core.conversation.again"
 #: Home Assistant did not understand a request, or could not be trusted to: each reason has a key
 #: below this one.
 NO_MATCH = "core.ha.no_match"
-#: Outcomes of Home Assistant's that leave a request to the last-resort tools.
-_NOT_HANDLED = {NO_MATCH, "core.ha.unavailable", NOT_PERMITTED}
+#: It understood one, and has nothing by that name.
+NOTHING_THERE = "core.ha.error.no_valid_targets"
+#: Outcomes of Home Assistant's that leave a request to the sentences that are tried last.
+_NOT_HANDLED = {NO_MATCH, NOTHING_THERE, "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
 #: understand it either, or has nothing it could be about.
-_NOT_UNDERSTOOD = {NO_MATCH, "core.ha.error.no_valid_targets", NOT_PERMITTED}
+_NOT_UNDERSTOOD = {NO_MATCH, NOTHING_THERE, NOT_PERMITTED}
 #: Those after which a request is tried again without the name of whom it is for.
-_NOT_FOLLOWED = {NO_MATCH, "core.ha.error.no_valid_targets"}
+_NOT_FOLLOWED = {NO_MATCH, NOTHING_THERE}
 #: Those that people say to each other as well: "are you coming tomorrow?".
 _UNHEARD = {NO_MATCH, f"{NO_MATCH}.question", f"{NO_MATCH}.now_only"}
 #: How long a question waits for its answer (design 6.5).
@@ -878,12 +880,12 @@ class Conversation:
 
     async def _route(self, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
         """The outcome of the first of a request's tool calls to answer it, else what Home
-        Assistant or a last-resort tool makes of it. When they do not understand it either, what
-        a tool that passed it on says of it."""
+        Assistant makes of it, or a tool with a sentence that is tried last. When they do not
+        understand it either, what a tool that passed it on says of it."""
         tried = await self._try(calls, request)
         if tried is None or tried[1].yields:
             ways = (request.context.text,) if tried is None else await self._ways(calls, request)
-            other = await self._delegate_or_last(request.character, request.context, ways)
+            other = await self._delegate_or_last(request, ways, calls)
             if tried is None or not _among(other.key, _NOT_UNDERSTOOD):
                 return other
         tool, outcome = tried
@@ -1061,11 +1063,12 @@ class Conversation:
         return Outcome(key=NOT_PERMITTED, severity="warning", facts=facts)
 
     async def _delegate_or_last(
-        self, character: Character, context: RequestContext, ways: Sequence[str]
+        self, request: _Request, ways: Sequence[str], tried: tuple[_ToolCall, ...]
     ) -> Outcome:
         """Home Assistant's outcome for the first of these ways to ask that it understands; or,
-        when it understood none or could not be asked, that of a last-resort tool whose sentence
-        matches, such as small talk."""
+        when it understood none or could not be asked, that of the first tool to answer with a
+        sentence that is tried last, such as small talk. One that was `tried` has passed it on."""
+        character, context = request.character, request.context
         outcome = Outcome(key=NO_MATCH, severity="warning")
         for words in ways:
             asked = context
@@ -1077,16 +1080,23 @@ class Conversation:
         if not left_to_last(outcome):
             return outcome
         said = context.model_copy(update={"text": without_name(context.text, character.name)})
-        for skill, match in self._matches(said, last=True):
-            if character.permissions.allows(self._owner(match.tool_id), match.tool_id):
-                found = await self._call(skill, match, said)
-                if found.key != DECLINED:
-                    return found
+        before = {match.tool_id for _, match in tried}
+        calls = tuple(
+            call
+            for call in self._matches(said, last=True)
+            if (tool := call[1].tool_id) not in before
+            and character.permissions.allows(self._owner(tool), tool)
+        )
+        by = _noted_tool()
+        found = await self._first(calls, replace(request, context=said))
+        if found is not None and not found[1].yields:
+            return found[1]
+        _note_tool(by)
         return outcome
 
     def _matches(self, context: RequestContext, *, last: bool = False) -> tuple[_ToolCall, ...]:
-        """The tool calls the sentence templates give, best first; with `last`, only the
-        last-resort tools'."""
+        """The tool calls the sentence templates give, best first; with `last`, those of the
+        sentences that are tried last."""
         recognizer = self._modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
             return ()
@@ -1160,7 +1170,8 @@ def _chosen(ask: Ask, text: str, *, part: bool = False) -> str | None:
 
 
 def left_to_last(outcome: Outcome) -> bool:
-    """Whether a last-resort tool may answer a request that came to this at Home Assistant."""
+    """Whether the sentences that are tried last are for a request that came to this at Home
+    Assistant."""
     return _among(outcome.key, _NOT_HANDLED)
 
 
@@ -1202,10 +1213,15 @@ def _kind(name: str) -> str:
     return name.rpartition(".")[0]
 
 
-def _note_tool(tool_id: str) -> None:
+def _note_tool(tool_id: str | None) -> None:
     """Note which tool the reply is from, so that a wrong one can be reported."""
     if (exchange := _exchange.get(None)) is not None:
         exchange.tool = tool_id
+
+
+def _noted_tool() -> str | None:
+    exchange = _exchange.get(None)
+    return None if exchange is None else exchange.tool
 
 
 def _answered(pending: _Pending) -> None:

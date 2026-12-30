@@ -56,6 +56,9 @@ FIRST = "first"
 #: There too, by wildcard: words that it never holds. "How much {ingredient}" is not for "how much
 #: time is left".
 WITHOUT = "without"
+#: There too: these are tried only once Home Assistant has not understood a request, as all of a
+#: `last_resort` tool's are. "Open the lasagne" is for a recipe when nothing at home is called that.
+LAST = "last"
 #: How a person says who they are, per locale, before a name (design 7.3). An apostrophe also
 #: matches a typographic one, and may be left out, as speech-to-text sometimes does.
 CLAIM_PHRASES: dict[str, tuple[str, ...]] = {
@@ -217,6 +220,18 @@ def _used_lists(data: Mapping[str, Any]) -> set[str]:
     return used - defined
 
 
+def _in_turn(
+    intents: Mapping[str, Any], tools: Mapping[str, ToolSpec]
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The sentences to try before Home Assistant is asked, and those to try after it (`LAST`)."""
+    turns: tuple[dict[str, Any], dict[str, Any]] = {}, {}
+    for tool, intent in intents.items():
+        for entry in intent.get("data", []):
+            last = tools[tool].last_resort or bool(entry.get("metadata", {}).get(LAST))
+            turns[last].setdefault(tool, {**intent, "data": []})["data"].append(entry)
+    return turns
+
+
 def _repeated(intents: Mapping[str, Any], where: str) -> list[str]:
     """The sentences that two of the tools share, word for word, when neither passes on what is
     not for it: only one of them is ever called."""
@@ -255,7 +270,7 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
     def __init__(self, host: ModuleHost, settings: IntentTemplatesSettings) -> None:
         super().__init__(host, settings)
         self._intents: dict[str, Intents] = {}
-        #: The sentences of last-resort tools, matched apart.
+        #: The sentences that are tried last, matched apart.
         self._last: dict[str, Intents] = {}
         self._tools: dict[str, ToolSpec] = {}
         self._problems: tuple[str, ...] = ()
@@ -308,16 +323,13 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         usable = set(tools) - set(self.settings.disabled_tools)
         for locale, data in merged.items():
             intents = cast("dict[str, Any]", data.get("intents", {}))
-            groups: tuple[dict[str, Any], dict[str, Any]] = {}, {}
-            for tool, intent in intents.items():
-                if tool in usable:
-                    groups[tools[tool].last_resort][tool] = intent
-            alone = {t: i for t, i in groups[False].items() if not tools[t].shared}
+            data["intents"] = {t: i for t, i in intents.items() if t in usable}
+            now, then = _in_turn(data["intents"], tools)
+            alone = {t: i for t, i in now.items() if not tools[t].shared}
             problems.extend(_repeated(alone, locale))
-            data["intents"] = {**groups[False], **groups[True]}
             try:
-                compiled[locale] = Intents.from_dict({**data, "intents": groups[False]})
-                last[locale] = Intents.from_dict({**data, "intents": groups[True]})
+                compiled[locale] = Intents.from_dict({**data, "intents": now})
+                last[locale] = Intents.from_dict({**data, "intents": then})
             except Exception as err:
                 problems.append(f"{locale}: {type(err).__name__}: {err}")
         self._intents = compiled

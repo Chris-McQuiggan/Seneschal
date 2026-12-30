@@ -242,8 +242,9 @@ over to the core.
    that it matches.
    When none matches or all pass it on, the text goes to Home Assistant's built-in agent with the same
    device and satellite, or in words that it knows (section 9.1). If that agent does not understand it either, or cannot be
-   reached, the tools that ask to be tried last are matched: small talk, which so never takes over a
-   household's automation on "good night". Only when nothing understands the request does the character say
+   reached, the sentences that ask to be tried last are matched: small talk, which so never takes over a
+   household's automation on "good night", and what may be for the home, such as "open the lasagne" for a
+   recipe on a display. Only when nothing understands the request does the character say
    what a tool that passed it on had to say of it, such as that nothing is playing.
 6. The tool runs and returns an **outcome**. If it needs a room or a person the context lacks,
    the core asks instead and keeps the tool call for the answer (section 6.5).

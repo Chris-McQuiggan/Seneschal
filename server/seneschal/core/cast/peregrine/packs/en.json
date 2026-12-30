@@ -1448,9 +1448,19 @@
 			"say": "[nod] The {list} list, laid open on the screen."
 		}
 	],
+	"core.meal.no_recipe": [
+		{
+			"say": "{title} is down for {meal}, without a recipe, I'm afraid."
+		}
+	],
 	"core.meal.none": [
 		{
 			"say": "Nothing is down for {meal}, I'm afraid."
+		}
+	],
+	"core.recipe.another_open": [
+		{
+			"say": "The page open on the screen is {recipe}."
 		}
 	],
 	"core.media.stopped": [
@@ -1504,6 +1514,26 @@
 			"say": "{recipe} calls for no {ingredient}."
 		}
 	],
+	"core.recipe.no_ingredients": [
+		{
+			"when": "facts.step == none",
+			"say": "{recipe} names no ingredients, I'm afraid."
+		},
+		{
+			"when": "facts.step != none",
+			"say": "{recipe} names no ingredients for step {step}, I'm afraid."
+		}
+	],
+	"core.recipe.no_steps": [
+		{
+			"say": "{recipe} gives no steps. The method is left to the reader."
+		}
+	],
+	"core.recipe.no_such_step": [
+		{
+			"say": "{recipe} ends at step {steps}. There is nothing beyond it."
+		}
+	],
 	"core.recipe.first_step": [
 		{
 			"say": "{recipe} begins there. There is no earlier step."
@@ -1527,6 +1557,11 @@
 	"core.screen.confirm": [
 		{
 			"say": "The screen asks for your yes first."
+		}
+	],
+	"core.screen.gone": [
+		{
+			"say": "That is no longer on the screen, I'm afraid."
 		}
 	],
 	"core.screen.in_use": [

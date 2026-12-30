@@ -92,8 +92,11 @@ sentences as `sentences/<locale>.json` in its package.
   for one that may be left out; slots that do not fit are not a match, so the request goes to
   Home Assistant. A tool may also decline a wildcard match by returning `router.declined`;
   the request then goes to the next tool it matches, or to Home Assistant.
-- **Last resort:** sentences of a tool whose manifest says `last_resort` are compiled apart and
-  tried only when Home Assistant did not understand the request or cannot be reached.
+- **Last resort:** the sentences of a tool whose manifest says `last_resort`, and any group of sentences with
+  `"metadata": {"last": true}`, are compiled apart. They are tried only when Home Assistant did not
+  understand the request, has nothing by the name said, or cannot be reached: "open the lasagne" is for a
+  recipe once nothing at home is called that. A tool that passes such a request on, or has already passed it
+  on, leaves the reply as it was.
 - **The character's name** is left out by the core, for Home Assistant too: at once before a request
   ("Isabeau, open the blinds") or set apart after it ("open the blinds, Isabeau"). After one with nothing
   between, which is how some speech-to-text writes both, it is left out only when nothing followed the
@@ -133,4 +136,6 @@ Sees transcripts, in memory only.
       unenrolled name is not a claim.
 - [x] A request with words of politeness around it, the character's name or a reason, does what it does without
       them.
+- [x] Sentences that are tried last are matched only once Home Assistant has not understood a request, and
+      leave its reply as it was when their tool passes the request on.
 - [x] With a question pending, an answer fills it, and anything else is routed as a new request.

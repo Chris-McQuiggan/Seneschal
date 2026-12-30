@@ -68,6 +68,15 @@
 					"sentences": [
 						"[<display_where>] <display_open> [the|my|our] {display_list:list} [list] [<display_where>]"
 					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] (what's|what is|what do (i|we) have) on [the|my|our] {display_list:list} [list] [<display_where>]",
+						"[<display_where>] read [me|us] [out] [the|my|our] {display_list:list} [list] [<display_where>]"
+					],
+					"metadata": {
+						"last": true
+					}
 				}
 			]
 		},
@@ -85,6 +94,27 @@
 					],
 					"slots": {
 						"meal": "dinner"
+					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] (what's|what is) for {display_meal:meal} [today|tonight|this evening] [<display_where>]",
+						"[<display_where>] (what's|what is) (today's|tonight's|this evening's) {display_meal:meal} [<display_where>]",
+						"[<display_where>] what (are|will) (we|i) (having|have|be having|eating|eat) for {display_meal:meal} [today|tonight|this evening] [<display_where>]"
+					],
+					"metadata": {
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] what (are|will) (we|i) (having|have|be having|eating|eat) (tonight|this evening) [<display_where>]"
+					],
+					"slots": {
+						"meal": "dinner"
+					},
+					"metadata": {
+						"last": true
 					}
 				}
 			]
@@ -154,7 +184,7 @@
 			"data": [
 				{
 					"sentences": [
-						"[<display_where>] (how (much|many)|what (amount|quantity) of) {display_ingredient:ingredient} [<display_needed>|(<display_needed_in>|(is|are) [there] in|for|in) <display_this_dish>] [<display_where>]",
+						"[<display_where>] (how (much|many)|what (amount|quantity) of) {display_ingredient:ingredient} [<display_needed>|(<display_needed_in>|(is|are) [there] in|in) <display_this_dish>] [<display_where>]",
 						"[<display_where>] (how (much|many)|what (amount|quantity) of) {display_ingredient:ingredient} <display_needed_in> [the|a|my|our] {display_named_dish:recipe} [<display_where>]"
 					],
 					"metadata": {
@@ -196,6 +226,24 @@
 							]
 						}
 					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] how (much|many) {display_ingredient:ingredient} (is|are) [there] in [the|my|our] {display_named_dish:recipe} [<display_where>]"
+					],
+					"metadata": {
+						"last": true,
+						"without": {
+							"recipe": [
+								"it",
+								"that",
+								"them",
+								"these",
+								"this",
+								"those"
+							]
+						}
+					}
 				}
 			]
 		},
@@ -204,8 +252,30 @@
 				{
 					"sentences": [
 						"[<display_where>] [go [back] to|read [me|us]|show [me|us]|what was] [the] previous step [<display_where>]",
-						"[<display_where>] go back (a|one) step [<display_where>]"
+						"[<display_where>] go back (a|one) step [<display_where>]",
+						"[<display_where>] (go back to|what was) the last step [again] [<display_where>]"
 					]
+				}
+			]
+		},
+		"core.recipe.go": {
+			"data": [
+				{
+					"sentences": [
+						"[<display_where>] (go|skip|jump|move) [back|on|forward|ahead|straight|right] to [the] step [number] {display_step:step} [<display_where>]",
+						"[<display_where>] [show [me|us]|read [me|us] [out]|tell me|repeat|what's|what is|what was] step [number] {display_step:step} [again] [<display_where>]",
+						"[<display_where>] [(go|skip|jump|move) [back|on|forward|ahead|straight|right] to|show [me|us]|read [me|us] [out]|tell me|repeat|what's|what is|what was] [the] {display_step_place:step} step [again] [<display_where>]"
+					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] (start|begin) [the|this|that] recipe (again|over|over again|from the (start|beginning|top)) [<display_where>]",
+						"[<display_where>] start (cooking|making (it|this|that)) (again|over|over again|from the (start|beginning|top)) [<display_where>]",
+						"[<display_where>] (go|skip|jump|take me) [right|all the way] back to the (start|beginning) of the recipe [<display_where>]"
+					],
+					"slots": {
+						"step": 1
+					}
 				}
 			]
 		},
@@ -234,6 +304,24 @@
 					"slots": {
 						"step": true
 					}
+				},
+				{
+					"sentences": [
+						"[<display_where>] (what's|what is) in [the|my|our] {display_named_dish:recipe} [<display_where>]"
+					],
+					"metadata": {
+						"last": true,
+						"without": {
+							"recipe": [
+								"it",
+								"that",
+								"them",
+								"these",
+								"this",
+								"those"
+							]
+						}
+					}
 				}
 			]
 		},
@@ -261,6 +349,25 @@
 						"[<display_where>] (how (do|can|should|would) (i|we|you)|how to) (make|cook|bake|prepare) [a|an|the|some] <display_dish> [<display_where>]",
 						"[<display_where>] (what's|what is) the recipe for [a|an|the|some] <display_dish> [<display_where>]"
 					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] <display_bring> [the|my|our|a|an|some] {display_recipe_any:recipe} [<display_where>]",
+						"[<display_where>] [start|begin] (make|making|cook|cooking|bake|baking|prepare|preparing) [the|my|our|a|an|some] {display_recipe_any:recipe} [<display_where>]"
+					],
+					"metadata": {
+						"last": true,
+						"without": {
+							"recipe": [
+								"it",
+								"that",
+								"them",
+								"these",
+								"this",
+								"those"
+							]
+						}
+					}
 				}
 			]
 		},
@@ -273,7 +380,12 @@
 						"[<display_where>] what (do|should) (i|we) do [<display_where>]",
 						"[<display_where>] what (does|did) (it|that|(this|that|the) step) say [<display_where>]",
 						"[<display_where>] (what|which) step (am i|are we) (on|at) [<display_where>]",
-						"[<display_where>] what was that [again] [<display_where>]"
+						"[<display_where>] what was that [again] [<display_where>]",
+						"[<display_where>] ([let's] (start|begin|get|carry on|continue|keep) cooking|let's cook) [<display_where>]",
+						"[<display_where>] (i'm|i am|we're|we are) ready to (cook|(start|begin) [cooking]) [<display_where>]",
+						"[<display_where>] [let's] (start|begin|carry on with|continue [with]) [the|this|that] recipe [<display_where>]",
+						"[<display_where>] how many [more] steps [are there|are|do (i|we) have] [left|to go] [<display_where>]",
+						"[<display_where>] how many steps (are [there] in|does) (it|this|that|(this|that|the) recipe) [have] [<display_where>]"
 					]
 				}
 			]
@@ -580,6 +692,64 @@
 				"snack"
 			]
 		},
+		"display_step": {
+			"range": {
+				"from": 1,
+				"to": 50
+			}
+		},
+		"display_step_place": {
+			"values": [
+				{
+					"in": "(first|1st)",
+					"out": 1
+				},
+				{
+					"in": "(second|2nd)",
+					"out": 2
+				},
+				{
+					"in": "(third|3rd)",
+					"out": 3
+				},
+				{
+					"in": "(fourth|4th)",
+					"out": 4
+				},
+				{
+					"in": "(fifth|5th)",
+					"out": 5
+				},
+				{
+					"in": "(sixth|6th)",
+					"out": 6
+				},
+				{
+					"in": "(seventh|7th)",
+					"out": 7
+				},
+				{
+					"in": "(eighth|8th)",
+					"out": 8
+				},
+				{
+					"in": "(ninth|9th)",
+					"out": 9
+				},
+				{
+					"in": "(tenth|10th)",
+					"out": 10
+				},
+				{
+					"in": "(eleventh|11th)",
+					"out": 11
+				},
+				{
+					"in": "(twelfth|12th)",
+					"out": 12
+				}
+			]
+		},
 		"display_percent": {
 			"range": {
 				"from": 0,
@@ -622,14 +792,14 @@
 		"display_item": "([the] {display_item:item}|[the] {display_item_place:item} [<display_thing>]|[the] {display_item_last:item} [<display_shown>]|[the] {display_item_edge:item} <display_thing>|[the] {display_item_part:item} <display_thing>|the <display_thing> (from|by|with|about|called|for|of|in|on) [the] {display_item_part:item})",
 		"display_shown": "(one|video|clip|film|movie|album|playlist|recipe|result|book|episode|photo|picture|list|link|page|station|channel|show|app|option|item)",
 		"display_thing": "(<display_shown>|<display_song>)",
-		"display_open": "(open [up]|show [me|us]|bring up|pull up|put up|go to|take me to|switch to|launch|start)",
+		"display_open": "(open [up]|show [me|us]|bring up|pull up|put up|(go|switch|take me|take us) [back] to|return to|launch|start)",
 		"display_close": "(close|exit|quit|hide|dismiss|get rid of|shut)",
 		"display_choose": "(open|play|show [me|us]|choose|pick|select|watch|read|start|put on|go to|go for|go with|i want|i'll (have|take|go with)|have)",
 		"display_find": "(find [me|us]|show [me|us]|search for|look for|look up|get [me|us]|give [me|us]|bring up|pull up)",
 		"display_dish": "({display_recipe:recipe}|{display_recipe_any:recipe})",
 		"display_this_dish": "(it|this|that|(this|that|the) (recipe|dish|meal|step|one))",
 		"display_needed": "(do (i|we) need|does (it|this) need|goes in|go in|is there|are there|should (i|we) (use|add|put in))",
-		"display_needed_in": "((do (i|we) need|should (i|we) use) (for|in)|(goes|go) (in|into|on)|should (i|we) (put|add) (in|into|to))",
+		"display_needed_in": "(for|(do (i|we) need|should (i|we) use) (for|in)|(goes|go) (in|into|on)|should (i|we) (put|add) (in|into|to))",
 		"display_track": "(song|track|tune|video|clip|episode|chapter|channel|station|album)",
 		"display_song": "(song|track|tune)",
 		"display_go_on": "([go|move] (on to|onto)|(go|move) to)",
@@ -641,6 +811,7 @@
 		"display_a_screen": "(screen|display|panel|hub|tablet)",
 		"display_little": "(a (bit|little|lot|notch|touch) [more]|some more|more|much|even)",
 		"display_again": "[again|out|aloud|out loud|to me|to us|once more]",
-		"display_level": "({display_percent:percent}[ ](%|percent|per cent)|{display_tens:percent}|{display_whole:percent}|[the] {display_loudness:percent})"
+		"display_level": "({display_percent:percent}[ ](%|percent|per cent)|{display_tens:percent}|{display_whole:percent}|[the] {display_loudness:percent})",
+		"display_bring": "(open [up]|show [me|us]|bring up|pull up|put up|[go|take me|take us] back to|return to)"
 	}
 }

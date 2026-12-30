@@ -1448,9 +1448,19 @@
 			"say": "[nod] The {list} list is on the screen."
 		}
 	],
+	"core.meal.no_recipe": [
+		{
+			"say": "{title} is planned for {meal}. No recipe is attached."
+		}
+	],
 	"core.meal.none": [
 		{
 			"say": "Nothing is planned for {meal}."
+		}
+	],
+	"core.recipe.another_open": [
+		{
+			"say": "The recipe on the screen is {recipe}."
 		}
 	],
 	"core.media.stopped": [
@@ -1504,6 +1514,26 @@
 			"say": "{recipe} uses no {ingredient}."
 		}
 	],
+	"core.recipe.no_ingredients": [
+		{
+			"when": "facts.step == none",
+			"say": "{recipe} lists no ingredients."
+		},
+		{
+			"when": "facts.step != none",
+			"say": "{recipe} lists no ingredients for step {step}."
+		}
+	],
+	"core.recipe.no_steps": [
+		{
+			"say": "{recipe} has no steps."
+		}
+	],
+	"core.recipe.no_such_step": [
+		{
+			"say": "{recipe} ends at step {steps}."
+		}
+	],
 	"core.recipe.first_step": [
 		{
 			"say": "That is the first step of {recipe}. The count starts there."
@@ -1527,6 +1557,11 @@
 	"core.screen.confirm": [
 		{
 			"say": "That needs confirming on the screen first."
+		}
+	],
+	"core.screen.gone": [
+		{
+			"say": "That is no longer on the screen."
 		}
 	],
 	"core.screen.in_use": [
