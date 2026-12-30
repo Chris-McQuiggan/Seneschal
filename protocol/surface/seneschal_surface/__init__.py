@@ -571,6 +571,9 @@ class CommandResult(Message):
     #: With `ask`: what may be meant, in the order shown. A person may answer with any of a
     #: choice's names or its position; the first name is the one the character says.
     choices: tuple[ListValue, ...] = Field(default=(), max_length=MAX_CHOICES)
+    #: With `ask`: whether the choices are on the screen, in this order. The character reads out all
+    #: of those that are not, and only a few of those that are.
+    on_screen: bool = True
 
     @field_validator("facts")
     @classmethod

@@ -374,12 +374,25 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "open youtube and search for cats": {"query": "cats", "app": "youtube"},
         "search the audiobooks for Emma": {"query": "Emma", "app": "audiobooks"},
         "search for bike repairs": {"query": "bike repairs"},
-        "find some videos of cats": {"query": "cats"},
+        "find some videos of cats": {"query": "cats", "kind": "video"},
+        "search for videos about bike repairs": {"query": "bike repairs", "kind": "video"},
+        "look for audiobooks by Jane Austen": {"query": "Jane Austen", "kind": "book"},
+        "find me a book called Emma": {"query": "Emma", "kind": "book"},
+        "show me the albums by Abba": {"query": "Abba", "kind": "music"},
+        "look up podcasts about space": {"query": "space", "kind": "podcast"},
+        "do we have any audiobooks by H. G. Wells?": {"query": "H. G. Wells", "kind": "book"},
+        "are there any podcasts about space": {"query": "space", "kind": "podcast"},
+        "what albums do we have by Abba": {"query": "Abba", "kind": "music"},
+        "look for books by Jane Austen on youtube": {
+            "query": "books by Jane Austen",
+            "app": "youtube",
+        },
     },
     "core.search.play": {
         "play abba on youtube": {"query": "abba", "app": "youtube"},
         "open youtube and play cats": {"query": "cats", "app": "youtube"},
-        "play me a video about space": {"query": "space"},
+        "play me a video about space": {"query": "space", "kind": "video"},
+        "watch a film with trains": {"query": "trains", "kind": "video"},
     },
     "core.sound.silence": {
         "shut up": {},
@@ -624,6 +637,8 @@ def test_every_action_has_words_and_every_reply_a_line() -> None:
     assert set(ACTIONS["core.screen.scroll"].values["direction"]) == directions
     kinds = give("display_kind", "display_radio")
     assert set(ACTIONS["core.media.resume"].values["kind"]) == kinds
+    for action in ("core.search", "core.search.play"):
+        assert set(ACTIONS[action].values["kind"]) == give("display_things")
     for action in ACTIONS.values():
         assert action.id.startswith("core.")
         assert set(action.lists.values()) <= action.arguments.keys(), action.id

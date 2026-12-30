@@ -1032,7 +1032,8 @@ class DisplaySkill(Module[DisplaySettings]):
             )
         found = [_Choice(c.value, c.names) for c in result.choices]
         said = self._said(client, command, result, None, context)
-        return self._ask_which(client, result.argument, found, said=said)
+        read = not result.on_screen
+        return self._ask_which(client, result.argument, found, read=read, said=said)
 
     def _doubtful(self, client: DisplayClient, doubt: _Doubt) -> Outcome:
         """The question which of the things that fit is meant; or how many there are, when the

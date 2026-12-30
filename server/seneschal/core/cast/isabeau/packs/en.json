@@ -1444,6 +1444,14 @@
 			"say": "[nod] {camera}, on the screen."
 		}
 	],
+	"core.item.opened": [
+		{
+			"say": [
+				"[nod] {item}, on the screen.",
+				"Here is {item}."
+			]
+		}
+	],
 	"core.list.opened": [
 		{
 			"say": "[nod] The {list} list, on the screen."
@@ -1585,9 +1593,24 @@
 			"say": "Here is what {app} has for {query}."
 		}
 	],
+	"core.search.where": [
+		{
+			"when": "facts.choices != none",
+			"say": "Where shall I look: {choices:or}?"
+		},
+		{
+			"when": "facts.choices == none",
+			"say": "Where shall I look?"
+		}
+	],
 	"core.search.nothing": [
 		{
 			"say": "I'm afraid {app} has nothing for {query}."
+		}
+	],
+	"core.search.nowhere": [
+		{
+			"say": "I've nowhere to look for that, I'm afraid."
 		}
 	],
 	"core.search.running": [

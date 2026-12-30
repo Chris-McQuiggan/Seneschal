@@ -592,6 +592,21 @@ async def test_a_display_asks_which_of_several_things_was_meant(
     assert kitchen.invoked[-1].arguments == {"title": "v-four"}
     assert (reply.outcome_key, reply.continue_conversation) == ("testhub.which", True)
     assert reply.text == "Which would you like: Beef lasagne or Vegetable lasagne?"
+    # Or in one that every display may use. What it does not show is read out, all of it.
+    kitchen.answer = surface.CommandResult(
+        status="ask",
+        argument="title",
+        choices=many,
+        on_screen=False,
+        outcome="core.search.where",
+        facts={"query": "lasagne"},
+    )
+    reply = await say(house, "play lasagne", "dev-ka", conversation="c3")
+    assert (reply.outcome_key, reply.continue_conversation) == ("core.search.where", True)
+    assert reply.text == "Where shall I look: one, two, three or four?"
+    kitchen.answer = done
+    await say(house, "in the fourth", "dev-ka", conversation="c3")
+    assert kitchen.invoked[-1].arguments == {"title": "v-four"}
     # It asks about an argument of the command's, and not about an offer.
     for argument in ("times", "colour"):
         kitchen.answer = surface.CommandResult(status="ask", argument=argument, choices=lasagnes)

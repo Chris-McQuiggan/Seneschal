@@ -172,8 +172,8 @@ sends the lists they take:
 | `core.app.close`          | "close that", "close the calendar"                               | `app`, if named                                 | yes       |
 | `core.list.open`          | "show me the shopping list"                                      | `list`                                          |           |
 | `core.camera.show`        | "show me the front door", "who's at the front door"              | `camera`                                        |           |
-| `core.search`             | "look for bike repairs on YouTube", "show me videos about bikes" | `query`; `app`, if named                        |           |
-| `core.search.play`        | "play a video about bike repairs"                                | `query`; `app`, if named                        |           |
+| `core.search`             | "look for bike repairs on YouTube", "show me videos about bikes" | `query`; `app` and `kind`, if named             | yes       |
+| `core.search.play`        | "play a video about bike repairs"                                | `query`; `app` and `kind`, if named             | yes       |
 | `core.item.open`          | "open the second one", "play the Halfords one"                   | `item`                                          |           |
 | `core.screen.next`        | "next", "show me more"                                           |                                                 | yes       |
 | `core.screen.back`        | "go back", "previous page"                                       |                                                 | yes       |
@@ -206,7 +206,8 @@ sends the lists they take:
   of that name, except that the `app` of a search is from the list `search_app`: those it can
   search. `query` and `ingredient` hold the words said. `meal` is one of today's: `breakfast`, `lunch`,
   `dinner`, `side`, `dessert` or `snack`. `step` is a step's number, from 1. `direction` is `up`, `down`,
-  `left`, `right`, `top` or `bottom`. `kind` is `music`, `video`, `book`, `podcast` or `radio`.
+  `left`, `right`, `top` or `bottom`. `kind` is `music`, `video`, `book`, `podcast` or,
+  to resume it, `radio`.
 - **Any recipe.** The list `recipe` may be a wildcard, for a client that looks its recipes up itself:
   `recipe` then holds the words said. No other of these lists may usefully be one, since "open the …" could
   then be about anything.
@@ -216,6 +217,9 @@ sends the lists they take:
   answers as if you had not been asked.
 - **What it is about** is for the client to know: "close that" comes without an `app`, and `core.recipe.next`
   names no recipe.
+- **A search** may name no app. "Show me videos about bikes" then has the `kind`, and "search for bikes" only the
+  `query`. Search the app on the screen or the one that has such things, [ask which](#asking-which-one) with
+  `core.search.where`, or pass the request on with `core.search.nowhere` when nothing here finds such things.
 - **A recipe that is named** when its ingredients are asked for, as in "what do I need for the lasagne", comes in
   the words said, not as a value from the list. Answer if it is the recipe on the screen, and pass the request on
   if it is not, with `core.recipe.another_open`: a skill of Seneschal's may know it.
@@ -350,9 +354,10 @@ may answer with any of a choice's names, with a part that only one of them has (
 place ("the second one"). Anything else is a request of its own.
 
 There may be 2 to 10 choices. The character reads out up to three; when there are more it says that they
-are on the screen, so the client shows them, in that order. `argument` is one of the command's `string`
-arguments. The client may name an outcome of its own for the question, and may ask again after an answer. An
-offer cannot ask.
+are on the screen, so the client shows them, in that order. A client that does not show them says
+`"on_screen": false`, and all of them are read out. `argument` is one of the command's `string` arguments. The
+client may name an [outcome](#replies) for the question, such as `core.search.where`, and may ask again after an
+answer. An offer cannot ask.
 
 ### Who asked
 
@@ -417,6 +422,9 @@ that has none says a neutral line.
 | `core.search.shown`           | `app`, `query`, `count` (a count, left out if unknown) | What was found is on the screen                                 |
 | `core.search.running`         | `app`, `query`                                         | The search takes a while; what it finds will be shown           |
 | `core.search.nothing`         | `app`, `query`                                         | Nothing was found                                               |
+| `core.search.nowhere`         |                                                        | Nothing here finds such things                                  |
+| `core.search.where`           | `query`; Seneschal adds the choices                    | It could look in several places; asks which                     |
+| `core.item.opened`            | `item`                                                 | Something chosen from the screen was opened                     |
 | `core.video.playing`          | `title`                                                | A video started                                                 |
 | `core.media.stopped`          |                                                        | What was playing stopped                                        |
 | `core.media.nothing_playing`  |                                                        | There is nothing playing to pause, stop or skip                 |

@@ -342,6 +342,11 @@
 					"title": "Facts",
 					"type": "object"
 				},
+				"on_screen": {
+					"default": true,
+					"title": "On Screen",
+					"type": "boolean"
+				},
 				"outcome": {
 					"anyOf": [
 						{

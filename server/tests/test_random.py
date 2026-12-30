@@ -240,7 +240,7 @@ def recognizer() -> TemplateIntents:
         (
             "Pick between pizza, curry and pasta.",
             "pick",
-            {"choices": "pizza curry and pasta"},  # its commas are lost here
+            {"choices": "pizza, curry and pasta"},
         ),
         (
             "Pick a number between 1,000 and 2,000",

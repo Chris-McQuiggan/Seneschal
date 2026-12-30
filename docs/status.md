@@ -427,7 +427,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   an unavailable command gets the client's reason or outcome, and so does a refusal; context fills "close that"; "start the timer"
   or "start the pasta timer" accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
   characters already word, or its own, which the Responses page offers for wording. Every shipped
-  character words the 39 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
+  character words the 42 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
   that is switched on for it on the **Display clients** page. A request tries every tool its words match, best first: in a room with no display
   that has the command, and for "stop" with nothing playing on the display, it goes on to the other tools
   and Home Assistant, and only when nothing understands it does the character say so. A display may ask which

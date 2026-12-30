@@ -43,13 +43,6 @@ def _between(low: str, high: str) -> tuple[int, int] | None:
     return None
 
 
-def as_said(words: str, request: str) -> str:
-    """The words as the request has them: matching a sentence drops the commas between things."""
-    pattern = r"[\s,]+".join(re.escape(w) for w in words.split())
-    found = re.search(pattern, request, re.IGNORECASE) if pattern else None
-    return found.group() if found else words
-
-
 def choices(text: str) -> tuple[str, ...]:
     """The things to choose between: "pizza, curry or fish and chips". With an "or", an "and"
     belongs to a thing's name."""
@@ -183,7 +176,7 @@ class RandomSkill(Module[NoSettings]):
             case "core.random.number":
                 return self._number(arguments.get("lowest"), arguments.get("highest"))
             case "core.random.pick":
-                return self._pick(as_said(str(arguments.get("choices", "")), context.text))
+                return self._pick(str(arguments.get("choices", "")))
             case _:
                 return Outcome(key=DECLINED)
 

@@ -516,7 +516,9 @@
 						"[<display_where>] (search|look|<display_find>) [for] {display_query:query} (on|in) [the|my|our] {display_search_app:app} [<display_where>]",
 						"[<display_where>] <display_open> [the|my|our] {display_search_app:app} and (search|look) for {display_query:query} [<display_where>]",
 						"[<display_where>] search for {display_query:query} [<display_where>]",
-						"[<display_where>] <display_find> [a|an|some|any|the] (video|videos|clip|clips) (of|about|on|for|with|showing) {display_query:query} [<display_where>]"
+						"[<display_where>] <display_find> [a|an|some|any|the|all the] {display_things:kind} (of|about|on|for|with|showing|by|from|called) {display_query:query} [<display_where>]",
+						"[<display_where>] (have (we|you|i) got|do (we|you|i) have|is there|are there) [a|an|any|some|the] {display_things:kind} (of|about|by|from|called) {display_query:query} [<display_where>]",
+						"[<display_where>] (what|which) {display_things:kind} (have (we|you|i) got|do (we|you|i) have|are there) (of|about|by|from|called) {display_query:query} [<display_where>]"
 					]
 				}
 			]
@@ -526,9 +528,16 @@
 				{
 					"sentences": [
 						"[<display_where>] (play|watch|listen to|put on) {display_query:query} (on|from|in) [the|my|our] {display_search_app:app} [<display_where>]",
-						"[<display_where>] (<display_open>|search) [the|my|our] {display_search_app:app} and play {display_query:query} [<display_where>]",
-						"[<display_where>] (play|watch|put on) [me|us] [a|an|some|the] (video|videos|clip|clips) (of|about|on|for|with|showing) {display_query:query} [<display_where>]"
+						"[<display_where>] (<display_open>|search) [the|my|our] {display_search_app:app} and play {display_query:query} [<display_where>]"
 					]
+				},
+				{
+					"sentences": [
+						"[<display_where>] (play|watch|put on) [me|us] [a|an|some|the] (video|videos|clip|clips|film|movie) (of|about|on|for|with|showing) {display_query:query} [<display_where>]"
+					],
+					"slots": {
+						"kind": "video"
+					}
 				}
 			]
 		},
@@ -663,6 +672,26 @@
 					"out": "book"
 				},
 				"podcast"
+			]
+		},
+		"display_things": {
+			"values": [
+				{
+					"in": "(music|song[s]|track[s]|tune[s]|album[s]|playlist[s])",
+					"out": "music"
+				},
+				{
+					"in": "(video[s]|clip[s]|film[s]|movie[s])",
+					"out": "video"
+				},
+				{
+					"in": "(book[s]|audiobook[s]|audio book[s])",
+					"out": "book"
+				},
+				{
+					"in": "podcast[s]",
+					"out": "podcast"
+				}
 			]
 		},
 		"display_radio": {

@@ -335,15 +335,26 @@
 			"examples": [
 				"search YouTube for bike repairs",
 				"look for bike repairs on YouTube",
-				"show me videos about bike repairs"
+				"show me videos about bike repairs",
+				"find audiobooks by Jane Austen"
 			],
 			"arguments": {
 				"query": "string",
-				"app": "string?"
+				"app": "string?",
+				"kind": "string?"
 			},
 			"lists": {
 				"search_app": "app"
-			}
+			},
+			"values": {
+				"kind": [
+					"music",
+					"video",
+					"book",
+					"podcast"
+				]
+			},
+			"passes": true
 		},
 		{
 			"id": "core.search.play",
@@ -354,11 +365,21 @@
 			],
 			"arguments": {
 				"query": "string",
-				"app": "string?"
+				"app": "string?",
+				"kind": "string?"
 			},
 			"lists": {
 				"search_app": "app"
 			},
+			"values": {
+				"kind": [
+					"music",
+					"video",
+					"book",
+					"podcast"
+				]
+			},
+			"passes": true,
 			"ends": true
 		},
 		{
@@ -511,6 +532,20 @@
 			},
 			"lines": {
 				"en": "{camera} is on the screen."
+			}
+		},
+		{
+			"key": "core.item.opened",
+			"description": "Something chosen from the screen was opened",
+			"facts": {
+				"item": {
+					"type": "text",
+					"description": "Its name",
+					"example": "Pride and Prejudice"
+				}
+			},
+			"lines": {
+				"en": "{item} is open."
 			}
 		},
 		{
@@ -840,6 +875,14 @@
 			}
 		},
 		{
+			"key": "core.search.nowhere",
+			"description": "The display has nothing that finds such things",
+			"facts": {},
+			"lines": {
+				"en": "There is nowhere here to look for that."
+			}
+		},
+		{
 			"key": "core.search.running",
 			"description": "A search takes a while; what it finds will be on the screen",
 			"facts": {
@@ -881,6 +924,30 @@
 			},
 			"lines": {
 				"en": "What {app} found for {query} is on the screen."
+			}
+		},
+		{
+			"key": "core.search.where",
+			"description": "It could look in several places; asks which",
+			"facts": {
+				"query": {
+					"type": "text",
+					"description": "What is to be searched for",
+					"example": "Emma"
+				},
+				"choices": {
+					"type": "list",
+					"description": "Where it could look, when it is read out. Seneschal fills it in",
+					"example": [
+						"Audiobooks",
+						"Music",
+						"Recipes"
+					],
+					"optional": true
+				}
+			},
+			"lines": {
+				"en": "Where should it look?"
 			}
 		},
 		{
