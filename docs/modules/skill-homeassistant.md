@@ -89,10 +89,15 @@ Optional:
     in words that Home Assistant has, and by what else a thing may go by ("light" for "lamp"). `asking.json`
     has these for each language.
   - Several requests in one, up to six, are sent one after the other, each with what it leaves to the
-    others to say. When one of them is nothing that Home Assistant does, none is sent.
+    others to say. When one of them is nothing that Home Assistant does, none is sent. What is set apart but
+    says nothing alone belongs to the one after it: "in half an hour, turn off the fan", "don't, open the
+    door". What follows a question about somebody is more of it: "did you turn off the lights and unlock the
+    door?" unlocks nothing. A "no" at the end takes all of it back.
   - What none of its sentences covers is left to the looser matcher only when each word is known, or is in
     the name of something in the home. A word much like one in a name counts, since names are often misheard,
-    but not where a door or a lock is concerned.
+    but not where a door or a lock is concerned. There is also only one thing to do, and it comes first:
+    "show me how to open the garage door", "cancel open the door" and "the kids want to open the door" are
+    not sent.
   - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
     `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
     it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for
@@ -185,8 +190,9 @@ Request text and the device go to Home Assistant, on the LAN. Nothing is stored 
 - [ ] A later request that refers back ("turn it off") completes under Seneschal's own
       conversation ID, and a ULID is never used as that ID (spike S2).
 - [x] What Home Assistant could misread does nothing: a request not to do something, for a time of day, with
-      a condition or an exception, and a question (tested with its own English sentences, and against a Home
-      Assistant container). Each way of putting a request in `asking.json` is one of its sentences.
+      a condition or an exception, what somebody else is to do, and a question (tested with its own English
+      sentences, and against a Home Assistant container). Each way of putting a request in `asking.json` is
+      one of its sentences.
 - [x] A request that names the character, or that was partly done, is carried out once.
 - [x] What is playing and how loud reaches a speaker however it was said, unless an administrator's own
       sentence in Home Assistant takes it (tested against a Home Assistant container). Each sentence in

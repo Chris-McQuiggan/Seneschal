@@ -119,7 +119,8 @@ sentences as `sentences/<locale>.json` in its package.
   and without politeness and reason once that is not followed, unless the outcome says why: "can I open the
   door?" is no request to open it. What a reason says of the request is kept: the room ("it's dark in the
   kitchen, turn on the lights") and what "it" is ("we're out of milk, add it to the shopping list"). A
-  condition or a correction is no reason. English, like v1.
+  condition or a correction is no reason, nor is what goes on after a pause: "I can't, open the door".
+  English, like v1.
 
 ## Privacy
 

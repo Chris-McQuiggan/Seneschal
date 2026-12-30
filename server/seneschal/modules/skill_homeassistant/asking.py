@@ -5,14 +5,16 @@ looser matcher, which passes over a few words it does not know and acts on the r
 the front door" unlocks it, "turn on the lights at seven" turns them on now, and "should I open the
 garage door" opens it. It does not say which words those were.
 
-So every word has to be accounted for, here or by a sentence of Home Assistant's. The words of
-each language are in `asking.json`:
+So every word has to be accounted for, here or by a sentence of Home Assistant's, and there can be
+only one thing to do, which comes first. The words of each language are in `asking.json`:
 
 - `known`: what the looser matcher makes proper sense of. A request of nothing else is `plain`.
 - `leave_out` and `instead`: words that change nothing, and what to say for a request that Home
   Assistant has other words for ("in half an hour"). `or`: what else it may go by there.
 - `doubts`: words that change what is wanted, and so what to say of a request that none of its
   sentences covers.
+- `order`: something to do, so that a second one is noticed.
+- `delay`, `unfinished`, `about_whom` and `takes_back`: what a part of a request says of the others.
 - `misread`: what it has a sentence for that means something else: "who is the king" asks nothing
   about who is where.
 """
@@ -125,9 +127,14 @@ class Asking:
         self._doubts = [(kind, re.compile(said, re.I)) for kind, said in data["doubts"]]
         self._misread = pattern("misread")
         self._moves = pattern("moves")
+        self._order = pattern("order")
         self._leave = pattern("leave")
         self._question = pattern("question")
+        self._about_whom = pattern("about_whom")
         self._and = pattern("and")
+        self._delay = pattern("delay")
+        self._unfinished = pattern("unfinished")
+        self._takes_back = pattern("takes_back")
 
     # What to ask.
 
@@ -169,8 +176,42 @@ class Asking:
         return self._hours.format(hours=hours, minutes=minutes)
 
     def parts(self, text: str) -> tuple[str, ...]:
-        """The requests in one that has several: "lock the door and turn off the lights"."""
-        return tuple(p for p in (_tidy(p) for p in self._and.split(self.bare(text))) if p)
+        """The requests in one that has several: "lock the door and turn off the lights". What
+        follows a question about somebody is more of it: "did you turn off the lights and lock the
+        door"."""
+        bare = self.bare(text)
+        first, *more = [_tidy(bare[slice(*span)]) for span in self._spans(bare)] or [bare]
+        if (asked := self._about_whom.match(first)) is not None:
+            more = [f"{asked[0]} {part}" if self._does(part) else part for part in more]
+        return (first, *more)
+
+    def _spans(self, bare: str) -> list[tuple[int, int]]:
+        """Where they are. What is set apart but says nothing alone belongs to what comes after it:
+        "in ten minutes, turn off the lights", "don't, open the door"; a time at the end, to what
+        came before."""
+        gaps = [m.span() for m in self._and.finditer(bare)]
+        starts, ends = [0, *(end for _, end in gaps)], [*(start for start, _ in gaps), len(bare)]
+        spans = [(s, e) for s, e in zip(starts, ends, strict=True) if _tidy(bare[s:e])]
+        for n in range(len(spans) - 1, -1, -1):
+            said, first = _tidy(bare[slice(*spans[n])]), min(n, len(spans) - 2)
+            if len(spans) > 1 and (
+                self._delay.search(said) or (n == first and self._unfinished.search(said))
+            ):
+                spans[first : first + 2] = [(spans[first][0], spans[first + 1][1])]
+        return spans
+
+    def takes_back(self, part: str) -> bool:
+        """Whether a part of a request takes back what comes before it: "open the door, no"."""
+        return self._takes_back.search(part) is not None
+
+    def _does(self, part: str) -> bool:
+        """Whether a part begins with what is done, or was."""
+        first = next(iter(words(part)), "")
+        return first in self._doing or first.endswith("ed")
+
+    def _starts_one(self, part: str) -> bool:
+        """Whether a request begins with a part: with what is to be done, or a question."""
+        return next(iter(words(part)), "") in self._doing or self.asks(part)
 
     def in_full(self, part: str, before: str | None, last: str) -> InFull:
         """What a part of a request may be short for. It leaves out what the one `before` it began
@@ -188,10 +229,9 @@ class Asking:
             cuts = range(1, len(head))
             # A part with a thing of its own lacks only what to do; "the hall", all before it.
             longer = [" ".join((*head[:n], *said)) for n in (cuts if thing else reversed(cuts))]
-            whole = spoken[:1] != [] and (spoken[0] in self._doing or self.asks(part))
+            whole = self._starts_one(part)
             if not whole:
-                does = next((n for n, w in enumerate(words(before)) if w not in self._starts), 0)
-                likely = " ".join((*head[:does], *said))
+                likely = " ".join((*self._doing_in(before), *said))
         else:
             tail = last.split()
             at = next((n for n, w in enumerate(tail) if w.casefold() in self._things), 0)
@@ -202,6 +242,16 @@ class Asking:
         more = {way: text for text in reversed(longer[:_IN_FULL]) for way in self._reworded(text)}
         more = dict(reversed(more.items()))
         return InFull(own | more if whole else more | own, likely)
+
+    def _doing_in(self, request: str) -> list[str]:
+        """The words of a request for what is to be done, such as "turn off", or for what is asked,
+        such as "is". Some requests have these only in Home Assistant's words: "kill the lights"."""
+        if not self._starts_one(request):
+            request = self._reworded(request)[1]
+        said = request.split()
+        if self.asks(request):
+            return said[:1]
+        return said[: next((n for n, w in enumerate(words(request)) if w not in self._starts), 0)]
 
     # What must not be left to it.
 
@@ -228,7 +278,22 @@ class Asking:
             if found := said.search(bare):
                 about_home = kind not in OF_ALL or not self._home.isdisjoint(words(bare))
                 return Doubt(kind if about_home else "", found.groupdict().get("rest"))
-        return None
+        if self._unfinished.search(bare):
+            return Doubt("")
+        return Doubt("several" if self.begins(bare) else "") if self._goes_on(bare) else None
+
+    def _goes_on(self, bare: str) -> bool:
+        """Whether there is something to do after what a request begins with: "cancel open the
+        door", "turn on the lights turn off the fan"."""
+        if self._order.search(bare, 1):
+            return True
+        *spoken, last = words(bare) or [""]
+        if self.asks(bare) or not self.moves(bare):
+            return False
+        # For a lock or a door, every word for something to do counts. It may end with one: "set
+        # the garage door to open", "garage door open".
+        after = spoken[1:] if self.moves(last) else [*spoken[1:], last]
+        return any(word in self._doing for word in after)
 
     def misread(self, text: str) -> bool:
         """Whether it means something else than what Home Assistant would make of it."""
@@ -258,6 +323,11 @@ class Asking:
     def asks(self, text: str) -> bool:
         """Whether it is a question."""
         return self._question.search(_tidy(text)) is not None
+
+    def begins(self, text: str) -> bool:
+        """Whether it begins as a request does: with what is to be done to something, or a
+        question. That may only be so in Home Assistant's words: "kill the lights"."""
+        return any(len(words(way)) > 1 and self._starts_one(way) for way in self._reworded(text))
 
     def name(self, text: str, left: Sequence[str]) -> str | None:
         """The name that the words left over are, as it was said: "reeding lamp"; None when they

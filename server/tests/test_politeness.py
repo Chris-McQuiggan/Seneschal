@@ -281,6 +281,11 @@ def test_the_reason_for_a_request_is_left_out(said: str, asked: str) -> None:
         "turn off the light, that's wrong",
         "open the garage door, I'm only joking",
         "he said, open the garage door",
+        # More of the same, though set apart from it.
+        "I can't, open the garage door",
+        "the kids want to, open the garage door",
+        "you should never, unlock the front door",
+        "I think I'll, open the garage door",
         # A room that need not be the one meant.
         "the baby is asleep in the study, turn off the light",
         "I left my keys in the hall, turn on the lights",

@@ -113,6 +113,7 @@ GIVEN = {
     "put on the lights": ["turn on the lights"],
     "turn on some lights in the kitchen": ["turn on the lights in the kitchen"],
     "open the living room blinds halfway": ["set the living room blinds to 50 percent"],
+    "half open the living room blinds": ["set the living room blinds to 50 percent"],
     "turn off the fans everywhere": ["turn off all the fans"],
     "set the lights to 50 percent in the kitchen": ["set the lights in the kitchen to 50 percent"],
     "set the temperature to 21 in the kitchen": ["set the temperature in the kitchen to 21"],
@@ -184,6 +185,7 @@ GIVEN = {
         "set the lights in the study to 50 percent",
     ],
     "movie night and lock the front door": ["movie night", "lock the front door"],
+    "kill the study lights and the lamp": ["turn off the study lights", "turn off the lamp"],
     "turn off the lights in ten minutes and close the blinds": [
         "turn off the lights in ten minutes",
         "close the blinds",
@@ -192,6 +194,26 @@ GIVEN = {
         "is the front door locked",
         "are all the blinds closed",
     ],
+    "is the reading lamp on and the front door locked": [
+        "is the reading lamp on",
+        "is the front door locked",
+    ],
+    "Turn on the lights. Close the garage door!": ["Turn on the lights", "Close the garage door"],
+    # What is done later has its time beside it, also where that is set apart.
+    "turn on the lights and in half an hour, turn off the fan": [
+        "turn on the lights",
+        "in 30 minutes, turn off the fan",
+    ],
+    # A question about somebody goes on.
+    "did you turn off the lights and lock the front door": [
+        "are all the lights off",
+        "is the front door locked",
+    ],
+    "have I shut the garage door and locked the front door": [
+        "is the garage door closed",
+        "is the front door locked",
+    ],
+    "it's time to lock the front door": ["lock the front door"],
 }
 
 #: What Home Assistant would act on, and must never be given; with what to say of it, after
@@ -248,6 +270,30 @@ KEPT = {
     "in ten minutes can I open the garage door": "no_match.question",
     "may we unlock the front door now please": "no_match.question",
     "is it safe to open the garage door": "no_match.question",
+    # What somebody is to do, or how: no order, whatever it is about.
+    "show me how to open the garage door": "no_match.question",
+    "tell me how to turn on the kitchen lights": "no_match.question",
+    "where's the button to unlock the front door": "no_match.question",
+    "what's the best way to turn on the lights and open the garage door": "no_match.question",
+    "give me time to open the garage door": "no_match",
+    "the kids want to turn on the lights and open the garage door": "no_match",
+    "tell Sam to turn on the lights and unlock the front door": "no_match",
+    # Nor is more of a question.
+    "did you turn on the lights and unlock the front door": "no_match.several",
+    # There is one thing to do, which comes first.
+    "cancel open the garage door": "no_match.several",
+    "unlock the front door close the blinds": "no_match.several",
+    "unlock the front door cancel": "no_match.several",
+    "turn on the lights turn off the fan": "no_match.several",
+    "in ten minutes turn on the lights, turn off the fan": "no_match.several",
+    "the song open the garage door": "no_match",
+    "the words, open the garage door": "no_match",
+    "unlock the front door tell me how to": "no_match",
+    "next time open the garage door": "no_match.rule",
+    "unlock the front door, next time": "no_match.rule",
+    "unlock the front door, no": "left_alone",
+    "open the garage door. Wait, stop.": "left_alone",
+    "open the garage door, no, the front gate": "no_match.several",
     "how do I open the garage door": "no_match.question",
     "what happens if I open the garage door": "no_match.question",
     "what's on the shopping list": "no_match.question",
@@ -314,6 +360,34 @@ async def test_what_home_assistant_could_misread_is_not_given_to_it(text: str) -
     assert ha.asked == []
     assert out.key == f"core.ha.{KEPT[text]}"
     assert {spec.key for spec in HomeAssistantSkill.manifest().outcomes} >= {out.key}
+
+
+#: What nobody means as an order: before one, it says something else about it.
+NO_ORDERS = """
+    should I|do you think I should|do I need to|how do I|show me how to|tell me how to|what if I
+    where's the button to|what's the best way to|is it ok to|I wonder whether to|did you|have I
+    he said to|Sam said to|he wants to|the kids want to|I was about to|I forgot to|I can't
+    I don't want to|nobody can|you must not|never|don't|do not|there's no need to|I'd rather not
+    remind me to|tell Sam to|ask Sam to|pretend to|let Sam|imagine I|give me time to|when I
+    if it rains|when Sam comes home|next time|tomorrow|at seven
+""".strip().replace("\n", "|")
+
+
+@pytest.mark.parametrize("before", [said.strip() for said in NO_ORDERS.split("|")])
+async def test_no_door_moves_unless_that_is_asked_for(before: str) -> None:
+    """However speech-to-text sets it apart, and beside whatever is asked for."""
+    for door in ("open the garage door", "unlock the front door"):
+        for text in (
+            f"{before} {door}",
+            f"{before}, {door}",
+            f"{before} {door} and turn on the lights",
+            f"turn on the lights and {before} {door}",
+            f"turn on the lights, {before}, {door}",
+            f"{before} turn on the lights and {door}",
+        ):
+            out, ha = await ask(text)
+            assert [sent for sent in ha.asked if "door" in sent] == [], text
+            assert out.severity == "warning" or out.key == "core.ha.left_alone", text
 
 
 @pytest.mark.parametrize("text", UNKNOWN)
@@ -407,6 +481,9 @@ async def test_the_parts_of_a_request_have_one_reply() -> None:
 
 
 async def test_a_part_that_cannot_be_done_does_not_stop_the_others() -> None:
+    out, ha = await ask("kill the kitchen lights, the ceiling lamp and the disco ball")
+    assert ha.asked == ["turn off the kitchen lights", "turn off the ceiling lamp"]
+    assert out.facts["unknown"].model_dump()["value"] == "disco ball"
     _, ha = house()
     ha.answers = {"turn off the kitchen": said("Turned off the lights", "light.kitchen")}
     out, _ = await ask("turn off the kitchen lights and the disco ball", ha)
