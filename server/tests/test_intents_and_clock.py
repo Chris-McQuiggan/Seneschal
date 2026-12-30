@@ -132,9 +132,36 @@ def test_unfit_arguments_are_not_matched() -> None:
     ],
 )
 def test_a_wildcard_has_the_words_as_they_were_said(text: str, words: str) -> None:
-    data = [{"sentences": ["say {words}"]}]
-    more = {"intents": {"test.say": {"data": data}}, "lists": {"words": {"wildcard": True}}}
-    r, _ = recognizer({"more": {"en": json.dumps(more)}})
+    r, _ = recognizer({"more": {"en": said_with("say {words}")}})
+    [match] = r.recognize(text, CTX)
+    assert match.arguments == {"words": words}
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "[hello] add {words} to the list",
+        # Each of these can be read in two ways, or in four, when it ends in "to the list".
+        "[hello] add {words} to (the|[the] [our]) list",
+        "[hello] add {words} to (the|[the] [our]) (list|[our] list)",
+    ],
+)
+@pytest.mark.parametrize(
+    ("text", "words"),
+    [
+        ("add milk to the list", "milk"),
+        ("Add milk, eggs, butter and bread to the list.", "milk, eggs, butter and bread"),
+        ("Hello! Add milk, eggs and tea to the list", "milk, eggs and tea"),
+        (
+            "hello, add H. G. Wells, tea \u2014 and jam \u2014 to the list",
+            "H. G. Wells, tea \u2014 and jam",
+        ),
+        ("add milk , eggs , tea , to the list", "milk , eggs , tea"),
+    ],
+)
+def test_what_comes_after_a_wildcard_is_never_in_it(sentence: str, text: str, words: str) -> None:
+    r, problems = recognizer({"more": {"en": said_with(sentence)}})
+    assert problems == ()
     [match] = r.recognize(text, CTX)
     assert match.arguments == {"words": words}
 

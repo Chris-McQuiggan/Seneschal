@@ -43,6 +43,7 @@ from hassil.intents import SlotList as HassilSlotList
 from hassil.models import MatchEntity
 from hassil.parse_expression import parse_sentence
 from hassil.recognize import RecognizeResult, recognize_ranked
+from hassil.util import TrackedText, normalize_for_matching
 from pydantic import BaseModel, ConfigDict
 
 from seneschal.api import (
@@ -146,13 +147,26 @@ def takes_too_much(result: RecognizeResult) -> bool:
     )
 
 
-def as_said(entity: MatchEntity, request: str) -> object:
-    """What a slot holds: the words of a wildcard as the request has them. Matching leaves out the
-    full stops of "H. G. Wells" and the commas between things."""
+def without_punctuation(text: str) -> TrackedText:
+    """A request as it is matched, and where each of its letters is in the request. hassil leaves
+    the punctuation out as well, but says of a wildcard in a sentence that can be read in two ways
+    that it ends too late, by a letter for each comma in it. Here nothing is left for it to do, so
+    that it counts in the letters it was given."""
+    bare = normalize_for_matching(text)
+    while (again := normalize_for_matching(bare.text)).text != bare.text:
+        bare = TrackedText(again.text, [bare.offsets[at] for at in again.offsets])
+    return bare
+
+
+def as_said(entity: MatchEntity, request: str, places: Sequence[int]) -> object:
+    """What a slot holds: the words of a wildcard as the request has them, with the full stops of
+    "H. G. Wells" and the commas between things. `places` says where each letter that was matched
+    is in the request."""
     if not entity.is_wildcard or entity.text_span is None:
         return entity.value
-    start, end = entity.text_span
-    return " ".join(request[start:end].split()).replace("\u2019", "'")
+    if not (at := places[slice(*entity.text_span)]):
+        return entity.value
+    return " ".join(request[at[0] : at[-1] + 1].split()).replace("\u2019", "'")
 
 
 def fit_arguments(spec: ToolSpec, slots: Mapping[str, object]) -> dict[str, ArgumentValue] | None:
@@ -494,16 +508,19 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
         found: dict[str, IntentMatch] = {}
         unfit: set[str] = set()
         ranked = (
-            (said, result)
+            (said, bare.offsets, result)
             for said in dict.fromkeys((without_politeness(text, language), text))
             for way in dict.fromkeys((_JOINED.sub(" ", said), said))
-            for result in recognize_ranked(way, intents, slot_lists=lists, best_metadata_key=FIRST)
+            for bare in (without_punctuation(way),)
+            for result in recognize_ranked(
+                bare.text, intents, slot_lists=lists, best_metadata_key=FIRST
+            )
         )
-        for said, result in ranked:
+        for said, places, result in ranked:
             tool = result.intent.name
             if tool in found or takes_too_much(result):
                 continue
-            if (call := self._call(result, said)) is not None:
+            if (call := self._call(result, said, places)) is not None:
                 found[tool] = call
             else:
                 unfit.add(tool)
@@ -511,12 +528,16 @@ class TemplateIntents(Module[IntentTemplatesSettings]):
             self.host.logger.info("sentence for %s matched with unfit arguments", tool)
         return tuple(found.values())
 
-    def _call(self, result: RecognizeResult, said: str) -> IntentMatch | None:
+    def _call(
+        self, result: RecognizeResult, said: str, places: Sequence[int]
+    ) -> IntentMatch | None:
         """The tool call a matched sentence gives, when its arguments fit."""
         spec = self._tools.get(result.intent.name)
         if spec is None:
             return None
-        slots: dict[str, object] = {k: as_said(e, said) for k, e in result.entities.items()}
+        slots: dict[str, object] = {
+            name: as_said(entity, said, places) for name, entity in result.entities.items()
+        }
         arguments = fit_arguments(spec, slots)
         return None if arguments is None else IntentMatch(tool_id=spec.id, arguments=arguments)
 
