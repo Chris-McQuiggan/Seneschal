@@ -1063,6 +1063,7 @@ of patterns the administrator can change (section 13).
 | `core.skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant                                                                                                                                                |
 | `core.skill.feedback`      | `report`: the last reply was wrong, and what was wanted instead, for the administrator                                                                                                                                                                |
 | `core.skill.calls`         | `tell`, `ask`: a message or question for another room or a person, or a message for a floor or all; `call`: that nobody can be phoned; `alert`, `cancel_alert`: the household alert, for help or a fire; `emergency`: the advice to ring from a phone |
+| `core.skill.weather` (v2)  | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
 | `core.skill.homeassistant` | As section 9.1                                                                                                                                                                                                                                        |
 
 ### 9.3 App skills (v2)
@@ -1462,7 +1463,7 @@ Pi 4 itself works, but much more slowly, and has no target.
      [the install guide](install.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
-  Jellyfin, SparkyFitness); coins, dice and random choices (built); telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
+  Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast; telling the administrator that a reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;
   an optional custom Home Assistant integration for audio agents, once HA offers them in pipeline
   settings.
