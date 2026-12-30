@@ -241,6 +241,8 @@ over to the core.
    do with, so "stop" is for the video on the display or the music on a speaker, whichever there is.
    Tools that end a sound, such as an alarm's, come before the others, and one request reaches all of them
    that it matches.
+   A sentence with several requests ("turn off the lights and play some jazz") is taken apart first, and each
+   of them is routed by itself (section 6.6).
    When none matches or all pass it on, the text goes to Home Assistant's built-in agent with the same
    device and satellite, or in words that it knows (section 9.1). If that agent does not understand it either, or cannot be
    reached, the sentences that ask to be tried last are matched: small talk, which so never takes over a
@@ -413,7 +415,7 @@ Its manifest is a typed object (Pydantic) returned without starting the module:
 | `version`        | The distribution's version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `api`            | The module API version it was written for; internal until third-party modules are supported (ADR-019)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `kinds`          | Kinds it provides                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `tools`          | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), whether it only reads (`read_only`), so the pack editor may run it for real facts, whether it ends a sound, so that "stop" reaches it first (`silences`, section 3.3), whether its sentences are tried only after Home Assistant (`last_resort`), whether it has Home Assistant's agent do its work (`delegates`, section 9.1), and whether it is for emergencies, so that nothing keeps it from running (`always`, section 6.5) |
+| `tools`          | For skills: each tool's ID, argument schema, result schema, the outcomes it can return, which arguments are somebody's own words (`verbatim`, section 6.6), and whether it needs a person (`person`: `none`, `any` or `voice`, section 7.3), only reads (`read_only`), so the pack editor may run it for real facts, ends a sound, so that "stop" reaches it first (`silences`, section 3.3), is tried only after Home Assistant (`last_resort`), has Home Assistant's agent do its work (`delegates`, section 9.1) or is for emergencies, so that nothing stops it (`always`, section 6.5)           |
 | `outcomes`       | Outcome keys it may produce, with their fact schemas and example facts for the pack editor (section 6.1)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `settings`       | Settings model; the admin panel builds its form from the JSON Schema. A setting of the format `module-choice` is chosen from what the running module offers (`SettingChoices`)                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `secrets`        | Names of secrets it reads (values are kept encrypted in the database, never in settings)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -757,7 +759,8 @@ fills.
 - The tool call and its arguments wait in memory as the satellite's **pending question**, for
   30 seconds and one turn, with the other tools the request matched: the answer may be for one of
   those, such as the other display's. One question at a time per satellite. An answer may bring
-  another: which display, then which of the recipes on it.
+  another: which display, then which of the recipes on it. Other requests may follow an answer, or wait for
+  it (section 6.6).
 - The next turn in that conversation is first matched against the answer's sentences ("the
   kitchen"; "Sam", "it's Sam"; "the hall one"). A choice may also be answered with its place ("the
   second one", "the second video") or with a part of its name that no other has, and with a few words
@@ -791,7 +794,8 @@ fills.
   while Home Assistant is unreachable, and for every tool that asks something. In enrolment through
   a satellite (section 7.3) it ends the enrolment and keeps nothing. A phrase of the administrator's
   own can mean "never mind" (section 9.1). While an alarm sounds, "stop" ends that and the
-  conversation (section 3.3).
+  conversation (section 3.3). At the end of a request, "never mind" takes it back before anything is done
+  ("turn off the lights, oh, never mind"), and "and that's all" ends the conversation once it is answered.
 - **Saying it again.** "Say that again", "what did you say?", "I didn't catch that" or just "what?" repeats
   the character's last reply on that satellite or in that chat, word for word, until five minutes after
   it was last said. A question in it waits for its answer again. What was said there without being asked for,
@@ -821,6 +825,48 @@ fills.
   - **Names.** The satellite's wake words, which people say again out of habit, are dropped from before a
     request, or from after it when set apart, as the character's name is. A name and nothing else is answered by asking what is wanted
     (`core.ask.called`).
+
+### 6.6 Several requests in one sentence
+
+People say what they want done in one breath: "turn off the lights and play some jazz", "cancel the eggs
+timer and set one for the rice for ten minutes". The core takes such a sentence apart, up to six requests,
+and answers each as if it had been said alone, in the order they were said.
+
+- **Only when all of it is understood.** A sentence may be cut at "and", "then", "also", a comma or the end of
+  a sentence. Each part must be for one of Seneschal's tools or for Home Assistant, or be small talk; one that
+  is only polite, a name or a reason is passed over. When a part is not understood, all of it is answered as one
+  request, as if it had not been cut. Finding out runs nothing.
+- **What a part leaves out** is in the one before it: what to do ("turn off the music and the lights"), what it
+  is about ("a timer for five minutes and one for ten", "a ten minute one for the rice") or what a number
+  counts ("a five and a ten minute timer").
+- **"And" is also in names, numbers and messages.** What one tool takes for one request stays one, so "an hour
+  and ten minutes", "five and six" and "Simon and Garfunkel" are not cut. A name that could be anything, such as
+  a song's, ends where another request or a new sentence begins. Somebody's own words do not (`verbatim`,
+  section 4.2): "tell everyone that dinner is ready and to wash their hands" is one message.
+- **What asks for nothing counts for the request beside it.** A reason does, with the room that it names: "it's
+  dark in the kitchen, turn on the lights and play some jazz". A time, a condition or the beginning of
+  something, set apart, belongs to what comes after it: "in half an hour, turn off the lights", "should I, open
+  the door". A statement or a question about somebody is not cut: nobody is asked for anything in "the kids want
+  to play some jazz and open the door".
+- **"Can I" asks leave** for each request after it, until "you" or a new sentence. No door or lock is moved for
+  that (section 9.1), whatever else is done.
+- **What is all for Home Assistant** goes to its skill whole, which knows what those parts leave to each other
+  ("the kitchen and hall lights", section 9.1). A sentence that an administrator wrote in Home Assistant is
+  always one request.
+- **One reply** says what came of each, in order. What failed in the same way is said once.
+- **One question at a time.** The first request that asks something is answered for last, and any others that
+  do wait for their turn. A room given as the answer is used for every request of that sentence that lacks one,
+  and nobody is asked twice who they are.
+- **An answer may have requests after it:** "ten minutes, and turn off the lights". So may a "yes" to whether
+  help is wanted.
+- **An emergency comes first,** wherever in the sentence it is. What is understood of the rest is done after it,
+  and nothing is said of what is not.
+- **"Them"** is what the requests of one sentence were about together. They, and the answer to what one of them
+  asked, share a turn of the conversation (`RequestContext.turn`), by which a skill knows: timers that were set
+  together are cancelled, changed and brought back together (section 10.1).
+
+A correction in the same breath ("play some jazz, no, some rock") is not followed, nor is "but" or "or", which
+change what is wanted. English, like v1.
 
 ## 7. Voice
 
@@ -1046,7 +1092,7 @@ also shows what HA's own agent understands: examples, and every sentence of the
 `home-assistant-intents` package HA uses. HA lets only an administrator list an automation's
 sentences, and has no command that lists those in `custom_sentences` files, so neither is listed;
 trying a request shows what HA would be asked, and what it makes of that, whichever of them it matches, or
-why it would not be asked. It runs nothing.
+why it would not be asked. Of several in one sentence it shows each. It runs nothing.
 
 Home Assistant does not limit a non-admin user to some entities, so the limits are Seneschal's:
 delegated requests reach only entities exposed to Assist, and direct tools are limited by a list
@@ -1100,8 +1146,9 @@ timers on its LED ring and rings them. Seneschal stores no timers.
   delegated to HA with the satellite's device (section 9.1), so the timers behave exactly as Home
   Assistant's own. `core.skill.timers` adds only what HA's intents do not do:
   - **People's own words** ("no, fifteen minutes", "cancel that", "is the pasta ready?"). It finds the
-    timer that is meant, asks when several may be, and has HA do it in a sentence that finds that timer and
-    no other ([the timers document](modules/skill-timers.md#asking-for-timers)).
+    timer that is meant, or all of those last spoken of together ("them"), asks when several may be, and has HA
+    do it in a sentence that finds that timer and no other
+    ([the timers document](modules/skill-timers.md#asking-for-timers)).
   - **Starting in another room** ("set a timer in the kitchen"): created on the timer list of a
     satellite in that room, and confirmed in the reply so that a mishearing is obvious.
   - **No device** (the HA app's text chat): asks which room (section 6.5).

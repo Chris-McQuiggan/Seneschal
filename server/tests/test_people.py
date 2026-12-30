@@ -912,6 +912,30 @@ async def test_a_tool_that_needs_a_person_asks_who_is_speaking(world: World) -> 
     assert (await world.say(5, "what time is it", "c6")).startswith("It's")
 
 
+async def test_who_is_speaking_is_asked_once_for_several_requests(world: World) -> None:
+    await enrolled(world, "Sam", 1)
+    for tool in ("core.clock.time", "core.clock.date"):
+        assert await needs(world, tool, "any") == 204
+    both, date = "what time is it and what's the date", await world.say(1, "what's the date", "c0")
+
+    def answers(reply: str) -> bool:
+        return reply.startswith("It's") and reply.endswith(f". {date}")
+
+    assert answers(await world.say(1, both, "c1"))
+    assert await world.say(5, both, "c2") == "Who's asking?"
+    assert answers(await world.say(5, "it's Sam", "c2"))
+    # Whoever says so at once is not asked.
+    assert answers(await world.say(5, f"it's Sam, {both}", "c3"))
+    # What needs nobody is answered before the question, and a name nobody has is told so once.
+    assert await needs(world, "core.clock.time", None) == 204
+    asked = await world.say(5, both, "c4")
+    assert (asked[:4], asked[-13:]) == ("It's", "Who's asking?")
+    assert await world.say(5, "it's Sam", "c4") == date
+    assert await needs(world, "core.clock.time", "any") == 204
+    assert await world.say(5, both, "c5") == "Who's asking?"
+    assert await world.say(5, "it's Robin", "c5") == "Sorry, I need to know who you are for that."
+
+
 async def test_a_voice_between_two_people_is_asked_which(world: World) -> None:
     await enrolled(world, "Sam", 1)
     await enrolled(world, "Alex", 2)

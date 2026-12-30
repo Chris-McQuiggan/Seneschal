@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass
 
-from seneschal.api import ModuleHost, Outcome
+from seneschal.api import ModuleHost, Outcome, Standing, TextFact
 from seneschal.modules.skill_homeassistant.asking import OF_ALL, Asking, words
 from seneschal.modules.skill_homeassistant.outcomes import (
     as_dict,
@@ -40,6 +40,9 @@ _VOICE = {"assist_satellite", "conversation", "stt", "tts", "wake_word"}
 #: What is known of a request that none of Home Assistant's sentences covers.
 _LOOSELY = Understood()
 
+#: What is started by saying only its name: "movie time".
+_STARTED_BY_NAME = {"scene", "script", "button", "input_button"}
+
 
 @dataclass(frozen=True)
 class Request:
@@ -48,6 +51,8 @@ class Request:
     text: str
     #: What it says it is; None for an administrator's sentence, whose reply was written for it.
     found: Understood | None
+    #: Whether none of its sentences covers it, so that it goes to the looser matcher.
+    loosely: bool = False
 
 
 def places(host: ModuleHost) -> frozenset[str]:
@@ -101,6 +106,22 @@ class Deciding:
             return await self._several(rest, parts)
         return (await self._accounted(rest),)
 
+    async def standing(self, text: str) -> Standing:
+        """Whether a text is one request as it stands (`seneschal.api.Separating`): not only what
+        one is about, which Home Assistant would turn on."""
+        one, *more = await self.decide(text)
+        if more:
+            return "no"
+        if isinstance(one, Request) and not one.loosely:
+            if one.found is None:
+                return "yes"
+            open_ended = "open" if _open(one.found, text) else "yes"
+            return "no" if _only_named(one.found, text) else open_ended
+        unknown = isinstance(one, Outcome)  # there may be nothing by that name
+        if not self._how.begins(text) or (unknown and one.severity != "error"):
+            return "no"
+        return "perhaps" if unknown and not self._how.of_a_home(text) else "likely"
+
     async def _covered(
         self, ways: Sequence[str], recognised: Sequence[object]
     ) -> Request | Outcome | None:
@@ -139,13 +160,14 @@ class Deciding:
             return doubtful(doubt.kind if fits else "", how.asks(bare))
         left = how.unplaced(bare, await self._names(bare), like=not how.moves(bare))
         if not left:
-            return Request(bare, _LOOSELY)
+            return Request(bare, _LOOSELY, loosely=True)
         name = how.name(bare, left)
         return doubtful("", how.asks(bare)) if name is None else not_known(name)
 
     async def _several(self, text: str, parts: Sequence[str]) -> Sequence[Request | Outcome]:
         """The same for the `parts` of a request, each with what it leaves to the others to say:
-        "turn off the kitchen lights and the hall lights". Nothing is asked for when one of them
+        "turn off the kitchen lights and the hall lights". One that is nothing alone may be with
+        the next: "add eggs and flour to the shopping list". Nothing is asked for when one of them
         is no request to Home Assistant, or takes back what comes before it."""
         how = self._how
         if how.takes_back(parts[-1]):
@@ -154,10 +176,17 @@ class Deciding:
             return (doubtful("several"),)
         each: list[Request | Outcome] = []
         before: str | None = None
-        for part in parts:
-            full = how.in_full(part, before, parts[-1])
-            ways = tuple(full.tries)
-            one = await self._covered(ways, await self._recognise(ways) or ())
+        at = 0
+        while at < len(parts):
+            one, last = None, how.shared(parts[at:])
+            full, count = how.in_full(parts[at], before, last), 1
+            for said, taken in ((parts[at], 1), *how.together(text, at)):
+                whole = how.in_full(said, before, last)
+                ways = tuple(whole.tries)
+                one = await self._covered(ways, await self._recognise(ways) or ())
+                if one is not None:
+                    full, count = whole, taken
+                    break
             if one is None:
                 one = await self._accounted(full.likely)
                 if not how.begins(full.likely) and (
@@ -165,6 +194,7 @@ class Deciding:
                 ):
                     # "The kids want" is no name, but may be about what comes after it.
                     one = doubtful("", how.asks(text))
+            at += count
             if isinstance(one, Outcome) and one.severity != "error":
                 doubt = how.doubt(text)
                 if doubt is not None and doubt.kind in OF_ALL:
@@ -175,6 +205,8 @@ class Deciding:
             before = full.likely
             if isinstance(one, Request):
                 before = full.tries.get(one.text, before)
+                if one.found is not None and _open(one.found, one.text) and at < len(parts):
+                    return (doubtful("several"),)  # the rest may be for later too
             each.append(one)
         return each
 
@@ -196,6 +228,26 @@ class Deciding:
                 for word in words(name_of(state))
             )
         return known | (self._devices or frozenset())
+
+
+def _only_named(found: Understood, text: str) -> bool:
+    """Whether a text is only the name of a device, which Home Assistant takes for a request to
+    turn it on."""
+    name, domain = found.facts.get("name"), found.facts.get("domain")
+    started = isinstance(domain, TextFact) and domain.value in _STARTED_BY_NAME
+    return (
+        found.intent == "HassTurnOn"
+        and isinstance(name, TextFact)
+        and not started
+        and [w for w in words(text) if w not in {"the", "my", "our"}] == words(name.value)
+    )
+
+
+def _open(found: Understood, text: str) -> bool:
+    """Whether a text ends with what is to be done after a while, and so may go on: "in ten minutes,
+    turn off the lights"."""
+    later = words(found.command)
+    return bool(later) and words(text)[-len(later) :] == later
 
 
 __all__ = ["MOST_PARTS", "Deciding", "Request", "name_of", "places"]

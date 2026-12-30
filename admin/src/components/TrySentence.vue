@@ -4,6 +4,7 @@ import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type { SentenceTryIn, SentenceTryOut } from "../api/types";
 import HomeAssistantSays from "./HomeAssistantSays.vue";
+import SeveralRequests from "./SeveralRequests.vue";
 
 /** Try a request without running anything. */
 const props = defineProps<{ locales: string[] }>();
@@ -89,7 +90,11 @@ watch(asked, (say) => {
 				<p v-if="result.again">
 					{{ t(`modules.sentences.again.${best ? "first" : "only"}`) }}
 				</p>
-				<template v-if="best">
+				<SeveralRequests
+					v-if="result.requests.length"
+					:requests="result.requests"
+				/>
+				<template v-else-if="best">
 					<i18n-t keypath="modules.sentences.runs" tag="p">
 						<template #tool
 							><code>{{ best.tool }}</code></template

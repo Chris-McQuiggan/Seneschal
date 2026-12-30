@@ -15,6 +15,7 @@ from seneschal.api import (
     HomeAssistantUnavailable,
     ListFact,
     Outcome,
+    RequestContext,
     RoomFact,
     TextFact,
 )
@@ -220,6 +221,31 @@ async def test_yes_sends_what_waits_at_once_and_is_nothing_by_itself(
         await asyncio.sleep(0.02)
         assert [k for _, k in house.speaking.heard()].count("core.calls.help") == 3
         await house.skill.stop()
+
+
+async def test_whether_there_is_an_alert_for_it_is_told_before_it_is_run() -> None:
+    """ "Hurry up", "ok" and "no" are said of other things as well."""
+    house = House()
+
+    def fits(tool: str, where: RequestContext = HALL, **arguments: str) -> bool:
+        return house.skill.not_for(f"core.calls.{tool}", arguments, where) is None
+
+    def hurry_no_false_alarm(where: RequestContext = HALL) -> tuple[bool, bool, bool]:
+        no = fits("cancel_alert", where, short="yes")
+        return fits("alert", where, go="yes"), no, fits("cancel_alert", where)
+
+    assert fits("alert", unsure="help")
+    assert hurry_no_false_alarm() == (False, False, False)
+    await house.run("alert")
+    assert hurry_no_false_alarm() == (True, True, True)
+    # Only what says that it is about an alarm is so in another room.
+    assert hurry_no_false_alarm(at("study")) == (False, False, True)
+    await house.run("cancel_alert", short="yes")
+    assert not fits("alert", go="yes")
+    # Whom a call is for tells whether it is for the emergency services.
+    assert fits("emergency", number="nine nine nine")
+    assert fits("emergency")
+    assert not fits("emergency", number="Sam")
 
 
 async def test_the_time_to_cancel_starts_when_the_character_has_spoken(

@@ -170,6 +170,10 @@
 				"first": "This says the last reply again, if there was one in the last five minutes. Otherwise:"
 			},
 			"last": "If Home Assistant does not understand it, this runs {tool}.",
+			"several": {
+				"intro": "These are {count} requests in one, answered one after another:",
+				"said": "“{said}”:"
+			},
 			"none": "No sentence of Seneschal's matches, so the request goes to Home Assistant.",
 			"nothing": "No sentence of Seneschal's matches.",
 			"problems": "Problems with the sentences:",

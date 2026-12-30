@@ -17,6 +17,7 @@ from seneschal.api import (
     ModuleHost,
     Outcome,
     RequestContext,
+    Standing,
 )
 from seneschal.modules.skill_homeassistant.asking import Asking, asking, words
 from seneschal.modules.skill_homeassistant.deciding import Deciding, Request, name_of, places
@@ -102,6 +103,22 @@ class Delegation:
 
         nameless = context.nameless if text == context.text else None
         return await Deciding(self._host, how, recognise, stand_ins).decide(text, nameless)
+
+    async def standing(self, text: str, context: RequestContext) -> Standing:
+        """Whether a text is a request to Home Assistant as it stands; not when that does not say
+        what it has sentences for."""
+        if (how := asking(context.language)) is None:
+            return "no"
+        said = True
+
+        async def recognise(sentences: Sequence[str]) -> list[object] | None:
+            nonlocal said
+            found = await self.recognise(sentences, context)
+            said = said and found is not None
+            return found
+
+        stands = await Deciding(self._host, how, recognise).standing(text)
+        return stands if said else "no"
 
     # Sending it.
 

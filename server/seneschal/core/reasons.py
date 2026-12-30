@@ -71,10 +71,46 @@ _TAKES_BACK = re.compile(
     r"\b(?:mean|meant|said|told|asked|joking|kidding|serious|wrong|mistake|sorry|instead|but)\b",
     re.IGNORECASE,
 )
+#: What somebody wants, or lets one do, may be a request: "I want some music".
+_WANTED = re.compile(
+    r"^(?:(?:i|we) (?:(?:really|just|also|do) )*(?:want|need)\b(?! to\b)"
+    r"|(?:i|we)(?:'d| would) (?:(?:really|also) )*(?:like|love|prefer)\b(?! to\b)"
+    r"|you(?:'d| can| could| may| might| must| should| would| will| have| need)\b)",
+    re.IGNORECASE,
+)
+#: Who does or wants something: more may come after it that is about them too.
+_DOES = re.compile(
+    r"\b(?:to|can|could|will|would|shall|should|may|might|must|wants?|needs?|lets?|\w+'(?:ll|d))\b",
+    re.IGNORECASE,
+)
 #: What a statement does not end with, so that more of it follows: "I can't, open the door".
 _UNFINISHED = re.compile(
     r"(?:\b(?:to|i|we|he|she|they|not|never|always|can|could|will|would|shall|should|may|might"
     r"|must)|n't|'(?:ll|d|ve|re|m))$",
+    re.IGNORECASE,
+)
+#: What "on" and "in" are complete after: "the light is still on", but not "the cat sleeps on".
+_THERE = "".join(
+    rf"(?<!\b{word} )"
+    for word in (
+        "is",
+        "are",
+        "was",
+        "were",
+        "been",
+        "still",
+        "already",
+        "all",
+        "both",
+        "left",
+        "not",
+    )
+)
+#: Nor, where nothing sets it apart from the rest, with these.
+_GOES_ON = re.compile(
+    r"(?:\b(?:is|are|was|were|be|been|am|do|does|did|have|has|had|just|also|only|still|at|for"
+    r"|from|with|by|about|into|like|very|too|so|because|since|this|these|those|your|his|her|its"
+    rf"|their)|'s|(?<!'s )(?<!'re )(?<!n't ){_THERE}\b(?:in|on))$",
     re.IGNORECASE,
 )
 #: What a request does not end with: "turn on the lights when" was cut off.
@@ -118,8 +154,29 @@ def without_reason(text: str, places: Iterable[str] = ()) -> str:
     return text
 
 
+def explains(clause: str) -> bool:
+    """Whether a part of what was said only explains the rest: "I'm going to bed"."""
+    said = _tidied(clause)
+    more = (_TAKES_BACK, _WANTED, _GOES_ON, _CUT_OFF)
+    return _explains(said) and not any(some.search(said) for some in more)
+
+
+def is_unfinished(clause: str) -> bool:
+    """Whether more must follow what was said, though it is set apart: "should I", "don't"."""
+    return _UNFINISHED.search(_tidied(clause)) is not None
+
+
+def is_so(clause: str) -> bool:
+    """Whether that says how things are, and not what somebody does: "the baby is asleep"."""
+    return explains(clause) and _DOES.search(_tidied(clause)) is None
+
+
+def _tidied(text: str) -> str:
+    return " ".join(text.replace("\u2019", "'").split()).rstrip(" .,;:!")
+
+
 def _shorter(text: str, names: str) -> str:
-    said = " ".join(text.replace("\u2019", "'").split()).rstrip(" .,;:!")
+    said = _tidied(text)
     for reason, rest in _split(said, names):
         request = _pointed(reason, rest)
         if _CUT_OFF.search(request) or _ADD_IT.match(request):
@@ -186,4 +243,4 @@ def _placed(reason: str, request: str, names: str) -> str | None:
     return None
 
 
-__all__ = ["without_reason"]
+__all__ = ["explains", "is_so", "is_unfinished", "without_reason"]

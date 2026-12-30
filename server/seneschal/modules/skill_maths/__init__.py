@@ -134,6 +134,7 @@ class MathsSkill(Module[MathsSettings]):
                 ToolSpec(
                     id="core.maths.calculate",
                     arguments={"expression": "string"},
+                    verbatim=("expression",),
                     read_only=True,
                     description="Work out a sum",
                     outcomes=(
@@ -228,6 +229,14 @@ class MathsSkill(Module[MathsSettings]):
         cup = self.settings.cup or ("us" if us else "metric")
         return system, cup
 
+    def not_for(
+        self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
+    ) -> Outcome | None:
+        """Anything that is no sum: "what is" begins every other question too."""
+        if tool_id != "core.maths.calculate" or _is_sum(str(arguments.get("expression", ""))):
+            return None
+        return Outcome(key=DECLINED)
+
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
@@ -244,7 +253,7 @@ class MathsSkill(Module[MathsSettings]):
         return Outcome(key="core.maths.error.not_understood", severity="error")
 
     def calculate(self, expression: str) -> Outcome:
-        if not parser.has_number(expression) or not parser.is_arithmetic(expression):
+        if not _is_sum(expression):
             return Outcome(key=DECLINED)
         try:
             result = parser.evaluate(expression)
@@ -339,6 +348,12 @@ class MathsSkill(Module[MathsSettings]):
         if approximate:
             facts["approximate"] = TextFact(value="true")
         return Outcome(key="core.maths.converted", facts=facts)
+
+
+def _is_sum(text: str) -> bool:
+    """Whether some words are a sum, and only one."""
+    fits = parser.has_number(text) and parser.is_arithmetic(text)
+    return fits and not parser.is_several(text)
 
 
 def _name(unit: units.Unit, said: str) -> str:

@@ -50,8 +50,10 @@
 						"(in|after) <length> <timer_tell>",
 						"[<timer_go>] [a|an|the|my|another] alarm (for|in) <length> [from now]",
 						"<timer_set> timer (for|of|to) {minutes} [<where>]",
+						"(set|start|make|create|begin|run|add) [me|us] (another|another one|one more) (for|of) <length> [<where>]",
 						"[<timer_a>] timer [for] {minutes} [<where>]",
-						"<timer_set> {name} timer (for|of|to) {minutes} [<where>]"
+						"<timer_set> {name} timer (for|of|to) {minutes} [<where>]",
+						"<timer_set> timer <timer_for> {name} for {minutes} [<where>]"
 					],
 					"metadata": {
 						"without": {
@@ -150,7 +152,16 @@
 								"how",
 								"what",
 								"when",
-								"for"
+								"for",
+								"it's",
+								"i'm",
+								"we're",
+								"he's",
+								"she's",
+								"they're",
+								"you're",
+								"that's",
+								"there's"
 							]
 						}
 					}
@@ -518,8 +529,8 @@
 				},
 				{
 					"sentences": [
-						"undo [it|that|this]",
-						"(bring|put|get) (it|that) back",
+						"undo [it|that|this|them|those|both|them both|both of them|them all|all of them|all of that]",
+						"(bring|put|get) (it|that|them|those|them both|both of them|them all|all of them) back",
 						"restore (it|that)"
 					],
 					"metadata": {
@@ -1090,7 +1101,10 @@
 				{
 					"sentences": [
 						"give {timer_pronoun:it} (<timer_more>|<timer_some>)",
-						"(extend|lengthen|prolong) {timer_pronoun:it}"
+						"(extend|lengthen|prolong) {timer_pronoun:it}",
+						"(add|put) (<timer_more>|<timer_some>) (to|on|onto) {timer_them:it}",
+						"(extend|lengthen|prolong) {timer_them:it} by <length>",
+						"make {timer_them:it} <length> longer"
 					],
 					"metadata": {
 						"first": true,
@@ -1411,7 +1425,10 @@
 				},
 				{
 					"sentences": [
-						"(shorten|reduce) {timer_pronoun:it}"
+						"(shorten|reduce) {timer_pronoun:it}",
+						"(take|remove|subtract|knock|shave|cut|deduct) (<length>|<timer_some>) (off|from|off of|out of) {timer_them:it}",
+						"(shorten|reduce|decrease|cut) {timer_them:it} by <length>",
+						"make {timer_them:it} <length> shorter"
 					],
 					"metadata": {
 						"first": true,
@@ -1793,20 +1810,27 @@
 				{
 					"sentences": [
 						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for|in|with) <timer_ref>",
+						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for|in|with) <timer_many>",
 						"<timer_how_long> (does|has|have) <timer_ref> (have|got|need) [<timer_left>]",
 						"<timer_how_long> (until|till|before|is it until) <timer_ref> <timer_ends>",
+						"<timer_how_long> (until|till|before) <timer_many> (are <timer_over>|go off|finish|end|ring|run out|stop)",
 						"what (is|'s) (left|remaining|the time|the time left) on <timer_ref>",
 						"what's (left|remaining|the time|the time left) on <timer_ref>",
+						"(what is|what's) (left|remaining|the time|the time left) on <timer_many>",
 						"[the] time (left|remaining) on <timer_ref>",
 						"how (is|'s) <timer_ref> [doing|going|coming along|getting on]",
 						"how's <timer_ref> [doing|going|coming along|getting on]",
+						"how are <timer_many> [doing|going|coming along|getting on]",
 						"(check|check on|read) <timer_ref>",
+						"(check|check on|read|list) <timer_many>",
 						"(what is|what's) <timer_ref> (at|on|up to)",
 						"(what is|what's) (the status of|the state of) <timer_ref>",
 						"<timer_ref> status",
 						"(where is|where's) <timer_ref> [at]",
 						"when (does|will|is) <timer_ref> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
-						"is <timer_ref> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]"
+						"when (do|will|are) <timer_many> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
+						"is <timer_ref> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]",
+						"are <timer_many> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]"
 					],
 					"metadata": {
 						"without": {
@@ -1869,6 +1893,7 @@
 						"<timer_how_long> (until|till|before|is it until) {timer_pronoun:it} <timer_ends>",
 						"when (does|do|will|is|are) {timer_pronoun:it} [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
 						"is {timer_pronoun:it} (still running|still going|running|paused|<timer_over>) [yet|now]",
+						"are {timer_pronoun:it} (still running|still going|running|paused|<timer_over>) [yet|now]",
 						"(check|check on) {timer_pronoun:it}"
 					],
 					"metadata": {
@@ -2065,6 +2090,7 @@
 						"<timer_how_long> [<timer_has>] [<timer_left>] (on|for) [all|all of] [the|my|our] timers",
 						"how are [all] (my|the|our) timers [doing|going]",
 						"(what is|what's) (left|remaining) on [all|all of] [the|my|our] timers",
+						"<timer_how_long> (until|till|before) [all|all of] [the|my|our] timers (are <timer_over>|go off|finish|end|ring|run out|stop)",
 						"when (do|will|are) [all|all of] [the|my|our] timers [be] (go off|finish|end|ring|run out|stop|<timer_over>)",
 						"are [all|all of] [the|my|our] timers (still running|still going|running|<timer_over>) [yet|now]"
 					],
@@ -2724,6 +2750,90 @@
 				{
 					"in": "these",
 					"out": "them"
+				},
+				{
+					"in": "they",
+					"out": "them"
+				},
+				{
+					"in": "them both",
+					"out": "them"
+				},
+				{
+					"in": "them all",
+					"out": "them"
+				},
+				{
+					"in": "both of them",
+					"out": "them"
+				},
+				{
+					"in": "both of those",
+					"out": "them"
+				},
+				{
+					"in": "both of these",
+					"out": "them"
+				},
+				{
+					"in": "all of them",
+					"out": "them"
+				},
+				{
+					"in": "all of those",
+					"out": "them"
+				},
+				{
+					"in": "all of these",
+					"out": "them"
+				}
+			]
+		},
+		"timer_them": {
+			"values": [
+				{
+					"in": "them",
+					"out": "them"
+				},
+				{
+					"in": "those",
+					"out": "them"
+				},
+				{
+					"in": "these",
+					"out": "them"
+				},
+				{
+					"in": "them both",
+					"out": "them"
+				},
+				{
+					"in": "them all",
+					"out": "them"
+				},
+				{
+					"in": "both of them",
+					"out": "them"
+				},
+				{
+					"in": "both of those",
+					"out": "them"
+				},
+				{
+					"in": "both of these",
+					"out": "them"
+				},
+				{
+					"in": "all of them",
+					"out": "them"
+				},
+				{
+					"in": "all of those",
+					"out": "them"
+				},
+				{
+					"in": "all of these",
+					"out": "them"
 				}
 			]
 		},
@@ -2906,10 +3016,17 @@
 					"out": 1
 				}
 			]
+		},
+		"timer_odd": {
+			"range": {
+				"from": 2,
+				"to": 59,
+				"words": true
+			}
 		}
 	},
 	"expansion_rules": {
-		"length": "({hours} <hour> [and] [{minutes} [<minute>]]|{hours} <hour> and {fraction:minutes}|{hours} and {fraction:minutes} <hour>|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes})]|{one:hours} hour [and] {minutes} [<minute>]|{couple:hours} hours|{decimal_hours:minutes} <hour>|{half:minutes}|{minutes} <minute> [and] [{seconds} [<second>]]|{minutes} <minute> and {fraction:seconds}|{minutes} and {fraction:seconds} <minute>|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds})]|{one:minutes} minute [and] {seconds} [<second>]|{couple:minutes} minutes|{decimal_minutes:seconds} <minute>|{half_minute:seconds}|{seconds} <second>)",
+		"length": "({hours} <hour> [and] [({minutes} <minute>|{timer_odd:minutes})]|{hours} <hour> and {fraction:minutes}|{hours} and {fraction:minutes} <hour>|{one:hours} hour [and ({fraction:minutes}|[a] {half:minutes})]|{one:hours} hour [and] ({minutes} <minute>|{timer_odd:minutes})|{couple:hours} hours|{decimal_hours:minutes} <hour>|{half:minutes}|{minutes} <minute> [and] [({seconds} <second>|{timer_odd:seconds})]|{minutes} <minute> and {fraction:seconds}|{minutes} and {fraction:seconds} <minute>|{one:minutes} minute [and ({fraction:seconds}|[a] {half_minute:seconds})]|{one:minutes} minute [and] ({seconds} <second>|{timer_odd:seconds})|{couple:minutes} minutes|{decimal_minutes:seconds} <minute>|{half_minute:seconds}|{seconds} <second>)",
 		"where": "(in|for) [the] {area:room}",
 		"timer_there": "((in|for) [the] {area:ring}|(in|for) [the] {area:ring} and [(in|for)] [the] {area:also}|{timer_here:ring}|{timer_here:ring} and [(in|for)] [the] {area:also}|{timer_everywhere:ring}|<timer_floor>)",
 		"timer_too": "(<timer_and_ring_it> <timer_there> [too|as well|also]|(that|which) (rings|goes off|sounds) <timer_there> [too|as well|also]|(and|then|and then) (tell|warn|call|alert) (me|us) <timer_there> [<timer_done>]|(and|then|and then) let (me|us) know <timer_there> [<timer_done>]|(and|then|and then) (tell|warn|call|alert) <timer_whom> [<timer_done>]|(and|then|and then) let <timer_whom> know [<timer_done>])",
@@ -2924,7 +3041,7 @@
 		"hour": "(hour[s]|hr[s])",
 		"minute": "(minute[s]|min[s])",
 		"second": "(second[s]|sec[s])",
-		"timer_long": "({hours:of_hours} <hour> [and] [{minutes:of_minutes} [<minute>]]|{hours:of_hours} <hour> and {fraction:of_minutes}|{hours:of_hours} and {fraction:of_minutes} <hour>|{one:of_hours} hour [and ({fraction:of_minutes}|[a] {half:of_minutes})]|{one:of_hours} hour [and] {minutes:of_minutes} [<minute>]|{couple:of_hours} hours|{decimal_hours:of_minutes} <hour>|{half:of_minutes}|{minutes:of_minutes} <minute> [and] [{seconds:of_seconds} [<second>]]|{minutes:of_minutes} <minute> and {fraction:of_seconds}|{minutes:of_minutes} and {fraction:of_seconds} <minute>|{one:of_minutes} minute [and ({fraction:of_seconds}|[a] {half_minute:of_seconds})]|{one:of_minutes} minute [and] {seconds:of_seconds} [<second>]|{couple:of_minutes} minutes|{decimal_minutes:of_seconds} <minute>|{half_minute:of_seconds}|{seconds:of_seconds} <second>)",
+		"timer_long": "({hours:of_hours} <hour> [and] [({minutes:of_minutes} <minute>|{timer_odd:of_minutes})]|{hours:of_hours} <hour> and {fraction:of_minutes}|{hours:of_hours} and {fraction:of_minutes} <hour>|{one:of_hours} hour [and ({fraction:of_minutes}|[a] {half:of_minutes})]|{one:of_hours} hour [and] ({minutes:of_minutes} <minute>|{timer_odd:of_minutes})|{couple:of_hours} hours|{decimal_hours:of_minutes} <hour>|{half:of_minutes}|{minutes:of_minutes} <minute> [and] [({seconds:of_seconds} <second>|{timer_odd:of_seconds})]|{minutes:of_minutes} <minute> and {fraction:of_seconds}|{minutes:of_minutes} and {fraction:of_seconds} <minute>|{one:of_minutes} minute [and ({fraction:of_seconds}|[a] {half_minute:of_seconds})]|{one:of_minutes} minute [and] ({seconds:of_seconds} <second>|{timer_odd:of_seconds})|{couple:of_minutes} minutes|{decimal_minutes:of_seconds} <minute>|{half_minute:of_seconds}|{seconds:of_seconds} <second>)",
 		"timer_go": "((set|start|make|create|begin|run|have|get|give|put on|add|do|use) [me|us]|(i|we) (need|want)|(i'd|we'd) like)",
 		"timer_a": "(a|an|another|one more|(a|an|one|the|another) (new|quick|second|third|extra|countdown))",
 		"timer_set": "<timer_go> [<timer_a>|the|my|our]",
@@ -2934,7 +3051,7 @@
 		"timer_in": "[in|on] [the|my] {area:room}",
 		"timer_ref": "(([<timer_art>] (timer|countdown)|{timer_any:any} (timer|countdown|timers)) [i (set|started)|that's (running|on|going)|that is (running|on|going)]|[<timer_art>] timer in [the|my] {area:room}|[<timer_art>] {name} timer|[<timer_art>] timer (called|named|for|on) [the|my|our] {name}|[<timer_art>] <timer_long> timer [in [the|my] {area:room}]|[<timer_art>] timer for <timer_long>|[<timer_art>] {timer_last:newest} timer [i (set|started)]|[<timer_art>] {timer_other:other} timer)",
 		"timer_one": "(the {name} one|the <timer_long> one|the one (for|called) [the|my|our] {name}|the one in [the|my] {area:room}|the {timer_nth:nth} [one]|the {timer_last:newest} one|the {timer_other:other} one|{timer_one_of:any})",
-		"timer_every": "({timer_all:every} [the|my|our] (timer|timers)|{timer_mine:every} timers|{timer_several:every}) [in [the|my] {area:room}|that are (running|on|going)]",
+		"timer_every": "({timer_all:every} [the|my|our] [<timer_live>] (timer|timers)|{timer_mine:every} [<timer_live>] timers|{timer_several:every}|<timer_many>) [in [the|my] {area:room}|that are (running|on|going)]",
 		"timer_cancel": "(cancel|stop|end|clear|delete|remove|kill|quit|scrap|forget|forget about|abort|dismiss|get rid of|turn off|switch off|shut off|never mind)",
 		"timer_pause": "(pause|hold|freeze|suspend)",
 		"timer_extra": "(more|extra|additional)",
@@ -2947,6 +3064,8 @@
 		"timer_left": "(left|to go|remaining|still left|still to go)",
 		"timer_over": "(done|finished|up|ready|over|complete|ended|through|cooked|baked)",
 		"timer_ends": "(is <timer_over>|goes off|finishes|ends|rings|runs out|stops)",
-		"timer_running": "(running|set|on|going|active|left)"
+		"timer_running": "(running|set|on|going|active|left)",
+		"timer_live": "(running|active|current|remaining)",
+		"timer_many": "([<timer_art>|[both|both of] (the|my|our|these|those)|both] ({name}|<timer_long>) {timer_several:every}|{timer_all:every} [the|my|our] ({name}|<timer_long>) timers|both [of] [the|my|our|these|those] {timer_several:every})"
 	}
 }

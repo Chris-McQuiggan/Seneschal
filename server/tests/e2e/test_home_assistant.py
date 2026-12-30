@@ -322,6 +322,25 @@ async def test_seneschals_own_skills_answer(home: Home) -> None:
     assert "four" in said.lower() or "4" in said
 
 
+async def test_several_requests_in_one_sentence_are_each_answered(home: Home) -> None:
+    """By Home Assistant and by Seneschal's own skills, once all of it is understood."""
+
+    async def lit() -> bool:
+        return (await home.owner.state(LIGHT))["state"] == "on"
+
+    await home.owner.act("light", "turn_off", LIGHT)
+    said, outcome = await home.ask("turn on the kitchen lights and what is two plus two")
+    assert (outcome, await lit()) == ("core.maths.result", True), said
+    assert "four" in said.lower() or "4" in said
+    said, outcome = await home.ask("what is two plus two and turn off the kitchen lights")
+    assert (outcome, await lit()) == ("core.ha.done.turned_off", False), said
+    assert "four" in said.lower() or "4" in said
+    said, outcome = await home.ask(
+        "what is two plus two and turn on the kitchen lights, never mind"
+    )
+    assert (outcome, await lit()) == ("core.ask.cancelled", False), said
+
+
 async def test_a_spoken_request_goes_from_audio_to_speech(home: Home) -> None:
     home.stt.transcript = "turn off the kitchen lights"
     run = await home.owner.run(home.pipeline, tone(600))
@@ -398,6 +417,14 @@ async def test_a_conversation_about_timers(home: Home) -> None:
         ("cancel a timer", f"{asked}which", ["pasta 7 active", "timer 15 active"]),
         ("the pasta one", f"{done}cancelled", ["timer 15 active"]),
         ("cancel all timers", f"{done}cancelled", []),
+        # Several in one sentence are "them".
+        (
+            "set timers for five and ten minutes",
+            f"{done}started",
+            ["timer 10 active", "timer 5 active"],
+        ),
+        ("pause them", f"{done}paused", ["timer 10 paused", "timer 5 paused"]),
+        ("cancel the five minute timer and the other one", f"{done}cancelled", []),
     ):
         assert (said, await say(said), await running()) == (said, outcome, left)
 

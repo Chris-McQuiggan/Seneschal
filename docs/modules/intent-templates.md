@@ -120,7 +120,9 @@ sentences as `sentences/<locale>.json` in its package.
   door?" is no request to open it. What a reason says of the request is kept: the room ("it's dark in the
   kitchen, turn on the lights") and what "it" is ("we're out of milk, add it to the shopping list"). A
   condition or a correction is no reason, nor is what goes on after a pause: "I can't, open the door".
-  English, like v1.
+  Each of several requests has its own reason (design 6.6). English, like v1.
+- **Several requests in one sentence** are taken apart by the core (design 6.6), which asks what each part
+  matches. No sentence needs an "and" for that, and a wildcard that takes in the next request is no harm.
 
 ## Privacy
 
@@ -149,6 +151,8 @@ Sees transcripts, in memory only.
       unenrolled name is not a claim.
 - [x] A request with words of politeness around it, the character's name or a reason, does what it does without
       them.
+- [x] Each of several requests in one sentence is matched by itself, and a name, a number or a message with
+      an "and" in it stays whole.
 - [x] Sentences that are tried last are matched only once Home Assistant has not understood a request, and
       leave its reply as it was when their tool passes the request on.
 - [x] With a question pending, an answer fills it, and anything else is routed as a new request.

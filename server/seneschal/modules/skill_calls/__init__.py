@@ -153,6 +153,7 @@ class CallsSkill(Module[CallsSettings]):
                     id="core.calls.tell",
                     arguments={**where, "call": "string?", "message": "string?"},
                     description="Say a message in another room, on a floor, or in all rooms",
+                    verbatim=("message",),
                     outcomes=(
                         "core.calls.told",
                         "core.calls.what",
@@ -166,6 +167,7 @@ class CallsSkill(Module[CallsSettings]):
                     id="core.calls.ask",
                     arguments={**where, "question": "string?"},
                     description="Ask a question in another room, and say the answer here",
+                    verbatim=("question",),
                     outcomes=(
                         "core.calls.asking",
                         "core.calls.asked",
@@ -239,6 +241,23 @@ class CallsSkill(Module[CallsSettings]):
             return Health.down("Home Assistant unreachable")
         return Health.degraded(self._alert.problem) if self._alert.problem else Health.ok()
 
+    def not_for(
+        self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
+    ) -> Outcome | None:
+        """A call to anyone but the emergency services; and "hurry up", "ok" or "cancel" when there
+        is no alert that it could be for."""
+        match tool_id:
+            case "core.calls.emergency":
+                number = arguments.get("number")
+                fits = number is None or is_emergency(str(number))
+            case "core.calls.alert":
+                fits = not arguments.get("go") or self._alert.is_waiting(context)
+            case "core.calls.cancel_alert":
+                fits = self._alert.can_cancel(context, short=bool(arguments.get("short")))
+            case _:
+                fits = True
+        return None if fits else Outcome(key=DECLINED)
+
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
@@ -255,10 +274,8 @@ class CallsSkill(Module[CallsSettings]):
             case "core.calls.cancel_alert":
                 return self._alert.cancel(context, short=bool(arguments.get("short")))
             case "core.calls.emergency":
-                number = arguments.get("number")
-                if number is not None and not is_emergency(str(number)):
-                    return Outcome(key=DECLINED)
-                return Outcome(key="core.calls.emergency_number", severity="warning")
+                other = self.not_for(tool_id, arguments, context)
+                return other or Outcome(key="core.calls.emergency_number", severity="warning")
             case _:
                 raise ValueError(f"unknown tool {tool_id}")
 

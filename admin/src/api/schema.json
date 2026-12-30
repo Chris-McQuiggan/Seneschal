@@ -2914,6 +2914,13 @@
 					],
 					"title": "Last Resort"
 				},
+				"requests": {
+					"items": {
+						"$ref": "#/$defs/RequestDoesOut"
+					},
+					"title": "Requests",
+					"type": "array"
+				},
 				"tool": {
 					"anyOf": [
 						{
@@ -2931,7 +2938,8 @@
 				"home_assistant",
 				"ends",
 				"again",
-				"last_resort"
+				"last_resort",
+				"requests"
 			],
 			"title": "MeaningOut",
 			"type": "object"
@@ -4864,6 +4872,53 @@
 			"title": "RemovalResult",
 			"type": "object"
 		},
+		"RequestDoesOut": {
+			"additionalProperties": false,
+			"description": "What one of the requests in a sentence would do.",
+			"properties": {
+				"home_assistant": {
+					"items": {
+						"$ref": "#/$defs/HomeAssistantSaysOut"
+					},
+					"title": "Home Assistant",
+					"type": "array"
+				},
+				"last_resort": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Last Resort"
+				},
+				"said": {
+					"title": "Said",
+					"type": "string"
+				},
+				"tool": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"title": "Tool"
+				}
+			},
+			"required": [
+				"said",
+				"tool",
+				"home_assistant",
+				"last_resort"
+			],
+			"title": "RequestDoesOut",
+			"type": "object"
+		},
 		"RetentionSettings": {
 			"additionalProperties": false,
 			"description": "How long the database keeps what it stores (design 13), applied by the hourly\nhousekeeping; None keeps it all, never deleting. What an offline display client declared\nhas its own setting, with displays; the memory's lifetimes are fixed.",
@@ -5355,6 +5410,13 @@
 						}
 					],
 					"title": "Person"
+				},
+				"requests": {
+					"items": {
+						"$ref": "#/$defs/RequestDoesOut"
+					},
+					"title": "Requests",
+					"type": "array"
 				}
 			},
 			"required": [
@@ -5364,7 +5426,8 @@
 				"home_assistant",
 				"ends",
 				"again",
-				"last_resort"
+				"last_resort",
+				"requests"
 			],
 			"title": "SentenceTryOut",
 			"type": "object"

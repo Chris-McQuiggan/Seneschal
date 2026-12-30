@@ -9,7 +9,8 @@ import type {
 	PhrasesIn,
 	PhrasesOut,
 } from "../api/types";
-import HomeAssistantSays from "./HomeAssistantSays.vue";
+import RequestDoes from "./RequestDoes.vue";
+import SeveralRequests from "./SeveralRequests.vue";
 
 /** The administrator's phrases: "when someone says this, treat it as that". `start` begins a new
  * one with those words. */
@@ -128,7 +129,7 @@ onMounted(async () => {
 						>{{ t("modules.sentences.remove") }}</v-btn
 					>
 				</div>
-				<p
+				<div
 					v-if="item.check && item.checked === item.means.trim()"
 					role="status"
 					class="text-body-2"
@@ -145,21 +146,12 @@ onMounted(async () => {
 							)
 						}}{{ " " }}</template
 					>
-					<template v-if="item.check.tool">{{
-						t("modules.sentences.runs", { tool: item.check.tool })
-					}}</template>
-					<HomeAssistantSays
-						v-else-if="item.check.home_assistant.length"
-						:says="item.check.home_assistant"
+					<SeveralRequests
+						v-if="item.check.requests.length"
+						:requests="item.check.requests"
 					/>
-					<template v-if="item.check.last_resort">{{
-						" " +
-						t(
-							`modules.sentences.${item.check.home_assistant.length ? "last" : "runs"}`,
-							{ tool: item.check.last_resort },
-						)
-					}}</template>
-				</p>
+					<RequestDoes v-else :does="item.check" />
+				</div>
 			</div>
 			<div class="d-flex align-center flex-wrap ga-3">
 				<v-btn

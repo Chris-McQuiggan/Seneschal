@@ -10,7 +10,8 @@ A request may say who is speaking ("it's Sam"): the claim is accepted unless the
 matched someone else (design 7.3). A tool that needs a person and lacks one makes the core ask
 "Who's asking?" and keep the tool call, for one turn, as the conversation's pending question
 (design 6.5). "Never mind" and the like end a conversation, and "say that again" repeats the last
-reply. After any other reply the satellite may listen for more (`Listening`), and what nobody
+reply. Several requests in one sentence are answered one after another (`several`). After any other
+reply the satellite may listen for more (`Listening`), and what nobody
 understands then was not said to the character.
 Neither a voice nor a claim authorises anything (ADR-006).
 """
@@ -37,6 +38,8 @@ from seneschal.api import (
     Claim,
     ClaimRecognizer,
     Fact,
+    HomeAssistantError,
+    HomeAssistantUnavailable,
     IntentMatch,
     IntentRecognizer,
     LastResortRecognizer,
@@ -45,18 +48,22 @@ from seneschal.api import (
     OwnSentences,
     PersonNeed,
     PersonRef,
+    Rehearsing,
     RequestContext,
     Responder,
     Rewording,
     SatellitePlace,
     SelectiveTools,
+    Separating,
     Skill,
+    Standing,
     TextFact,
     ToolSpec,
     WorldState,
     without_politeness,
 )
-from seneschal.core import markup
+from seneschal.api.politeness import politeness_before
+from seneschal.core import markup, several
 from seneschal.core.answering import Pictures
 from seneschal.core.characters import Character
 from seneschal.core.ending import (
@@ -79,6 +86,7 @@ from seneschal.core.modules import ModuleHost
 from seneschal.core.reasons import without_reason
 from seneschal.core.responder import has_words, plain_reply
 from seneschal.core.rooms import Area
+from seneschal.core.several import Call, Reading
 from seneschal.core.tracing import trace_id_of
 
 log = logging.getLogger(__name__)
@@ -98,6 +106,8 @@ AGAIN = "core.conversation.again"
 NO_MATCH = "core.ha.no_match"
 #: It understood one, and has nothing by that name.
 NOTHING_THERE = "core.ha.error.no_valid_targets"
+#: Some of what was asked was done, and some not.
+PARTLY_DONE = "core.ha.partly_done"
 #: Outcomes of Home Assistant's that leave a request to the sentences that are tried last.
 _NOT_HANDLED = {NO_MATCH, NOTHING_THERE, "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
@@ -113,6 +123,8 @@ PENDING_S = 30.0
 AGAIN_S = 300.0
 #: How long "it" is what the last reply was about.
 AFTER_S = 60.0
+#: What a sentence in a reply may end with.
+_ENDS_A_SENTENCE = (".", "!", "?", "\u2026", ".\u201d", "!\u201d", "?\u201d", '."', '!"', '?"')
 #: The request being answered, filled in on the way: each request has a context of its own.
 _exchange: ContextVar[Exchange] = ContextVar("exchange")
 
@@ -152,6 +164,12 @@ class _Request:
     turn: Turn
     #: What its follow-ups are known by: the conversation, else the device.
     key: str | None
+    #: What its parts mean, if it is several in one.
+    reading: Reading
+    #: The answer to "which room?", which is for the others in that sentence as well; and whether
+    #: the one to "who's asking?" was a name that nobody has, so that it is not asked again.
+    room: str | None = None
+    nobody: bool = False
 
 
 @dataclass(frozen=True)
@@ -168,6 +186,68 @@ class _Pending:
     ask: Ask | None = None
     #: What had been heard when the question was asked.
     said: str = ""
+    #: Requests that were said along with it and have questions too, which are next.
+    later: tuple[str, ...] = ()
+
+
+class _Answer(NamedTuple):
+    """What came of a request, or of each of several in one sentence."""
+
+    #: In the order to say them.
+    outcomes: tuple[Outcome, ...]
+    context: RequestContext
+
+
+class _Turns:
+    """What came of requests that are answered one after another. Only one question can wait for
+    its answer, and it is said last: a request that has another waits until that is answered."""
+
+    def __init__(self, pending: dict[str, _Pending], key: str | None) -> None:
+        self._pending = pending
+        self._key = key
+        self._done: list[Outcome] = []
+        self._question: tuple[Outcome, _Pending] | None = None
+        self._later: list[str] = []
+        #: The tools that these outcomes are from.
+        self.tools: list[str | None] = []
+
+    def add(self, text: str, outcome: Outcome) -> None:
+        """What came of the request that was just run."""
+        asked = self._pending.pop(self._key, None) if self._key is not None else None
+        self.tools.append(_noted_tool())
+        if asked is None:
+            if outcome.severity == "info" or outcome not in self._done:  # "I can't" is said once
+                self._done.append(outcome)
+        elif self._question is None:
+            self._question = outcome, asked
+        else:
+            self._later.append(text)
+
+    def wait(self, texts: Iterable[str]) -> None:
+        """These are next once the question is answered."""
+        self._later += texts
+
+    @property
+    def asks(self) -> bool:
+        return self._question is not None
+
+    @property
+    def last(self) -> str | None:
+        """What was last done, as an outcome's key."""
+        return self._done[-1].key if self._done else None
+
+    def answer(self, context: RequestContext) -> _Answer:
+        """What to say of them all, whose question waits from now on."""
+        done = [o for o in self._done if o.key != NO_MATCH]
+        if len(done) < len(self._done):
+            # Which of them was not followed does not show from the line for a single request.
+            rest = Outcome(key=PARTLY_DONE, severity="warning") if done else self._done[0]
+            done.append(rest)
+        if self._question is not None and self._key is not None:
+            outcome, asked = self._question
+            self._pending[self._key] = replace(asked, later=(*self._later,))
+            done.append(outcome)
+        return _Answer((*done,), context)
 
 
 #: Words around a room given as an answer ("the kitchen", "in the kitchen"). English, like v1.
@@ -338,6 +418,7 @@ class Conversation:
                     conversation_id=conversation_id,
                     device_id=device_id,
                     satellite_id=satellite_id,
+                    number=number,
                 )
                 if reply.continue_conversation and (key := conversation_id or device_id):
                     unheard = reply.more and _among(reply.outcome_key, _NOT_FOLLOWED)
@@ -382,6 +463,7 @@ class Conversation:
         conversation_id: str | None,
         device_id: str | None,
         satellite_id: str | None,
+        number: int,
     ) -> Reply:
         turn = Turn()
         if self._speakers is not None:
@@ -405,11 +487,13 @@ class Conversation:
             timezone=self.timezone,
             world=self._world_now(),
             after=self._after(place(device_id, conversation_id)),
+            turn=number,
         )
         key = conversation_id or device_id
-        asked = _Request(character, context, turn, key)
+        reading = self._reading(context)
+        asked = _Request(character, context, turn, key, reading)
         if (urgent := await self._urgent(asked)) is not None:
-            return self._reply(urgent, context)
+            return self._say(urgent)
         if turn.outcome is not None:
             _exchange.get().request = False
             return self._reply(turn.outcome, context)
@@ -424,22 +508,11 @@ class Conversation:
         ):
             return filled
         # After the choices, one of which may be such a word; before what else could be an answer.
-        about = await self._about_itself(
-            asked, ask, listening=listening is not None, waiting=pending is not None
-        )
+        about = await self._about_itself(asked, pending, listening=listening is not None)
         if about is not None:
             return about
-        if pending is not None and ask is not None:
-            value = text.strip() if ask.words else _chosen(ask, text, part=True)
-            if (
-                value is not None
-                and (filled := await self._fill(pending, ask.argument, value)) is not None
-            ):
-                return filled
-        elif pending is not None and pending.need == "room":
-            answered = await self._answer_room(pending, text)
-            if answered is not None:
-                return answered
+        if pending is not None and (filled := await self._with_answer(pending, asked)) is not None:
+            return filled
         asked_who = pending is not None and pending.need == "person"
         claim = await self._claim(text, context, answer=asked_who)
         if pending is not None:
@@ -459,34 +532,61 @@ class Conversation:
             context = context.model_copy(update={"text": claim.text})
         if (meant := self._meaning(context.text)) is not None:
             context = context.model_copy(update={"text": meant})
-        outcome, context = await self._answer_named(_Request(character, context, turn, key))
+        if is_last := (rest := several.without_end(context.text)) is not None:
+            context = context.model_copy(update={"text": rest})
+        answer = await self._answer_named(_Request(character, context, turn, key, reading))
         by_name = heard != text or self._nameless(text, character) != text
-        if listening == "more" and claim is None and not by_name and _unheard(outcome):
+        unheard = all(map(_unheard, answer.outcomes))
+        if listening == "more" and claim is None and not by_name and unheard:
             log.info("nothing took what was said while listening for more; saying nothing")
             _exchange.get().request = False
             return Reply(text="", outcome_key=OVERHEARD)
-        if listening == "again" and not_followed(outcome):
-            outcome = outcome.model_copy(update={"ends": True})  # it may be a television
-        return self._reply(outcome, context, before=refused)
+        # "That's all", or what may be a television.
+        over = is_last or (listening == "again" and all(map(not_followed, answer.outcomes)))
+        return self._say(answer, refused, over=over)
 
-    async def _urgent(self, request: _Request) -> Outcome | None:
-        """The outcome of a tool for emergencies, when the request is for one: before any
-        waiting question, and whatever the character may do. None for any other request, and
-        when the tool declines."""
-        if not any(spec.always for _module, spec in self._modules.tools().values()):
+    async def _urgent(self, request: _Request) -> _Answer | None:
+        """What came of a request for a tool for emergencies: before any waiting question, and
+        whatever the character may do. None for any other request, and when the tool declines. It
+        may be a part of what was said: what else that asks for comes after it, and nothing is said
+        of what is not followed."""
+        if not (always := self._emergencies()):
             return None
         plain = self._nameless(request.context.text, request.character)
         for text in dict.fromkeys(t for t in (plain, self._meaning(plain)) if t is not None):
-            for skill, match in self._matches(request.context.model_copy(update={"text": text})):
-                if not self._always(match.tool_id):
-                    continue
-                outcome = await self._call(skill, match, request.context)
-                if outcome.key == DECLINED:
-                    continue
-                if request.key is not None:
-                    self._pending.pop(request.key, None)
-                    self._listening.take(request.key, request.character.id)
-                return self._asking(outcome, ((skill, match),), request)
+            if (outcome := await self._alarm(text, request)) is not None:
+                return _Answer((outcome,), request.context)
+            turns, done = _Turns(self._pending, request.key), list[several.Span]()
+            for start, end in several.urgent(text, request.reading, always):
+                if (outcome := await self._alarm(text[start:end], request)) is not None:
+                    turns.add(text[start:end], outcome)
+                    done.append((start, end))
+            if not done:
+                continue
+            rest = several.without(text, done)
+            for part in await several.understood(rest, request.reading) if rest else ():
+                outcome = await self._alone(part, request, turns.last)
+                if not (_unheard(outcome) or not_followed(outcome)):
+                    turns.add(part, outcome)
+            return turns.answer(request.context)
+        return None
+
+    def _emergencies(self) -> set[str]:
+        """The tools for emergencies."""
+        return {spec.id for _module, spec in self._modules.tools().values() if spec.always}
+
+    async def _alarm(self, text: str, request: _Request) -> Outcome | None:
+        """The outcome of the tool for emergencies that takes a text; None when none does."""
+        for skill, match in self._matches(request.context.model_copy(update={"text": text})):
+            if not self._always(match.tool_id):
+                continue
+            outcome = await self._call(skill, match, request.context)
+            if outcome.key == DECLINED:
+                continue
+            if request.key is not None:
+                self._pending.pop(request.key, None)
+                self._listening.take(request.key, request.character.id)
+            return self._asking(outcome, ((skill, match),), request)
         return None
 
     def _said_as(self, text: str) -> tuple[str, ...]:
@@ -502,25 +602,51 @@ class Conversation:
             return ask.yes
         return value
 
+    async def _with_answer(self, pending: _Pending, request: _Request) -> Reply | None:
+        """The reply to what a question waits for, and to the requests that come after it: "ten
+        minutes, and turn off the lights". None when it is no answer."""
+        ask, context, more = pending.ask, request.context, None
+        if not self._own_words(pending):
+            plain = (self._plainly(request) or context).text
+            # A "yes" before the rest is the answer, and no politeness.
+            text = plain if context.text.startswith(plain) else context.text
+            more = await several.after_answer(text, request.reading)
+        for said, later in filter(None, (more, (context.text, ()))):
+            waits = replace(pending, later=(*later, *pending.later))
+            filled: Reply | None = None
+            if pending.need == "room":
+                filled = await self._answer_room(waits, said)
+            elif ask is not None:
+                alone = replace(request, context=context.model_copy(update={"text": said}))
+                named = self._answer_to(ask, alone) or _chosen(ask, said, part=True)
+                if (value := said.strip() if ask.words else named) is not None:
+                    filled = await self._fill(waits, ask.argument, value)
+            if filled is not None:
+                return filled
+        return None
+
     # What someone says about the conversation itself (design 6.5).
 
     async def _about_itself(
-        self, request: _Request, ask: Ask | None, *, listening: bool, waiting: bool
+        self, request: _Request, pending: _Pending | None, *, listening: bool
     ) -> Reply | None:
         """The reply to words that end the conversation or ask to hear the last reply again, or
         to a phrase of the administrator's that means such words; None for any other. While a
-        question is `waiting`, "cancel that" is for the question."""
+        question is `pending`, "cancel that" is for the question."""
+        ask = pending.ask if pending is not None else None
         ways, name = self._said_as(request.context.text), request.character.name
         meant = ways[-1]
         request = replace(request, context=request.context.model_copy(update={"text": meant}))
         refused = ask is not None and ask.yes is not None and any(refuses(w, name) for w in ways)
+        cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
         if refused or any(ends(words, name, listening=listening) for words in ways):
             # Something may be sounding meanwhile: "stop" is for the timer that rings first.
             done = await self._silence(request)
-            if done is None and not waiting and any(undoes(words, name) for words in ways):
+            if done is None and pending is None and any(undoes(words, name) for words in ways):
                 done = await self._undone(request)
-            cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
             return self._reply(done or cancelled, request.context)
+        if not self._own_words(pending) and several.taken_back(meant, request.reading):
+            return self._reply(cancelled, request.context)
         if (again := asks_again(meant, name)) is not None:
             return await self._again(request, read=again == "read")
         # Where any words are the answer, those that end a sound still do.
@@ -536,16 +662,18 @@ class Conversation:
         where, key = place(device_id, conversation_id), conversation_id or device_id
         if where is None or key is None or not reply.text or reply.outcome_key == AGAIN:
             return
-        spec = self._spec(exchange.tool) if exchange.tool is not None else None
-        personal = spec is not None and self._need(spec) != "none"
         self._said[where] = _Said(
             where,
             reply.model_copy(update={"mood": None}),  # which is for the first time it is said
             exchange.character_id,
             self._clock(),
             self._pending.get(key),
-            exchange.person_id if personal else None,
+            exchange.person_id if self._is_personal(exchange.tool) else None,
         )
+
+    def _is_personal(self, tool_id: str | None) -> bool:
+        spec = self._spec(tool_id) if tool_id is not None else None
+        return spec is not None and self._need(spec) != "none"
 
     def announcing(self, device_id: str, character: Character, line: Line) -> None:
         """Say that a character is about to speak on a satellite where nobody had asked for it."""
@@ -610,7 +738,143 @@ class Conversation:
             update={"continue_conversation": asks or more, "more": more, "outcome_key": AGAIN}
         )
 
-    async def _answer_named(self, request: _Request) -> tuple[Outcome, RequestContext]:
+    async def _answer_named(self, request: _Request) -> _Answer:
+        """What came of what was said: of each request in it, or of it as one."""
+        context = request.context
+        for text in dict.fromkeys((context.text, self._nameless(context.text, request.character))):
+            said = context.model_copy(update={"text": text})
+            if parts := await self.requests(said, request.reading):
+                log.info("one sentence with %d requests", len(parts))
+                turns = _Turns(self._pending, request.key)
+                return await self._in_turn(parts, request, turns)
+        outcome, context = await self._answer_one(request)
+        return _Answer((outcome,), context)
+
+    # Several requests in one sentence.
+
+    def is_taken_back(self, context: RequestContext) -> bool:
+        """Whether what was said ends with words that take it back: "oh, never mind"."""
+        return several.taken_back(context.text, self._reading(context))
+
+    def _own_words(self, pending: _Pending | None) -> bool:
+        """Whether a question waits for somebody's own words, such as those of a message."""
+        if pending is None or pending.ask is None:
+            return False
+        spec = self._spec(pending.calls[0][1].tool_id)
+        return spec is not None and pending.ask.argument in spec.verbatim
+
+    async def requests(
+        self, context: RequestContext, reading: Reading | None = None
+    ) -> tuple[str, ...]:
+        """The requests in what was said, each as it would be said alone (`several`); empty when
+        that is one. Nothing is run. A sentence that an administrator wrote in Home Assistant is
+        always one."""
+        said, reading = context.text, reading or self._reading(context)
+        polite = politeness_before(said, "en")  # English, like v1
+        parts = await several.requests(without_politeness(said, "en"), reading, polite=polite)
+        if parts:
+            for text in {said, self.plainly(said) or said}:
+                if await self._written(context.model_copy(update={"text": text})):
+                    return ()
+        return parts
+
+    async def taken_apart(self, context: RequestContext) -> tuple[str, ...]:
+        """The same for the panel, with what is for an emergency first, as it is answered."""
+        reading, said = self._reading(context), context.text
+        always = self._emergencies()
+        if any(call.tool in always for call in reading.calls(said)):
+            return ()
+        if not (urgent := several.urgent(said, reading, always)):
+            return await self.requests(context, reading)
+        first = (said[start:end] for start, end in urgent)
+        rest = several.without(said, urgent)
+        return (*first, *(await several.understood(rest, reading) if rest else ()))
+
+    async def _in_turn(self, texts: Iterable[str], request: _Request, turns: _Turns) -> _Answer:
+        """Answer requests one after another, each as if it had been said alone."""
+        for text in texts:
+            turns.add(text, await self._alone(text, request, turns.last))
+        _note_tool(next(filter(self._is_personal, turns.tools), turns.tools[-1]))
+        return turns.answer(request.context)
+
+    async def _alone(self, text: str, request: _Request, after: str | None) -> Outcome:
+        """The outcome of one of the requests in a sentence, `after` that of the one before."""
+        context = request.context.model_copy(
+            update={"text": text, "after": after or request.context.after}
+        )
+        outcome, _ = await self._answer_one(replace(request, context=context))
+        return outcome
+
+    async def _go_on(self, pending: _Pending, outcome: Outcome, request: _Request) -> _Answer:
+        """What came of a request whose question was answered, and of those that waited for
+        that."""
+        if not pending.later:
+            return _Answer((outcome,), request.context)
+        turns = _Turns(self._pending, request.key)
+        turns.add(request.context.text, outcome)
+        if not turns.asks:
+            return await self._in_turn(pending.later, request, turns)
+        turns.wait(pending.later)
+        return turns.answer(request.context)
+
+    def _reading(self, context: RequestContext) -> Reading:
+        """What the parts of a request mean to the tools here and to Home Assistant."""
+        skill = self._modules.instance(DELEGATE_MODULE)
+        awake = self._wake_words(context.device_id) if context.device_id is not None else ()
+        names = {
+            *(character.name for character in self._characters()),
+            *(woken_by(word) for word in awake),
+        }
+
+        def calls(text: str, last: bool) -> tuple[Call, ...]:
+            asked = context.model_copy(update={"text": text})
+            return tuple(
+                Call(match.tool_id, match.arguments, spec.verbatim)
+                for skill, match in self._matches(asked, last=last)
+                if (spec := self._spec(match.tool_id)) is not None
+                and not self._declined(self._not_for(skill, match, asked))
+            )
+
+        async def standing(text: str) -> Standing:
+            if not isinstance(skill, Separating):
+                return "no"
+            try:
+                return await skill.standing(text, context.model_copy(update={"text": text}))
+            except (HomeAssistantError, HomeAssistantUnavailable, TimeoutError):
+                return "no"
+            except Exception:
+                log.exception("could not tell whether a part of a request is one")
+                return "no"
+
+        async def followed(text: str) -> bool:
+            if not isinstance(skill, Rehearsing):
+                return False
+            try:
+                comes = await skill.rehearse(text, context.model_copy(update={"text": text}))
+            except (HomeAssistantError, HomeAssistantUnavailable, TimeoutError):
+                return False
+            except Exception:
+                log.exception("could not tell what would come of a part of a request")
+                return False
+            return all(isinstance(one, str) or one.severity == "error" for one in comes)
+
+        return Reading(
+            calls=calls,
+            meaning=self._meaning,
+            plain=self._reasonless,
+            called=lambda text: any(only_called(text, name) for name in names),
+            standing=standing,
+            followed=followed,
+        )
+
+    @staticmethod
+    def _declined(instead: Outcome | None) -> bool:
+        """Whether a skill says that a request is not for its tool, and no more."""
+        return instead is not None and instead.key == DECLINED
+
+    # One request.
+
+    async def _answer_one(self, request: _Request) -> tuple[Outcome, RequestContext]:
         """The outcome of a request, and the request as it was understood: without the name of whom
         it is for, when nobody understands it with that ("turn on the lights Isabeau"), and then
         without the politeness and the reason that it came with ("it's dark in here, turn on the
@@ -647,9 +911,12 @@ class Conversation:
     def plainly(self, text: str) -> str | None:
         """What a text asks for, without the politeness and the reason that come with it; None when
         there are none."""
-        said = without_politeness(text, "en")  # English, like v1
-        asked = without_reason(said, (*self._areas(), *self._floors()))
+        asked = self._reasonless(without_politeness(text, "en"))  # English, like v1
         return None if asked == text else asked
+
+    def _reasonless(self, text: str) -> str:
+        """A request without the reason that comes with it."""
+        return without_reason(text, (*self._areas(), *self._floors()))
 
     def _plainly(self, request: _Request) -> RequestContext | None:
         """The same for a request, and without the name between: "it's dark, Isabeau, turn on the
@@ -694,8 +961,17 @@ class Conversation:
             log.exception("the world's state could not be worked out")
             return None
 
+    def _say(self, answer: _Answer, refused: Outcome | None = None, *, over: bool = False) -> Reply:
+        """The reply to all that was asked, after what was `refused`. It ends the conversation if
+        that is `over`."""
+        *before, outcome = answer.outcomes
+        if over and not outcome.continue_conversation:
+            outcome = outcome.model_copy(update={"ends": True})
+        first = () if refused is None else (refused,)
+        return self._reply(outcome, answer.context, before=(*first, *before))
+
     def _reply(
-        self, outcome: Outcome, context: RequestContext, before: Outcome | None = None
+        self, outcome: Outcome, context: RequestContext, before: Sequence[Outcome] = ()
     ) -> Reply:
         if (exchange := _exchange.get(None)) is not None:
             exchange.area_id = context.area_id
@@ -705,12 +981,13 @@ class Conversation:
         ):
             # One outcome a display shows is still acknowledged, or the satellite would fall
             # silent; its pack lines say so shortly (docs/modules/surface-ha-satellite.md).
-            said = [self._line(o, context) for o in (before, outcome) if o is not None]
-        more = self._more(outcome, context)
+            said = [self._line(o, context) for o in (*before, outcome)]
+        asks = any(o.continue_conversation for o in (*before, outcome))
+        more = not asks and not any(o.ends for o in before) and self._more(outcome, context)
         return Reply(
-            text=" ".join(line.text for line in said if line.text),
+            text=_joined(line.text for line in said if line.text),
             mood=next((line.mood for line in said if line.mood is not None), None),
-            continue_conversation=outcome.continue_conversation or more,
+            continue_conversation=asks or more,
             more=more,
             outcome_key=outcome.key,
         )
@@ -771,7 +1048,8 @@ class Conversation:
         """The conversation's question, if one waits, with who may be answering it: it lasts one
         turn either way."""
         now = self._clock()
-        self._pending = {k: v for k, v in self._pending.items() if now - v.at < PENDING_S}
+        for old in [k for k, v in self._pending.items() if now - v.at >= PENDING_S]:
+            del self._pending[old]
         if key is None:
             return None
         pending = self._pending.pop(key, None)
@@ -785,12 +1063,12 @@ class Conversation:
         request = pending.request
         _answered(pending)
         if claim.person_id is None:
-            return self._reply(
-                Outcome(key="core.person.unknown", severity="warning"), request.context
-            )
+            unknown = Outcome(key="core.person.unknown", severity="warning")
+            return self._say(await self._go_on(pending, unknown, replace(request, nobody=True)))
         context, refused = await self._apply_claim(claim, request.turn, request.context)
-        outcome = await self._route(pending.calls, replace(request, context=context))
-        return self._reply(outcome, context, before=refused)
+        request = replace(request, context=context)
+        outcome = await self._route(pending.calls, request)
+        return self._say(await self._go_on(pending, outcome, request), refused)
 
     async def _answer_room(self, pending: _Pending, text: str) -> Reply | None:
         """Go on with the waiting request in the room named; None when the text is no answer."""
@@ -804,7 +1082,7 @@ class Conversation:
             outcome = Outcome(
                 key="core.room.unknown", severity="warning", facts={"room": TextFact(value=said)}
             )
-            return self._reply(outcome, pending.request.context)
+            return self._say(await self._go_on(pending, outcome, pending.request))
         return await self._fill(pending, "room", area_id)
 
     async def _fill(self, pending: _Pending, argument: str, value: str) -> Reply | None:
@@ -826,7 +1104,8 @@ class Conversation:
         if tried is not None:
             tool, outcome = tried
             _note_tool(tool)
-        return self._reply(outcome, pending.request.context)
+        room = value if argument == "room" else pending.request.room
+        return self._say(await self._go_on(pending, outcome, replace(pending.request, room=room)))
 
     def _needs(self, spec: ToolSpec | None, request: _Request) -> Outcome | None:
         """What to say instead of running a tool that needs a person it lacks; None to run it."""
@@ -996,7 +1275,8 @@ class Conversation:
         for n, (skill, match) in enumerate(calls):
             tool = match.tool_id
             if (instead := self._not_for(skill, match, request.context)) is not None:
-                elsewhere = elsewhere or (tool, instead)
+                if not self._declined(instead):
+                    elsewhere = elsewhere or (tool, instead)
                 continue
             owner = self._owner(tool)
             spec = self._spec(tool)
@@ -1046,12 +1326,16 @@ class Conversation:
         key = request.key
         instead = self._needs(self._spec(match.tool_id), request)
         if instead is not None and instead.key.startswith("core.ask."):
-            if key is None or self._speakers is None:
+            if key is None or self._speakers is None or request.nobody:
                 return Outcome(key="core.person.unknown", severity="warning")
             self._pending[key] = _Pending(request, calls, self._clock(), said=_heard())
         if instead is not None:
             return instead
         outcome = await self._call(skill, match, request.context)
+        if outcome.key == "core.ask.room" and request.room is not None:
+            arguments = {**match.arguments, "room": request.room}
+            there = match.model_copy(update={"arguments": arguments})
+            outcome = await self._call(skill, there, request.context)
         return outcome if outcome.yields else self._asking(outcome, calls, request)
 
     def _asking(self, outcome: Outcome, calls: tuple[_ToolCall, ...], request: _Request) -> Outcome:
@@ -1210,6 +1494,15 @@ class Conversation:
                 return Outcome(key="core.error.internal", severity="error")
             span.set_attribute("seneschal.outcome", outcome.key)
             return outcome
+
+
+def _joined(lines: Iterable[str]) -> str:
+    """What is said of several things, each a sentence of its own."""
+    said = [line for line in map(str.strip, lines) if line]
+    return " ".join(
+        line if n == len(said) or line.endswith(_ENDS_A_SENTENCE) else f"{line}."
+        for n, line in enumerate(said, 1)
+    )
 
 
 def _named(person: PersonRef | None) -> dict[str, Fact]:

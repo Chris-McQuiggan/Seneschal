@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from seneschal.api import DurationFact, Outcome, RequestContext
+from seneschal.api import DurationFact, Outcome, RequestContext, Standing
 from seneschal.modules.skill_homeassistant import HomeAssistantSkill, HomeAssistantSkillSettings
 from seneschal.modules.skill_homeassistant.asking import Asking, asking
 from seneschal.modules.skill_homeassistant.deciding import MOST_PARTS
@@ -363,7 +363,7 @@ async def test_what_home_assistant_could_misread_is_not_given_to_it(text: str) -
 
 
 #: What nobody means as an order: before one, it says something else about it.
-NO_ORDERS = """
+PHRASES = """
     should I|do you think I should|do I need to|how do I|show me how to|tell me how to|what if I
     where's the button to|what's the best way to|is it ok to|I wonder whether to|did you|have I
     he said to|Sam said to|he wants to|the kids want to|I was about to|I forgot to|I can't
@@ -371,9 +371,10 @@ NO_ORDERS = """
     remind me to|tell Sam to|ask Sam to|pretend to|let Sam|imagine I|give me time to|when I
     if it rains|when Sam comes home|next time|tomorrow|at seven
 """.strip().replace("\n", "|")
+NO_ORDERS = [said.strip() for said in PHRASES.split("|")]
 
 
-@pytest.mark.parametrize("before", [said.strip() for said in NO_ORDERS.split("|")])
+@pytest.mark.parametrize("before", NO_ORDERS)
 async def test_no_door_moves_unless_that_is_asked_for(before: str) -> None:
     """However speech-to-text sets it apart, and beside whatever is asked for."""
     for door in ("open the garage door", "unlock the front door"):
@@ -395,6 +396,78 @@ async def test_what_cannot_be_placed_is_said_back(text: str) -> None:
     out, ha = await ask(text)
     assert (out.key, ha.asked) == ("core.ha.error.no_valid_targets", [])
     assert out.facts["unknown"].model_dump()["value"] == UNKNOWN[text]
+
+
+#: Whether a text is one request as it stands, or only a part of one.
+STANDS: dict[Standing, list[str]] = {
+    "yes": [
+        "turn off the lights",
+        "turn off the kitchen lights",
+        "what's the temperature",
+        "which lights are on",
+        "add milk to the shopping list",
+        "turn off the lights in ten minutes",
+        "never mind",
+        # A scene is started by its name.
+        "Movie night",
+    ],
+    # Its strict sentences have no words for these, but they are plainly about a home, whether or
+    # not there is such a thing in it.
+    "likely": [
+        "turn it off",
+        "dim the lights",
+        "turn on the disco ball",
+        "unlock the frnt door",
+        "open the pod bay doors",
+    ],
+    # This may be something else that is started.
+    "perhaps": ["start the dooberry"],
+    # What comes after these may be for then too.
+    "open": ["in ten minutes, turn off the lights", "in ten minutes turn off the lights"],
+    "no": [
+        # What a request is about. Home Assistant would turn these on.
+        "kitchen lights",
+        "the reading lamp",
+        "the kitchen",
+        "the front door",
+        "the lights",
+        "eggs to the shopping list",
+        "eggs",
+        "turn",
+        # What more may belong to.
+        "in ten minutes",
+        # What is not to be done, or not now.
+        "don't turn on the lights",
+        "turn off the lights at ten",
+        "if it's dark turn on the lights",
+        # Several, or none.
+        "turn off the kitchen lights and the study lights",
+        "who opened the garage door",
+        "it's dark in here",
+        "wash your hands",
+        "hurry up",
+        "",
+    ],
+}
+
+
+@pytest.mark.parametrize(("stands", "text"), [(s, t) for s, texts in STANDS.items() for t in texts])
+async def test_what_is_a_request_as_it_stands(stands: Standing, text: str) -> None:
+    host, home = house()
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    told = RequestContext(character_id="a", language="en", text=text, device_id="d")
+    assert await skill.standing(text, told) == stands
+    assert home.asked == []  # nothing is done
+
+
+async def test_nothing_is_a_request_that_home_assistant_says_nothing_of() -> None:
+    host, home = house()
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    told = RequestContext(character_id="a", language="en", text="", device_id="d")
+    text = "turn off the lights"
+    assert await skill.standing(text, told.model_copy(update={"language": "xx"})) == "no"
+    home.connected = False
+    assert await skill.standing(text, told) == "no"
 
 
 @pytest.mark.parametrize(
@@ -443,6 +516,58 @@ def test_the_rewordings_are_sentences_that_home_assistant_has() -> None:
 
 
 # Several in one.
+
+SEVERAL = {
+    # What the first and the middle ones leave out is in the one after them.
+    "turn off the kitchen, study and bedroom lights": [
+        "turn off the kitchen lights",
+        "turn off study lights",
+        "turn off bedroom lights",
+    ],
+    "turn off the kitchen and study lights and lock the front door": [
+        "turn off the kitchen lights",
+        "turn off study lights",
+        "lock the front door",
+    ],
+    "lock the front door and turn off the kitchen and study lights": [
+        "lock the front door",
+        "turn off the kitchen lights",
+        "turn off study lights",
+    ],
+    "set the kitchen and study lights to blue": [
+        "set the kitchen lights to blue",
+        "set study lights to blue",
+    ],
+    "set a timer for five, ten and fifteen minutes": [
+        "set a timer for five minutes",
+        "set a timer for ten minutes",
+        "set a timer for fifteen minutes",
+    ],
+    # And in the one before.
+    "turn off the lights in the kitchen, the study and the bedroom": [
+        "turn off the lights in the kitchen",
+        "turn off the lights in the study",
+        "turn off the lights in the bedroom",
+    ],
+    # Nothing is left out of one that has the next one beside it.
+    "turn on the TV and lock the front door": ["turn on the TV", "lock the front door"],
+    # A part that is nothing alone belongs to the next.
+    "add eggs and flour to the shopping list and turn off the kitchen lights": [
+        "add eggs and flour to the shopping list",
+        "turn off the kitchen lights",
+    ],
+    "turn off the kitchen lights and add eggs, flour and milk to the shopping list": [
+        "turn off the kitchen lights",
+        "add eggs, flour and milk to the shopping list",
+    ],
+}
+
+
+@pytest.mark.parametrize("text", SEVERAL)
+async def test_each_part_of_a_request_is_put_in_full(text: str) -> None:
+    out, ha = await ask(text)
+    assert ha.asked == SEVERAL[text]
+    assert out.severity == "info", out
 
 
 def said(speech: str, entity: str) -> dict[str, Any]:

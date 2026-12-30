@@ -619,13 +619,14 @@ class Alerter(Protocol):
 class SelectiveTools(Protocol):
     """A skill some of whose tools are for one place only, such as one display's. Optional: the
     core asks before it looks at whether the character may use the tool or who is speaking, so
-    that nobody is refused, or asked who they are, for a tool their request is not for."""
+    that nobody is refused, or asked who they are, for a tool their request is not for. So may one
+    whose sentences take more than it does, such as a sum's "what is" and anything."""
 
     def not_for(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome | None:
         """None when the request is for this tool, as its words say; else what to say if nothing
-        else understands it."""
+        else understands it: `DECLINED` for nothing."""
         ...
 
 
@@ -662,6 +663,25 @@ class Rehearsing(Protocol):
         would come of it instead; nothing is run. The `stand_ins` are words in it that stand for
         whatever is said in their place. Raises `HomeAssistantError` or
         `HomeAssistantUnavailable`."""
+        ...
+
+
+#: Whether some words are a request as they stand: yes; likely, since they begin as one and are
+#: about a home, though not in words that the skill has; perhaps, when they name something that
+#: may not be in one; open, when that is for later and so may be what is said after it, as in "in
+#: ten minutes turn off the lights"; or no.
+Standing = Literal["yes", "likely", "perhaps", "open", "no"]
+
+
+@runtime_checkable
+class Separating(Protocol):
+    """A skill that requests are passed on to, and that can tell a request to it from the rest of
+    one, for a sentence with several. Optional: without it, or `Rehearsing`, a sentence is taken
+    apart only where the other skills' tools take every part."""
+
+    async def standing(self, text: str, context: RequestContext) -> Standing:
+        """Whether a text is one request as it stands, such as "turn off the hall lights", and not
+        only what one is about, such as "the hall lights"; nothing is run."""
         ...
 
 

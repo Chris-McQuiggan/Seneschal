@@ -301,7 +301,7 @@
 			],
 			[
 				"",
-				"\\bto[.,;:]* (?:turn|switch|flick|flip|power|put|set|make|change|adjust|bring|activate|deactivate|start|run|open|close|shut|raise|lift|lower|lock|unlock|dim|brighten|pause|resume|stop|skip|mute|unmute|increase|decrease|reduce|cancel)\\b[.,;:]* \\S"
+				"\\bto[.,;:]* (?:play|add|call|tell|ask|find|show|get|give|use|turn|switch|flick|flip|power|put|set|make|change|adjust|bring|activate|deactivate|start|run|open|close|shut|raise|lift|lower|lock|unlock|dim|brighten|pause|resume|stop|skip|mute|unmute|increase|decrease|reduce|cancel)\\b[.,;:]* \\S"
 			],
 			[
 				"statement",

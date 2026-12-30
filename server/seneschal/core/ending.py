@@ -12,8 +12,8 @@ from seneschal.core.ledger import normalise
 
 # English, like v1. As `normalise` leaves them: no capitals, and spaces for punctuation.
 
-#: These end a conversation at any time: they ask for nothing else.
-_ALWAYS = frozenset(
+#: These take a request back.
+_TAKES_BACK = frozenset(
     {
         "never mind",
         "nevermind",
@@ -21,13 +21,31 @@ _ALWAYS = frozenset(
         "forget that",
         "forget about it",
         "forget i asked",
-        "it doesn t matter",
-        "doesn t matter",
-        "don t worry",
-        "don t worry about it",
         "i changed my mind",
         "i ve changed my mind",
         "i have changed my mind",
+    }
+)
+#: These end a conversation at any time: they ask for nothing else.
+_ALWAYS = _TAKES_BACK | {
+    "it doesn t matter",
+    "doesn t matter",
+    "don t worry",
+    "don t worry about it",
+}
+#: These say after a request that there is no other, and end a conversation while listening.
+_THAT_IS_ALL = frozenset(
+    {
+        "that s all",
+        "that is all",
+        "that ll be all",
+        "that will be all",
+        "that s it",
+        "that is it",
+        "nothing else",
+        "i m done",
+        "we re done",
+        "stop listening",
     }
 )
 #: These end one only while the character is listening for more. Otherwise "stop" may be for the
@@ -38,7 +56,6 @@ _WHILE_LISTENING = frozenset(
         "stop it",
         "stop that",
         "stop talking",
-        "stop listening",
         "cancel",
         "cancel it",
         "cancel that",
@@ -47,22 +64,15 @@ _WHILE_LISTENING = frozenset(
         "no thanks",
         "no thank you",
         "nothing",
-        "nothing else",
         "none",
         "none of them",
         "none of those",
         "neither",
-        "that s all",
-        "that is all",
-        "that ll be all",
-        "that will be all",
-        "that s it",
+        *_THAT_IS_ALL,
         "leave it",
         "quit",
         "exit",
         "done",
-        "i m done",
-        "we re done",
         "be quiet",
         "quiet",
         "shut up",
@@ -147,6 +157,16 @@ def ends(text: str, name: str, *, listening: bool) -> bool:
     which may come before or after, and `listening` whether they had asked or kept listening."""
     known = _ALWAYS | _WHILE_LISTENING if listening else _ALWAYS
     return not known.isdisjoint(_ways(text, name))
+
+
+def takes_back(text: str) -> bool:
+    """Whether the end of a request takes it back: "oh, never mind"."""
+    return not _TAKES_BACK.isdisjoint(_ways(text, ""))
+
+
+def is_all(text: str) -> bool:
+    """Whether the end of a request says that there is no other: "and that's all"."""
+    return not _THAT_IS_ALL.isdisjoint(_ways(text, ""))
 
 
 def undoes(text: str, name: str) -> bool:
