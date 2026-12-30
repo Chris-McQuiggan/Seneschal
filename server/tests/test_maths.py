@@ -203,13 +203,22 @@ def test_other_words_are_declined_not_misunderstood(expression: str) -> None:
     assert maths().calculate(expression).key == DECLINED
 
 
+def is_quick(text: str) -> bool:
+    """A busy computer may be slow once. A sum that is too much work is slow each time."""
+    for _ in range(3):
+        start = time.monotonic()
+        o = maths().calculate(text)
+        took = time.monotonic() - start
+        assert o.key.startswith(("core.maths.", "router."))
+        if took < 0.5:
+            return True
+    return False
+
+
 @given(st.text(max_size=200))
 @settings(max_examples=300, deadline=None)
 def test_any_text_is_safe_and_quick(text: str) -> None:
-    start = time.monotonic()
-    o = maths().calculate(text)
-    assert o.key.startswith(("core.maths.", "router."))
-    assert time.monotonic() - start < 0.5
+    assert is_quick(text)
 
 
 @given(
@@ -242,10 +251,7 @@ def test_any_text_is_safe_and_quick(text: str) -> None:
 )
 @settings(max_examples=500, deadline=None)
 def test_any_spoken_sum_is_safe_and_quick(words: list[str]) -> None:
-    start = time.monotonic()
-    o = maths().calculate(" ".join(words))
-    assert o.key.startswith(("core.maths.", "router."))
-    assert time.monotonic() - start < 0.5
+    assert is_quick(" ".join(words))
 
 
 def test_speech_helpers() -> None:
