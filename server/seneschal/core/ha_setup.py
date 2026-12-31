@@ -44,6 +44,9 @@ CALLBACK_PATH = "/setup"
 PENDING_MS = 10 * 60 * 1000
 CONNECT_S = 10.0
 ENTITIES_S = 15.0
+#: The local calendar that is made for alarms and reminders (ADR-034).
+CALENDAR_NAME = "Alarms and reminders"
+CALENDAR_DOMAIN = "local_calendar"
 HTTP_TIMEOUT = aiohttp.ClientTimeout(total=20)
 
 
@@ -85,9 +88,19 @@ class RemovalResult(Model):
     problem: str | None = None
 
 
+class CalendarResult(Model):
+    """What became of the calendar for alarms and reminders."""
+
+    calendar: Literal["existing", "made", "failed"]
+    entity_id: str | None = None
+    problem: str | None = None
+
+
 class SetupReport(Model):
     characters: list[CharacterResult]
     removed: list[RemovalResult] = []
+    #: None when none was asked for.
+    calendar: CalendarResult | None = None
     revoked: bool
 
 
@@ -111,6 +124,7 @@ class _Pending:
     wyoming_host: str
     expires_ms: int
     remove: tuple[str, ...] = ()
+    calendar: bool = False
 
 
 def _now_ms() -> int:
@@ -228,8 +242,11 @@ class HaSetup:
         browser_ha_url: str,
         wyoming_host: str,
         remove: tuple[str, ...] = (),
+        *,
+        calendar: bool = False,
     ) -> str:
-        """Begin the sign-in: the address to send the browser to, on Home Assistant."""
+        """Begin the sign-in: the address to send the browser to, on Home Assistant. `calendar`:
+        whether to make one for alarms and reminders too."""
         now = self._now_ms()
         self._pending = {k: p for k, p in self._pending.items() if p.expires_ms > now}
         state = secrets.token_urlsafe(24)
@@ -240,6 +257,7 @@ class HaSetup:
             wyoming_host=wyoming_host.strip(),
             expires_ms=now + PENDING_MS,
             remove=remove,
+            calendar=calendar,
         )
         self._pending[state] = pending
         query = urlencode(
@@ -261,7 +279,7 @@ class HaSetup:
         async with self._lock, aiohttp.ClientSession(timeout=HTTP_TIMEOUT) as http:
             access, refresh = await self._exchange(http, base, code, pending.client_id)
             try:
-                results, removed = await self._set_up(
+                report = await self._set_up(
                     http,
                     base=base,
                     access=access,
@@ -271,7 +289,7 @@ class HaSetup:
                 )
             finally:
                 revoked = await self._revoke(http, base, refresh)
-        return SetupReport(characters=results, removed=removed, revoked=revoked)
+        return report.model_copy(update={"revoked": revoked})
 
     async def _exchange(
         self, http: aiohttp.ClientSession, base: str, code: str, client_id: str
@@ -307,7 +325,7 @@ class HaSetup:
         pending: _Pending,
         characters: list[Character],
         actor: str,
-    ) -> tuple[list[CharacterResult], list[RemovalResult]]:
+    ) -> SetupReport:
         ha = HomeAssistantClient(HomeAssistantConfig(url=base, token=access))
         await ha.start()
         before = self.state
@@ -335,11 +353,12 @@ class HaSetup:
                 _name_in_use(c) if c.name in left else await runner.character(c, created, former)
                 for c in characters
             ]
+            made = await runner.calendar() if pending.calendar else None
         finally:
             await ha.stop()
         after = HaSetupState(pipelines=created, former_names=former, deleted=deleted)
         await self._change(lambda now: _merged(before, after, now), actor)
-        return results, removed
+        return SetupReport(characters=results, removed=removed, calendar=made, revoked=False)
 
 
 def _name_in_use(c: Character) -> CharacterResult:
@@ -506,6 +525,48 @@ class _Run:
             f"/api/config/config_entries/flow/{flow_id}", {"host": self._host, "port": c.port}
         )
         return "added"
+
+    async def calendar(self) -> CalendarResult:
+        """The calendar for alarms and reminders: the one of that name, or a new one."""
+        try:
+            status: Literal["existing", "made"] = "existing"
+            entry_id = await self._calendar_entry()
+            if entry_id is None:
+                status = "made"
+                start = await self._flow(
+                    "/api/config/config_entries/flow",
+                    {"handler": CALENDAR_DOMAIN, "show_advanced_options": False},
+                )
+                await self._flow(
+                    f"/api/config/config_entries/flow/{start.get('flow_id')}",
+                    {"calendar_name": CALENDAR_NAME},
+                )
+                entry_id = await self._calendar_entry()
+            entity_id = await self._calendar_of(entry_id) if entry_id is not None else None
+        except (HomeAssistantError, HomeAssistantUnavailable, HaSetupError) as err:
+            return CalendarResult(calendar="failed", problem=str(err))
+        if entity_id is None:
+            problem = f"Home Assistant shows no calendar called '{CALENDAR_NAME}'."
+            return CalendarResult(calendar="failed", problem=problem)
+        return CalendarResult(calendar=status, entity_id=entity_id)
+
+    async def _calendar_entry(self) -> str | None:
+        for entry in _rows(await self._ha.command("config_entries/get", domain=CALENDAR_DOMAIN)):
+            if entry.get("title") == CALENDAR_NAME and isinstance(entry.get("entry_id"), str):
+                return str(entry["entry_id"])
+        return None
+
+    async def _calendar_of(self, entry_id: str) -> str | None:
+        """The calendar of an entry, once Home Assistant has it."""
+        deadline = asyncio.get_running_loop().time() + self._entities_s
+        while True:
+            for row in _rows(await self._ha.command("config/entity_registry/list")):
+                entity_id = str(row.get("entity_id"))
+                if row.get("config_entry_id") == entry_id and entity_id.startswith("calendar."):
+                    return entity_id
+            if asyncio.get_running_loop().time() >= deadline:
+                return None
+            await asyncio.sleep(0.5)
 
     async def _rest(
         self, method: str, path: str, body: dict[str, object] | None = None

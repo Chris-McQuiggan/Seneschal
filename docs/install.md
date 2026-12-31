@@ -72,7 +72,8 @@ On the **Setup** page:
    downloaded.
 2. Under **Set up in Home Assistant**, sign in once as a Home Assistant administrator. For
    Seneschal's address, give this computer's own address, not `localhost`. Seneschal adds your
-   character to Home Assistant, then gives the sign-in back.
+   character to Home Assistant, then gives the sign-in back. It also makes a calendar for alarms and
+   reminders, unless you clear that box.
 
 ## 5. Try it
 

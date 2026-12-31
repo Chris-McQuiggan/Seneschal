@@ -157,6 +157,7 @@ from seneschal.core.world import (
     world_texts,
     write_archive,
 )
+from seneschal.modules.skill_reminders import RemindersSettings
 from seneschal.modules.skill_timers import TimersSettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.tts_wyoming import WyomingTtsSettings
@@ -183,6 +184,7 @@ _DEVICE = "[A-Za-z0-9_.-]{1,128}"
 CALLS_MODULE = "core.skill.calls"
 MUSIC_MODULE = "core.skill.music_assistant"
 TIMERS_MODULE = "core.skill.timers"
+REMINDERS_MODULE = "core.skill.reminders"
 STT_MODULE = "core.stt.wyoming"
 TTS_MODULE = "core.tts.wyoming"
 #: How far ahead the world page lists what is on.
@@ -726,12 +728,16 @@ class HaSetupInfo(Model):
     deleted: list[DeletedOut]
     ha_url: str
     announce_address: str | None
+    #: Whether a calendar for alarms and reminders can be made: none is chosen.
+    calendar: bool = False
 
 
 class HaSetupStart(Model):
     ha_url: str = Field(max_length=2048, pattern=r"^https?://[^\s]+$")
     wyoming_host: str = Field(default="", max_length=253, pattern=r"^[A-Za-z0-9.:\-\[\]]*$")
     remove: list[str] = Field(default=[], max_length=64)
+    #: Whether to make a calendar for alarms and reminders.
+    calendar: bool = False
 
 
 class CharacterOut(Model):
@@ -3192,8 +3198,16 @@ class AdminApi:
                 deleted=deleted,
                 ha_url=core.core_settings.ha_url,
                 announce_address=addresses[0] if addresses else None,
+                calendar=await self._wants_calendar(),
             )
         )
+
+    async def _wants_calendar(self) -> bool:
+        """Whether alarms and reminders are there, and have no calendar."""
+        if REMINDERS_MODULE not in self.core.modules.modules:
+            return False
+        key = settings_key(REMINDERS_MODULE)
+        return (await self.core.settings.get(key, RemindersSettings)).calendar is None
 
     async def post_ha_setup_start(self, request: web.Request) -> web.Response:
         data = await body(request, HaSetupStart)
@@ -3204,6 +3218,7 @@ class AdminApi:
             data.ha_url,
             data.wyoming_host,
             remove=tuple(data.remove),
+            calendar=data.calendar,
         )
         return reply(HaSetupRedirect(authorize_url=url))
 
@@ -3217,11 +3232,19 @@ class AdminApi:
             [e.character for e in self.core.endpoints],
             actor,
         )
+        made = report.calendar
+        if made is not None and made.entity_id is not None and await self._wants_calendar():
+            async with self._changing:
+                key = settings_key(REMINDERS_MODULE)
+                current = await self.core.settings.get(key, RemindersSettings)
+                chosen = current.model_copy(update={"calendar": made.entity_id})
+                await self.core.modules.configure(REMINDERS_MODULE, chosen, actor)
         await self.core.audit.record(
             actor,
             "ha_setup.run",
             {
                 "revoked": report.revoked,
+                **({"calendar": made.calendar} if made is not None else {}),
                 "characters": {
                     r.character_id: f"entry {r.entry}, pipeline {r.pipeline}"
                     for r in report.characters

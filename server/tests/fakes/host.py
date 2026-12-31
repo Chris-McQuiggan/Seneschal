@@ -64,6 +64,7 @@ class FakeHost:
         self.where: Places = NoPlaces()
         self.denied: set[str] = set()
         self.known: list[KnownPerson] = []
+        self.noted = ""
         #: What Home Assistant's own agent was asked, and what came of it.
         self.delegated: list[str] = []
         self.agent: Callable[[str], Outcome] = lambda _text: Outcome(key="core.ha.done")
@@ -100,6 +101,12 @@ class FakeHost:
 
     async def people(self) -> list[KnownPerson]:
         return self.known
+
+    async def note(self) -> str:
+        return self.noted
+
+    async def keep_note(self, note: str) -> None:
+        self.noted = note
 
     def may_control(self, entity_id: str) -> bool:
         return entity_id not in self.denied

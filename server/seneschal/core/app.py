@@ -198,6 +198,7 @@ from seneschal.core.updates import UPDATE_SETTINGS, UpdateCheck, UpdateSettings
 from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
+from seneschal.modules.skill_timers import TimersSettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.surface_display import PresenceSettings
 from seneschal.modules.tts_wyoming import WyomingTtsSettings
@@ -404,7 +405,9 @@ class Core:
         )
         self.satellites = Satellites(self.ha, self.rooms, self.pipelines, self.listening)
         self.quiet = QuietTimes()
-        places = RoomPlaces(self.rooms, self.satellite_states, self._quiet_until)
+        places = RoomPlaces(
+            self.rooms, self.satellite_states, self._quiet_until, timers_on=self._timers_on
+        )
         self.modules = ModuleHost(
             self.settings,
             self.ha,
@@ -564,6 +567,13 @@ class Core:
 
     def _quiet_until(self, area_id: str | None, at: Instant) -> Instant | None:
         return self.quiet.until(area_id, at, self.conversation.timezone)
+
+    def _timers_on(self) -> Iterable[str]:
+        """The satellites that the administrator chose to hold their rooms' timers."""
+        module = self.modules.instance("core.skill.timers")
+        settings = module.settings if module is not None else None
+        chosen = settings.room_timer_satellite if isinstance(settings, TimersSettings) else {}
+        return chosen.values()
 
     def _said_at(self, device_id: str, outcome: Outcome, text: str) -> None:
         self.conversation.announced(device_id, outcome, text)

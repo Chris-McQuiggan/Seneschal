@@ -415,6 +415,7 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     assert status == 200
     assert info["ha_url"] == api.ha.url.rstrip("/")
     assert info["announce_address"] is None
+    assert info["calendar"]
     (character,) = info["characters"]
     assert character["pipeline_name"] == "Seneschal - Isabeau"
     assert character["voice"] == "isabeau"
@@ -427,7 +428,11 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     status, data = await api.call(
         "POST",
         "/api/admin/ha-setup/start",
-        {"ha_url": "http://ha.example:8123", "wyoming_host": "seneschal.example"},
+        {
+            "ha_url": "http://ha.example:8123",
+            "wyoming_host": "seneschal.example",
+            "calendar": True,
+        },
     )
     assert status == 200, data
     query = parse_qs(urlparse(str(data["authorize_url"])).query)
@@ -440,6 +445,9 @@ async def test_set_up_in_home_assistant(api: Api) -> None:
     assert status == 200, report
     assert report["revoked"]
     assert report["characters"][0]["pipeline"] == "created"
+    assert report["calendar"]["calendar"] == "made"
+    status, info = await api.call("GET", "/api/admin/ha-setup")
+    assert not info["calendar"]  # it is the one for alarms and reminders now
     status, data = await api.call(
         "POST", "/api/admin/ha-setup/finish", {"state": query["state"][0], "code": "good-code"}
     )

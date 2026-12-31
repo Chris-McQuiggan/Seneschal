@@ -52,6 +52,7 @@ SKILLS = (
     "lists",
     "maths",
     "random",
+    "reminders",
     "timers",
     "weather",
 )

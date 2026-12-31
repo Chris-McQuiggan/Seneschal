@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from itertools import takewhile
 from typing import Literal
 
-from whenever import Instant
+from whenever import Instant, TimeDelta
 
 from seneschal.api import (
     DECLINED,
@@ -205,12 +205,15 @@ class Changing:
         lists: TimerLists,
         start_like: Callable[[Timer], Again],
         hush: Callable[[SatellitePlace], Awaitable[bool]],
+        snooze_s: int,
     ) -> None:
         self._host = host
         self._lists = lists
         self._start_like = start_like
         #: Stops a satellite that rings; whether it did, or had until just now.
         self._hush = hush
+        #: After how long something rings again when nobody says it.
+        self._snooze_s = snooze_s
         #: By satellite or chat.
         self._spoken: dict[str, Spoken] = {}
 
@@ -640,6 +643,8 @@ class Changing:
             if (heard := request.words.heard(said)) is None:
                 return Outcome(key=DECLINED)
             amount = seconds(heard)
+        if way == "snooze":
+            return await self._snooze(request, amount or self._snooze_s)
         timers, by = self.meant(request, "paused" if way == "again" else None), BY.get(way)
         rung = self._rung(request, JUST_RUNG_S if timers else RUNG_S) if by == "add" else None
         if rung is not None and amount:
@@ -660,6 +665,21 @@ class Changing:
             return await self._each(request, "resume", timers)
         outcomes = [await self._replace(request, timer, amount) for timer in timers]
         return self._of_several(outcomes, "add")
+
+    async def _snooze(self, request: Request, amount: int) -> Outcome:
+        """Have what rings, or did just now, ring again later. An alarm is a timer by then."""
+        rung = self._rung(request, LONGEST_S)
+        if rung is None:
+            return Outcome(key=DECLINED)
+        again = self._start_like(rung)
+        await self._hush(rung.satellite)
+        outcome = await again(amount, request.context)
+        if outcome.severity != "info":
+            return outcome
+        facts: dict[str, Fact] = {"duration": DurationFact.of(TimeDelta(seconds=amount))}
+        if rung.name is not None:
+            facts["name"] = TextFact(value=rung.name)
+        return Outcome(key="core.timer.snoozed", facts=facts)
 
     async def _lengthen(
         self, request: Request, timers: Sequence[Timer], amount: int, way: Way

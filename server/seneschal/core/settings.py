@@ -128,6 +128,20 @@ class SettingsStore:
 
         await self._db.transaction(work)
 
+    async def note(self, module_id: str) -> str:
+        """What a module noted for itself; empty before it noted anything."""
+        rows = await self._db.query("SELECT note FROM module_notes WHERE module = ?", (module_id,))
+        return str(rows[0][0]) if rows else ""
+
+    async def keep_note(self, module_id: str, note: str) -> None:
+        await self._db.transaction(
+            lambda conn: conn.execute(
+                "INSERT INTO module_notes (module, note) VALUES (?, ?) "
+                "ON CONFLICT (module) DO UPDATE SET note = excluded.note",
+                (module_id, note),
+            )
+        )
+
     async def keys(self) -> list[str]:
         return [str(r[0]) for r in await self._db.query("SELECT key FROM settings ORDER BY key")]
 

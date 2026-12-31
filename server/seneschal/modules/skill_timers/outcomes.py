@@ -104,12 +104,14 @@ TOOLS = (
             "core.ha.done.timer_resumed",
             "core.timer.started",
             "core.timer.started_ringing",
+            "core.timer.snoozed",
             "core.timer.how_much",
             "core.timer.too_much",
             "core.timer.failed",
             *_NOT_DONE,
         ),
-        description="Give a timer more time or less, or start it anew, for another length too",
+        description="Give a timer more time or less, start it anew, for another length too, or "
+        "have one that rang ring again later",
         shared=True,
         delegates=True,
     ),
@@ -202,6 +204,11 @@ OUTCOMES = (
         key="core.timer.started_ringing",
         description="A timer was started that rings in other rooms too",
         facts={"duration": _LONG, "name": _NAME, "room": _ROOM, **_RINGS},
+    ),
+    OutcomeSpec(
+        key="core.timer.snoozed",
+        description="What rang, a timer or an alarm, will ring again",
+        facts={"duration": _LONG, "name": _NAME},
     ),
     OutcomeSpec(
         key="core.timer.how_long",

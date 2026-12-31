@@ -1,0 +1,1517 @@
+{
+	"language": "en",
+	"intents": {
+		"core.alarms.set": {
+			"data": [
+				{
+					"sentences": [
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm [(for|at|to)] <rem_time> [<rem_place>]",
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm for <rem_length> [from now] [<rem_place>]",
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm <rem_place> [(for|at)] <rem_time>",
+						"[new|another] alarm [for|at] <rem_time> [<rem_place>]",
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm [<rem_place>]",
+						"<rem_go> <rem_time> alarm [<rem_place>]",
+						"<rem_go> (a|an) <rem_clock> alarm [<rem_on>] [<rem_place>]"
+					]
+				},
+				{
+					"sentences": [
+						"wake <rem_me> [up] [again] [(at|by|for)] <rem_time> [<rem_place>]",
+						"get <rem_me> up [(at|by)] <rem_time> [<rem_place>]",
+						"wake <rem_me> up",
+						"<rem_time> wake <rem_me> [up] [<rem_place>]",
+						"(i|we) (need|have|want) to (get up|wake up|be up|be awake) [(at|by)] <rem_time>",
+						"(i've|we've) got to (get up|wake up|be up) [(at|by)] <rem_time>"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm [(for|at)] [<rem_at>] {rem_rare:every} [<rem_at>]",
+						"wake <rem_me> [up] [<rem_at>] {rem_rare:every} [<rem_at>]"
+					]
+				},
+				{
+					"sentences": [
+						"wake <rem_me> {rem_event:unclear}",
+						"<rem_go> (a|an|the|my|another) alarm {rem_event:unclear}"
+					],
+					"metadata": {
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"wake {rem_everyone:everywhere} [up] [(at|by|for)] <rem_time>"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_go> (a|an|the|my|our|another) {rem_name:name} alarm [(for|at)] <rem_time> [<rem_place>]",
+						"<rem_go> (a|an|the|my|our|another) {rem_name:name} alarm <rem_place> [(for|at)] <rem_time>",
+						"<rem_go> (a|an|the|my|our|another) {rem_name:name} alarm [<rem_place>]",
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm (called|named|labelled) {rem_name:name} [(for|at)] <rem_time> [<rem_place>]",
+						"<rem_go> [a|an|the|my|our|another|new|a new] alarm [(for|at)] <rem_time> [<rem_place>] (called|named|labelled) {rem_name:name}"
+					],
+					"metadata": {
+						"without": {
+							"name": "rem_no_name",
+							"who": "rem_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.alarms.list": {
+			"data": [
+				{
+					"sentences": [
+						"(what|which|how many) alarms (are there|are set|are on|do (i|we) have|have (i|we) got|have i set|are coming up) [set|on|coming up] [<rem_which_day>]",
+						"(what are|what're|list|show me|show|tell me|read [me|out]|give me|check|say) [all] [of] [my|the|our] alarms [<rem_which_day>]",
+						"[are there|do (i|we) have|have (i|we) got|have i set] any alarms [set|on] [<rem_which_day>]",
+						"(is there|do (i|we) have|have (i|we) got|have i set) (a|an|any) alarm [set|on] [<rem_which_day>]",
+						"[what about] (my|the|our) alarms [<rem_which_day>]",
+						"what are {rem_days:day} alarms"
+					]
+				},
+				{
+					"sentences": [
+						"(when is|when's|what is|what's|what time is|at what time is) (my|the|our) {rem_next:next} alarm",
+						"(what|which) alarm is {rem_next:next}",
+						"(what is|what's|when is|when's) the {rem_next:next} alarm"
+					]
+				},
+				{
+					"sentences": [
+						"(when|what time|at what time) (does|do|will|is) (my|the|our) (alarm|alarms) [set] [to] (go off|going off|ring|sound|set|set for|on) [<rem_which_day>]",
+						"(when is|when's|what time is|what is|what's|is) (my|the|our) alarm [set|on] [for] [<rem_which_day>]",
+						"(when|what time) (am i|are we) (getting up|waking up|being woken [up]) [<rem_which_day>]",
+						"(when|what time) (will|do|are) you [going to] wake (me|us) [up] [<rem_which_day>]",
+						"(when is|when's|what time is) {rem_days:day} alarm"
+					]
+				}
+			]
+		},
+		"core.alarms.cancel": {
+			"data": [
+				{
+					"sentences": [
+						"<rem_cancel> [<rem_the>] alarm [<rem_which>] [<rem_room>]",
+						"<rem_cancel> <rem_the> <rem_clock> alarm [<rem_on>]",
+						"<rem_cancel> {rem_days:day} [<rem_clock>] alarm",
+						"<rem_cancel> <rem_the> {rem_day:day} alarm",
+						"(no|skip [the|my]) alarm [<rem_which_day>]",
+						"(i|we) (don't|do not) (need|want) (an|the|my|that) alarm [<rem_which_day>] [any more|anymore]",
+						"(don't|do not) wake (me|us) [up] [<rem_which>]",
+						"<rem_which_day> (no alarm|don't wake me [up])",
+						"(no|skip) {rem_days:day} alarm",
+						"skip {rem_days:day} alarm",
+						"<rem_cancel> <rem_the> alarm (i|we) [just] set [<rem_which>]",
+						"<rem_cancel> <rem_the> {rem_next:next} alarm"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_cancel> <rem_the> {rem_name:name} alarm [<rem_which>]",
+						"<rem_cancel> <rem_the> alarm (called|named) {rem_name:name}"
+					],
+					"metadata": {
+						"without": {
+							"name": "rem_no_name",
+							"who": "rem_no_who"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<rem_cancel> {rem_all:all} [the|my|our|these|those] [set] (alarm|alarms)",
+						"<rem_cancel> (the|my|our) alarms",
+						"(no more|no) alarms"
+					],
+					"slots": {
+						"all": "yes"
+					}
+				}
+			]
+		},
+		"core.alarms.change": {
+			"data": [
+				{
+					"sentences": [
+						"<rem_move> [<rem_the>] alarm [back|forward|on|up] (to|for|until|till) <rem_to_when>",
+						"<rem_move> <rem_the> <rem_clock> alarm [<rem_on>] [back|forward|on|up] (to|for|until|till) <rem_to_when>",
+						"<rem_move> {rem_days:day} alarm [back|forward|on|up] (to|for|until|till) <rem_to_when>",
+						"<rem_move> <rem_the> {rem_day:day} alarm [back|forward] (to|for|until|till) <rem_to_when>",
+						"<rem_move> [<rem_the>] alarm (from|at|for) <rem_which> [back|forward] (to|until|till) <rem_to_when>",
+						"make <rem_the> alarm <rem_to_when> [instead]",
+						"<rem_move> [<rem_the>] alarm",
+						"<rem_move> [<rem_the>] alarm (to|for) <rem_to_when> instead"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_move> <rem_the> {rem_name:name} alarm [back|forward|on|up] (to|for|until|till) <rem_to_when>"
+					],
+					"metadata": {
+						"without": {
+							"name": "rem_no_name",
+							"who": "rem_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.reminders.add": {
+			"data": [
+				{
+					"sentences": [
+						"remind <rem_me> [<rem_room>] to {rem_what:what} <rem_time>",
+						"remind <rem_me> [<rem_room>] <rem_time> to {rem_what:what}",
+						"<rem_time> remind <rem_me> [<rem_room>] to {rem_what:what}",
+						"remind <rem_me> (about|of) {rem_what:what} <rem_time>",
+						"remind <rem_me> <rem_time> (about|of) {rem_what:what}",
+						"remind <rem_me> {rem_so:that} {rem_what:what} <rem_time>",
+						"remind <rem_me> <rem_time> that {rem_what:what}",
+						"(don't|do not) let <rem_me> forget [to|about|that] {rem_what:what} <rem_time>",
+						"(don't|do not) let <rem_me> forget <rem_time> to {rem_what:what}",
+						"<rem_go> (a|the|another|one more) reminder [<rem_room>] (to|for|about|that) {rem_what:what} <rem_time>",
+						"<rem_go> (a|the|another|one more) reminder [<rem_room>] [for] <rem_time> (to|for|about|that) {rem_what:what}",
+						"<rem_go> reminder (to|for|about) {rem_what:what} <rem_time>",
+						"(i|we) (need|have) to remember to {rem_what:what} <rem_time>",
+						"(i|we) (mustn't|must not) forget to {rem_what:what} <rem_time>"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind {rem_everyone:everyone} to {rem_what:what} <rem_time>",
+						"remind {rem_everyone:everyone} <rem_time> to {rem_what:what}",
+						"remind {rem_everyone:everyone} ({rem_so:that}|about) {rem_what:what} <rem_time>",
+						"remind {rem_everyone:everyone} <rem_time> (that|about) {rem_what:what}",
+						"<rem_time> remind {rem_everyone:everyone} (to|that|about) {rem_what:what}"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind {rem_who:who} [<rem_room>] to {rem_what:what} <rem_time>",
+						"remind {rem_who:who} [<rem_room>] <rem_time> to {rem_what:what}",
+						"remind {rem_who:who} ({rem_so:that}|about) {rem_what:what} <rem_time>",
+						"remind {rem_who:who} <rem_time> (that|about) {rem_what:what}",
+						"<rem_time> remind {rem_who:who} (to|that|about) {rem_what:what}"
+					],
+					"metadata": {
+						"without": {
+							"who": "rem_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind <rem_me> (when|once|if|as soon as|whenever|next time) {rem_event:event} to {rem_what:what}",
+						"(when|once|if|as soon as|whenever|next time) {rem_event:event} remind <rem_me> to {rem_what:what}",
+						"remind <rem_me> to {rem_what:what} (when|once|as soon as|next time) (i|i'm|we|we're|he|he's|she|she's|they|it|it's|the|somebody|someone) {rem_event:event}"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind {rem_who:who} (when|once|if|as soon as|whenever|next time) {rem_event:event} to {rem_what:what}",
+						"(when|once|if|as soon as|whenever|next time) {rem_event:event} remind {rem_who:who} to {rem_what:what}",
+						"remind {rem_who:who} to {rem_what:what} (when|once|as soon as|next time) (i|i'm|we|we're|he|he's|she|she's|they|it|it's|the|somebody|someone) {rem_event:event}"
+					],
+					"metadata": {
+						"without": {
+							"who": "rem_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind <rem_me> [<rem_room>] (to|about|of|that) {rem_what:what}",
+						"(don't|do not) let <rem_me> forget [to|about|that] {rem_what:what}",
+						"<rem_go> (a|another|one more) reminder [<rem_room>] (to|for|about|that) {rem_what:what}",
+						"<rem_go> reminder (to|for|about) {rem_what:what}",
+						"remind {rem_everyone:everyone} (to|about|that) {rem_what:what}"
+					],
+					"metadata": {
+						"without": {
+							"what": "rem_no_plain"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"remind <rem_me> (to|about|that) {rem_what:what} {rem_rare:every} [<rem_when>]",
+						"remind <rem_me> {rem_rare:every} [<rem_when>] (to|about|that) {rem_what:what}",
+						"<rem_go> (a|another) reminder (to|for|about) {rem_what:what} {rem_rare:every} [<rem_when>]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind {rem_event:unclear}",
+						"<rem_go> (a|an|the|my|another) reminder {rem_event:unclear}"
+					],
+					"metadata": {
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"remind {rem_who:who} [<rem_room>] (to|about|that) {rem_what:what}"
+					],
+					"metadata": {
+						"without": {
+							"what": "rem_no_plain",
+							"who": "rem_no_who"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"<rem_go> (a|another|one more) reminder [<rem_room>] [[for] <rem_time>]",
+						"remind <rem_me> <rem_time>",
+						"remind {rem_everyone:everyone} <rem_time>",
+						"<rem_go> reminder [[for] <rem_time>]"
+					]
+				}
+			]
+		},
+		"core.reminders.list": {
+			"data": [
+				{
+					"sentences": [
+						"(what|which|how many) reminders (are there|are set|are on|do (i|we) have|have (i|we) got|have i set|are coming up) [set|on|coming up] [<rem_which_day>]",
+						"(what are|what're|list|show me|show|tell me|read [me|out]|give me|check|say) [all] [of] [my|the|our] reminders [<rem_which_day>]",
+						"[are there|do (i|we) have|have (i|we) got|have i set] any reminders [set|on] [<rem_which_day>]",
+						"(is there|do (i|we) have|have (i|we) got|have i set) (a|an|any) reminder [set|on] [<rem_which_day>]",
+						"[what about] (my|the|our) reminders [<rem_which_day>]",
+						"what are {rem_days:day} reminders"
+					]
+				},
+				{
+					"sentences": [
+						"(when is|when's|what is|what's|what time is|at what time is) (my|the|our) {rem_next:next} reminder",
+						"(what|which) reminder is {rem_next:next}",
+						"(what is|what's|when is|when's) the {rem_next:next} reminder"
+					]
+				},
+				{
+					"sentences": [
+						"what (do (i|we) (have|need)|have (i|we) [got]|am i supposed|should i|must i) [to] (remember|be reminded of) [to do] [<rem_which_day>]",
+						"what are you (going to remind|reminding) (me|us) (of|about) [<rem_which_day>]",
+						"is there anything [else] (i|we) (have|need|should) [to] remember [<rem_which_day>]"
+					]
+				}
+			]
+		},
+		"core.reminders.cancel": {
+			"data": [
+				{
+					"sentences": [
+						"<rem_cancel> [<rem_the>] reminder [<rem_which>]",
+						"<rem_cancel> <rem_the> <rem_clock> reminder [<rem_on>]",
+						"<rem_cancel> {rem_days:day} [<rem_clock>] reminder",
+						"<rem_cancel> <rem_the> reminder (i|we) [just] set",
+						"<rem_cancel> <rem_the> {rem_next:next} reminder"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_cancel> [<rem_the>] reminder (about|to|for|of|that) {rem_what:what}",
+						"<rem_cancel> <rem_the> {rem_what:what} reminder",
+						"(don't|do not) remind (me|us) (about|to|of) {rem_what:what} [after all|any more|anymore]",
+						"(i|we) (don't|do not) need [a|the] (reminder|reminding) (about|to|for|of) {rem_what:what} [any more|anymore]",
+						"(stop|quit) reminding (me|us) (about|to|of) {rem_what:what}"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_cancel> {rem_all:all} [the|my|our|these|those] (reminder|reminders)",
+						"<rem_cancel> (the|my|our) reminders"
+					],
+					"slots": {
+						"all": "yes"
+					}
+				}
+			]
+		},
+		"core.reminders.change": {
+			"data": [
+				{
+					"sentences": [
+						"<rem_move> [<rem_the>] reminder [back|forward|on] (to|for|until|till) <rem_to_when>",
+						"<rem_move> <rem_the> <rem_clock> reminder [<rem_on>] [back|forward] (to|for|until|till) <rem_to_when>",
+						"<rem_move> {rem_days:day} reminder [back|forward] (to|for|until|till) <rem_to_when>",
+						"make <rem_the> reminder <rem_to_when> [instead]"
+					]
+				},
+				{
+					"sentences": [
+						"<rem_move> [<rem_the>] reminder (about|to|for|of) {rem_what:what} (to|until|till) <rem_to_when>",
+						"<rem_move> <rem_the> {rem_what:what} reminder [back|forward] (to|for|until|till) <rem_to_when>",
+						"remind (me|us) (about|to|of) {rem_what:what} <rem_to_when> instead"
+					]
+				}
+			]
+		},
+		"core.reminders.instead": {
+			"data": [
+				{
+					"sentences": [
+						"[(no|sorry|actually|make (it|that)|no make (it|that)|actually make (it|that)|i (said|meant)|no i (said|meant)|sorry i meant|move it to|change (it|that) to|it's|let's say|say|and|better|rather)] [at|for] <rem_time> [instead|then|please]",
+						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_past:minute}",
+						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_half:half}"
+					]
+				}
+			]
+		},
+		"core.reminders.undo": {
+			"data": [
+				{
+					"sentences": [
+						"[no] (undo|cancel|scrap|remove|delete|forget) [{rem_that:it}]",
+						"[no] (don't|do not) (wake|remind) (me|us) [after all]",
+						"take {rem_that:it} back"
+					]
+				}
+			]
+		},
+		"core.reminders.done": {
+			"data": [
+				{
+					"sentences": [
+						"[(yes|yep|yeah|okay|ok|all right|alright)] (done|all done|i'm done|i've done (it|that)|i did [it|that]|i have|(it's|that's|it is|that is) [all|already] (done|sorted|finished)|already done|i've already done (it|that)|finished|consider it done|will do|i will|i'm on it|on it|got it|i'm doing it [now]|doing it [now]|okay|ok|all right|alright|thanks|thank you|cheers|noted|understood|i know|i heard [you])",
+						"(yes|yep|yeah|okay|ok|all right|alright) [(thanks|thank you)]",
+						"(mark|tick) (it|that) [off] [as done]"
+					],
+					"metadata": {
+						"first": true
+					}
+				}
+			]
+		},
+		"core.reminders.again": {
+			"data": [
+				{
+					"sentences": [
+						"(remind|tell|ask|nag) (me|us) [about (it|that)|of (it|that)] {rem_again:again} [<rem_when>]",
+						"remind (me|us) (about|of) (it|that) {rem_again:again} [<rem_when>]",
+						"(say|repeat) (it|that) {rem_again:again} <rem_when>",
+						"(snooze|snooze (it|that|the reminder)) [for <rem_length>|<rem_when>|until <rem_when>]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"remind (me|us) (about|of) (it|that) <rem_when>",
+						"remind (me|us) <rem_when>",
+						"[(not now|not yet|later)] [ask|try] [again] <rem_when>",
+						"(not now|not yet|later|maybe later|in a bit|in a while|in a moment|give me a (minute|moment|bit))",
+						"(<rem_length> more|another <rem_length>|give me [another] <rem_length>|<rem_more>)"
+					],
+					"metadata": {
+						"first": true
+					}
+				}
+			]
+		}
+	},
+	"lists": {
+		"rem_day": {
+			"values": [
+				{
+					"in": "today",
+					"out": "today"
+				},
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "[the] day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "monday",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "friday",
+					"out": "friday"
+				},
+				{
+					"in": "saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				}
+			]
+		},
+		"rem_days": {
+			"values": [
+				{
+					"in": "today's",
+					"out": "today"
+				},
+				{
+					"in": "tomorrow's",
+					"out": "tomorrow"
+				},
+				{
+					"in": "monday's",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday's",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday's",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday's",
+					"out": "thursday"
+				},
+				{
+					"in": "friday's",
+					"out": "friday"
+				},
+				{
+					"in": "saturday's",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday's",
+					"out": "sunday"
+				}
+			]
+		},
+		"rem_every": {
+			"values": [
+				{
+					"in": "(every day|each day|daily|every single day)",
+					"out": "day"
+				},
+				{
+					"in": "([on] weekdays|every weekday|each weekday|(on|every) (work|working|school) (day|days)|monday to friday|[every] monday through friday|every monday to friday|during the week)",
+					"out": "weekdays"
+				},
+				{
+					"in": "([on|at] weekends|every weekend|at the weekends)",
+					"out": "weekends"
+				},
+				{
+					"in": "(every monday|each monday|on mondays|mondays)",
+					"out": "monday"
+				},
+				{
+					"in": "(every tuesday|each tuesday|on tuesdays|tuesdays)",
+					"out": "tuesday"
+				},
+				{
+					"in": "(every wednesday|each wednesday|on wednesdays|wednesdays)",
+					"out": "wednesday"
+				},
+				{
+					"in": "(every thursday|each thursday|on thursdays|thursdays)",
+					"out": "thursday"
+				},
+				{
+					"in": "(every friday|each friday|on fridays|fridays)",
+					"out": "friday"
+				},
+				{
+					"in": "(every saturday|each saturday|on saturdays|saturdays)",
+					"out": "saturday"
+				},
+				{
+					"in": "(every sunday|each sunday|on sundays|sundays)",
+					"out": "sunday"
+				},
+				{
+					"in": "(every monday and [every] tuesday|[on] mondays and tuesdays)",
+					"out": "monday,tuesday"
+				},
+				{
+					"in": "(every monday and [every] wednesday|[on] mondays and wednesdays)",
+					"out": "monday,wednesday"
+				},
+				{
+					"in": "(every monday and [every] thursday|[on] mondays and thursdays)",
+					"out": "monday,thursday"
+				},
+				{
+					"in": "(every monday and [every] friday|[on] mondays and fridays)",
+					"out": "monday,friday"
+				},
+				{
+					"in": "(every monday and [every] saturday|[on] mondays and saturdays)",
+					"out": "monday,saturday"
+				},
+				{
+					"in": "(every monday and [every] sunday|[on] mondays and sundays)",
+					"out": "monday,sunday"
+				},
+				{
+					"in": "(every tuesday and [every] monday|[on] tuesdays and mondays)",
+					"out": "tuesday,monday"
+				},
+				{
+					"in": "(every tuesday and [every] wednesday|[on] tuesdays and wednesdays)",
+					"out": "tuesday,wednesday"
+				},
+				{
+					"in": "(every tuesday and [every] thursday|[on] tuesdays and thursdays)",
+					"out": "tuesday,thursday"
+				},
+				{
+					"in": "(every tuesday and [every] friday|[on] tuesdays and fridays)",
+					"out": "tuesday,friday"
+				},
+				{
+					"in": "(every tuesday and [every] saturday|[on] tuesdays and saturdays)",
+					"out": "tuesday,saturday"
+				},
+				{
+					"in": "(every tuesday and [every] sunday|[on] tuesdays and sundays)",
+					"out": "tuesday,sunday"
+				},
+				{
+					"in": "(every wednesday and [every] monday|[on] wednesdays and mondays)",
+					"out": "wednesday,monday"
+				},
+				{
+					"in": "(every wednesday and [every] tuesday|[on] wednesdays and tuesdays)",
+					"out": "wednesday,tuesday"
+				},
+				{
+					"in": "(every wednesday and [every] thursday|[on] wednesdays and thursdays)",
+					"out": "wednesday,thursday"
+				},
+				{
+					"in": "(every wednesday and [every] friday|[on] wednesdays and fridays)",
+					"out": "wednesday,friday"
+				},
+				{
+					"in": "(every wednesday and [every] saturday|[on] wednesdays and saturdays)",
+					"out": "wednesday,saturday"
+				},
+				{
+					"in": "(every wednesday and [every] sunday|[on] wednesdays and sundays)",
+					"out": "wednesday,sunday"
+				},
+				{
+					"in": "(every thursday and [every] monday|[on] thursdays and mondays)",
+					"out": "thursday,monday"
+				},
+				{
+					"in": "(every thursday and [every] tuesday|[on] thursdays and tuesdays)",
+					"out": "thursday,tuesday"
+				},
+				{
+					"in": "(every thursday and [every] wednesday|[on] thursdays and wednesdays)",
+					"out": "thursday,wednesday"
+				},
+				{
+					"in": "(every thursday and [every] friday|[on] thursdays and fridays)",
+					"out": "thursday,friday"
+				},
+				{
+					"in": "(every thursday and [every] saturday|[on] thursdays and saturdays)",
+					"out": "thursday,saturday"
+				},
+				{
+					"in": "(every thursday and [every] sunday|[on] thursdays and sundays)",
+					"out": "thursday,sunday"
+				},
+				{
+					"in": "(every friday and [every] monday|[on] fridays and mondays)",
+					"out": "friday,monday"
+				},
+				{
+					"in": "(every friday and [every] tuesday|[on] fridays and tuesdays)",
+					"out": "friday,tuesday"
+				},
+				{
+					"in": "(every friday and [every] wednesday|[on] fridays and wednesdays)",
+					"out": "friday,wednesday"
+				},
+				{
+					"in": "(every friday and [every] thursday|[on] fridays and thursdays)",
+					"out": "friday,thursday"
+				},
+				{
+					"in": "(every friday and [every] saturday|[on] fridays and saturdays)",
+					"out": "friday,saturday"
+				},
+				{
+					"in": "(every friday and [every] sunday|[on] fridays and sundays)",
+					"out": "friday,sunday"
+				},
+				{
+					"in": "(every saturday and [every] monday|[on] saturdays and mondays)",
+					"out": "saturday,monday"
+				},
+				{
+					"in": "(every saturday and [every] tuesday|[on] saturdays and tuesdays)",
+					"out": "saturday,tuesday"
+				},
+				{
+					"in": "(every saturday and [every] wednesday|[on] saturdays and wednesdays)",
+					"out": "saturday,wednesday"
+				},
+				{
+					"in": "(every saturday and [every] thursday|[on] saturdays and thursdays)",
+					"out": "saturday,thursday"
+				},
+				{
+					"in": "(every saturday and [every] friday|[on] saturdays and fridays)",
+					"out": "saturday,friday"
+				},
+				{
+					"in": "(every saturday and [every] sunday|[on] saturdays and sundays)",
+					"out": "saturday,sunday"
+				},
+				{
+					"in": "(every sunday and [every] monday|[on] sundays and mondays)",
+					"out": "sunday,monday"
+				},
+				{
+					"in": "(every sunday and [every] tuesday|[on] sundays and tuesdays)",
+					"out": "sunday,tuesday"
+				},
+				{
+					"in": "(every sunday and [every] wednesday|[on] sundays and wednesdays)",
+					"out": "sunday,wednesday"
+				},
+				{
+					"in": "(every sunday and [every] thursday|[on] sundays and thursdays)",
+					"out": "sunday,thursday"
+				},
+				{
+					"in": "(every sunday and [every] friday|[on] sundays and fridays)",
+					"out": "sunday,friday"
+				},
+				{
+					"in": "(every sunday and [every] saturday|[on] sundays and saturdays)",
+					"out": "sunday,saturday"
+				},
+				{
+					"in": "(every monday[,] tuesday[,] and wednesday|[on] mondays[,] tuesdays[,] and wednesdays)",
+					"out": "monday,tuesday,wednesday"
+				},
+				{
+					"in": "(every monday[,] tuesday[,] and thursday|[on] mondays[,] tuesdays[,] and thursdays)",
+					"out": "monday,tuesday,thursday"
+				},
+				{
+					"in": "(every monday[,] tuesday[,] and friday|[on] mondays[,] tuesdays[,] and fridays)",
+					"out": "monday,tuesday,friday"
+				},
+				{
+					"in": "(every monday[,] tuesday[,] and saturday|[on] mondays[,] tuesdays[,] and saturdays)",
+					"out": "monday,tuesday,saturday"
+				},
+				{
+					"in": "(every monday[,] tuesday[,] and sunday|[on] mondays[,] tuesdays[,] and sundays)",
+					"out": "monday,tuesday,sunday"
+				},
+				{
+					"in": "(every monday[,] wednesday[,] and thursday|[on] mondays[,] wednesdays[,] and thursdays)",
+					"out": "monday,wednesday,thursday"
+				},
+				{
+					"in": "(every monday[,] wednesday[,] and friday|[on] mondays[,] wednesdays[,] and fridays)",
+					"out": "monday,wednesday,friday"
+				},
+				{
+					"in": "(every monday[,] wednesday[,] and saturday|[on] mondays[,] wednesdays[,] and saturdays)",
+					"out": "monday,wednesday,saturday"
+				},
+				{
+					"in": "(every monday[,] wednesday[,] and sunday|[on] mondays[,] wednesdays[,] and sundays)",
+					"out": "monday,wednesday,sunday"
+				},
+				{
+					"in": "(every monday[,] thursday[,] and friday|[on] mondays[,] thursdays[,] and fridays)",
+					"out": "monday,thursday,friday"
+				},
+				{
+					"in": "(every monday[,] thursday[,] and saturday|[on] mondays[,] thursdays[,] and saturdays)",
+					"out": "monday,thursday,saturday"
+				},
+				{
+					"in": "(every monday[,] thursday[,] and sunday|[on] mondays[,] thursdays[,] and sundays)",
+					"out": "monday,thursday,sunday"
+				},
+				{
+					"in": "(every monday[,] friday[,] and saturday|[on] mondays[,] fridays[,] and saturdays)",
+					"out": "monday,friday,saturday"
+				},
+				{
+					"in": "(every monday[,] friday[,] and sunday|[on] mondays[,] fridays[,] and sundays)",
+					"out": "monday,friday,sunday"
+				},
+				{
+					"in": "(every monday[,] saturday[,] and sunday|[on] mondays[,] saturdays[,] and sundays)",
+					"out": "monday,saturday,sunday"
+				},
+				{
+					"in": "(every tuesday[,] wednesday[,] and thursday|[on] tuesdays[,] wednesdays[,] and thursdays)",
+					"out": "tuesday,wednesday,thursday"
+				},
+				{
+					"in": "(every tuesday[,] wednesday[,] and friday|[on] tuesdays[,] wednesdays[,] and fridays)",
+					"out": "tuesday,wednesday,friday"
+				},
+				{
+					"in": "(every tuesday[,] wednesday[,] and saturday|[on] tuesdays[,] wednesdays[,] and saturdays)",
+					"out": "tuesday,wednesday,saturday"
+				},
+				{
+					"in": "(every tuesday[,] wednesday[,] and sunday|[on] tuesdays[,] wednesdays[,] and sundays)",
+					"out": "tuesday,wednesday,sunday"
+				},
+				{
+					"in": "(every tuesday[,] thursday[,] and friday|[on] tuesdays[,] thursdays[,] and fridays)",
+					"out": "tuesday,thursday,friday"
+				},
+				{
+					"in": "(every tuesday[,] thursday[,] and saturday|[on] tuesdays[,] thursdays[,] and saturdays)",
+					"out": "tuesday,thursday,saturday"
+				},
+				{
+					"in": "(every tuesday[,] thursday[,] and sunday|[on] tuesdays[,] thursdays[,] and sundays)",
+					"out": "tuesday,thursday,sunday"
+				},
+				{
+					"in": "(every tuesday[,] friday[,] and saturday|[on] tuesdays[,] fridays[,] and saturdays)",
+					"out": "tuesday,friday,saturday"
+				},
+				{
+					"in": "(every tuesday[,] friday[,] and sunday|[on] tuesdays[,] fridays[,] and sundays)",
+					"out": "tuesday,friday,sunday"
+				},
+				{
+					"in": "(every tuesday[,] saturday[,] and sunday|[on] tuesdays[,] saturdays[,] and sundays)",
+					"out": "tuesday,saturday,sunday"
+				},
+				{
+					"in": "(every wednesday[,] thursday[,] and friday|[on] wednesdays[,] thursdays[,] and fridays)",
+					"out": "wednesday,thursday,friday"
+				},
+				{
+					"in": "(every wednesday[,] thursday[,] and saturday|[on] wednesdays[,] thursdays[,] and saturdays)",
+					"out": "wednesday,thursday,saturday"
+				},
+				{
+					"in": "(every wednesday[,] thursday[,] and sunday|[on] wednesdays[,] thursdays[,] and sundays)",
+					"out": "wednesday,thursday,sunday"
+				},
+				{
+					"in": "(every wednesday[,] friday[,] and saturday|[on] wednesdays[,] fridays[,] and saturdays)",
+					"out": "wednesday,friday,saturday"
+				},
+				{
+					"in": "(every wednesday[,] friday[,] and sunday|[on] wednesdays[,] fridays[,] and sundays)",
+					"out": "wednesday,friday,sunday"
+				},
+				{
+					"in": "(every wednesday[,] saturday[,] and sunday|[on] wednesdays[,] saturdays[,] and sundays)",
+					"out": "wednesday,saturday,sunday"
+				},
+				{
+					"in": "(every thursday[,] friday[,] and saturday|[on] thursdays[,] fridays[,] and saturdays)",
+					"out": "thursday,friday,saturday"
+				},
+				{
+					"in": "(every thursday[,] friday[,] and sunday|[on] thursdays[,] fridays[,] and sundays)",
+					"out": "thursday,friday,sunday"
+				},
+				{
+					"in": "(every thursday[,] saturday[,] and sunday|[on] thursdays[,] saturdays[,] and sundays)",
+					"out": "thursday,saturday,sunday"
+				},
+				{
+					"in": "(every friday[,] saturday[,] and sunday|[on] fridays[,] saturdays[,] and sundays)",
+					"out": "friday,saturday,sunday"
+				}
+			]
+		},
+		"rem_rare": {
+			"values": [
+				{
+					"in": "(every|each) (month|year|other day|other week|two days|two weeks|second day|second week|few days|fortnight|hour|few hours|other monday|other tuesday|other wednesday|other thursday|other friday|other saturday|other sunday)",
+					"out": "rare"
+				},
+				{
+					"in": "(once|twice) a (week|month|year|day)",
+					"out": "rare"
+				},
+				{
+					"in": "(monthly|yearly|hourly|fortnightly|annually)",
+					"out": "rare"
+				}
+			]
+		},
+		"rem_daily": {
+			"values": [
+				{
+					"in": "(every|each)",
+					"out": "day"
+				}
+			]
+		},
+		"rem_every_day": {
+			"values": [
+				{
+					"in": "monday",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "friday",
+					"out": "friday"
+				},
+				{
+					"in": "saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "weekday",
+					"out": "weekdays"
+				}
+			]
+		},
+		"rem_part": {
+			"values": [
+				{
+					"in": "morning",
+					"out": "morning"
+				},
+				{
+					"in": "afternoon",
+					"out": "afternoon"
+				},
+				{
+					"in": "evening",
+					"out": "evening"
+				},
+				{
+					"in": "night",
+					"out": "night"
+				}
+			]
+		},
+		"rem_lunch": {
+			"values": [
+				{
+					"in": "(lunchtime|lunch time)",
+					"out": "lunchtime"
+				}
+			]
+		},
+		"rem_today": {
+			"values": [
+				{
+					"in": "this morning",
+					"out": "this-morning"
+				},
+				{
+					"in": "this afternoon",
+					"out": "this-afternoon"
+				},
+				{
+					"in": "this evening",
+					"out": "this-evening"
+				},
+				{
+					"in": "([later] tonight|later this evening)",
+					"out": "tonight"
+				}
+			]
+		},
+		"rem_date": {
+			"values": [
+				{
+					"in": "(1st|first)",
+					"out": 1
+				},
+				{
+					"in": "(2nd|second)",
+					"out": 2
+				},
+				{
+					"in": "(3rd|third)",
+					"out": 3
+				},
+				{
+					"in": "(4th|fourth)",
+					"out": 4
+				},
+				{
+					"in": "(5th|fifth)",
+					"out": 5
+				},
+				{
+					"in": "(6th|sixth)",
+					"out": 6
+				},
+				{
+					"in": "(7th|seventh)",
+					"out": 7
+				},
+				{
+					"in": "(8th|eighth)",
+					"out": 8
+				},
+				{
+					"in": "(9th|ninth)",
+					"out": 9
+				},
+				{
+					"in": "(10th|tenth)",
+					"out": 10
+				},
+				{
+					"in": "(11th|eleventh)",
+					"out": 11
+				},
+				{
+					"in": "(12th|twelfth)",
+					"out": 12
+				},
+				{
+					"in": "(13th|thirteenth)",
+					"out": 13
+				},
+				{
+					"in": "(14th|fourteenth)",
+					"out": 14
+				},
+				{
+					"in": "(15th|fifteenth)",
+					"out": 15
+				},
+				{
+					"in": "(16th|sixteenth)",
+					"out": 16
+				},
+				{
+					"in": "(17th|seventeenth)",
+					"out": 17
+				},
+				{
+					"in": "(18th|eighteenth)",
+					"out": 18
+				},
+				{
+					"in": "(19th|nineteenth)",
+					"out": 19
+				},
+				{
+					"in": "(20th|twentieth)",
+					"out": 20
+				},
+				{
+					"in": "(21st|twenty first)",
+					"out": 21
+				},
+				{
+					"in": "(22nd|twenty second)",
+					"out": 22
+				},
+				{
+					"in": "(23rd|twenty third)",
+					"out": 23
+				},
+				{
+					"in": "(24th|twenty fourth)",
+					"out": 24
+				},
+				{
+					"in": "(25th|twenty fifth)",
+					"out": 25
+				},
+				{
+					"in": "(26th|twenty sixth)",
+					"out": 26
+				},
+				{
+					"in": "(27th|twenty seventh)",
+					"out": 27
+				},
+				{
+					"in": "(28th|twenty eighth)",
+					"out": 28
+				},
+				{
+					"in": "(29th|twenty ninth)",
+					"out": 29
+				},
+				{
+					"in": "(30th|thirtieth)",
+					"out": 30
+				},
+				{
+					"in": "(31st|thirty first)",
+					"out": 31
+				}
+			]
+		},
+		"rem_number": {
+			"range": {
+				"from": 1,
+				"to": 31
+			}
+		},
+		"rem_month": {
+			"values": [
+				{
+					"in": "january",
+					"out": 1
+				},
+				{
+					"in": "february",
+					"out": 2
+				},
+				{
+					"in": "march",
+					"out": 3
+				},
+				{
+					"in": "april",
+					"out": 4
+				},
+				{
+					"in": "may",
+					"out": 5
+				},
+				{
+					"in": "june",
+					"out": 6
+				},
+				{
+					"in": "july",
+					"out": 7
+				},
+				{
+					"in": "august",
+					"out": 8
+				},
+				{
+					"in": "september",
+					"out": 9
+				},
+				{
+					"in": "october",
+					"out": 10
+				},
+				{
+					"in": "november",
+					"out": 11
+				},
+				{
+					"in": "december",
+					"out": 12
+				}
+			]
+		},
+		"rem_hour": {
+			"range": {
+				"from": 0,
+				"to": 23
+			}
+		},
+		"rem_minute": {
+			"range": {
+				"from": 0,
+				"to": 59
+			}
+		},
+		"rem_past": {
+			"values": [
+				{
+					"in": "half past",
+					"out": 30
+				},
+				{
+					"in": "[a] quarter past",
+					"out": 15
+				},
+				{
+					"in": "[a] quarter to",
+					"out": -15
+				},
+				{
+					"in": "ten past",
+					"out": 10
+				},
+				{
+					"in": "ten to",
+					"out": -10
+				},
+				{
+					"in": "twenty past",
+					"out": 20
+				},
+				{
+					"in": "twenty to",
+					"out": -20
+				},
+				{
+					"in": "five past",
+					"out": 5
+				},
+				{
+					"in": "five to",
+					"out": -5
+				}
+			]
+		},
+		"rem_noon": {
+			"values": [
+				{
+					"in": "(noon|midday)",
+					"out": 12
+				},
+				{
+					"in": "midnight",
+					"out": 0
+				}
+			]
+		},
+		"rem_half": {
+			"values": [
+				{
+					"in": "(am|a.m.|a.m|a m|in the morning|this morning)",
+					"out": "am"
+				},
+				{
+					"in": "(pm|p.m.|p.m|p m|in the afternoon|this afternoon|in the evening|this evening|at night|tonight)",
+					"out": "pm"
+				}
+			]
+		},
+		"rem_hours": {
+			"range": {
+				"from": 1,
+				"to": 48,
+				"words": true
+			}
+		},
+		"rem_minutes": {
+			"range": {
+				"from": 1,
+				"to": 180,
+				"words": true
+			}
+		},
+		"rem_seconds": {
+			"range": {
+				"from": 5,
+				"to": 300,
+				"words": true
+			}
+		},
+		"rem_one": {
+			"values": [
+				{
+					"in": "(an|a|one)",
+					"out": 1
+				}
+			]
+		},
+		"rem_halfhour": {
+			"values": [
+				{
+					"in": "(half an hour|half hour|a half hour|a half an hour)",
+					"out": 30
+				},
+				{
+					"in": "([a] quarter of an hour)",
+					"out": 15
+				},
+				{
+					"in": "three quarters of an hour",
+					"out": 45
+				},
+				{
+					"in": "(a couple of minutes|a couple minutes)",
+					"out": 2
+				},
+				{
+					"in": "a few minutes",
+					"out": 5
+				}
+			]
+		},
+		"rem_twohours": {
+			"values": [
+				{
+					"in": "(a couple of hours|a couple hours)",
+					"out": 2
+				}
+			]
+		},
+		"rem_fraction": {
+			"values": [
+				{
+					"in": "a half",
+					"out": 30
+				},
+				{
+					"in": "half",
+					"out": 30
+				},
+				{
+					"in": "a quarter",
+					"out": 15
+				},
+				{
+					"in": "three quarters",
+					"out": 45
+				}
+			]
+		},
+		"rem_what": {
+			"wildcard": true
+		},
+		"rem_who": {
+			"wildcard": true
+		},
+		"rem_name": {
+			"wildcard": true
+		},
+		"rem_event": {
+			"wildcard": true
+		},
+		"rem_everyone": {
+			"values": [
+				{
+					"in": "(everyone|everybody|us all|all of us|the family|the whole family|the whole house|the house|the kids|the children|the boys|the girls)",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_everywhere": {
+			"values": [
+				{
+					"in": "(everywhere|in every room|in all [the] rooms|in the whole house|all over the house|throughout the house)",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_all": {
+			"values": [
+				{
+					"in": "(all [of]|every|every single)",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_so": {
+			"values": [
+				{
+					"in": "that",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_again": {
+			"values": [
+				{
+					"in": "(again|once more)",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_no_plain": {
+			"values": [
+				"every",
+				"each",
+				"monthly",
+				"weekly",
+				"yearly",
+				"hourly",
+				"fortnightly",
+				"me",
+				"us",
+				"you"
+			]
+		},
+		"rem_next": {
+			"values": [
+				{
+					"in": "next",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_that": {
+			"values": [
+				{
+					"in": "(that|it|this)",
+					"out": "it"
+				}
+			]
+		},
+		"rem_no_who": {
+			"values": [
+				"me",
+				"us",
+				"you",
+				"to",
+				"that",
+				"about",
+				"i",
+				"alarm",
+				"timer",
+				"everyone",
+				"everybody",
+				"in",
+				"at",
+				"on",
+				"again"
+			]
+		},
+		"rem_no_name": {
+			"values": [
+				"an",
+				"a",
+				"the",
+				"my",
+				"alarm",
+				"alarms",
+				"timer",
+				"for",
+				"at",
+				"to",
+				"and",
+				"fire",
+				"smoke",
+				"burglar",
+				"house",
+				"security",
+				"all",
+				"any",
+				"every",
+				"that",
+				"this",
+				"it",
+				"next",
+				"off",
+				"of",
+				"our"
+			]
+		},
+		"rem_now": {
+			"values": [
+				{
+					"in": "(tonight|this evening|this morning|this afternoon)",
+					"out": "today"
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"rem_clock": "({rem_hour:hour} [o'clock]|{rem_hour:hour}[ ]{rem_half:half}|{rem_hour:hour} o'clock {rem_half:half}|{rem_hour:hour}(:|.| ){rem_minute:minute}|{rem_hour:hour}(:|.| ){rem_minute:minute}[ ]{rem_half:half}|{rem_past:minute} {rem_hour:hour} [o'clock] [{rem_half:half}]|{rem_noon:hour})",
+		"rem_date_of": "[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {rem_date:date} [[of] {rem_month:month}]|({rem_date:date}|{rem_number:date}) {rem_month:month}|{rem_month:month} [the] ({rem_date:date}|{rem_number:date}))",
+		"rem_at": "[(at|for|by|around|about)] <rem_clock>",
+		"rem_on": "([(on|for|from)] {rem_day:day}|[(on|for)] <rem_date_of>)",
+		"rem_length": "({rem_hours:hours} (hour|hours) [[and] {rem_minutes:minutes} (minute|minutes)]|{rem_one:hours} hour [[and] ({rem_minutes:minutes} (minute|minutes)|{rem_fraction:minutes})]|{rem_hours:hours} and {rem_fraction:minutes} hours|{rem_halfhour:minutes}|{rem_twohours:hours}|{rem_minutes:minutes} (minute|minutes|min|mins)|{rem_one:minutes} minute|{rem_seconds:seconds} (second|seconds))",
+		"rem_soon": "(in <rem_length> ['s time|time|from now]|<rem_length> from now)",
+		"rem_when": "(<rem_soon>|<rem_at> [<rem_on>] |<rem_at> {rem_today:part}|[(on|for|from)] {rem_day:day} [[in the] {rem_part:part}|[at] {rem_lunch:part}] [<rem_at>]|[(on|for)] <rem_date_of> [[in the] {rem_part:part}|[at] {rem_lunch:part}] [(at|for|by|around|about) <rem_clock>]|[in the] {rem_part:part} (of|on) <rem_on>|{rem_today:part} [<rem_at>]|(in the {rem_part:part}|at {rem_lunch:part}) [<rem_at>])",
+		"rem_to_clock": "({rem_hour:to_hour} [o'clock]|{rem_hour:to_hour}[ ]{rem_half:to_half}|{rem_hour:to_hour} o'clock {rem_half:to_half}|{rem_hour:to_hour}(:|.| ){rem_minute:to_minute}|{rem_hour:to_hour}(:|.| ){rem_minute:to_minute}[ ]{rem_half:to_half}|{rem_past:to_minute} {rem_hour:to_hour} [o'clock] [{rem_half:to_half}]|{rem_noon:to_hour})",
+		"rem_to_date_of": "[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {rem_date:to_date} [[of] {rem_month:to_month}]|({rem_date:to_date}|{rem_number:to_date}) {rem_month:to_month}|{rem_month:to_month} [the] ({rem_date:to_date}|{rem_number:to_date}))",
+		"rem_to_at": "[(at|for|by|around|about)] <rem_to_clock>",
+		"rem_to_on": "([(on|for|from)] {rem_day:to_day}|[(on|for)] <rem_to_date_of>)",
+		"rem_to_length": "({rem_hours:to_hours} (hour|hours) [[and] {rem_minutes:to_minutes} (minute|minutes)]|{rem_one:to_hours} hour [[and] ({rem_minutes:to_minutes} (minute|minutes)|{rem_fraction:to_minutes})]|{rem_hours:to_hours} and {rem_fraction:to_minutes} hours|{rem_halfhour:to_minutes}|{rem_twohours:to_hours}|{rem_minutes:to_minutes} (minute|minutes|min|mins)|{rem_one:to_minutes} minute|{rem_seconds:to_seconds} (second|seconds))",
+		"rem_to_soon": "(in <rem_to_length> ['s time|time|from now]|<rem_to_length> from now)",
+		"rem_to_when": "(<rem_to_soon>|<rem_to_at> [<rem_to_on>] |<rem_to_at> {rem_today:to_part}|[(on|for|from)] {rem_day:to_day} [[in the] {rem_part:to_part}|[at] {rem_lunch:to_part}] [<rem_to_at>]|[(on|for)] <rem_to_date_of> [[in the] {rem_part:to_part}|[at] {rem_lunch:to_part}] [(at|for|by|around|about) <rem_to_clock>]|[in the] {rem_part:to_part} (of|on) <rem_to_on>|{rem_today:to_part} [<rem_to_at>]|(in the {rem_part:to_part}|at {rem_lunch:to_part}) [<rem_to_at>])",
+		"rem_every_of": "({rem_every:every} [[in the] {rem_part:part}|[at] {rem_lunch:part}|at night]|{rem_daily:every} {rem_part:part}|(every|each) {rem_every_day:every} {rem_part:part}|on {rem_every_day:every} {rem_part:part}s|{rem_daily:every} {rem_lunch:part})",
+		"rem_often": "(<rem_every_of> [<rem_at>]|<rem_at> [on] <rem_every_of>|<rem_at> in the {rem_part:part} <rem_every_of>)",
+		"rem_time": "(<rem_when>|<rem_often>)",
+		"rem_room": "(in|for) [the] {area:room}",
+		"rem_place": "(<rem_room>|{rem_everywhere:everywhere})",
+		"rem_more": "({rem_minutes:minutes} more (minute|minutes)|{rem_hours:hours} more (hour|hours)|{rem_one:hours} more hour|another {rem_minutes:minutes} (minute|minutes))",
+		"rem_go": "((set|make|create|add|put on|start|have|get|give|schedule) [me|us|up]|(i|we) (need|want)|(i'd|we'd) like)",
+		"rem_cancel": "(cancel|delete|remove|clear|scrap|get rid of|turn off|switch off|stop|forget|forget about|take off|drop)",
+		"rem_move": "(move|change|shift|push|bring|reschedule|switch|make|delay|postpone)",
+		"rem_the": "(the|my|our|that|this)",
+		"rem_me": "(me|us)",
+		"rem_which_day": "([for|on] {rem_day:day}|[for|on] <rem_date_of>|[for] {rem_now:day})",
+		"rem_which": "([(at|for|from)] <rem_clock> [<rem_on>]|<rem_on> [<rem_at>])"
+	}
+}

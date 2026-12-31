@@ -634,6 +634,50 @@
 			"title": "CalendarFile",
 			"type": "object"
 		},
+		"CalendarResult": {
+			"additionalProperties": false,
+			"description": "What became of the calendar for alarms and reminders.",
+			"properties": {
+				"calendar": {
+					"enum": [
+						"existing",
+						"made",
+						"failed"
+					],
+					"title": "Calendar",
+					"type": "string"
+				},
+				"entity_id": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Entity Id"
+				},
+				"problem": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Problem"
+				}
+			},
+			"required": [
+				"calendar"
+			],
+			"title": "CalendarResult",
+			"type": "object"
+		},
 		"CaptureSettings": {
 			"additionalProperties": false,
 			"description": "Debug capture (design 13): bounded, so that it never becomes a store of recordings.",
@@ -2500,6 +2544,11 @@
 					],
 					"title": "Announce Address"
 				},
+				"calendar": {
+					"default": false,
+					"title": "Calendar",
+					"type": "boolean"
+				},
 				"characters": {
 					"items": {
 						"$ref": "#/$defs/CharacterSetup"
@@ -2545,6 +2594,11 @@
 		"HaSetupStart": {
 			"additionalProperties": false,
 			"properties": {
+				"calendar": {
+					"default": false,
+					"title": "Calendar",
+					"type": "boolean"
+				},
 				"ha_url": {
 					"maxLength": 2048,
 					"pattern": "^https?://[^\\s]+$",
@@ -5814,6 +5868,17 @@
 		"SetupReport": {
 			"additionalProperties": false,
 			"properties": {
+				"calendar": {
+					"anyOf": [
+						{
+							"$ref": "#/$defs/CalendarResult"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null
+				},
 				"characters": {
 					"items": {
 						"$ref": "#/$defs/CharacterResult"

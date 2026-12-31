@@ -185,6 +185,7 @@ class _Host:
     agent: Callable[[str, RequestContext], Awaitable[Outcome]]
     refused: Callable[[RequestContext], Outcome | None]
     known: Callable[[], Awaitable[Sequence[KnownPerson]]]
+    settings: SettingsStore
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -217,6 +218,14 @@ class _Host:
     async def people(self) -> Sequence[KnownPerson]:
         return await self.known()
 
+    async def note(self) -> str:
+        return await self.settings.note(self.module.id)
+
+    async def keep_note(self, note: str) -> None:
+        if len(note) > NOTE_LENGTH:
+            raise ValueError("a module's note is too long")
+        await self.settings.keep_note(self.module.id, note)
+
     def may_control(self, entity_id: str) -> bool:
         return self.control(entity_id)
 
@@ -228,6 +237,10 @@ class _Host:
 
     def report_health(self, health: Health) -> None:
         self.module.reported = health
+
+
+#: The most that a module may note for itself, in characters.
+NOTE_LENGTH = 1000
 
 
 def settings_key(module_id: str) -> str:
@@ -360,6 +373,7 @@ class ModuleHost:
                     self._delegate,
                     self._refusal,
                     self._people,
+                    self._settings,
                 ),
                 settings,
             )

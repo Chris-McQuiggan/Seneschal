@@ -553,7 +553,10 @@
 						"[<display_where>] (turn|switch|shut) off (that|it|<display_alarm>) [<display_where>]",
 						"[<display_where>] (turn|switch|shut) (that|it|<display_alarm>) off [<display_where>]",
 						"[<display_where>] stop (ringing|beeping|buzzing) [<display_where>]"
-					]
+					],
+					"metadata": {
+						"first": true
+					}
 				}
 			]
 		},

@@ -1802,6 +1802,15 @@
 					"slots": {
 						"way": "again"
 					}
+				},
+				{
+					"sentences": [
+						"snooze [(it|that|this|[the|my|that|this] (alarm|timer))] [for <length>]",
+						"(wake|call) (me|us) again in <length>"
+					],
+					"slots": {
+						"way": "snooze"
+					}
 				}
 			]
 		},
