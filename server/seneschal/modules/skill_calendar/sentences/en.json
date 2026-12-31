@@ -189,6 +189,20 @@
 							"who": "calendar_no_who"
 						}
 					}
+				},
+				{
+					"sentences": [
+						"(add|create|make|set up|put in) (a|an|the|my) {calendar_what:what} (appointment|meeting|event) <calendar_time>",
+						"(add|create|make|set up|put in) (a|an) {calendar_kind:what} <calendar_time>",
+						"(add|put) {calendar_what:what} (<calendar_on_day> <calendar_at>|<calendar_at> <calendar_on_day>)"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
 				}
 			]
 		},
@@ -815,10 +829,18 @@
 		"calendar_who": {
 			"wildcard": true
 		},
+		"calendar_kind": {
+			"values": [
+				"appointment",
+				"meeting",
+				"event"
+			]
+		},
 		"calendar_no_what": {
 			"values": [
 				"calendar",
 				"list",
+				"lists",
 				"timer",
 				"timers",
 				"alarm",

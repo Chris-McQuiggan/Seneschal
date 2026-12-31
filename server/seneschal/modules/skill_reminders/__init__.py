@@ -471,6 +471,10 @@ class RemindersSkill(Module[RemindersSettings]):
         if kind is Kind.ALARM and context.area_id is not None:
             here = [e for e in found if not e.rooms or context.area_id in e.rooms]
             found = here or found
+        if found and _text(said, "name" if kind is Kind.ALARM else "what") is not None:
+            found = [e for e in found if _fits(e, said)]
+            if not found:
+                return Outcome(key=f"{_key(kind)}.not_found", severity="warning")
         if not found:
             return Outcome(key=f"{_key(kind)}.none")
         found = found[:1] if said.get("next") else found

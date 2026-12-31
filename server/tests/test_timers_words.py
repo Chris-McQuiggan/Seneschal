@@ -408,6 +408,8 @@ ASKED: dict[str, Arguments] = {
     "check the timer": {},
     "timer status": {},
     "when will it go off": {"it": "it"},
+    "what time will it go off": {"it": "it"},
+    "what time does the pasta timer end": {"name": "pasta"},
     "when do they go off": {"it": "them"},
     "how long do they have left": {"it": "them"},
     "are they done": {"it": "them"},

@@ -13,6 +13,7 @@ from whenever import Instant, OffsetDateTime, PlainDateTime, ZonedDateTime
 from seneschal.api import (
     DECLINED,
     AgendaFact,
+    CountFact,
     Health,
     HomeAssistantError,
     HomeAssistantUnavailable,
@@ -286,6 +287,18 @@ async def test_cancelling() -> None:
     assert await house.key("alarms.cancel") == "alarms.which_days"
     assert await house.answer("all of them") == "alarms.cancelled.every"
     assert house.there == []
+
+
+async def test_asking_for_one_by_its_name() -> None:
+    house = House()
+    await house.do("reminders.add", what="put the bins out", hour=6)
+    await house.do("reminders.add", what="eat", hour=7)
+    outcome = await house.do("reminders.list", what="bin")
+    assert outcome.facts["count"] == CountFact(value=1)
+    # That one is "it" from now on.
+    assert await house.key("reminders.undo") == "reminders.cancelled"
+    assert len(house.there) == 1
+    assert await house.key("reminders.list", what="bin") == "reminders.not_found"
 
 
 async def test_the_one_at_a_time_may_be_an_alarm_or_a_reminder() -> None:

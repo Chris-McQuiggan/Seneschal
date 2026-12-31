@@ -230,7 +230,8 @@ _CANCELLED: Final = ("cancelled", "cancelled.every", "cancelled.all", "which_all
 
 def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
     """The tools that alarms and reminders both have."""
-    named: dict[str, object] = {"name": "string?"} if kind == "alarms" else {"what": "string?"}
+    called: dict[str, object] = {"name": "string?"} if kind == "alarms" else {"what": "string?"}
+    named = dict(called)
     #: Whether the words may well be for somebody else's tool: "what's planned?", "don't sing".
     loose: dict[str, object] = {"loose": "string?"} if kind == "later" else {}
     if kind == "alarms":  # "the half six one" may be a reminder
@@ -249,9 +250,10 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
                 "date": "integer?",
                 "month": "integer?",
                 "next": "string?",
+                **called,
                 **loose,
             },
-            outcomes=(*_keys(kind, "list", "none"), *_GONE),
+            outcomes=(*_keys(kind, "list", "none", "not_found"), *_GONE),
             read_only=True,
         ),
         ToolSpec(

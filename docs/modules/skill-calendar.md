@@ -61,7 +61,7 @@ Google or CalDAV calendar.
 - **A thing is found by a part of its title**, singular or plural, up to a year ahead. A calendar's own name counts
   too: "when do the bins go out?" finds "Recycling" on a calendar called "Bins". Without the word "calendar", such a
   question is only answered here when Home Assistant does not understand it and something of that name is on.
-- **Adding.** Without an end it lasts an hour, and without a time the character asks for one; "all day" is an answer.
+- **Adding.** With a day and a time the word "calendar" is not needed: "add dentist on Friday at three". Without an end it lasts an hour, and without a time the character asks for one; "all day" is an answer.
   "At three" is in the afternoon and "at nine" in the morning, unless it is said. Everything is said back with its day
   and when it begins, and "cancel that" or "no, at four" puts it right, for a minute. The new one is added before the
   old one is taken off, so that nothing is lost when that fails.

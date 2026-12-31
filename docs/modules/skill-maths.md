@@ -35,7 +35,7 @@ Approved
 
 - **Arithmetic:** plus, minus, times, divided by, percent and percent of, squared, cubed, to the
   power of, square root of, and fractions said as words ("a third of 90"). "What's 12 times 7?",
-  "what's 15 percent of 80?", "what's the square root of 144?". "And" adds two numbers ("five and six");
+  "what's 15 percent of 80?", "what's 20 percent off 60?", "what's the square root of 144?". "And" adds two numbers ("five and six");
   between two sums it makes two requests of them ("six times seven and eight times nine", design 6.6).
 - **Conversions:** "how many ounces in 200 grams?", "convert 5 miles to kilometres", "what's 180
   Celsius in Fahrenheit?", "how many millilitres in a cup?". Units, by dimension:

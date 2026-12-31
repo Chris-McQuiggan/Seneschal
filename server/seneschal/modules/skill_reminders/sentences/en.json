@@ -83,6 +83,24 @@
 				},
 				{
 					"sentences": [
+						"(when is|when's|what is|what's|what time is|what time's|at what time is) (my|the|our) alarm [set] [(for|on)] [<rem_which_day>]",
+						"(when|what time) (does|will|is) (my|the|our) alarm [be] (go off|going off|ring|due|set for|set) [<rem_which_day>]",
+						"(what time|when) (am i|are we) (getting|waking) up [<rem_which_day>]"
+					]
+				},
+				{
+					"sentences": [
+						"(when is|when's|what time is|what time's) (my|the|our) {rem_name:name} alarm"
+					],
+					"metadata": {
+						"without": {
+							"name": "rem_no_name",
+							"who": "rem_no_who"
+						}
+					}
+				},
+				{
+					"sentences": [
 						"(when|what time|at what time) (does|do|will|is) (my|the|our) (alarm|alarms) [set] [to] (go off|going off|ring|sound|set|set for|on) [<rem_which_day>]",
 						"(when is|when's|what time is|what is|what's|is) (my|the|our) alarm [set|on] [for] [<rem_which_day>]",
 						"(when|what time) (am i|are we) (getting up|waking up|being woken [up]) [<rem_which_day>]",
@@ -331,6 +349,19 @@
 						"(what|which) reminder is {rem_next:next}",
 						"(what is|what's|when is|when's) the {rem_next:next} reminder",
 						"how long [is it|have (i|we) got|do (i|we) have] (until|till|before|to) (my|the|our) [{rem_next:next}] reminder [(goes|is going) off|rings]"
+					]
+				},
+				{
+					"sentences": [
+						"(when is|when's|what is|what's|what time is|what time's|at what time is) (my|the|our) reminder [set] [(for|on)] [<rem_which_day>]",
+						"(when|what time) (does|will|is) (my|the|our) reminder [be] (go off|going off|ring|due|set for|set) [<rem_which_day>]",
+						"when are you (reminding|going to remind) (me|us) [<rem_which_day>]"
+					]
+				},
+				{
+					"sentences": [
+						"(when is|when's|what time is|what time's) (my|the|our) {rem_what:what} reminder",
+						"when are you (reminding|going to remind) (me|us) (to|about|of) {rem_what:what}"
 					]
 				},
 				{
