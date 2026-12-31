@@ -25,7 +25,6 @@ from seneschal.api import (
     TextFact,
 )
 from seneschal.modules import skill_mealie as mealie
-from seneschal.modules.intent_templates import TemplateIntents
 from seneschal.modules.skill_mealie import MealieSettings, MealieSkill, kitchen
 from tests.fakes.host import FakeHa, FakeHost
 from tests.fakes.house import CHAT, HALL, Places, Speaking, at, settle
@@ -888,17 +887,16 @@ async def test_beside_every_other_skill(api: Api) -> None:
     assert (await api.call("PUT", f"{path}/enabled", {"enabled": True}))[0] == 200
     # A list is only offered while it may be controlled, and to-do lists may be.
     assert await api.call("GET", choices) == (200, [{"value": SHOP, "name": "Supermarket"}])
-    recognizer = api.core.modules.instance("core.intent.templates")
-    assert isinstance(recognizer, TemplateIntents)
     for said, tool in (
         ("what's for dinner", "core.meals.planned"),
         ("what are we eating this week", "core.meals.planned"),
         ("let's have pizza for dinner on Friday", "core.meals.plan"),
+        ("plan lasagne for tomorrow", "core.meals.plan"),
         ("what do we need for tonight's dinner", "core.recipes.ingredients"),
         ("add the ingredients for lasagne to the shopping list", "core.recipes.add_to_list"),
         ("play dinner jazz", "core.music.play"),
     ):
-        found = recognizer.recognize(said, HERE.model_copy(update={"text": said}))
+        found = api.core.conversation.matches(HERE.model_copy(update={"text": said}))
         assert found, said
         assert found[0].tool_id == tool
     api.ha.handlers.pop("config/entity_registry/list_for_display")

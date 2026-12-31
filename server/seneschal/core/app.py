@@ -195,6 +195,7 @@ from seneschal.core.settings import (
 from seneschal.core.settings_export import Section
 from seneschal.core.storage import Database
 from seneschal.core.tracing import Tracing
+from seneschal.core.unasked import Unasked
 from seneschal.core.updates import UPDATE_SETTINGS, UpdateCheck, UpdateSettings
 from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
@@ -427,6 +428,7 @@ class Core:
                 heard=lambda c, text: self.identity.ledger.take(c, text, 0),
                 said=self._said_at,
             ),
+            requests=Unasked(self),
             delegate=self._delegated,
             refusal=self._refused,
             people=self._known_people,
@@ -937,13 +939,22 @@ class Core:
         self._load_sentences()
         await self.audit.record(actor, "tool.sentences", {"tool": tool, "locale": locale})
 
-    async def try_sentence(self, text: str, locale: str) -> TriedSentence:
-        """What a request would do, whichever character it is said to; nothing is run. Home
-        Assistant is asked only when no tool matches."""
+    async def try_sentence(
+        self, text: str, locale: str, where: RequestContext | None = None
+    ) -> TriedSentence:
+        """What a request would do, whichever character it is said to, in the room of the request
+        `where` it is if any; nothing is run. Home Assistant is asked only when no tool matches."""
         module = self.modules.instance(INTENT_MODULE)
         text = self._to_a_character(text, called)
-        context = RequestContext(
-            character_id="panel", language=locale, text=text, timezone=self.conversation.timezone
+        context = (
+            where.model_copy(update={"text": text, "language": locale})
+            if where is not None
+            else RequestContext(
+                character_id="panel",
+                language=locale,
+                text=text,
+                timezone=self.conversation.timezone,
+            )
         )
         people = await self.identity.names()
         claim = (
@@ -963,7 +974,7 @@ class Core:
 
         async def instead(text: str) -> TriedSentence:
             """What it would do as another text."""
-            tried = await self.try_sentence(text, locale)
+            tried = await self.try_sentence(text, locale, where)
             return replace(tried, person=person, meaning=meaning or tried.meaning)
 
         ending = self._ending(text) if person is None else None
@@ -980,7 +991,7 @@ class Core:
             )
         if person is None and self._asks_again(text, matches):
             return TriedSentence(None, meaning, matches, (), silent=False, again=True)
-        if each := await self._each([text], context):
+        if each := await self._each([text], context, where):
             return TriedSentence(person, meaning, (), (), False, ending, requests=each)
         plain = None if matches else self.conversation.plainly(text)
         if plain and tools_for(plain):
@@ -1002,7 +1013,7 @@ class Core:
         return _tried(home, last, person=person, meaning=meaning, matches=matches, ends=ending)
 
     async def _each(
-        self, ways: Iterable[str], context: RequestContext
+        self, ways: Iterable[str], context: RequestContext, where: RequestContext | None = None
     ) -> tuple[tuple[str, TriedSentence], ...]:
         """The requests in a sentence with several, to whichever character it is said, with what
         each would do: for the first of these `ways` to put it that is several."""
@@ -1011,7 +1022,7 @@ class Core:
                 asked = context.model_copy(update={"text": said})
                 if parts := await self.conversation.taken_apart(asked):
                     locale = context.language
-                    return tuple([(p, await self.try_sentence(p, locale)) for p in parts])
+                    return tuple([(p, await self.try_sentence(p, locale, where)) for p in parts])
         return ()
 
     async def _at_home(

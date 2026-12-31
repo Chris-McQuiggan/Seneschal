@@ -602,7 +602,7 @@ nothing to catch up on:
 
 | Message            | What                                                                                |
 | ------------------ | ----------------------------------------------------------------------------------- |
-| `reminders.coming` | Every alarm and reminder that is set, the soonest first                             |
+| `reminders.coming` | Every alarm, reminder and request for later that is set, the soonest first          |
 | `reminders.due`    | The reminders whose time has come where the client is, and which ones were answered |
 
 ### What is coming
@@ -632,6 +632,8 @@ nothing to catch up on:
 - What repeats is there once, with its next time. `days` is empty where it repeats in another way than on days
   of the week, such as each month.
 - No `rooms` means the whole home. An alarm's `text` is its name, which it may not have.
+- A `kind` of `request` is something to do then: `text` is what the `character` was asked for, such as "Turn off the
+  lights". Nothing is sent when it is done. Leave out a `kind` that you do not know.
 - An alarm rings as a timer of the satellite, so there is no message for it here.
 
 ### What is due
@@ -675,19 +677,21 @@ Each of these is a request, which the core checks as it does what somebody says:
 - A change is whole: what it leaves out is empty. Only `days` may be null, which keeps them. Send null for
   one that repeats in another way than on days of the week.
 - `rooms` are IDs from the `rooms` of `reminders.coming`, and an alarm can ring only where `alarms` is true.
+- A request is asked for by voice, so `reminders.add` takes none. It stays with its character when it is changed.
 - `person` is a name. A client that is [told who asked](#who-asked) gets the names from `people.list`.
 - Without `minutes`, `later` is as long as the administrator chose.
 
 The answer is `{"done": true, "reason": null}`, or says why it was not done:
 
-| `reason`    | Means                                                                      |
-| ----------- | -------------------------------------------------------------------------- |
-| `gone`      | There is no such one any more                                              |
-| `past`      | That time is over                                                          |
-| `no_text`   | A reminder needs something to say                                          |
-| `no_room`   | There is no such room, or nothing there that could ring, or say or show it |
-| `no_person` | Seneschal knows nobody of that name                                        |
-| `away`      | The calendar cannot be reached, or did not take it                         |
+| `reason`         | Means                                                                            |
+| ---------------- | -------------------------------------------------------------------------------- |
+| `gone`           | There is no such one any more                                                    |
+| `past`           | That time is over                                                                |
+| `no_text`        | A reminder needs something to say                                                |
+| `no_room`        | There is no such room, or nothing there that could ring, or say or show it       |
+| `no_person`      | Seneschal knows nobody of that name                                              |
+| `not_understood` | Nothing would come of a request in those words, or its character may not do that |
+| `away`           | The calendar cannot be reached, or did not take it                               |
 
 What was changed then comes with the next `reminders.coming`, often a second later: show a change as pending
 until then. While `changeable` is false the administrator lets the client only show them, and each request gets

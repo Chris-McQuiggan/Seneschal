@@ -3030,6 +3030,118 @@
 			"say": "Forgive me, the calendar for alarms and reminders isn't answering."
 		}
 	],
+	"core.later.set": [
+		{
+			"when": "facts.every != none",
+			"say": "I'll see to it {every}, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": [
+				"[nod] I'll see to it {when}: {what}.",
+				"It shall be done {when}: {what}."
+			]
+		}
+	],
+	"core.later.changed": [
+		{
+			"when": "facts.every != none",
+			"say": "I'll see to it {every} now, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": "As you wish. I'll see to it {when} instead: {what}."
+		}
+	],
+	"core.later.what_time": [
+		{
+			"say": [
+				"At what hour?",
+				"What time shall I do it?"
+			]
+		}
+	],
+	"core.later.which_half": [
+		{
+			"say": "In the morning, or in the evening?"
+		}
+	],
+	"core.later.past": [
+		{
+			"say": "That hour has gone by already. What time shall it be?"
+		}
+	],
+	"core.later.list": [
+		{
+			"say": [
+				"{things:relative}.",
+				"I'm to see to these: {things:relative}."
+			]
+		}
+	],
+	"core.later.none": [
+		{
+			"say": [
+				"There's nothing I'm to do.",
+				"Nothing is planned. A quiet time, then."
+			]
+		}
+	],
+	"core.later.not_found": [
+		{
+			"say": "I have nothing like that planned."
+		}
+	],
+	"core.later.which": [
+		{
+			"say": "Which one: {things:relative}?"
+		}
+	],
+	"core.later.which_days": [
+		{
+			"say": "That one comes {every}: {what}. Only the next one, or all of them?"
+		}
+	],
+	"core.later.which_all": [
+		{
+			"say": "There are {count} things planned: {things:relative}. Shall I let them all go?"
+		}
+	],
+	"core.later.cancelled": [
+		{
+			"say": "I'll leave that be, {when}: {what}."
+		}
+	],
+	"core.later.cancelled.every": [
+		{
+			"say": "I'll leave that be, {every}: {what}."
+		}
+	],
+	"core.later.cancelled.all": [
+		{
+			"say": "All {count} are cancelled."
+		}
+	],
+	"core.later.not_understood": [
+		{
+			"say": "I could do something later, but I wouldn't know how to do that, I'm afraid."
+		}
+	],
+	"core.later.personal": [
+		{
+			"say": "That depends on who asks, and later I couldn't tell. You'd have to ask me then."
+		}
+	],
+	"core.later.not_done": [
+		{
+			"say": "Forgive me, I was to do this at {when}, and it didn't work: {what}."
+		}
+	],
+	"core.later.not_done.late": [
+		{
+			"say": "Forgive me, I was to do this at {when}, but I was away, and it was not done: {what}."
+		}
+	],
 	"core.calendar.agenda": [
 		{
 			"say": [

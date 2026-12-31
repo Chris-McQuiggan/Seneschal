@@ -213,11 +213,23 @@
 			"type": "object"
 		},
 		"ComingReminder": {
-			"description": "An alarm or a reminder that is set. Of one that repeats, its next time.",
+			"description": "An alarm, a reminder or a request for later that is set. Of one that repeats, its next\ntime.",
 			"properties": {
 				"at": {
 					"title": "At",
 					"type": "string"
+				},
+				"character": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Character"
 				},
 				"days": {
 					"default": [],
@@ -243,7 +255,8 @@
 				"kind": {
 					"enum": [
 						"alarm",
-						"reminder"
+						"reminder",
+						"request"
 					],
 					"title": "Kind",
 					"type": "string"
@@ -1126,7 +1139,7 @@
 			"type": "object"
 		},
 		"ReminderChange": {
-			"description": "`reminders.change`, from a client: what one that is coming is to be instead, whole.",
+			"description": "`reminders.change`, from a client: what one that is coming is to be instead, whole. A request\nstays with its character, and is for no person.",
 			"properties": {
 				"at": {
 					"$ref": "#/$defs/HomeTime"
@@ -1220,7 +1233,8 @@
 								"no_text",
 								"no_room",
 								"no_person",
-								"away"
+								"away",
+								"not_understood"
 							],
 							"type": "string"
 						},
@@ -1260,7 +1274,7 @@
 			"type": "object"
 		},
 		"RemindersComing": {
-			"description": "`reminders.coming`, from the core to a client that can show `reminders`: every alarm and\nreminder that is set at home, the soonest first, at most `MAX_COMING`. Sent when it connects\nand again after each change.",
+			"description": "`reminders.coming`, from the core to a client that can show `reminders`: every alarm,\nreminder and request for later that is set at home, the soonest first, at most `MAX_COMING`.\nSent when it connects and again after each change.",
 			"properties": {
 				"changeable": {
 					"default": false,

@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Collection, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import EntryPoint, entry_points
@@ -23,6 +23,7 @@ from seneschal.api import (
     Announced,
     Announcements,
     AreaRef,
+    Carried,
     ControlList,
     DisplayClient,
     DisplayClients,
@@ -30,6 +31,7 @@ from seneschal.api import (
     FloorRef,
     Health,
     HomeAssistant,
+    IntentMatch,
     KnownPerson,
     Manifest,
     Message,
@@ -37,7 +39,9 @@ from seneschal.api import (
     Outcome,
     OutcomeSpec,
     Places,
+    Rehearsal,
     RequestContext,
+    Requests,
     RuntimeTools,
     SatellitePlace,
     SatelliteState,
@@ -128,6 +132,26 @@ class NoDisplays:
         return lambda: None
 
 
+class NoRequests:
+    """No characters to ask for anything."""
+
+    def characters(self) -> dict[str, str]:
+        return {}
+
+    def matches(
+        self, text: str, context: RequestContext, without: Collection[str] = ()
+    ) -> tuple[tuple[IntentMatch, ToolSpec], ...]:
+        return ()
+
+    async def rehearse(self, text: str, context: RequestContext) -> Rehearsal:
+        return Rehearsal(instead=Outcome(key="core.ha.unavailable", severity="error"))
+
+    async def carry_out(
+        self, text: str, character_id: str, place: SatellitePlace | None, area_id: str | None
+    ) -> tuple[Carried, ...]:
+        return (Carried(outcome=Outcome(key="core.ha.unavailable", severity="error")),)
+
+
 async def _nobody(_text: str, _context: RequestContext) -> Outcome:
     """Home Assistant's own agent before the core can ask it anything."""
     return Outcome(key="core.ha.unavailable", severity="error")
@@ -190,6 +214,7 @@ class _Host:
     feed: ActivityFeed
     box: FeedbackBox
     speaking: Announcements
+    asking: Requests
     control: Callable[[str], bool]
     agent: Callable[[str, RequestContext], Awaitable[Outcome]]
     refused: Callable[[RequestContext], Outcome | None]
@@ -223,6 +248,10 @@ class _Host:
     @property
     def announcements(self) -> Announcements:
         return self.speaking
+
+    @property
+    def requests(self) -> Requests:
+        return self.asking
 
     async def people(self) -> Sequence[KnownPerson]:
         return await self.known()
@@ -269,6 +298,7 @@ class ModuleHost:
         *,
         feedback: FeedbackBox | None = None,
         announcements: Announcements | None = None,
+        requests: Requests | None = None,
         delegate: Callable[[str, RequestContext], Awaitable[Outcome]] = _nobody,
         refusal: Callable[[RequestContext], Outcome | None] = _nothing_allowed,
         people: Callable[[], Awaitable[Sequence[KnownPerson]]] = _no_people,
@@ -280,6 +310,7 @@ class ModuleHost:
         self._activity = NoActivity() if activity is None else activity
         self._feedback = NoFeedback() if feedback is None else feedback
         self._announcements = NoAnnouncements() if announcements is None else announcements
+        self._requests = NoRequests() if requests is None else requests
         self._delegate = delegate
         self._refusal = refusal
         self._people = people
@@ -378,6 +409,7 @@ class ModuleHost:
                     self._activity,
                     self._feedback,
                     self._announcements,
+                    self._requests,
                     self.may_control,
                     self._delegate,
                     self._refusal,

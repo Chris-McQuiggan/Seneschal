@@ -35,6 +35,7 @@ from seneschal.api import (
     DECLINED,
     Activity,
     Ask,
+    Carried,
     Claim,
     ClaimRecognizer,
     Fact,
@@ -106,6 +107,8 @@ AGAIN = "core.conversation.again"
 NO_MATCH = "core.ha.no_match"
 #: It understood one, and has nothing by that name.
 NOTHING_THERE = "core.ha.error.no_valid_targets"
+#: The answers to a question for it begin so.
+ANSWERS = "core.ha.query_answer"
 #: Some of what was asked was done, and some not.
 PARTLY_DONE = "core.ha.partly_done"
 #: Outcomes of Home Assistant's that leave a request to the sentences that are tried last.
@@ -1459,13 +1462,77 @@ class Conversation:
         _note_tool(by)
         return outcome
 
-    def matches(self, context: RequestContext, *, last: bool = False) -> tuple[IntentMatch, ...]:
-        """The tool calls a request would be tried as, for the panel; nothing is run."""
-        return tuple(match for _, match in self._matches(context, last=last))
+    async def carry_out(
+        self,
+        text: str,
+        character: Character,
+        *,
+        area_id: str | None,
+        device_id: str | None,
+        satellite_id: str | None,
+    ) -> tuple[Carried, ...]:
+        """Do what a text asks for, said by nobody in a room (`seneschal.api.Requests`)."""
+        context = RequestContext(
+            character_id=character.id,
+            language=character.language,
+            character_name=character.name,
+            text=self._meaning(text) or text,
+            device_id=device_id,
+            satellite_id=satellite_id,
+            area_id=area_id,
+            timezone=self.timezone,
+            world=self._world_now(),
+            turn=next(self._turns),
+        )
+        # Without a key no question waits: it would take the next thing said there for its answer.
+        request = _Request(character, context, Turn(), None, self._reading(context), nobody=True)
+        entered = _exchange.set(Exchange(character_id=character.id, text=text))
+        try:
+            with self._tracer.start_as_current_span(
+                "later", attributes={"seneschal.character": character.id}
+            ):
+                done: list[Carried] = []
+                parts = await self.requests(context, request.reading) or (context.text,)
+                for part in parts:
+                    outcome = await self._alone(part, request, done[-1].outcome.key if done else "")
+                    done.append(Carried(outcome=outcome, reads=self._read(outcome)))
+                return tuple(done)
+        finally:
+            _exchange.reset(entered)
 
-    def _matches(self, context: RequestContext, *, last: bool = False) -> tuple[_ToolCall, ...]:
+    def _read(self, outcome: Outcome) -> bool:
+        """Whether what was just done only answered a question."""
+        spec = self._spec(_noted_tool() or "")
+        return outcome.key.startswith(ANSWERS) or (spec is not None and spec.read_only)
+
+    def not_for(self, character: Character, matches: Sequence[IntentMatch]) -> Outcome | None:
+        """Why a character may do none of these for nobody in particular; None when it may."""
+        why: Outcome | None = None
+        for match in matches:
+            spec = self._spec(match.tool_id)
+            if spec is None:
+                continue
+            owner = self._owner(match.tool_id)
+            if not spec.anyones and not character.permissions.allows(owner, match.tool_id):
+                why = why or self._not_permitted(character, owner, match.tool_id)
+            elif not spec.anyones and self._need(spec) != "none":
+                why = why or Outcome(key="core.person.unknown", severity="warning")
+            else:
+                return None
+        return why
+
+    def matches(
+        self, context: RequestContext, *, last: bool = False, without: Collection[str] = ()
+    ) -> tuple[IntentMatch, ...]:
+        """The tool calls a request would be tried as, for the panel; nothing is run."""
+        return tuple(match for _, match in self._matches(context, last=last, without=without))
+
+    def _matches(
+        self, context: RequestContext, *, last: bool = False, without: Collection[str] = ()
+    ) -> tuple[_ToolCall, ...]:
         """The tool calls the sentence templates give, best first, but for those that their skill
-        says they are not for; with `last`, those of the sentences that are tried last."""
+        says they are not for; with `last`, those of the sentences that are tried last. A skill
+        that asks this to tell whether a tool is for it leaves that tool out (`without`)."""
         recognizer = self._modules.instance(INTENT_MODULE)
         if not isinstance(recognizer, IntentRecognizer):
             return ()
@@ -1483,6 +1550,8 @@ class Conversation:
         tools = self._modules.tools()
         calls: list[_ToolCall] = []
         for match in matches:
+            if match.tool_id in without:
+                continue
             owner = tools.get(match.tool_id)
             skill = self._modules.instance(owner[0]) if owner else None
             if isinstance(skill, Skill) and not self._declined(

@@ -3017,6 +3017,115 @@
 			"say": "The calendar for alarms and reminders is out of reach at present."
 		}
 	],
+	"core.later.set": [
+		{
+			"when": "facts.every != none",
+			"say": "It is on my itinerary {every}, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": [
+				"I shall see to it {when}: {what}.",
+				"[nod] I've made a note of it, {when}: {what}."
+			]
+		}
+	],
+	"core.later.changed": [
+		{
+			"when": "facts.every != none",
+			"say": "A change of course: {every}, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": "A change of course, {when}: {what}."
+		}
+	],
+	"core.later.what_time": [
+		{
+			"say": "At what hour?"
+		}
+	],
+	"core.later.which_half": [
+		{
+			"say": "In the morning or in the evening?"
+		}
+	],
+	"core.later.past": [
+		{
+			"say": "That hour lies behind us. What time shall I note?"
+		}
+	],
+	"core.later.list": [
+		{
+			"say": [
+				"{things:relative}.",
+				"My itinerary says: {things:relative}."
+			]
+		}
+	],
+	"core.later.none": [
+		{
+			"say": [
+				"My itinerary is blank.",
+				"There is nothing I am to do."
+			]
+		}
+	],
+	"core.later.not_found": [
+		{
+			"say": "I find nothing like that on my itinerary."
+		}
+	],
+	"core.later.which": [
+		{
+			"say": "Which one do you mean: {things:relative}?"
+		}
+	],
+	"core.later.which_days": [
+		{
+			"say": "That one comes {every}: {what}. Only the next one, or all of them?"
+		}
+	],
+	"core.later.which_all": [
+		{
+			"say": "There are {count} entries: {things:relative}. Shall I strike them all out?"
+		}
+	],
+	"core.later.cancelled": [
+		{
+			"say": "Struck from my itinerary, {when}: {what}."
+		}
+	],
+	"core.later.cancelled.every": [
+		{
+			"say": "Struck from my itinerary, {every}: {what}."
+		}
+	],
+	"core.later.cancelled.all": [
+		{
+			"say": "All {count} entries, struck from my itinerary."
+		}
+	],
+	"core.later.not_understood": [
+		{
+			"say": "I can do a thing later, but that one is on none of my maps."
+		}
+	],
+	"core.later.personal": [
+		{
+			"say": "That depends on who is asking, and at that hour I could not tell."
+		}
+	],
+	"core.later.not_done": [
+		{
+			"say": "I regret to report that this, for {when}, did not work: {what}."
+		}
+	],
+	"core.later.not_done.late": [
+		{
+			"say": "I regret to report that I was away at {when}, and this was not done: {what}."
+		}
+	],
 	"core.calendar.agenda": [
 		{
 			"say": [

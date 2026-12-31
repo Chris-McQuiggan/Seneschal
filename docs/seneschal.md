@@ -1120,7 +1120,7 @@ of patterns the administrator can change (section 13).
 | `core.skill.weather` (v2)   | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
 | `core.skill.lists` (v2)     | `add`, `read`, `mine`, `has`, `done`, `remove`, `clear`, `which`: the shopping list, the to-do lists and any other, several things at once, and what is due; `undo`, `other`: putting that right                                                      |
 | `core.skill.calendar` (v2)  | `agenda`, `next`, `find`, `free`, `add`: what is on for the household or a person, when something is, whether a day is free, and adding to a calendar; `undo`, `other`: putting that right                                                            |
-| `core.skill.reminders` (v2) | `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`, not built: doing something at a time                                                                                         |
+| `core.skill.reminders` (v2) | `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`: doing what is asked for at a time                                                                                            |
 | `core.skill.homeassistant`  | As section 9.1                                                                                                                                                                                                                                        |
 
 ### 9.3 App skills (v2)
@@ -1336,7 +1336,7 @@ client says what it can do.
   to speak (`assistant.wait`), and ends the wait when nobody has (section 6.5). One that cannot tell
   whether someone is speaking must not say so.
 - **Alarms and reminders** (v2). A client that can show them is told which reminder is due where it is, until somebody
-  answers it, and what is coming, which can be changed there. The administrator can switch either off for a display
+  answers it, and what is coming, requests for later too, which can be changed there. The administrator can switch either off for a display
   ([ADR-034](adr/ADR-034-alarms-and-reminders-in-a-calendar.md)).
 - **Offline clients.** Seneschal remembers what each pairing's client last said of itself and
   declared, so that the panel shows its commands and sets its voice settings while it is offline.
@@ -1526,7 +1526,7 @@ Pi 4 itself works, but much more slowly, and has no target.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
   Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast (built); the
-  home's lists (built); calendars (built); alarms and reminders, by voice and on displays (built), and requests for later; telling the administrator that a
+  home's lists (built); calendars (built); alarms, reminders and requests for later, by voice and on displays (built); telling the administrator that a
   reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms
   (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;

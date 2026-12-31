@@ -731,13 +731,18 @@ class RemindersDue(Message):
 
 
 class ComingReminder(Message):
-    """An alarm or a reminder that is set. Of one that repeats, its next time."""
+    """An alarm, a reminder or a request for later that is set. Of one that repeats, its next
+    time."""
 
     #: What a request about it names. It changes when the time does.
     id: str
-    kind: Literal["alarm", "reminder"]
-    #: What it says, or what the alarm is called; empty for an alarm without a name.
+    #: `request`: a character does what the text asks for then. Others may follow: a client leaves
+    #: out what it does not know.
+    kind: Literal["alarm", "reminder", "request"]
+    #: What it says or asks for, or what the alarm is called; empty for an alarm without a name.
     text: str = ""
+    #: The name of the character that carries out a request.
+    character: str | None = None
     #: When it is next, as ISO 8601 with an offset.
     at: str
     person: str | None = None
@@ -757,9 +762,9 @@ class ReminderRoom(Named):
 
 
 class RemindersComing(Message):
-    """`reminders.coming`, from the core to a client that can show `reminders`: every alarm and
-    reminder that is set at home, the soonest first, at most `MAX_COMING`. Sent when it connects
-    and again after each change."""
+    """`reminders.coming`, from the core to a client that can show `reminders`: every alarm,
+    reminder and request for later that is set at home, the soonest first, at most `MAX_COMING`.
+    Sent when it connects and again after each change."""
 
     #: `ok`; `away` while Home Assistant or its calendar cannot be read: the client keeps what it
     #: had, as out of date, and nothing can be changed; `not_set_up` when no calendar was chosen,
@@ -800,7 +805,8 @@ class ReminderAdd(Message):
 
 
 class ReminderChange(Message):
-    """`reminders.change`, from a client: what one that is coming is to be instead, whole."""
+    """`reminders.change`, from a client: what one that is coming is to be instead, whole. A request
+    stays with its character, and is for no person."""
 
     id: str = Field(min_length=1, max_length=64)
     #: Of one that repeats, whether every one from this on changes, or only this one.
@@ -831,8 +837,11 @@ class ReminderResult(Message):
     #: `gone`: there is no such one any more; `past`: that time is over; `no_text`: a reminder
     #: needs something to say; `no_room`: there is no such room, or nothing in it that could ring or
     #: say it; `no_person`: Seneschal knows nobody of that name; `away`: the calendar cannot be
-    #: reached or did not take it.
-    reason: Literal["gone", "past", "no_text", "no_room", "no_person", "away"] | None = None
+    #: reached or did not take it; `not_understood`: nothing would understand a request that way, or
+    #: its character may not do that.
+    reason: (
+        Literal["gone", "past", "no_text", "no_room", "no_person", "away", "not_understood"] | None
+    ) = None
 
 
 class RpcError(Message):
