@@ -12,6 +12,7 @@ import { savedSettingsKey } from "../savedSettings";
 import { CONTROL_PATTERNS, guardedAllowed } from "../controlPatterns";
 import {
 	CHOICE_PER_PERSON,
+	CHOICES_OF_PEOPLE,
 	type Draft,
 	DraftError,
 	type Field,
@@ -21,6 +22,7 @@ import {
 	toDraft,
 } from "../schemaForm";
 import ChoicePerPerson from "./ChoicePerPerson.vue";
+import ChoicesOfPeople from "./ChoicesOfPeople.vue";
 
 /** Settings another page edits, by module and field, with that page's route: the form links to
  * the page, so that each setting is edited in one place. */
@@ -111,7 +113,8 @@ function choices(field: Field): { title: string; value: string }[] {
 /** Ask the module what its settings may be; one that is off, or cannot say, offers nothing. */
 async function offer(): Promise<void> {
 	for (const field of fields.value) {
-		const perPerson = field.format === CHOICE_PER_PERSON;
+		const perPerson =
+			field.format === CHOICE_PER_PERSON || field.format === CHOICES_OF_PEOPLE;
 		if (field.format !== MODULE_CHOICE && !perPerson) continue;
 		if (perPerson && !people.value) {
 			const known = await api<PeopleOut>("GET", "/people").catch(() => null);
@@ -265,6 +268,16 @@ onMounted(async () => {
 					/>
 					<ChoicePerPerson
 						v-else-if="field.format === CHOICE_PER_PERSON"
+						v-model="drafts[field.name]!"
+						:label="message(field)"
+						:hint="message(field, 'Hint')"
+						:choices="offered[field.name] ?? []"
+						:people="people"
+						:problem="problems[field.name]"
+						:data-field="field.name"
+					/>
+					<ChoicesOfPeople
+						v-else-if="field.format === CHOICES_OF_PEOPLE"
 						v-model="drafts[field.name]!"
 						:label="message(field)"
 						:hint="message(field, 'Hint')"

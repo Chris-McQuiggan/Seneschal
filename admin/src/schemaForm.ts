@@ -13,6 +13,8 @@ export type FieldKind =
 export const MODULE_CHOICE = "module-choice";
 /** The same for each person: a map from their ID to one of the choices. */
 export const CHOICE_PER_PERSON = "module-choice-per-person";
+/** Which of the choices are used, and whom each is for: a map from them. */
+export const CHOICES_OF_PEOPLE = "module-choices-of-people";
 
 export interface Field {
 	name: string;

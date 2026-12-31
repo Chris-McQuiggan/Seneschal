@@ -1,0 +1,901 @@
+{
+	"language": "en",
+	"intents": {
+		"core.calendar.agenda": {
+			"data": [
+				{
+					"sentences": [
+						"<calendar_whats> [planned|happening|going on] <calendar_s> [<calendar_when>]",
+						"(<calendar_whats>|what is there|what's there) <calendar_when> <calendar_s>",
+						"what are {calendar_ours:whose} plans [for] <calendar_when>",
+						"what are {calendar_mine:whose} plans [for] <calendar_when>",
+						"what are the plans [for] <calendar_when>",
+						"<calendar_tell> [what's on] (the|our) <calendar_cal> [<calendar_when>]",
+						"<calendar_tell> [what's on] {calendar_mine:whose} <calendar_cal> [<calendar_when>]",
+						"<calendar_tell> [what's on] [the|our] {calendar_who:who} <calendar_cal> [<calendar_when>]",
+						"(what does|what's) (the|our) <calendar_cal> (say|look like|like) [<calendar_when>]",
+						"(what does|what's) {calendar_mine:whose} <calendar_cal> (say|look like|like) [<calendar_when>]",
+						"(what does|what's) [the|our] {calendar_who:who} <calendar_cal> (say|look like|like) [<calendar_when>]",
+						"what's {calendar_mine:whose} (day|schedule) [look] [like] [<calendar_when>]",
+						"what does {calendar_mine:whose} (day|week|schedule) look like [<calendar_when>]"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"<calendar_whats> (on|happening|going on|planned|coming up) <calendar_when>",
+						"<calendar_whats> (on|happening|going on|planned|coming up) for {calendar_ours:whose} <calendar_when>",
+						"(what are|what's|what is) {calendar_ours:whose} (doing|up to) <calendar_when>",
+						"what am {calendar_i:whose} (doing|up to) <calendar_when>",
+						"what (have|do) {calendar_i:whose} (got|have) (on|planned) <calendar_when>",
+						"what (have|do) {calendar_ours:whose} (got|have) (on|planned) <calendar_when>",
+						"what have {calendar_i:whose} got <calendar_when>",
+						"what do {calendar_i:whose} have <calendar_when>",
+						"what have {calendar_ours:whose} got <calendar_when>",
+						"(what are|do {calendar_i:whose} have|do {calendar_ours:whose} have|have {calendar_i:whose} got) [my|our|any] (plans|appointments|events) [for] <calendar_when>",
+						"(what is|what's) {calendar_who:who} (doing|up to) <calendar_when>",
+						"what (does|has) {calendar_who:who} (have|got) [on|planned] <calendar_when>"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.calendar.next": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is|what comes) [up] next <calendar_s>",
+						"what's the next (thing|event|appointment) [<calendar_s>]",
+						"(when is|when's|what's|what is) (the|our) next (appointment|event)",
+						"(when is|when's|what's|what is) {calendar_mine:whose} next (appointment|event|meeting)",
+						"(when is|when's|what's|what is) {calendar_who:who} next (appointment|event|meeting)",
+						"what do {calendar_i:whose} have [on] next",
+						"what have {calendar_i:whose} got [on] next"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
+				}
+			]
+		},
+		"core.calendar.find": {
+			"data": [
+				{
+					"sentences": [
+						"(when is|when's|when are|what day is|what time is) {calendar_what:what} <calendar_s>",
+						"(is|are) {calendar_what:what} <calendar_s>",
+						"(find|look up|look for) {calendar_what:what} <calendar_s>"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"{calendar_where:where} (is|are) {calendar_what:what} <calendar_s>",
+						"{calendar_where:where}'s {calendar_what:what} <calendar_s>"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(when is|when's|when are|what day is|what time is|when do|when does|when did we say) {calendar_what:what} [happening|taking place|go out|get collected|start|starting|due]",
+						"when do {calendar_i:whose} (go to|have|see) {calendar_what:what}",
+						"when do {calendar_ours:whose} (go to|have|see) {calendar_what:what}",
+						"when (am|are) (i|we) (going to|seeing) {calendar_what:what}"
+					],
+					"slots": {
+						"maybe": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "calendar_no_maybe"
+						},
+						"last": true
+					}
+				},
+				{
+					"sentences": [
+						"{calendar_where:where} (is|are) {calendar_what:what}",
+						"where's {calendar_what:what}"
+					],
+					"slots": {
+						"maybe": "yes",
+						"where": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "calendar_no_maybe"
+						},
+						"last": true
+					}
+				}
+			]
+		},
+		"core.calendar.free": {
+			"data": [
+				{
+					"sentences": [
+						"(are|will) {calendar_ours:whose} [be] (free|available|busy) <calendar_when>",
+						"(am|will) {calendar_i:whose} [be] (free|available|busy) <calendar_when>",
+						"is {calendar_who:who} (free|available|busy) <calendar_when>",
+						"are {calendar_ours:whose} doing (anything|something) <calendar_when>",
+						"am {calendar_i:whose} doing (anything|something) <calendar_when>",
+						"is {calendar_who:who} doing (anything|something) <calendar_when>",
+						"(do|have) {calendar_ours:whose} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
+						"(do|have) {calendar_i:whose} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
+						"(does|has) {calendar_who:who} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
+						"is <calendar_when> free",
+						"are {calendar_ours:whose} free",
+						"am {calendar_i:whose} free"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.calendar.add": {
+			"data": [
+				{
+					"sentences": [
+						"<calendar_put> {calendar_what:what} <calendar_onto> [<calendar_time>]",
+						"<calendar_put> {calendar_what:what} <calendar_time> <calendar_onto>",
+						"<calendar_put> <calendar_onto> {calendar_what:what} [<calendar_time>]"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(schedule|put in|book in|pencil in) {calendar_what:what} <calendar_time>"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.calendar.undo": {
+			"data": [
+				{
+					"sentences": [
+						"(undo|cancel|scrap|remove|delete|forget) [that|it|this]",
+						"(take|get) (that|it) [back] off [again] [(the|our|my) <calendar_cal>]",
+						"(remove|delete) (that|it) [from (the|our|my) <calendar_cal>]"
+					],
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				}
+			]
+		},
+		"core.calendar.other": {
+			"data": [
+				{
+					"sentences": [
+						"[(and|what about|how about|and what about|or|no|sorry|actually|make (it|that)|i (said|meant)|move it to|it's)] <calendar_time>",
+						"[(and|or|no|sorry|actually|make (it|that)|i (said|meant)|move it to|it's)] <calendar_from> [(for {calendar_length:length}|(to|until|till|til) <calendar_to>)] [<calendar_on_day>]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"[(and|what about|how about|and what about)] <calendar_when>"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(and|what about|how about|and what about) {calendar_i:whose}",
+						"(and|what about|how about|and what about) {calendar_who:who} [<calendar_when>]"
+					],
+					"slots": {
+						"again": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "calendar_no_what",
+							"who": "calendar_no_who"
+						}
+					}
+				}
+			]
+		}
+	},
+	"lists": {
+		"calendar_day": {
+			"values": [
+				{
+					"in": "today",
+					"out": "today"
+				},
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "[the] day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "monday",
+					"out": "monday"
+				},
+				{
+					"in": "tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "friday",
+					"out": "friday"
+				},
+				{
+					"in": "saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				},
+				{
+					"in": "next weekend",
+					"out": "next-weekend"
+				},
+				{
+					"in": "christmas eve",
+					"out": "12-24"
+				},
+				{
+					"in": "christmas [day]",
+					"out": "12-25"
+				},
+				{
+					"in": "boxing day",
+					"out": "12-26"
+				},
+				{
+					"in": "new year's eve",
+					"out": "12-31"
+				},
+				{
+					"in": "new year's day",
+					"out": "01-01"
+				}
+			]
+		},
+		"calendar_span": {
+			"values": [
+				{
+					"in": "([the|this] [coming] weekend|[the] rest of the weekend|saturday and sunday)",
+					"out": "weekend"
+				},
+				{
+					"in": "([the|this] [coming] week|[the] week ahead|[the] rest of (the|this) week|the next (week|seven days|7 days))",
+					"out": "week"
+				},
+				{
+					"in": "next week",
+					"out": "next-week"
+				},
+				{
+					"in": "[the] (next|coming) (few|couple of|two|three|2|3) days",
+					"out": "days"
+				},
+				{
+					"in": "(this month|[the] rest of (the|this) month)",
+					"out": "month"
+				},
+				{
+					"in": "next month",
+					"out": "next-month"
+				}
+			]
+		},
+		"calendar_part": {
+			"values": [
+				{
+					"in": "morning",
+					"out": "morning"
+				},
+				{
+					"in": "afternoon",
+					"out": "afternoon"
+				},
+				{
+					"in": "evening",
+					"out": "evening"
+				},
+				{
+					"in": "night",
+					"out": "night"
+				}
+			]
+		},
+		"calendar_today": {
+			"values": [
+				{
+					"in": "this morning",
+					"out": "this-morning"
+				},
+				{
+					"in": "this afternoon",
+					"out": "this-afternoon"
+				},
+				{
+					"in": "this evening",
+					"out": "this-evening"
+				},
+				{
+					"in": "[later] tonight",
+					"out": "tonight"
+				}
+			]
+		},
+		"calendar_date": {
+			"values": [
+				{
+					"in": "(1st|first)",
+					"out": 1
+				},
+				{
+					"in": "(2nd|second)",
+					"out": 2
+				},
+				{
+					"in": "(3rd|third)",
+					"out": 3
+				},
+				{
+					"in": "(4th|fourth)",
+					"out": 4
+				},
+				{
+					"in": "(5th|fifth)",
+					"out": 5
+				},
+				{
+					"in": "(6th|sixth)",
+					"out": 6
+				},
+				{
+					"in": "(7th|seventh)",
+					"out": 7
+				},
+				{
+					"in": "(8th|eighth)",
+					"out": 8
+				},
+				{
+					"in": "(9th|ninth)",
+					"out": 9
+				},
+				{
+					"in": "(10th|tenth)",
+					"out": 10
+				},
+				{
+					"in": "(11th|eleventh)",
+					"out": 11
+				},
+				{
+					"in": "(12th|twelfth)",
+					"out": 12
+				},
+				{
+					"in": "(13th|thirteenth)",
+					"out": 13
+				},
+				{
+					"in": "(14th|fourteenth)",
+					"out": 14
+				},
+				{
+					"in": "(15th|fifteenth)",
+					"out": 15
+				},
+				{
+					"in": "(16th|sixteenth)",
+					"out": 16
+				},
+				{
+					"in": "(17th|seventeenth)",
+					"out": 17
+				},
+				{
+					"in": "(18th|eighteenth)",
+					"out": 18
+				},
+				{
+					"in": "(19th|nineteenth)",
+					"out": 19
+				},
+				{
+					"in": "(20th|twentieth)",
+					"out": 20
+				},
+				{
+					"in": "(21st|twenty first)",
+					"out": 21
+				},
+				{
+					"in": "(22nd|twenty second)",
+					"out": 22
+				},
+				{
+					"in": "(23rd|twenty third)",
+					"out": 23
+				},
+				{
+					"in": "(24th|twenty fourth)",
+					"out": 24
+				},
+				{
+					"in": "(25th|twenty fifth)",
+					"out": 25
+				},
+				{
+					"in": "(26th|twenty sixth)",
+					"out": 26
+				},
+				{
+					"in": "(27th|twenty seventh)",
+					"out": 27
+				},
+				{
+					"in": "(28th|twenty eighth)",
+					"out": 28
+				},
+				{
+					"in": "(29th|twenty ninth)",
+					"out": 29
+				},
+				{
+					"in": "(30th|thirtieth)",
+					"out": 30
+				},
+				{
+					"in": "(31st|thirty first)",
+					"out": 31
+				}
+			]
+		},
+		"calendar_number": {
+			"range": {
+				"from": 1,
+				"to": 31
+			}
+		},
+		"calendar_month": {
+			"values": [
+				{
+					"in": "january",
+					"out": 1
+				},
+				{
+					"in": "february",
+					"out": 2
+				},
+				{
+					"in": "march",
+					"out": 3
+				},
+				{
+					"in": "april",
+					"out": 4
+				},
+				{
+					"in": "may",
+					"out": 5
+				},
+				{
+					"in": "june",
+					"out": 6
+				},
+				{
+					"in": "july",
+					"out": 7
+				},
+				{
+					"in": "august",
+					"out": 8
+				},
+				{
+					"in": "september",
+					"out": 9
+				},
+				{
+					"in": "october",
+					"out": 10
+				},
+				{
+					"in": "november",
+					"out": 11
+				},
+				{
+					"in": "december",
+					"out": 12
+				}
+			]
+		},
+		"calendar_hour": {
+			"range": {
+				"from": 0,
+				"to": 23
+			}
+		},
+		"calendar_minute": {
+			"range": {
+				"from": 0,
+				"to": 59
+			}
+		},
+		"calendar_past": {
+			"values": [
+				{
+					"in": "half past",
+					"out": 30
+				},
+				{
+					"in": "[a] quarter past",
+					"out": 15
+				},
+				{
+					"in": "[a] quarter to",
+					"out": -15
+				},
+				{
+					"in": "ten past",
+					"out": 10
+				},
+				{
+					"in": "ten to",
+					"out": -10
+				},
+				{
+					"in": "twenty past",
+					"out": 20
+				},
+				{
+					"in": "twenty to",
+					"out": -20
+				},
+				{
+					"in": "five past",
+					"out": 5
+				},
+				{
+					"in": "five to",
+					"out": -5
+				}
+			]
+		},
+		"calendar_noon": {
+			"values": [
+				{
+					"in": "(noon|midday)",
+					"out": 12
+				},
+				{
+					"in": "midnight",
+					"out": 0
+				}
+			]
+		},
+		"calendar_half": {
+			"values": [
+				{
+					"in": "(am|a.m.|a.m|a m|in the morning|this morning)",
+					"out": "am"
+				},
+				{
+					"in": "(pm|p.m.|p.m|p m|in the afternoon|this afternoon|in the evening|this evening|at night|tonight)",
+					"out": "pm"
+				}
+			]
+		},
+		"calendar_length": {
+			"values": [
+				{
+					"in": "(half an|a half) hour",
+					"out": 30
+				},
+				{
+					"in": "(an|one|1) hour",
+					"out": 60
+				},
+				{
+					"in": "(an hour and a half|one and a half hours|ninety minutes|90 minutes)",
+					"out": 90
+				},
+				{
+					"in": "(two|2) hours",
+					"out": 120
+				},
+				{
+					"in": "(three|3) hours",
+					"out": 180
+				},
+				{
+					"in": "(four|4) hours",
+					"out": 240
+				},
+				{
+					"in": "(five|5) hours",
+					"out": 300
+				},
+				{
+					"in": "(six|6) hours",
+					"out": 360
+				},
+				{
+					"in": "(seven|7) hours",
+					"out": 420
+				},
+				{
+					"in": "(eight|8) hours",
+					"out": 480
+				},
+				{
+					"in": "(nine|9) hours",
+					"out": 540
+				},
+				{
+					"in": "(ten|10) hours",
+					"out": 600
+				},
+				{
+					"in": "(five|5) minutes",
+					"out": 5
+				},
+				{
+					"in": "(ten|10) minutes",
+					"out": 10
+				},
+				{
+					"in": "(fifteen|15) minutes",
+					"out": 15
+				},
+				{
+					"in": "(twenty|20) minutes",
+					"out": 20
+				},
+				{
+					"in": "(thirty|30) minutes",
+					"out": 30
+				},
+				{
+					"in": "(forty|40) minutes",
+					"out": 40
+				},
+				{
+					"in": "(forty five|45) minutes",
+					"out": 45
+				},
+				{
+					"in": "(fifty|50) minutes",
+					"out": 50
+				}
+			]
+		},
+		"calendar_all_day": {
+			"values": [
+				{
+					"in": "(all day [long]|the whole day|an all day (event|thing)|it's all day)",
+					"out": "yes"
+				}
+			]
+		},
+		"calendar_mine": {
+			"values": [
+				{
+					"in": "(my|mine)",
+					"out": "mine"
+				}
+			]
+		},
+		"calendar_i": {
+			"values": [
+				{
+					"in": "(i|me)",
+					"out": "mine"
+				}
+			]
+		},
+		"calendar_ours": {
+			"values": [
+				{
+					"in": "(we|us|the family|everyone|everybody|our)",
+					"out": "ours"
+				}
+			]
+		},
+		"calendar_where": {
+			"values": [
+				{
+					"in": "where",
+					"out": "yes"
+				}
+			]
+		},
+		"calendar_what": {
+			"wildcard": true
+		},
+		"calendar_who": {
+			"wildcard": true
+		},
+		"calendar_no_what": {
+			"values": [
+				"calendar",
+				"list",
+				"timer",
+				"timers",
+				"alarm",
+				"alarms",
+				"reminder",
+				"playlist",
+				"today's",
+				"tonight's"
+			]
+		},
+		"calendar_no_maybe": {
+			"values": [
+				"calendar",
+				"timer",
+				"timers",
+				"alarm",
+				"alarms",
+				"sunrise",
+				"sunset",
+				"sun",
+				"rain",
+				"raining",
+				"snow",
+				"it",
+				"time",
+				"weather",
+				"and",
+				"you",
+				"he",
+				"she",
+				"they",
+				"i"
+			]
+		},
+		"calendar_no_who": {
+			"values": [
+				"i",
+				"we",
+				"you",
+				"it",
+				"the",
+				"he",
+				"she",
+				"they",
+				"that",
+				"this",
+				"my",
+				"our",
+				"your",
+				"weather",
+				"and",
+				"on",
+				"washing",
+				"lights",
+				"light",
+				"there",
+				"a",
+				"everyone",
+				"timer",
+				"what",
+				"calendar",
+				"next"
+			]
+		}
+	},
+	"expansion_rules": {
+		"calendar_when": "(in {calendar_month:month}|[(on|over|during|for|at)] ({calendar_day:day}|{calendar_span:day}|[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {calendar_date:date} [[of] {calendar_month:month}]|({calendar_date:date}|{calendar_number:date}) {calendar_month:month}|{calendar_month:month} [the] ({calendar_date:date}|{calendar_number:date})))|[(on|for)] ({calendar_day:day}|[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {calendar_date:date} [[of] {calendar_month:month}]|({calendar_date:date}|{calendar_number:date}) {calendar_month:month}|{calendar_month:month} [the] ({calendar_date:date}|{calendar_number:date}))) [in the] {calendar_part:part}|[for] {calendar_today:part}|in the {calendar_part:part} [(of|on) ({calendar_day:day}|[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {calendar_date:date} [[of] {calendar_month:month}]|({calendar_date:date}|{calendar_number:date}) {calendar_month:month}|{calendar_month:month} [the] ({calendar_date:date}|{calendar_number:date})))]|on the {calendar_part:part} of ([(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {calendar_date:date} [[of] {calendar_month:month}]|({calendar_date:date}|{calendar_number:date}) {calendar_month:month}|{calendar_month:month} [the] ({calendar_date:date}|{calendar_number:date}))))",
+		"calendar_on_day": "([(on|for)] ({calendar_day:day}|{calendar_span:day}|[(monday|tuesday|wednesday|thursday|friday|saturday|sunday)[,]] (the {calendar_date:date} [[of] {calendar_month:month}]|({calendar_date:date}|{calendar_number:date}) {calendar_month:month}|{calendar_month:month} [the] ({calendar_date:date}|{calendar_number:date})))|[(on|for)] {calendar_day:day} {calendar_part:part}|[for] {calendar_today:part})",
+		"calendar_from": "({calendar_hour:hour} [o'clock]|{calendar_hour:hour}[ ]{calendar_half:half}|{calendar_hour:hour} o'clock {calendar_half:half}|{calendar_hour:hour}(:|.| ){calendar_minute:minute}|{calendar_hour:hour}(:|.| ){calendar_minute:minute}[ ]{calendar_half:half}|{calendar_past:minute} {calendar_hour:hour} [{calendar_half:half}]|{calendar_noon:hour})",
+		"calendar_to": "({calendar_hour:to_hour} [o'clock]|{calendar_hour:to_hour}[ ]{calendar_half:to_half}|{calendar_hour:to_hour} o'clock {calendar_half:to_half}|{calendar_hour:to_hour}(:|.| ){calendar_minute:to_minute}|{calendar_hour:to_hour}(:|.| ){calendar_minute:to_minute}[ ]{calendar_half:to_half}|{calendar_past:to_minute} {calendar_hour:to_hour} [{calendar_half:to_half}]|{calendar_noon:to_hour})",
+		"calendar_at": "((at|for|from|around|starting at) <calendar_from> [(for {calendar_length:length}|(to|until|till|til) <calendar_to>)]|between <calendar_from> and <calendar_to>|{calendar_all_day:all_day})",
+		"calendar_time": "(<calendar_on_day> [<calendar_at>]|<calendar_at> [<calendar_on_day>])",
+		"calendar_cal": "(calendar|diary|schedule|agenda)",
+		"calendar_s": "(on (the|our) <calendar_cal>|on {calendar_mine:whose} <calendar_cal>|on [the|our] {calendar_who:who} <calendar_cal>|in (the|our) diary|in {calendar_mine:whose} diary)",
+		"calendar_onto": "((to|on|in|into|onto) (the|our) <calendar_cal>|(to|on|in|into|onto) {calendar_mine:whose} <calendar_cal>|(to|on|in|into|onto) [the|our] {calendar_who:who} <calendar_cal>)",
+		"calendar_whats": "(what's|what is|what have we got|what do we have|is there anything|do we have anything|have we got anything|is anything|anything|what else is)",
+		"calendar_tell": "((tell|give|read) (me|us)|read [out])",
+		"calendar_put": "(add|put|stick|pop|write|enter|schedule|note)"
+	}
+}

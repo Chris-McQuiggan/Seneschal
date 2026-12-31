@@ -11,7 +11,14 @@ type WeatherItem = Extract<Fact, { type?: "weather" }>["items"][number];
 type AgendaItem = Extract<Fact, { type?: "agenda" }>["items"][number];
 
 function agenda(...items: Partial<AgendaItem>[]): Fact {
-	const one = { iso: null, name: "", slot: null, at_ms: null, late: false };
+	const one = {
+		iso: null,
+		name: "",
+		slot: null,
+		at_ms: null,
+		until_ms: null,
+		late: false,
+	};
 	return { type: "agenda", items: items.map((item) => ({ ...one, ...item })) };
 }
 
@@ -66,6 +73,21 @@ describe("preview facts", () => {
 					{ name: "paint the fence" },
 				),
 				"2026-01-02 overdue: return the books; 2026-01-02 15:00 overdue: ring the plumber; no day: paint the fence",
+			],
+			[
+				agenda(
+					{
+						iso: "2026-01-02",
+						name: "Fair",
+						until_ms: Date.UTC(2026, 0, 2, 15),
+					},
+					{
+						iso: "2026-01-02",
+						name: "Supper",
+						at_ms: Date.UTC(2026, 0, 2, 18),
+					},
+				),
+				"2026-01-02 until 15:00: Fair; 2026-01-02 18:00: Supper",
 			],
 			[
 				agenda({ name: "milk" }, { name: "eggs: free-range" }),

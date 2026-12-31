@@ -11,6 +11,7 @@ from seneschal.api import (
     DisplayClients,
     FeedbackBox,
     Health,
+    KnownPerson,
     Outcome,
     Places,
     RequestContext,
@@ -62,6 +63,7 @@ class FakeHost:
         self.speaking: Announcements = NoAnnouncements()
         self.where: Places = NoPlaces()
         self.denied: set[str] = set()
+        self.known: list[KnownPerson] = []
         #: What Home Assistant's own agent was asked, and what came of it.
         self.delegated: list[str] = []
         self.agent: Callable[[str], Outcome] = lambda _text: Outcome(key="core.ha.done")
@@ -93,6 +95,9 @@ class FakeHost:
     @property
     def announcements(self) -> Announcements:
         return self.speaking
+
+    async def people(self) -> list[KnownPerson]:
+        return self.known
 
     def may_control(self, entity_id: str) -> bool:
         return entity_id not in self.denied

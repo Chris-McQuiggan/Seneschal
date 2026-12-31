@@ -113,6 +113,8 @@ class AgendaItem(BaseModel):
     slot: str | None = None
     #: The time that it is at on that day, in milliseconds since the epoch; None for the whole day.
     at_ms: int | None = None
+    #: Where it has begun already: the time that it ends at, likewise.
+    until_ms: int | None = None
     #: Whether it should have been done by now.
     late: bool = False
 

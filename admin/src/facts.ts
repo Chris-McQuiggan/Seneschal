@@ -79,9 +79,10 @@ function fromWallClock(text: string, timeZone: string): number | null {
 }
 
 /** What an agenda holds as its field shows it: "2026-01-02 15:00 overdue: ring the plumber",
+ * "2026-01-02 until 15:00: Fair" for what has begun,
  * "2026-01-03 lunch: Leftovers" or "no day: paint the fence", with ";" between one and the next. */
 const AGENDA_ITEM =
-	/^(?:(\d{4}-\d{2}-\d{2})(?: +(\d{2}:\d{2}))?|no day)( +overdue)?(?: +([^:]*[^:\s]))? *: *(.+)$/;
+	/^(?:(\d{4}-\d{2}-\d{2})(?:( +until)? +(\d{2}:\d{2}))?|no day)( +overdue)?(?: +([^:]*[^:\s]))? *: *(.+)$/;
 const NEXT_IN_AGENDA = /;\s*(?=\d{4}-\d{2}-\d{2}|no day\b)/;
 
 type Agenda = Extract<Fact, { type?: "agenda" }>;
@@ -102,17 +103,26 @@ function toAgenda(text: string, timeZone: string): Agenda | null {
 	return {
 		type: "agenda",
 		items: (items as RegExpExecArray[]).map((m) => ({
-			...agendaItem(m[5] as string),
+			...agendaItem(m[6] as string),
 			iso: m[1] ?? null,
-			slot: m[4] ?? null,
-			at_ms: m[2] ? fromWallClock(`${m[1]}T${m[2]}`, timeZone) : null,
-			late: m[3] !== undefined,
+			slot: m[5] ?? null,
+			[m[2] ? "until_ms" : "at_ms"]: m[3]
+				? fromWallClock(`${m[1]}T${m[3]}`, timeZone)
+				: null,
+			late: m[4] !== undefined,
 		})),
 	};
 }
 
 function agendaItem(name: string): Agenda["items"][number] {
-	return { iso: null, name, slot: null, at_ms: null, late: false };
+	return {
+		iso: null,
+		name,
+		slot: null,
+		at_ms: null,
+		until_ms: null,
+		late: false,
+	};
 }
 
 /** Timers as their field shows them: "pasta 10:00 4:00 paused in Kitchen", the length each was
@@ -160,8 +170,10 @@ function itemText(
 	if (typeof item === "string") return item;
 	if (!("length_ms" in item)) {
 		if (!("name" in item)) return weatherText(item);
-		const at = item.at_ms == null ? null : localTime(item.at_ms, timeZone);
-		const when = [item.iso ?? "no day", at?.slice(11), item.late && "overdue"];
+		const ms = item.at_ms ?? item.until_ms;
+		const at = ms == null ? null : localTime(ms, timeZone).slice(11);
+		const until = at && item.at_ms == null && "until";
+		const when = [item.iso ?? "no day", until, at, item.late && "overdue"];
 		return `${[...when, item.slot].filter(Boolean).join(" ")}: ${item.name}`;
 	}
 	const { name, length_ms, left_ms, paused, room } = item;

@@ -7,7 +7,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from importlib import resources
 from importlib.metadata import EntryPoint, entry_points
@@ -30,6 +30,7 @@ from seneschal.api import (
     FloorRef,
     Health,
     HomeAssistant,
+    KnownPerson,
     Manifest,
     Module,
     Outcome,
@@ -123,6 +124,10 @@ async def _nobody(_text: str, _context: RequestContext) -> Outcome:
     return Outcome(key="core.ha.unavailable", severity="error")
 
 
+async def _no_people() -> Sequence[KnownPerson]:
+    return ()
+
+
 class ModulesSettings(BaseModel):
     """Which installed modules the administrator has switched off. A module that is off is not
     started, so its kind's fallback applies (design 4.1) and it reports no health; its tools
@@ -173,6 +178,7 @@ class _Host:
     speaking: Announcements
     control: Callable[[str], bool]
     agent: Callable[[str, RequestContext], Awaitable[Outcome]]
+    known: Callable[[], Awaitable[Sequence[KnownPerson]]]
     logger: logging.Logger = field(init=False)
 
     def __post_init__(self) -> None:
@@ -202,6 +208,9 @@ class _Host:
     def announcements(self) -> Announcements:
         return self.speaking
 
+    async def people(self) -> Sequence[KnownPerson]:
+        return await self.known()
+
     def may_control(self, entity_id: str) -> bool:
         return self.control(entity_id)
 
@@ -230,6 +239,7 @@ class ModuleHost:
         feedback: FeedbackBox | None = None,
         announcements: Announcements | None = None,
         delegate: Callable[[str, RequestContext], Awaitable[Outcome]] = _nobody,
+        people: Callable[[], Awaitable[Sequence[KnownPerson]]] = _no_people,
     ) -> None:
         self._settings = settings
         self._ha = home_assistant
@@ -239,6 +249,7 @@ class ModuleHost:
         self._feedback = NoFeedback() if feedback is None else feedback
         self._announcements = NoAnnouncements() if announcements is None else announcements
         self._delegate = delegate
+        self._people = people
         self.modules: dict[str, LoadedModule] = {}
         #: The modules switched off; read from settings by `start_all`.
         self.disabled: frozenset[str] = frozenset()
@@ -336,6 +347,7 @@ class ModuleHost:
                     self._announcements,
                     self.may_control,
                     self._delegate,
+                    self._people,
                 ),
                 settings,
             )

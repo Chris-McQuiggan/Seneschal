@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { VSelect } from "vuetify/components";
+import { VSelect, VSwitch } from "vuetify/components";
 import type { ModuleOut } from "../src/api/types";
 import { guardedAllowed } from "../src/controlPatterns";
 import { DraftError, fieldsOf, fromDraft, toDraft } from "../src/schemaForm";
@@ -471,6 +471,105 @@ describe("a module's settings on the Modules page", () => {
 			value: { of_people: { p1: "todo.sam" } },
 		});
 	});
+
+	const CALENDAR = "/modules/core.skill.calendar/settings";
+
+	/** The settings of the calendars, two of which are there. */
+	async function openCalendars(calendars: object, people: unknown) {
+		const stored = {
+			value: { calendars },
+			json_schema: {
+				properties: {
+					calendars: { type: "object", format: "module-choices-of-people" },
+				},
+			},
+			module: module("core.skill.calendar"),
+		};
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /modules": { status: 200, body: [module("core.skill.calendar")] },
+			[`GET ${CALENDAR}`]: { status: 200, body: stored },
+			[`GET ${CALENDAR}/calendars/choices`]: {
+				status: 200,
+				body: [
+					{ value: "calendar.family", name: "Family" },
+					{ value: "calendar.sam", name: "Sam" },
+				],
+			},
+			[`PUT ${CALENDAR}`]: { status: 200, body: stored },
+			...(people ? { "GET /people": { status: 200, body: { people } } } : {}),
+		});
+		const { wrapper } = await mountAt("/modules", ModulesView);
+		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		await flushPromises();
+		const save = async () => {
+			await wrapper.find('[data-test="settings-form"] form').trigger("submit");
+			await flushPromises();
+			return calls.findLast((c) => c.method === "PUT")?.body;
+		};
+		const selects = () => wrapper.findAllComponents(VSelect);
+		const switches = () =>
+			wrapper
+				.findAllComponents(VSwitch)
+				.filter((s) => s.props("label") === "Private");
+		return { wrapper, selects, switches, save };
+	}
+
+	it("says whom each calendar is for, and which are private", async () => {
+		const { selects, switches, save } = await openCalendars({}, [
+			person("p1", "Sam"),
+		]);
+		expect(
+			selects().map((s) => [s.props("label"), s.props("modelValue")]),
+		).toEqual([
+			["Family", ""],
+			["Sam", ""],
+		]);
+		expect(selects()[0]?.props("items")).toEqual([
+			{ title: "Not used", value: "" },
+			{ title: "Everyone", value: "*" },
+			{ title: "Sam", value: "p1" },
+		]);
+		selects()[0]?.vm.$emit("update:modelValue", "*");
+		await flushPromises();
+		expect(switches()).toHaveLength(0);
+		selects()[1]?.vm.$emit("update:modelValue", "p1");
+		await flushPromises();
+		switches()[0]?.vm.$emit("update:modelValue", true);
+		await flushPromises();
+		expect(await save()).toEqual({
+			value: {
+				calendars: {
+					"calendar.family": { person: null, private: false },
+					"calendar.sam": { person: "p1", private: true },
+				},
+			},
+		});
+		selects()[1]?.vm.$emit("update:modelValue", "*");
+		await flushPromises();
+		selects()[0]?.vm.$emit("update:modelValue", "");
+		await flushPromises();
+		expect(await save()).toEqual({
+			value: {
+				calendars: { "calendar.sam": { person: null, private: false } },
+			},
+		});
+	});
+
+	it.each([
+		["was removed", [], "Someone who was removed"],
+		["cannot be read", null, "One person (people cannot be read just now)"],
+	])(
+		"keeps a private calendar private when its person %s",
+		async (_why, people, title) => {
+			const calendars = { "calendar.old": { person: "gone", private: true } };
+			const { selects, save } = await openCalendars(calendars, people);
+			const last = selects()[2];
+			expect(last?.props("label")).toBe("calendar.old");
+			expect(last?.props("items")).toContainEqual({ title, value: "gone" });
+			expect(await save()).toEqual({ value: { calendars } });
+		},
+	);
 
 	it("warns while the patterns allow what is denied by default", async () => {
 		const { wrapper } = await openSettings({

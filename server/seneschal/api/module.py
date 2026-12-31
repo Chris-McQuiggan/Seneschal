@@ -87,6 +87,15 @@ class FloorRef(BaseModel):
     aliases: tuple[str, ...] = ()
 
 
+class KnownPerson(BaseModel):
+    """Someone that the administrator added on the People page."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: str
+    name: str
+
+
 class SatellitePlace(BaseModel):
     """A voice satellite and the room Seneschal gives it: Home Assistant's area, or the
     administrator's override (design 8)."""
@@ -255,6 +264,11 @@ class ModuleHost(Protocol):
 
     @property
     def announcements(self) -> Announcements: ...
+
+    async def people(self) -> Sequence[KnownPerson]:
+        """The people that Seneschal knows, for requests that name one: "what is Sam doing?" Who is
+        speaking is in the request's context."""
+        ...
 
     def may_control(self, entity_id: str) -> bool:
         """Whether the administrator lets Seneschal's own tools control an entity (ADR-012

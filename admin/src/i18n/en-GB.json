@@ -208,6 +208,13 @@
 		"default": "Default",
 		"personGone": "Someone who was removed",
 		"peopleUnread": "People cannot be read just now. What was chosen for them stays.",
+		"personUnread": "One person (people cannot be read just now)",
+		"notUsed": "Not used",
+		"everyone": "Everyone",
+		"private": "Private",
+		"privateOf": "{name} is private",
+		"privateHint": "Read out only when Seneschal recognises that person's voice.",
+		"nothingToUse": "There is nothing to choose from. The module has to be on, and Home Assistant has to have some.",
 		"emptyIsDefault": "Leave empty for the default.",
 		"linesHint": "One per line, in order.",
 		"jsonHint": "As JSON.",
@@ -288,6 +295,14 @@
 						"one_thingHint": "One per line, such as “salt and pepper” or “mac and cheese”; common ones are known. Others are two things.",
 						"read_at_once": "Things read out at once",
 						"read_at_onceHint": "With more than that on a list, the character asks whether to go on."
+					},
+					"calendar": {
+						"calendars": "Calendars",
+						"calendarsHint": "None is used until you choose whom it is for. What is on them is read out to whoever asks, except for private ones.",
+						"add_to": "Calendar for new things",
+						"add_toHint": "Default is the first of everyone's that something can be added to.",
+						"read_at_once": "Things read out at once",
+						"read_at_onceHint": "With more than that on, the character asks whether to go on."
 					}
 				},
 				"surface": {

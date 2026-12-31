@@ -107,6 +107,18 @@
 					],
 					"default": null,
 					"title": "Slot"
+				},
+				"until_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Until Ms"
 				}
 			},
 			"required": [

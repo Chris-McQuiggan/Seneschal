@@ -33,6 +33,7 @@ export interface AgendaItem {
 	late?: boolean;
 	name: string;
 	slot?: string | null;
+	until_ms?: number | null;
 }
 /**
  * Something in Home Assistant that can be told of an emergency (core.skill.calls).
