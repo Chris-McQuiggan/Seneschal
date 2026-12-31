@@ -13,7 +13,7 @@ whose music to play. All of it is optional: everything else works for anyone.
 The recordings are not kept, only the voice profile made from them. Ask people before you enrol
 them. For someone marked as a child, your password is asked for each time.
 
-If the page says that the speaker ID service is not ready, **General** and **Health** say why.
+If the page says that the speaker ID service is not ready, **Speech** says why.
 
 ## Say who you are
 

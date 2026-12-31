@@ -39,7 +39,7 @@ and where it is to listen for more ([design 6.5](../seneschal.md#65-asking-back)
 
 ## Configuration
 
-None of its own. Whether a satellite listens for more is set on the **Devices** page.
+None of its own. Whether a satellite listens for more is set on the **Rooms and satellites** page.
 
 ## Integration
 

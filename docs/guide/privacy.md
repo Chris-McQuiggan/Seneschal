@@ -7,7 +7,7 @@ how long.
 
 Seneschal sends nothing about your household to its makers. Once a day it asks its releases page on
 GitHub whether there is a newer version, and says only which version it is; you can switch that off
-on **General**. Voices and speech models are downloaded when they are first needed.
+on **Overview**, under the version. Voices and speech models are downloaded when they are first needed.
 
 What you connect to Home Assistant can still use the internet: a weather service, a music service,
 or a speech service in the cloud if you choose one. Notifications to a phone pass through the phone
@@ -33,12 +33,12 @@ after a reply.
 | What administrators changed                              | 1 year                             |
 | Voice profiles                                           | Until you remove them              |
 
-Change these on **General**, under **Retention**. Reports and voice profiles are encrypted. Alarms,
+Change these on **Privacy**. Reports and voice profiles are encrypted. Alarms,
 reminders and lists are kept in Home Assistant, not in Seneschal.
 
 ## Recording to find a fault
 
-**Debug capture**, on **Traces**, keeps the sound and words of every request, to find out why
+**Debug capture**, on **Request history**, keeps the sound and words of every request, to find out why
 something was misheard. It is off until you switch it on, and it then records everyone who speaks to
 a satellite. Tell your household first. Recordings are encrypted, deleted after 24 hours unless you
 choose otherwise, and left out of backups. A warning shows while it is on.

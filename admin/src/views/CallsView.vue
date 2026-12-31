@@ -147,8 +147,8 @@ onMounted(async () => {
 	>
 		<i18n-t keypath="calls.off">
 			<template #modules
-				><router-link to="/modules">{{
-					t("app.nav.modules")
+				><router-link to="/skills">{{
+					t("app.nav.skills")
 				}}</router-link></template
 			>
 		</i18n-t>

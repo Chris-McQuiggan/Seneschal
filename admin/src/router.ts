@@ -23,8 +23,8 @@ export const routes: RouteRecordRaw[] = [
 	},
 	{
 		path: "/",
-		name: "health",
-		component: () => import("./views/HealthView.vue"),
+		name: "overview",
+		component: () => import("./views/OverviewView.vue"),
 	},
 	{
 		path: "/setup",
@@ -72,15 +72,28 @@ export const routes: RouteRecordRaw[] = [
 		component: () => import("./views/PhrasesView.vue"),
 	},
 	{
-		path: "/modules",
-		name: "modules",
-		component: () => import("./views/ModulesView.vue"),
+		path: "/skills",
+		name: "skills",
+		component: () => import("./views/SkillsView.vue"),
 	},
 	{
-		path: "/general",
-		name: "general",
-		component: () => import("./views/GeneralView.vue"),
+		path: "/connection",
+		name: "connection",
+		component: () => import("./views/ConnectionView.vue"),
 	},
+	{
+		path: "/backup",
+		name: "backup",
+		component: () => import("./views/BackupView.vue"),
+	},
+	{
+		path: "/privacy",
+		name: "privacy",
+		component: () => import("./views/PrivacyView.vue"),
+	},
+	// Their names before, for bookmarks.
+	{ path: "/modules", redirect: "/skills" },
+	{ path: "/general", redirect: "/connection" },
 	{
 		path: "/accounts",
 		name: "accounts",
@@ -135,7 +148,7 @@ export function makeRouter(history = createWebHistory()): Router {
 				query: to.fullPath === "/" ? {} : { next: to.fullPath },
 			};
 		}
-		if (session.account && to.meta.public) return { name: "health" };
+		if (session.account && to.meta.public) return { name: "overview" };
 		return true;
 	});
 	// A page's file is gone once Seneschal is updated while the panel is open: loading the page

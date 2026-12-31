@@ -861,7 +861,7 @@ class ModuleToolOut(Model):
 
 
 class ModuleOut(Model):
-    """An installed module, from its manifest, and how it is now (ADR-014: the Modules page)."""
+    """An installed module, from its manifest, and how it is now (ADR-014: the Skills page)."""
 
     id: str
     #: Null for a module whose manifest could not be read.
@@ -914,7 +914,7 @@ class ToolSentences(Model):
 
 
 class SentencesOut(Model):
-    """Every sentence Seneschal matches, by tool (the Modules page)."""
+    """Every sentence Seneschal matches, by tool (the Skills page)."""
 
     tools: list[ToolSentences]
     #: The languages there are sentences in.

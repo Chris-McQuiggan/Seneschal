@@ -4,7 +4,7 @@ import { VSelect, VSwitch } from "vuetify/components";
 import type { ModuleOut } from "../src/api/types";
 import { guardedAllowed } from "../src/controlPatterns";
 import { DraftError, fieldsOf, fromDraft, toDraft } from "../src/schemaForm";
-import ModulesView from "../src/views/ModulesView.vue";
+import SkillsView from "../src/views/SkillsView.vue";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
 
@@ -166,8 +166,8 @@ async function openSettings(answers: Record<string, unknown>) {
 		},
 		...(answers as Record<string, never>),
 	});
-	const { wrapper } = await mountAt("/modules", ModulesView);
-	await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+	const { wrapper } = await mountAt("/skills", SkillsView);
+	await wrapper.find('[data-test="toggle"]').trigger("click");
 	await flushPromises();
 	return { calls, wrapper };
 }
@@ -200,7 +200,7 @@ describe("a module's settings on the Modules page", () => {
 				offsets: {},
 			},
 		});
-		expect(form.find('[data-test="saved"]').text()).toContain("is running");
+		expect(form.find('[data-test="saved"]').text()).toContain("in use");
 	});
 
 	it.each([
@@ -273,12 +273,12 @@ describe("a module's settings on the Modules page", () => {
 				},
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
-		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.find('[data-test="toggle"]').trigger("click");
 		await flushPromises();
 		const link = wrapper.find('[data-test="elsewhere"] a');
 		expect(link.attributes("href")).toBe("/devices");
-		expect(link.text()).toBe("set on the Devices page");
+		expect(link.text()).toBe("set on the Rooms and satellites page");
 		expect(wrapper.find('[data-test="settings-form"] form').exists()).toBe(
 			false,
 		);
@@ -361,8 +361,8 @@ describe("a module's settings on the Modules page", () => {
 					body: stored,
 				},
 			});
-			const { wrapper } = await mountAt("/modules", ModulesView);
-			await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+			const { wrapper } = await mountAt("/skills", SkillsView);
+			await wrapper.find('[data-test="toggle"]').trigger("click");
 			await flushPromises();
 			const select = wrapper.findComponent(VSelect);
 			expect(select.props("label")).toContain("Shopping list");
@@ -408,8 +408,8 @@ describe("a module's settings on the Modules page", () => {
 			[`PUT ${LISTS}`]: { status: 200, body: stored },
 			...(people ? { "GET /people": { status: 200, body: { people } } } : {}),
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
-		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.find('[data-test="toggle"]').trigger("click");
 		await flushPromises();
 		const save = async () => {
 			await wrapper.find('[data-test="settings-form"] form').trigger("submit");
@@ -499,8 +499,8 @@ describe("a module's settings on the Modules page", () => {
 			[`PUT ${CALENDAR}`]: { status: 200, body: stored },
 			...(people ? { "GET /people": { status: 200, body: { people } } } : {}),
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
-		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.find('[data-test="toggle"]').trigger("click");
 		await flushPromises();
 		const save = async () => {
 			await wrapper.find('[data-test="settings-form"] form').trigger("submit");
@@ -611,8 +611,8 @@ describe("a module's settings on the Modules page", () => {
 				},
 			},
 		});
-		expect(wrapper.text()).toContain("This module has no settings.");
-		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		expect(wrapper.text()).toContain("It has no settings.");
+		await wrapper.find('[data-test="toggle"]').trigger("click");
 		await flushPromises();
 		expect(wrapper.find('[data-test="settings-form"]').exists()).toBe(false);
 	});

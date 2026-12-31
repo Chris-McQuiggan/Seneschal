@@ -131,8 +131,8 @@ onMounted(async () => {
 	>
 		<i18n-t keypath="music.off">
 			<template #modules
-				><router-link to="/modules">{{
-					t("app.nav.modules")
+				><router-link to="/skills">{{
+					t("app.nav.skills")
 				}}</router-link></template
 			>
 		</i18n-t>
@@ -146,7 +146,9 @@ onMounted(async () => {
 		>
 			<i18n-t keypath="music.none">
 				<template #health
-					><router-link to="/">{{ t("app.nav.health") }}</router-link></template
+					><router-link to="/">{{
+						t("app.nav.overview")
+					}}</router-link></template
 				>
 			</i18n-t>
 		</v-alert>

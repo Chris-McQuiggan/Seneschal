@@ -28,9 +28,11 @@ import type {
 	ToolOut,
 } from "../api/types";
 import { formatInstant } from "../format";
+import { useParts } from "../parts";
 import { RATE, record, type Recording } from "../recorder";
 
 const { t } = useI18n();
+const { partName } = useParts();
 /** How often the page asks how an enrolment through a satellite is going. */
 const POLL_MS = 2000;
 /** The way to enrol that uses this device's microphone, rather than a satellite's. */
@@ -71,7 +73,7 @@ const saved = ref(false);
 const exporting = ref<string | null>(null);
 
 // What each tool needs of a person (design 7.3).
-const tools = ref<ToolOut[]>([]);
+const skills = ref<SkillOut[]>([]);
 const NEEDS = ["none", "any", "voice"] as const;
 const needItems = computed(() =>
 	NEEDS.map((value) => ({ value, title: t(`people.need.${value}`) })),
@@ -111,15 +113,21 @@ async function load(): Promise<void> {
 
 async function loadTools(): Promise<void> {
 	try {
-		const skills = await api<SkillOut[]>("GET", "/skills");
+		const found = await api<SkillOut[]>("GET", "/skills");
 		// Anyone may call for help, and end a sound.
-		tools.value = skills
+		skills.value = found
 			.filter((s) => s.running)
-			.flatMap((s) => s.tools)
-			.filter((tool) => !tool.always);
+			.map((s) => ({ ...s, tools: s.tools.filter((tool) => !tool.always) }))
+			.filter((s) => s.tools.length)
+			.sort((a, b) => partName(a.id).localeCompare(partName(b.id)));
 	} catch {
-		tools.value = [];
+		skills.value = [];
 	}
+}
+
+/** How many of a skill's requests are not for just anyone, to see while it is folded. */
+function asking(skill: SkillOut): number {
+	return skill.tools.filter((tool) => tool.person !== "none").length;
 }
 
 /** Changes what a tool needs of a person; its own default clears the change. */
@@ -490,31 +498,48 @@ onUnmounted(letGo); // leaving the page must not leave the microphone on
 		</v-table>
 		<p v-else class="text-body-2 mb-6">{{ t("people.none") }}</p>
 
-		<v-card v-if="tools.length" :title="t('people.needs')" class="mb-6">
+		<v-card v-if="skills.length" class="mb-6" data-test="needs">
+			<v-card-title>{{ t("people.needs") }}</v-card-title>
 			<v-card-text>
 				<p class="text-body-2 mb-4">{{ t("people.needsIntro") }}</p>
-				<v-table density="compact">
-					<tbody>
-						<tr v-for="tool in tools" :key="tool.id" :data-tool="tool.id">
-							<td>
-								{{ tool.description || tool.id }}
-								<div class="text-caption text-medium-emphasis">
-									{{ tool.id }}
-								</div>
-							</td>
-							<td style="width: 16rem">
+				<v-expansion-panels multiple variant="accordion">
+					<v-expansion-panel
+						v-for="skill in skills"
+						:key="skill.id"
+						:data-skill="skill.id"
+					>
+						<v-expansion-panel-title>
+							{{ partName(skill.id) }}
+							<span
+								v-if="asking(skill)"
+								class="text-medium-emphasis ml-2"
+								data-test="asking"
+								>{{ t("people.asking", { n: asking(skill) }) }}</span
+							>
+						</v-expansion-panel-title>
+						<v-expansion-panel-text>
+							<div
+								v-for="tool in skill.tools"
+								:key="tool.id"
+								:data-tool="tool.id"
+								class="d-flex flex-wrap align-center ga-2 mb-3"
+							>
+								<div class="need">{{ tool.description || tool.id }}</div>
 								<v-select
 									:model-value="tool.person"
 									:items="needItems"
-									:aria-label="t('people.needFor', { tool: tool.id })"
+									:aria-label="
+										t('people.needFor', { tool: tool.description || tool.id })
+									"
 									density="compact"
 									hide-details
+									style="max-width: 16rem"
 									@update:model-value="setNeed(tool, $event)"
 								/>
-							</td>
-						</tr>
-					</tbody>
-				</v-table>
+							</div>
+						</v-expansion-panel-text>
+					</v-expansion-panel>
+				</v-expansion-panels>
 			</v-card-text>
 		</v-card>
 
@@ -759,3 +784,9 @@ onUnmounted(letGo); // leaving the page must not leave the microphone on
 		</v-card>
 	</v-dialog>
 </template>
+
+<style scoped>
+.need {
+	flex: 1 1 18rem;
+}
+</style>

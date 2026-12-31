@@ -159,7 +159,7 @@ Optional:
 - `parts_of_the_day`: at what time each is.
 - `say_again`: after how long a reminder is said a second time, or never. 2 minutes by default.
 
-For each display, on the **Display clients** page: whether it shows reminders and what is coming, and whether they
+For each display, on the **Displays** page: whether it shows reminders and what is coming, and whether they
 can be changed there. Both are on by default, since anyone in the room can do the same by voice. A display that may
 only show them cannot answer a reminder for the others either.
 

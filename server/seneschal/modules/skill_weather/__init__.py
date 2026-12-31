@@ -47,7 +47,7 @@ from seneschal.modules.skill_weather.judging import Daylight
 from seneschal.modules.skill_weather.outcomes import MANIFEST
 from seneschal.modules.skill_weather.when import FOLLOWING, TODAYS, Clock
 
-#: How often the weather is looked at for the Health page, and how soon again when it cannot be.
+#: How often the weather is looked at for the Overview page, and how soon again when it cannot be.
 CHECK_S = 900.0
 CHECK_AGAIN_S = 60.0
 AWAY_S = 10.0
@@ -126,7 +126,7 @@ class WeatherSkill(Module[WeatherSettings]):
             await asyncio.sleep(wait)
 
     async def _check(self) -> float:
-        """Look at the weather at home for the Health page; how long until the next look."""
+        """Look at the weather at home for the Overview page; how long until the next look."""
         try:
             stations = self._found(await self._stations.states())
             self._called = await self._stations.names(stations) if stations else {}
@@ -145,7 +145,7 @@ class WeatherSkill(Module[WeatherSettings]):
         if not self._any and not self.settings.weather:  # nothing to say about a home without any
             return Health.ok()
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         return Health.degraded(self._problem) if self._problem else Health.ok()
 
     async def setting_choices(self, field: str) -> Sequence[SettingChoice]:
@@ -300,7 +300,7 @@ class WeatherSkill(Module[WeatherSettings]):
         raise Reply("core.weather.unknown_place", severity="warning", facts=facts, yields=True)
 
     async def _forecast(self, station: Station, zone: str) -> Forecast:
-        """What is to come; nothing when the service does not say, and the Health page says so."""
+        """What is to come; nothing when the service does not say, and the Overview page says so."""
         self._problem = ""
         try:
             forecast = await self._stations.forecast(station, zone)

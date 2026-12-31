@@ -1084,6 +1084,8 @@ export interface HaSetupStart {
  * via the `definition` "Health".
  */
 export interface Health {
+	because?: string;
+	needs_setup?: boolean;
 	reason?: string;
 	state: "ok" | "degraded" | "down";
 }
@@ -1194,7 +1196,7 @@ export interface ModuleEnabledIn {
 	enabled: boolean;
 }
 /**
- * An installed module, from its manifest, and how it is now (ADR-014: the Modules page).
+ * An installed module, from its manifest, and how it is now (ADR-014: the Skills page).
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "ModuleOut".
@@ -1789,7 +1791,7 @@ export interface SentencesIn {
 	sentences: string[];
 }
 /**
- * Every sentence Seneschal matches, by tool (the Modules page).
+ * Every sentence Seneschal matches, by tool (the Skills page).
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "SentencesOut".

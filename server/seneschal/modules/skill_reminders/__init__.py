@@ -183,7 +183,7 @@ class RemindersSkill(Module[RemindersSettings]):
         if self.settings.calendar is None:
             return Health.ok()
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         if not self._book.here:
             return Health.degraded("the calendar for alarms is not there, not available, or denied")
         if self.rounds.problem:

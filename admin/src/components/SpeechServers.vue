@@ -9,7 +9,9 @@ import type {
 	SpeechKindOut,
 	TranscriptionTest,
 } from "../api/types";
+import { sentence } from "../parts";
 import { savedSettingsKey } from "../savedSettings";
+import StateChip from "./StateChip.vue";
 
 const props = defineProps<{ kind: "stt" | "tts"; speech: SpeechKindOut }>();
 const emit = defineEmits<{ saved: [] }>();
@@ -168,30 +170,19 @@ async function save(): Promise<void> {
 	<v-card class="mb-4" :data-test="`speech-${kind}`">
 		<v-card-title class="d-flex align-center flex-wrap ga-2">
 			{{ t(`speech.${kind}`) }}
-			<code class="text-body-2">{{ speech.module }}</code>
 			<v-spacer />
-			<v-chip
-				v-if="speech.health"
-				:color="
-					{ ok: 'success', degraded: 'warning', down: 'error' }[
-						speech.health.state
-					]
-				"
-				size="small"
-				label
-				>{{ t(`health.state.${speech.health.state}`) }}</v-chip
-			>
+			<StateChip v-if="speech.health" :health="speech.health" />
 			<v-chip v-else size="small" label>{{
 				speech.installed ? t("modules.off") : t("speech.notInstalled")
 			}}</v-chip>
 		</v-card-title>
 		<v-card-text>
 			<p v-if="speech.health?.reason" class="mb-2">
-				{{ speech.health.reason }}
+				{{ sentence(speech.health.reason) }}
 			</p>
 			<p class="text-body-2 mb-2">
 				{{ t(`speech.order.${kind}`) }}
-				<router-link :to="{ name: 'modules' }">{{
+				<router-link :to="{ name: 'skills', query: { open: speech.module } }">{{
 					t("speech.otherSettings")
 				}}</router-link>
 			</p>

@@ -37,7 +37,7 @@ class RemindersSettings(BaseModel):
         description='When somebody says "later" and no time.',
     )
     #: The display clients, by instance name, that are sent none of it, and those that may only show
-    #: it. Set on the panel's Display clients page.
+    #: it. Set on the panel's Displays page.
     not_shown_on: tuple[str, ...] = Field(default=(), title="Displays that do not show them")
     not_changed_on: tuple[str, ...] = Field(default=(), title="Displays that only show them")
     morning: str = Field(default="08:00", pattern=_TIME, title="In the morning")

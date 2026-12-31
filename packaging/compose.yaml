@@ -4,7 +4,7 @@
 #   docker compose up -d                                  the core and its speaker ID service
 #   docker compose --profile whisper --profile piper up -d with local speech servers
 # The two pair by themselves. To run speaker ID on another host instead, remove the speaker-id
-# service below and pair that one in the admin panel, under General.
+# service below and pair that one in the admin panel, under Speech.
 # The speech servers are their projects' own images; any Wyoming server on any host works too.
 name: seneschal
 

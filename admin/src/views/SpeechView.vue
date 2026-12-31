@@ -3,6 +3,7 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
 import type { FoundServer, ServerInfo, SpeechOut } from "../api/types";
+import CompanionsCard from "../components/CompanionsCard.vue";
 import SpeechServers from "../components/SpeechServers.vue";
 
 const { t } = useI18n();
@@ -12,8 +13,6 @@ const sttList = ref<InstanceType<typeof SpeechServers> | null>(null);
 const ttsList = ref<InstanceType<typeof SpeechServers> | null>(null);
 const found = ref<FoundServer[] | null>(null);
 const finding = ref(false);
-
-const colour = { ok: "success", degraded: "warning", down: "error" } as const;
 
 async function load(): Promise<void> {
 	try {
@@ -117,28 +116,7 @@ onMounted(() => void load());
 			:speech="speech.tts"
 			@saved="load"
 		/>
-		<v-card data-test="speaker-id">
-			<v-card-title class="d-flex align-center ga-2">
-				{{ t("speech.speakerId") }}
-				<v-spacer />
-				<v-chip
-					v-if="speech.speaker_id"
-					:color="colour[speech.speaker_id.state]"
-					size="small"
-					label
-					>{{ t(`health.state.${speech.speaker_id.state}`) }}</v-chip
-				>
-			</v-card-title>
-			<v-card-text>
-				<p v-if="speech.speaker_id?.reason">{{ speech.speaker_id.reason }}</p>
-				<p v-if="!speech.speaker_id">{{ t("speech.speakerIdNone") }}</p>
-				<p class="text-body-2 mt-2">
-					<router-link to="/general">{{
-						t("speech.pairOnGeneral")
-					}}</router-link>
-				</p>
-			</v-card-text>
-		</v-card>
+		<CompanionsCard />
 	</template>
 	<v-progress-linear v-else-if="!error" indeterminate />
 </template>

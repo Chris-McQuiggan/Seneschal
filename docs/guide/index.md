@@ -23,5 +23,5 @@ between rooms, and it runs on your own computers.
 - [Backing up and updating](../install.md#keeping-it-going).
 - [When something is wrong](../install.md#when-something-is-wrong).
 
-Page names in bold, such as **Devices**, are pages of Seneschal's own admin panel, at `https://<its
+Page names in bold, such as **Rooms and satellites**, are pages of Seneschal's own admin panel, at `https://<its
 address>:8765`.

@@ -162,7 +162,7 @@ class TimersSkill(Module[TimersSettings]):
 
     def health(self) -> Health:
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         return Health.ok()
 
     async def run(

@@ -161,7 +161,7 @@ class WyomingTts(Module[WyomingTtsSettings]):
 
     def health(self) -> Health:
         if not self.settings.servers:
-            return Health.down("no text-to-speech server is configured")
+            return Health.not_set_up("no text-to-speech server is configured")
         if self._all_failed:
             return Health.down("no text-to-speech server could speak the last reply")
         problems: list[str] = []

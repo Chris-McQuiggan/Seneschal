@@ -106,7 +106,7 @@ class HouseholdAlert:
         #: When someone was asked whether they need help, by place.
         self._asked: dict[str | None, float] = {}
         self._names: dict[str, str] = {}
-        #: What is wrong with a chosen device, for the Health page.
+        #: What is wrong with a chosen device, for the Overview page.
         self.problem = ""
 
     # Asking for help.

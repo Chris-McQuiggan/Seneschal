@@ -2,12 +2,7 @@
 import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { api } from "../api/client";
-import BackupCard from "../components/BackupCard.vue";
-import CompanionsCard from "../components/CompanionsCard.vue";
 import MonitoringCard from "../components/MonitoringCard.vue";
-import RetentionCard from "../components/RetentionCard.vue";
-import SettingsTransferCard from "../components/SettingsTransferCard.vue";
-import UpdatesCard from "../components/UpdatesCard.vue";
 import type {
 	CoreSettings,
 	CoreSettingsIn,
@@ -158,13 +153,11 @@ onMounted(load);
 		</div>
 	</v-form>
 	<v-progress-linear v-else-if="!error" indeterminate />
-	<CompanionsCard />
-	<RetentionCard />
-	<SettingsTransferCard @applied="load" />
-	<BackupCard />
-	<MonitoringCard />
-	<UpdatesCard />
-	<v-card v-if="tlsInfo?.fingerprint" :title="t('general.certificate')">
+	<v-card
+		v-if="tlsInfo?.fingerprint"
+		class="mb-4"
+		:title="t('general.certificate')"
+	>
 		<v-card-text>
 			<p class="text-body-2 mb-2">
 				{{
@@ -179,4 +172,5 @@ onMounted(load);
 			}}</code>
 		</v-card-text>
 	</v-card>
+	<MonitoringCard />
 </template>

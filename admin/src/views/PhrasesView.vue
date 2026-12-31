@@ -43,8 +43,8 @@ onMounted(async () => {
 	<h1 class="text-h5 mb-4">{{ t("phrases.title") }}</h1>
 	<i18n-t keypath="phrases.intro" tag="p" class="text-body-2 mb-4">
 		<template #modules
-			><router-link to="/modules">{{
-				t("app.nav.modules")
+			><router-link to="/skills">{{
+				t("app.nav.skills")
 			}}</router-link></template
 		>
 	</i18n-t>

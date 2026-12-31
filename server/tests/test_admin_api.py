@@ -213,9 +213,12 @@ async def test_core_settings_and_the_token(api: Api) -> None:
     assert status == 200
     assert not data["ha_token_set"]
     assert not api.core.ha.configured
-    assert api.core.health().components["home_assistant"].reason == (
-        "Home Assistant is not set up yet"
-    )
+    health = api.core.health().components
+    assert health["home_assistant"].reason == "Home Assistant is not set up yet"
+    assert health["home_assistant"].needs_setup
+    # What waits for it says so, rather than looking broken itself.
+    assert health["core.skill.timers"].because == "home_assistant"
+    assert health["core.stt.wyoming"].needs_setup
     status, audit = await api.call("GET", "/api/admin/audit?limit=50")
     actions = [(e["actor"], e["action"]) for e in audit]
     assert ("admin", "settings.set") in actions

@@ -59,8 +59,8 @@ onMounted(() =>
 	<p class="text-body-2 mb-2">{{ t("feedback.intro") }}</p>
 	<i18n-t keypath="feedback.kept" tag="p" class="text-body-2 mb-4">
 		<template #general
-			><router-link to="/general">{{
-				t("app.nav.general")
+			><router-link to="/privacy">{{
+				t("app.nav.privacy")
 			}}</router-link></template
 		>
 	</i18n-t>

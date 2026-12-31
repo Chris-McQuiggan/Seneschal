@@ -75,7 +75,7 @@ class HomeAssistantClient:
         if self.connected:
             return Health.ok()
         if self._config is None:
-            return Health.down(NOT_SET_UP)
+            return Health.not_set_up(NOT_SET_UP)
         return Health.down(f"Home Assistant unreachable: {self.last_error}")
 
     @property

@@ -11,7 +11,7 @@ faster-whisper with a larger model on a host with an NVIDIA GPU, and the core on
 - [ ] Free speech is heard well: 20 different requests, with names of rooms, devices and music, need
       at most two corrections.
 - [ ] With a second speech-to-text server listed after it, switching the GPU host off uses the
-      second for the next request, and **Health** says so.
+      second for the next request, and **Overview** says so.
 - [ ] The speaker ID service, moved to this host with a pairing token from the panel, connects, and
       an enrolled person is still recognised.
 

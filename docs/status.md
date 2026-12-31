@@ -17,10 +17,10 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   snapshot with the last 7 kept by default. Settings validated on read and write, every change in
   the audit log. Retention runs hourly: expired sessions, and match scores and audit entries past
   their periods (30 days and a year by default), are deleted. The `retention` settings, on the
-  General page, set the audit log's, match scores' and request traces' periods, and how many
+  Privacy page, set the audit log's, match scores' and request traces' periods, and how many
   request traces and snapshots are kept, each of which may also be kept forever.
 - Settings export and import (ADR-014 point 3, roadmap step 7): **Export settings** on the
-  panel's **General** page downloads every settings section, the core's and each module's, as one
+  panel's **Backup** page downloads every settings section, the core's and each module's, as one
   JSON file with a `version` and no secrets. **Import settings** is a dry run first: each section
   of the file is checked on its own and shows what it would change, every problem in it, or that
   this install has no such section. The administrator edits a section's JSON and checks again, or
@@ -31,13 +31,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   the only format, so no migration exists yet.
 - A release check: once a day, starting a minute after start, the core asks the project's latest
   release (GitHub's releases API by default; the address is a setting, so a Forgejo mirror works)
-  and compares versions. The **Updates** card on the **General** page shows this version, the
+  and compares versions. The **Updates** card on the **Overview** page shows this version, the
   newer release with a link to its notes, when it last checked and why a check failed, and has
   **Check now** and a switch for the daily check, which is on by default. A newer release adds a
   notice to `/api/health`; a failed check is shown on the card only. Nothing is downloaded or
   installed, and the request carries only the core's version in its User-Agent.
 - Backup and restore (ADR-017 point 7, design 3.5, roadmap step 7): **Download a backup** on the
-  **General** page makes a zip of a database snapshot, the characters, the world and any wake-word
+  **Backup** page makes a zip of a database snapshot, the characters, the world and any wake-word
   models. In the snapshot the data key is wrapped by a key derived from the passphrase (Argon2id),
   so every secret needs the passphrase; voice profiles, match scores, sessions and the setup code
   are deleted and the file vacuumed. **Restore** validates the archive (manifest, paths, size,
@@ -47,11 +47,11 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   to restart Seneschal now (`POST /restart`: the process starts itself again). A settings
   import with a section that could not be put to use offers the same restart. A module that
   failed to start shows **Restart module** (`POST /modules/{id}/restart`, without restarting the
-  core) and **Restart Seneschal** on the Health page. Voice profiles are
+  core) and **Restart Seneschal** on the Overview page. Voice profiles are
   included only when the administrator ticks **Include voice profiles** for that backup; they
   stay sealed with the data key, which the passphrase wraps.
 - Monitoring (ADR-022 points 4 and 6): `/api/health` serves the health summary to a bearer
-  monitoring token (200, or 503 while the health is `down`), made on the **General** page, shown
+  monitoring token (200, or 503 while the health is `down`), made on the **Connection** page, shown
   once, kept hashed and revocable; the
   panel's session does not open it and the token opens nothing else. A token's last use is
   written at most once a minute. Not checked against Home Assistant's RESTful sensor.
@@ -64,7 +64,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - Request traces (ADR-022 point 1): each request through a character endpoint is an OpenTelemetry
   trace with spans for `listen` (with `stt` and `speaker_id`), `conversation` (with `speaker`,
   `intent`, `tool` or `delegate`, and `respond`) and `tts`, each written to the database every two seconds by the core's own span
-  processor and shown on the panel's **Traces** page. Only allow-listed attributes are kept
+  processor and shown on the panel's **Request history** page. Only allow-listed attributes are kept
   (character, module, tool, outcome, route, fallback, error type): no transcript, name or score.
   Kept for 7 days and at most 1,000 requests by default, both set in the `retention` settings and
   each of which may be never. Home Assistant reaches speech-to-text, conversation and
@@ -74,7 +74,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   those names, for traces it handed out, with the same attribute allowlist. The voice match's span
   says known, unknown or too short, never who. The two hosts' clocks are not reconciled, so the
   service's spans can look shifted against the core's when they differ.
-- Debug capture (design 13), off by default: the panel's **Traces** page turns it on and sets how
+- Debug capture (design 13), off by default: the panel's **Request history** page turns it on and sets how
   long each recording is kept (24 hours by default, 1 to 168). While it is on, each request's full
   text, and the audio of a spoken one, are kept encrypted beside the request's trace, which shows
   them; every page of the panel warns, and all recordings can be deleted at once. At most about a
@@ -233,12 +233,12 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   token (applied without a restart), accounts, passwords, the audit log and the certificate's
   fingerprint; the core serves the built panel.
 - The admin panel (`admin/`, Vue 3, Vuetify, vue-router and vue-i18n in British English): the first
-  account, signing in, **Health**, **General** (Home Assistant's address and token, the allowed
-  hosts, announcement, the certificate's fingerprint, the speaker ID service and its pairings),
+  account, signing in, **Overview**, **Connection** (Home Assistant's address and token, the allowed
+  hosts, announcement, the certificate's fingerprint),
   **Accounts** and the **Audit log**, built into the core's image. Its TypeScript types are
   generated from the Admin API's JSON Schemas. Checked in headless Chromium against the image, light
   and dark, wide and narrow; not yet in other browsers or with a screen reader.
-- The panel's **Devices** page: each satellite Home Assistant has, online or not, with its room, and
+- The panel's **Rooms and satellites** page: each satellite Home Assistant has, online or not, with its room, and
   each wake word with the character (pipeline) answering it. Wake words and assistants are set
   through the satellite's select entities as the non-admin user, then read back, with the
   satellite's configuration, and set again up to three times if they did not hold. A room set for a
@@ -324,7 +324,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   SHA-256. It connects out to the core over WSS on the panel's port, pinning the core's certificate,
   with a pairing token stored hashed. On one host the compose file starts it beside the core, which
   pairs it through a shared volume, with a new token at each start; a service on another host is
-  paired under **General**, which shows its token once. The core refuses a service of another
+  paired on **Speech**, which shows its token once. The core refuses a service of another
   version or a second one of the same kind, and shows its health once a pairing is in use. Checked
   on 17 December 2026 in containers on amd64: both ways of pairing connected, and a speech sample of
   about six seconds gave the same 512-value embedding twice while silence came back too short. Not
@@ -369,8 +369,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   non-admin user: a timer named from the hall landed on the kitchen's list, the hall's own request
   was left to Home Assistant, and a request with no device asked for a room. While Home Assistant
   is reconnecting a satellite, its timer list cannot be read, so that room briefly has none. The
-  Devices page chooses which satellite holds the timers of a room with several; otherwise the first
-  by name does. The Devices page says that Home Assistant forgets timers when it restarts, so that
+  Rooms and satellites page chooses which satellite holds the timers of a room with several; otherwise the first
+  by name does. The Rooms and satellites page says that Home Assistant forgets timers when it restarts, so that
   they no longer ring unless the satellite is Linux Voice Assistant or its display client keeps a
   copy (design 10.1).
 
@@ -405,7 +405,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   without one, finding recipes by name or by what is in them, reading out what a recipe or a planned
   meal needs, and putting that, or a whole week's, on the shopping list, in the character's words. It
   knows "it" for what was last spoken of, and asks about names that are only similar. It is off until
-  switched on; its list is chosen on the **Modules** page. Tried by text with Mealie 3.33.0; not with a large
+  switched on; its list is chosen on the **Skills** page. Tried by text with Mealie 3.33.0; not with a large
   cookbook or speech.
 
 - The weather (v2), `core.skill.weather`: what it is like and what it will be, today, on a day, in a part of
@@ -428,7 +428,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   for everyone or one person; what is next; when and where something is; whether a day is free; and putting something
   on, with a question for a day or time that was not said. "And on Friday?", "no, at five" and "undo that" go on from
   there. A calendar can be one person's, and private: then only that person's voice hears it. It does nothing until the
-  administrator chooses calendars on the Modules page. Tried by text with a local calendar and two that cannot be
+  administrator chooses calendars on the Skills page. Tried by text with a local calendar and two that cannot be
   written to, through the development version of Home Assistant 2027.1; not with speech, nor with Google or CalDAV.
 
 - Alarms, reminders and requests for later (v2), `core.skill.reminders`: setting one, once or on days of the week, for this
@@ -439,7 +439,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   simulated satellites and a local calendar on the development version of Home Assistant 2027.1; not with speech or a
   real satellite. A display that can show them is sent each reminder that is due in its room, until somebody answers it
   there, on another display or by voice, and everything that is coming, which can be added to, changed and cancelled
-  there. The **Display clients** page switches either off. Tried with that same Home Assistant and Skyhold's
+  there. The **Displays** page switches either off. Tried with that same Home Assistant and Skyhold's
   core on the same computer, not on a display's own hardware. "Turn off the lights at ten" and "play the radio at eight
   every morning" are done at their time as if they had been said in that room then, with what the character may do; what
   nobody would understand is refused at once, and what did not work is said. Displays show those too, and can change
@@ -447,7 +447,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
-  reference client. The panel's **Display clients** page names a display and pairs it with a satellite
+  reference client. The panel's **Displays** page names a display and pairs it with a satellite
   or an area, all of which can be changed later, and gives one code to paste into it. The display connects over
   WSS with its token, pinning the core's certificate, says who it is and what it can do, and is
   told where it is. One that speaks none of the core's versions, or a second connection on one
@@ -473,14 +473,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   or "start the pasta timer" accepts the targeted client's offer. A client's outcome keys are response-pack keys: one the
   characters already word, or its own, which the Responses page offers for wording. Every shipped
   character words the 42 replies that any display may give, which need no declaring. A client is told who asked only with a command that needs it, and only when
-  that is switched on for it on the **Display clients** page. A request tries every tool its words match, best first: in a room with no display
+  that is switched on for it on the **Displays** page. A request tries every tool its words match, best first: in a room with no display
   that has the command, and for "stop" with nothing playing on the display, it goes on to the other tools
   and Home Assistant, and only when nothing understands it does the character say so. A display may ask which
   of several things was meant itself, answered in the same ways. Stale updates
   are dropped and limits enforced. A client
   that drops keeps its commands for a minute, answering that it is unavailable. Tested through the
   reference client. When several displays could, the character asks which, and the answer ("the
-  hall one") sends it there. The **Display clients** page lists a client's commands, with their
+  hall one") sends it there. The **Displays** page lists a client's commands, with their
   sentences and whether they are available now, and switches any off for voice, while it is
   connected or remembered: what a client last declared is kept for the panel, forgotten when the
   administrator says so, when its pairing is revoked, or after 30 days without connecting
@@ -489,9 +489,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   which character is answering on their satellite, or on one in their room that has no display of its own,
   and what the assistant is doing, from the satellite's state in Home Assistant and the core's own work,
   with `speaking` delayed by a per-client offset. Clients that show text are sent what was heard and said,
-  which the **Display clients** page switches off for each. The core follows satellites with one
+  which the **Displays** page switches off for each. The core follows satellites with one
   `subscribe_entities` subscription, which a non-admin user may make (checked live). Tested with
-  the reference client and a fake Home Assistant. The offset is set on the **Display clients**
+  the reference client and a fake Home Assistant. The offset is set on the **Displays**
   page. `assistant.character` names the character's portrait, which avatar clients fetch over
   HTTPS with their token (design 11); its path changes with the portrait. It is sent as a request arrives and
   with its answer, again when the
@@ -522,7 +522,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   days, exports and imports the world as an archive, and restores the shipped world. A world whose
   files stop loading leaves the last one in use, with the problem on the page and the health page.
 
-- The panel's **Modules** page: every installed module with what its manifest declares (kinds,
+- The panel's **Skills** page: every installed module with what its manifest declares (kinds,
   version, tools, the hosts it may contact, its Home Assistant access, secrets, resources and
   languages) and its health, with a restart for one that failed to start. Each module can be
   switched off and on at once (acceptance criterion 9): one that is off is not started, so its
@@ -535,7 +535,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   validate, such as a speech server that is not `tcp://host:port`, change nothing and each
   problem shows beside its field; saved ones restart the module
   with them, and the form says if it is off or did not start.
-- Sentences on the **Modules** page: every tool's sentences and where they come from, the
+- Sentences on the **Skills** page: every tool's sentences and where they come from, the
   administrator's own (checked before they are saved, matched at once, in the audit log and in
   backups). Tried in headless Chromium.
 
@@ -555,7 +555,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   again" is for an open recipe, or for what was read out last. The **Phrases** page says when a request
   would do so. English only; not tried on a satellite.
 - Listening for more after a reply (design 6.5, [ADR-033](adr/ADR-033-listening-for-more.md)), so that the
-  next request needs no wake word: set for each satellite on the **Devices** page, and by default only where
+  next request needs no wake word: set for each satellite on the **Rooms and satellites** page, and by default only where
   the satellite's own display can end the wait and nothing plays in the room. What nothing takes then
   gets no answer. Whether a request came then or after the wake word is told from the satellite's states.
   Tested with a simulated satellite and display, whose states follow Home Assistant's source; not tried on a
@@ -573,7 +573,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   what it offers: its programs, their languages, and how many models or voices are installed.
   **Test** has a speech-to-text server transcribe a sentence in a character's own voice, and shows
   what it heard and how long it took; not yet tried with a real server.
-  Tested with fake Wyoming servers. The servers are edited here only: the **Modules** page links
+  Tested with fake Wyoming servers. The servers are edited here only: the **Skills** page links
   to it. **Find servers** looks on the LAN for three seconds: Wyoming services announced over zeroconf (as servers started with `--zeroconf` are), the compose file's
   `whisper` and `piper` services, and Home Assistant's host on ports 10300 and 10200, where its
   Whisper and Piper apps answer once their ports are published. Each answer is asked what it

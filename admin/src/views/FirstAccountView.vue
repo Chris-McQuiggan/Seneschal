@@ -21,7 +21,7 @@ async function submit(): Promise<void> {
 			name: name.value,
 			password: password.value,
 		});
-		await router.push({ name: "health" });
+		await router.push({ name: "overview" });
 	} catch (err) {
 		error.value = err instanceof Error ? err.message : String(err);
 	} finally {

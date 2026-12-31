@@ -172,7 +172,7 @@ from seneschal.core.people import (
     PersonNeeds,
 )
 from seneschal.core.phrases import PHRASE_SETTINGS, Phrases, PhraseSettings, fill, placeholders
-from seneschal.core.pipelines import PipelineCheck
+from seneschal.core.pipelines import UNUSED, PipelineCheck
 from seneschal.core.quiet import QUIET_SETTINGS, QuietTimes
 from seneschal.core.rooms import (
     ROOM_SETTINGS,
@@ -1171,7 +1171,7 @@ class Core:
             except ValidationError:
                 note = (
                     f"{variable} is not used: its servers must be tcp://host:port. Set them on "
-                    "the panel's Modules page."
+                    "the panel's Skills page."
                 )
                 self.notices.append(note)
                 log.warning("%s", note)
@@ -1201,7 +1201,7 @@ class Core:
             made = Instant.from_timestamp(restored.created_ms, unit="millisecond")
             self.notices.append(
                 f"The backup made {made.format_iso(unit='minute')} was restored. The data it "
-                "replaced is kept and can be brought back from the General page."
+                "replaced is kept and can be brought back from the Backup page."
             )
 
     async def make_backup(self, passphrase: str, *, voice: bool = False) -> bytes:
@@ -1891,7 +1891,11 @@ class Core:
             if missed := self.reach.problem(endpoint.character.id):
                 problems = (*problems, missed)
             components[f"character.{endpoint.character.id}"] = (
-                Health.degraded("; ".join(problems)) if problems else Health.ok()
+                Health.not_set_up(UNUSED, "degraded")
+                if tuple(problems) == (UNUSED,)
+                else Health.degraded("; ".join(problems))
+                if problems
+                else Health.ok()
             )
         for cid, problem in self.endpoint_problems.items():
             components[f"character.{cid}"] = Health.down(problem)

@@ -8,6 +8,7 @@ import { fakeCore, mountAt, SESSION } from "./helpers";
 const SIGNED_IN = {
 	"GET /setup": { status: 200, body: { needs_account: false } },
 	"GET /session": { status: 200, body: SESSION },
+	"GET /companions": { status: 200, body: { companions: [], pairings: [] } },
 };
 
 const A = "tcp://stt-a.example:10300";
@@ -70,12 +71,12 @@ describe("the Speech page", () => {
 		expect(uris(wrapper, "stt")).toEqual([A, B]);
 		const stt = wrapper.find('[data-test="speech-stt"]');
 		expect(stt.text()).toContain("Failed last time");
-		expect(stt.text()).toContain("using the next");
+		expect(stt.text()).toContain("using the next.");
 		const tts = wrapper.find('[data-test="speech-tts"]');
 		expect(tts.text()).toContain("Off");
 		expect(tts.find('[data-test="no-servers"]').exists()).toBe(true);
 		expect(wrapper.find('[data-test="speaker-id"]').text()).toContain(
-			"No speaker ID service is paired",
+			"nobody is recognised by voice",
 		);
 	});
 
@@ -122,7 +123,7 @@ describe("the Speech page", () => {
 	it.each([
 		[{ enabled: false, running: false }, "switched on"],
 		[{ enabled: true, running: false }, "did not start"],
-		[{ enabled: true, running: true }, "is running"],
+		[{ enabled: true, running: true }, "in use"],
 	])("says what saving did to a module that is %o", async (module, said) => {
 		let servers = [A, B];
 		fakeCore({
@@ -221,9 +222,7 @@ describe("the Speech page", () => {
 			...SIGNED_IN,
 			"GET /speech": {
 				status: 200,
-				body: speech({
-					speaker_id: { state: "down", reason: "not connected" },
-				}),
+				body: speech(),
 			},
 			"POST /speech/describe": {
 				status: 200,
@@ -241,9 +240,6 @@ describe("the Speech page", () => {
 			},
 		});
 		const { wrapper } = await mountAt("/speech", SpeechView);
-		expect(wrapper.find('[data-test="speaker-id"]').text()).toContain(
-			"not connected",
-		);
 		const stt = wrapper.find('[data-test="speech-stt"]');
 		await stt.findAll('[data-test="check"]')[1]?.trigger("click");
 		await flushPromises();

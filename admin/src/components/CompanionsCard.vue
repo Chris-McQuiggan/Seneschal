@@ -115,7 +115,7 @@ onMounted(load);
 </script>
 
 <template>
-	<v-card class="mb-4" :title="t('companions.title')">
+	<v-card class="mb-4" :title="t('companions.title')" data-test="speaker-id">
 		<v-card-text>
 			<v-alert v-if="error" type="error" class="mb-4" :text="error" />
 			<template v-if="data">
@@ -138,7 +138,13 @@ onMounted(load);
 					<tbody>
 						<tr v-for="pairing in pairings" :key="pairing.id">
 							<td>
-								{{ pairing.local ? t("companions.local") : pairing.name }}
+								{{
+									!pairing.local
+										? pairing.name
+										: pairing.last_used_ms === null
+											? t("companions.localReady")
+											: t("companions.local")
+								}}
 							</td>
 							<td>{{ formatInstant(pairing.created_ms) }}</td>
 							<td>

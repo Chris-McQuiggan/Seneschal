@@ -10,7 +10,7 @@ on the **Characters** page.
 2. Give it a name and choose its voice. **Preview** lets you hear it.
 3. Save, then open **Setup** and run **Set up in Home Assistant** again. A new character, or a new
    name, is known there only after that.
-4. On **Devices**, choose which wake word it answers.
+4. On **Rooms and satellites**, choose which wake word it answers.
 
 The wake word belongs to the satellite, so it need not be the character's name.
 

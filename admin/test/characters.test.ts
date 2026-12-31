@@ -393,7 +393,7 @@ describe("the Characters page", () => {
 		inDialog('[data-test="permissions"] button').click();
 		await flushPromises();
 		const text = document.body.textContent ?? "";
-		expect(text).toContain("core.skill.homeassistant (not running)");
+		expect(text).toContain("Home control (not running)");
 		expect(text).toContain("Say the time");
 		expect(text).toContain(
 			"Also denied, though no running skill offers them: skill.gone.",

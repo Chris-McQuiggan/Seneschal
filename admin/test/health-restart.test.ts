@@ -1,6 +1,6 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import HealthView from "../src/views/HealthView.vue";
+import OverviewView from "../src/views/OverviewView.vue";
 import { restartCore } from "../src/restart";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
@@ -37,7 +37,7 @@ afterEach(() => {
 	vi.mocked(restartCore).mockClear();
 });
 
-describe("restarting from the Health page", () => {
+describe("restarting from the Overview", () => {
 	it("offers a restart only for a module that failed to start", async () => {
 		const calls = fakeCore({
 			...SIGNED_IN,
@@ -47,12 +47,11 @@ describe("restarting from the Health page", () => {
 				body: summary(false),
 			},
 		});
-		const { wrapper } = await mountAt("/", HealthView);
-		const rows = wrapper.findAll("tbody tr");
-		const maths = rows.find((r) => r.text().includes("core.skill.maths"));
-		const stt = rows.find((r) => r.text().includes("core.stt.wyoming"));
-		expect(stt?.find('[data-test="restart-module"]').exists()).toBe(false);
-		await maths?.find('[data-test="restart-module"]').trigger("click");
+		const { wrapper } = await mountAt("/", OverviewView);
+		const maths = wrapper.get('[data-part="core.skill.maths"]');
+		const stt = wrapper.get('[data-part="core.stt.wyoming"]');
+		expect(stt.find('[data-test="restart-module"]').exists()).toBe(false);
+		await maths.get('[data-test="restart-module"]').trigger("click");
 		await flushPromises();
 		expect(
 			calls.some((c) => c.path === "/modules/core.skill.maths/restart"),
@@ -69,7 +68,7 @@ describe("restarting from the Health page", () => {
 		});
 		const answers = [false, true];
 		vi.stubGlobal("confirm", () => answers.shift());
-		const { wrapper } = await mountAt("/", HealthView);
+		const { wrapper } = await mountAt("/", OverviewView);
 		const button = wrapper.find('[data-test="restart-seneschal"]');
 		await button.trigger("click");
 		await flushPromises();

@@ -32,7 +32,7 @@ from seneschal.modules.skill_lists.outcomes import MANIFEST
 from seneschal.modules.skill_lists.reading import Reading
 from seneschal.modules.skill_lists.things import load
 
-#: How often the lists are looked at for the Health page, and how soon again when one is missing.
+#: How often the lists are looked at for the Overview page, and how soon again when one is missing.
 CHECK_S = 900.0
 CHECK_AGAIN_S = 60.0
 AWAY_S = 10.0
@@ -146,7 +146,7 @@ class ListsSkill(Module[ListsSettings]):
         if not self._lists.known and not missing:  # nothing to say about a home without any
             return Health.ok()
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         if missing:
             return Health.degraded(f"{', '.join(missing)}: not there, or denied")
         return Health.ok()

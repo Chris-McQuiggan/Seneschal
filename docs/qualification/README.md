@@ -19,14 +19,14 @@ Hardware that is not to hand is recorded as **not yet run**, and holds up nothin
    [the compose file](../../packaging/compose.yaml).
 2. Finish the panel's **Setup** page: Home Assistant, the speech servers, and the character's
    pipeline.
-3. Open **Health**. Everything set up is healthy.
+3. Open **Overview**. Everything set up is healthy.
 
 ## Measuring
 
 - **End to end:** in Home Assistant, open the pipeline's debug view after a request. It gives each
   stage's time. Add the time Home Assistant waits to decide that speech has ended, or time the
   request with a recording from another device: from the end of speech to the start of the reply.
-- **Inside Seneschal:** the panel's **Traces** page gives each step's time.
+- **Inside Seneschal:** the panel's **Request history** page gives each step's time.
 - **Memory:** `docker stats --no-stream`, once idle for ten minutes and again after the requests.
 - Make 20 requests, of the kind the checklist names. Sort the times: p50 is the 10th, p95 the 19th.
 

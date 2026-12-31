@@ -233,7 +233,7 @@ describe("the setup wizard's speech step", () => {
 		await flushPromises();
 		const saved = step(wrapper).findAll('[data-test="saved"]');
 		expect(saved.map((s) => s.text())).toEqual([
-			"Saved, for when the module is switched on.",
+			"Saved, for when it is switched on.",
 		]);
 	});
 

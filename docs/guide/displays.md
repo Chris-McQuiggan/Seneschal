@@ -19,7 +19,7 @@ it: "open the calendar in the kitchen", or "on the kitchen screen".
 
 ## Choose what voice may do
 
-On **Display clients**, each display lists the commands it offers to voice, and you can switch any
+On **Displays**, each display lists the commands it offers to voice, and you can switch any
 of them off. The display has settings of its own for this too, and a command has to be allowed in
 both.
 

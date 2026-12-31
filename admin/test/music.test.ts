@@ -114,7 +114,7 @@ describe("the Music page", () => {
 			[`GET ${SETTINGS}`]: { status: 200, body: settings({}, false) },
 		});
 		const off = (await mountAt("/music", MusicView)).wrapper;
-		expect(off.get('[data-test="music-off"]').text()).toContain("Modules");
+		expect(off.get('[data-test="music-off"]').text()).toContain("Skills");
 		expect(off.find('[data-test="save-music"]').exists()).toBe(false);
 		off.unmount();
 		fakeCore({
@@ -123,7 +123,7 @@ describe("the Music page", () => {
 			"GET /people": { status: 200, body: { people: [] } },
 		});
 		const none = (await mountAt("/music", MusicView)).wrapper;
-		expect(none.get('[data-test="no-players"]').text()).toContain("Health");
+		expect(none.get('[data-test="no-players"]').text()).toContain("Overview");
 		expect(none.text()).toContain("Add people on the People page first.");
 		none.unmount();
 	});

@@ -47,7 +47,7 @@ Approved
   Assistant's own shopping list, or else with a to-do list whose name says that it is for shopping or groceries. With
   neither, the character names the lists there are.
 - The administrator edits what direct tools may control in the module's settings on the
-  **Modules** page, with a warning while the list allows a domain denied by default.
+  **Skills** page, with a warning while the list allows a domain denied by default.
 
 ## Configuration
 

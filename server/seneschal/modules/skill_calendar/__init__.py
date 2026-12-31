@@ -38,7 +38,7 @@ from seneschal.modules.skill_calendar.outcomes import MANIFEST
 from seneschal.modules.skill_calendar.settings import CalendarSettings, Use
 from seneschal.modules.skill_calendar.times import Clock, Window
 
-#: How often the calendars are looked at for the Health page, and how soon again when one is
+#: How often the calendars are looked at for the Overview page, and how soon again when one is
 #: missing.
 CHECK_S = 900.0
 CHECK_AGAIN_S = 60.0
@@ -178,7 +178,7 @@ class CalendarSkill(Module[CalendarSettings]):
         if not self.settings.calendars:
             return Health.ok()
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         if missing := self._missing():
             return Health.degraded(f"{', '.join(missing)}: not there, not available, or denied")
         return Health.ok()

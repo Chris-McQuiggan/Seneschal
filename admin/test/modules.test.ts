@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleOut } from "../src/api/types";
-import ModulesView from "../src/views/ModulesView.vue";
+import SkillsView from "../src/views/SkillsView.vue";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
 
@@ -42,7 +42,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-describe("the Modules page", () => {
+describe("the Skills page", () => {
 	it("lists modules with what their manifests declare", async () => {
 		fakeCore({
 			...SIGNED_IN,
@@ -60,8 +60,18 @@ describe("the Modules page", () => {
 				],
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		const cards = wrapper.findAll('[data-test="module"]');
+		expect(cards[0]?.text()).toBe(
+			"MathsSums, percentages and converting measures.",
+		);
+		expect(cards[1]?.text()).toContain("Speech output");
+		expect(cards[1]?.text()).toContain("Not working");
+		expect(cards[1]?.text()).toContain("No server answers.");
+		for (const card of cards) {
+			await card.get('[data-test="toggle"]').trigger("click");
+			await card.get('[data-test="toggle-inside"]').trigger("click");
+		}
 		expect(cards.map((c) => c.attributes("data-module"))).toEqual([
 			"core.skill.maths",
 			"core.tts.wyoming",
@@ -69,7 +79,6 @@ describe("the Modules page", () => {
 		expect(cards[0]?.text()).toContain("core.maths.calculate");
 		expect(cards[1]?.text()).toContain("{setting: servers}");
 		expect(cards[1]?.text()).toContain("tts.clear_cache");
-		expect(cards[1]?.text()).toContain("no server answers");
 	});
 
 	it("switches a module off after asking, and says what replaces it", async () => {
@@ -91,7 +100,7 @@ describe("the Modules page", () => {
 				}),
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		await wrapper.find('[data-test="enabled"] input').setValue(false);
 		await flushPromises();
 		expect(confirm).toHaveBeenCalledWith(
@@ -100,7 +109,8 @@ describe("the Modules page", () => {
 		const put = calls.find((c) => c.method === "PUT");
 		expect(put?.body).toEqual({ enabled: false });
 		const card = wrapper.find('[data-test="module"]');
-		expect(card.text()).toContain("Off");
+		expect(card.find('[data-test="fallback"]').exists()).toBe(false);
+		await card.get('[data-test="toggle"]').trigger("click");
 		expect(card.find('[data-test="fallback"]').text()).toContain(
 			"replies show as text",
 		);
@@ -117,7 +127,10 @@ describe("the Modules page", () => {
 				],
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		for (const row of wrapper.findAll('[data-test="toggle"]')) {
+			await row.trigger("click");
+		}
 		const [delegate, maths] = wrapper.findAll('[data-test="fallback"]');
 		expect(delegate?.text()).toContain("Home Assistant is unavailable");
 		expect(maths?.text()).toContain("go to Home Assistant's agent");
@@ -129,7 +142,7 @@ describe("the Modules page", () => {
 			...SIGNED_IN,
 			"GET /modules": { status: 200, body: [module("core.skill.maths")] },
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		await wrapper.find('[data-test="enabled"] input').setValue(false);
 		await flushPromises();
 		expect(calls.some((c) => c.method === "PUT")).toBe(false);
@@ -159,7 +172,7 @@ describe("the Modules page", () => {
 			},
 			"POST /modules/core.skill.clock/restart": { status: 200, body: {} },
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		const maths = wrapper.find('[data-module="core.skill.maths"]');
 		await maths.find('[data-test="enabled"] input').setValue(true);
 		await flushPromises();
@@ -173,6 +186,25 @@ describe("the Modules page", () => {
 		).toBe(true);
 	});
 
+	it("opens the one that the address names, and goes by the ID of one it does not know", async () => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /modules": {
+				status: 200,
+				body: [module("core.skill.maths"), module("example.skill.bins")],
+			},
+		});
+		const { wrapper } = await mountAt(
+			"/skills?open=example.skill.bins",
+			SkillsView,
+		);
+		const added = wrapper.get('[data-module="example.skill.bins"]');
+		expect(added.get('[data-test="toggle"]').text()).toBe("example.skill.bins");
+		expect(added.find('[data-test="details"]').exists()).toBe(true);
+		const maths = wrapper.get('[data-module="core.skill.maths"]');
+		expect(maths.find('[data-test="details"]').exists()).toBe(false);
+	});
+
 	it("shows an error the Admin API gives", async () => {
 		fakeCore({
 			...SIGNED_IN,
@@ -181,7 +213,7 @@ describe("the Modules page", () => {
 				body: { error: { code: "x", message: "It broke." } },
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		expect(wrapper.text()).toContain("It broke.");
 	});
 });

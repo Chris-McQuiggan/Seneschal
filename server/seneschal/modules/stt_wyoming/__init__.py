@@ -225,7 +225,7 @@ class WyomingStt(Module[WyomingSttSettings]):
 
     def health(self) -> Health:
         if not self.settings.servers:
-            return Health.down("no speech-to-text server is configured")
+            return Health.not_set_up("no speech-to-text server is configured")
         if self._all_failed:
             return Health.down("no speech-to-text server answered the last request")
         first = self.settings.servers[0]

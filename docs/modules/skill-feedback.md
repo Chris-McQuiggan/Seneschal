@@ -70,7 +70,7 @@ Optional:
 - Whom to tell in Home Assistant: a notification says there is new feedback, and from which
   character. It holds none of the words, since it may pass through the phone maker's servers. None by
   default; the panel's count is always there.
-- How long reports are kept: 30 days by default, set with the other periods on the **General** page.
+- How long reports are kept: 30 days by default, set with the other periods on the **Privacy** page.
   The newest 1,000 are kept at most.
 
 ## Integration
