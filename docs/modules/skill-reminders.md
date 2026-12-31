@@ -13,7 +13,7 @@ phone. A display shows a reminder when it is due, and what is coming.
 
 ## Status
 
-Draft, awaiting approval
+Approved.
 
 ## Stages
 
