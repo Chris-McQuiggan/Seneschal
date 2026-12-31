@@ -521,8 +521,8 @@
 		{
 			"say": [
 				"It's {temperature} degrees.",
-				"{temperature} degrees in the {room}. Quite respectable.",
-				"{temperature} degrees. I'd keep the shawl to hand."
+				"{temperature} degrees in the {room}. I looked in myself.",
+				"{temperature} degrees. The thermometer is dusted, so I trust it."
 			]
 		}
 	],

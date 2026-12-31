@@ -515,7 +515,7 @@
 			"say": [
 				"It's {temperature} degrees!",
 				"{temperature} degrees in the {room}! I stuck my nose in!",
-				"{temperature} degrees! Phew!"
+				"{temperature} degrees! I read it all by myself!"
 			]
 		}
 	],
