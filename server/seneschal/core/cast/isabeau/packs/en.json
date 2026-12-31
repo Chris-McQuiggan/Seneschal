@@ -729,6 +729,14 @@
 			"say": "There's more than one {name}. Tell me the room as well, and I'll know which."
 		}
 	],
+	"core.ha.error.which_one": [
+		{
+			"say": [
+				"That could be any of several. Say which one, or which room, and I'll see to it.",
+				"I've more than one that would do. Name it, or the room."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

@@ -116,6 +116,8 @@ class Asking:
         self.kinds: Mapping[str, str] = data["kinds"]
         #: Replies of Home Assistant's that say nothing of what went wrong.
         self.says_nothing = frozenset(s.casefold() for s in data["says_nothing"])
+        #: And those that several things would do, when none was named.
+        self.says_which = frozenset(s.casefold() for s in data["says_which"])
         out = data["leave_out"]
         self._before = re.compile(out["before"], re.IGNORECASE)
         self._anywhere = re.compile(

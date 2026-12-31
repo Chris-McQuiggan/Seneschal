@@ -174,6 +174,9 @@ def _failed(
     key = f"core.ha.error.{key_part(code)}"
     if code == "no_intent_match":
         return _not_understood(how, said, facts)
+    speech = fact_text(facts, "ha_speech").strip(".! ").casefold()
+    if how and code == "no_valid_targets" and speech in how.says_which:
+        return Outcome(key="core.ha.error.which_one", facts=facts, severity="error")
     if found is None:
         return Outcome(key=key, facts=facts, severity="error")
     if code == "no_valid_targets":
@@ -187,7 +190,7 @@ def _failed(
         return Outcome(
             key="core.ha.error.nothing_found", facts={**facts, **found.facts}, severity="error"
         )
-    if how and fact_text(facts, "ha_speech").strip(".! ").casefold() in how.says_nothing:
+    if how and speech in how.says_nothing:
         facts["ha_speech"] = TextFact(value="")
     return Outcome(key=key, facts=facts, severity="error")
 
@@ -357,6 +360,12 @@ DELEGATED: tuple[OutcomeSpec, ...] = (
             "ha_speech": _HA_SPEECH,
             "name": FactSpec(type="text", example=TextFact(value="reading lamp")),
         },
+    ),
+    OutcomeSpec(
+        key="core.ha.error.which_one",
+        description="More than one device would do and none was named, as for music where there "
+        "are several speakers",
+        facts={"ha_speech": _speech("Sorry, more than one device matched your request")},
     ),
     OutcomeSpec(
         key="core.ha.error.nothing_found",
