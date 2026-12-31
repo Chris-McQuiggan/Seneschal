@@ -1648,7 +1648,7 @@
 		"weather_past": {
 			"values": [
 				{
-					"in": "half past",
+					"in": "half [past]",
 					"out": 30
 				},
 				{

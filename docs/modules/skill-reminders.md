@@ -118,14 +118,14 @@ Each display shows these in its own way.
 
 ### When
 
-- **A time** is any that people say: "seven", "half past six", "19:30", "noon", "in an hour and a half". Without a day
+- **A time** is any that people say: "seven", "half past six", "half six", "19:30", "noon", "in an hour and a half". Without a day
   it is the next time that the clock shows it. An alarm for five to eleven is in the morning unless the evening
   is named.
 - **Morning or evening?** On another day than today, or on days that repeat, "six" may be either: the character
   asks "am or pm?". It does not ask for an alarm from five to eleven, nor for twelve, which is noon.
 - **A part of the day** is a time too, for a reminder or a request: the morning is at 8, lunchtime at 12, the afternoon at 15, the
   evening at 19, tonight at 20.
-- **The reply names the day and the time**, and the room if it is another one. "No, half past" and "cancel that" put it
+- **The reply names the day and the time**, and the room if it is another one. "No, half past", "make that two hours" and "cancel that" put it
   right, for a minute.
 - **The clocks change:** an alarm at seven is at seven before and after it.
 - **Repeating** is on days of the week. For "every month" or "every other day" the character says that it cannot.

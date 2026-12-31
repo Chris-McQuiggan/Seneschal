@@ -466,7 +466,8 @@
 					"sentences": [
 						"[(no|sorry|actually|make (it|that)|no make (it|that)|actually make (it|that)|i (said|meant)|no i (said|meant)|sorry i meant|(move|set|put|change|push) (it|that) [back|forward|on] (to|until|till|for)|it's|let's say|say|and|better|rather)] [at|for] <rem_time> [instead|then|please]",
 						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_past:minute}",
-						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_half:half}"
+						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_half:half}",
+						"(no|sorry|actually|[(no|sorry|actually)] make (it|that)|[no] i (said|meant)|(move|set|put|change|push) (it|that) to) [in] <rem_length> [instead|then|please|from now]"
 					]
 				}
 			]
@@ -1308,7 +1309,7 @@
 		"rem_past": {
 			"values": [
 				{
-					"in": "half past",
+					"in": "half [past]",
 					"out": 30
 				},
 				{
