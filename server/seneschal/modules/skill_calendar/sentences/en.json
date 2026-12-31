@@ -29,18 +29,18 @@
 				},
 				{
 					"sentences": [
-						"<calendar_whats> (on|happening|going on|planned|coming up) <calendar_when>",
-						"<calendar_whats> (on|happening|going on|planned|coming up) for {calendar_ours:whose} <calendar_when>",
-						"(what are|what's|what is) {calendar_ours:whose} (doing|up to) <calendar_when>",
-						"what am {calendar_i:whose} (doing|up to) <calendar_when>",
-						"what (have|do) {calendar_i:whose} (got|have) (on|planned) <calendar_when>",
-						"what (have|do) {calendar_ours:whose} (got|have) (on|planned) <calendar_when>",
-						"what have {calendar_i:whose} got <calendar_when>",
-						"what do {calendar_i:whose} have <calendar_when>",
-						"what have {calendar_ours:whose} got <calendar_when>",
-						"(what are|do {calendar_i:whose} have|do {calendar_ours:whose} have|have {calendar_i:whose} got) [my|our|any] (plans|appointments|events) [for] <calendar_when>",
-						"(what is|what's) {calendar_who:who} (doing|up to) <calendar_when>",
-						"what (does|has) {calendar_who:who} (have|got) [on|planned] <calendar_when>"
+						"<calendar_whats> (on|happening|going on|planned|coming up) <calendar_then>",
+						"<calendar_whats> (on|happening|going on|planned|coming up) for {calendar_ours:whose} <calendar_then>",
+						"(what are|what's|what is) {calendar_ours:whose} (doing|up to) <calendar_then>",
+						"what am {calendar_i:whose} (doing|up to) <calendar_then>",
+						"what (have|do) {calendar_i:whose} (got|have) (on|planned) <calendar_then>",
+						"what (have|do) {calendar_ours:whose} (got|have) (on|planned) <calendar_then>",
+						"what have {calendar_i:whose} got <calendar_then>",
+						"what do {calendar_i:whose} have <calendar_then>",
+						"what have {calendar_ours:whose} got <calendar_then>",
+						"(what are|do {calendar_i:whose} have|do {calendar_ours:whose} have|have {calendar_i:whose} got) [my|our|any] (plans|appointments|events) [for] <calendar_then>",
+						"(what is|what's) {calendar_who:who} (doing|up to) <calendar_then>",
+						"what (does|has) {calendar_who:who} (have|got) [on|planned] <calendar_then>"
 					],
 					"metadata": {
 						"without": {
@@ -141,16 +141,16 @@
 			"data": [
 				{
 					"sentences": [
-						"(are|will) {calendar_ours:whose} [be] (free|available|busy) <calendar_when>",
-						"(am|will) {calendar_i:whose} [be] (free|available|busy) <calendar_when>",
-						"is {calendar_who:who} (free|available|busy) <calendar_when>",
-						"are {calendar_ours:whose} doing (anything|something) <calendar_when>",
-						"am {calendar_i:whose} doing (anything|something) <calendar_when>",
-						"is {calendar_who:who} doing (anything|something) <calendar_when>",
-						"(do|have) {calendar_ours:whose} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
-						"(do|have) {calendar_i:whose} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
-						"(does|has) {calendar_who:who} (have|got) (anything|something|plans) [on|planned] <calendar_when>",
-						"is <calendar_when> free",
+						"(are|will) {calendar_ours:whose} [be] (free|available|busy) <calendar_then>",
+						"(am|will) {calendar_i:whose} [be] (free|available|busy) <calendar_then>",
+						"is {calendar_who:who} (free|available|busy) <calendar_then>",
+						"are {calendar_ours:whose} doing (anything|something) <calendar_then>",
+						"am {calendar_i:whose} doing (anything|something) <calendar_then>",
+						"is {calendar_who:who} doing (anything|something) <calendar_then>",
+						"(do|have) {calendar_ours:whose} (have|got) (anything|something|plans) [on|planned] <calendar_then>",
+						"(do|have) {calendar_i:whose} (have|got) (anything|something|plans) [on|planned] <calendar_then>",
+						"(does|has) {calendar_who:who} (have|got) (anything|something|plans) [on|planned] <calendar_then>",
+						"is <calendar_then> free",
 						"are {calendar_ours:whose} free",
 						"am {calendar_i:whose} free"
 					],
@@ -257,7 +257,8 @@
 				{
 					"sentences": [
 						"(and|what about|how about|and what about) {calendar_i:whose}",
-						"(and|what about|how about|and what about) {calendar_who:who} [<calendar_when>]"
+						"(and|what about|how about|and what about) {calendar_who:who} [<calendar_when>]",
+						"[(and|what about|how about|and what about)] {calendar_onwards:onwards} <calendar_from> [<calendar_on_day>]"
 					],
 					"slots": {
 						"again": "yes"
@@ -791,6 +792,14 @@
 				}
 			]
 		},
+		"calendar_onwards": {
+			"values": [
+				{
+					"in": "(after|onwards)",
+					"out": "yes"
+				}
+			]
+		},
 		"calendar_mine": {
 			"values": [
 				{
@@ -912,6 +921,8 @@
 		"calendar_from": "({calendar_hour:hour} [o'clock]|{calendar_hour:hour}[ ]{calendar_half:half}|{calendar_hour:hour} o'clock {calendar_half:half}|{calendar_hour:hour}(:|.| ){calendar_minute:minute}|{calendar_hour:hour}(:|.| ){calendar_minute:minute}[ ]{calendar_half:half}|{calendar_past:minute} {calendar_hour:hour} [{calendar_half:half}]|{calendar_noon:hour})",
 		"calendar_to": "({calendar_hour:to_hour} [o'clock]|{calendar_hour:to_hour}[ ]{calendar_half:to_half}|{calendar_hour:to_hour} o'clock {calendar_half:to_half}|{calendar_hour:to_hour}(:|.| ){calendar_minute:to_minute}|{calendar_hour:to_hour}(:|.| ){calendar_minute:to_minute}[ ]{calendar_half:to_half}|{calendar_past:to_minute} {calendar_hour:to_hour} [{calendar_half:to_half}]|{calendar_noon:to_hour})",
 		"calendar_at": "((at|for|from|around|starting at) <calendar_from> [(for {calendar_length:length}|(to|until|till|til) <calendar_to>)]|between <calendar_from> and <calendar_to>|{calendar_all_day:all_day})",
+		"calendar_hours": "((at|around|from) <calendar_from> [(for {calendar_length:length}|(to|until|till|til) <calendar_to>)]|between <calendar_from> and <calendar_to>|{calendar_onwards:onwards} <calendar_from>|from <calendar_from> {calendar_onwards:onwards}|{calendar_all_day:all_day})",
+		"calendar_then": "(<calendar_when>|<calendar_hours> [<calendar_on_day>]|<calendar_on_day> <calendar_hours>)",
 		"calendar_time": "(<calendar_on_day> [<calendar_at>]|<calendar_at> [<calendar_on_day>])",
 		"calendar_cal": "(calendar|diary|schedule|agenda)",
 		"calendar_s": "(on (the|our) <calendar_cal>|on {calendar_mine:whose} <calendar_cal>|on [the|our] {calendar_who:who} <calendar_cal>|in (the|our) diary|in {calendar_mine:whose} diary)",

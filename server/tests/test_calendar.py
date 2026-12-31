@@ -98,6 +98,51 @@ async def test_parts_of_days(text: str, reply: str) -> None:
     assert await (await talk()).say(text) == reply
 
 
+@pytest.mark.parametrize(
+    ("text", "reply"),
+    [
+        ("are we free on Friday at half past three", "On Friday at 3:30 pm there's something on: "),
+        ("are we free at nine tomorrow morning", "The calendar is free tomorrow at 9 am."),
+        ("are we free between four and six on Friday", "The calendar is free on Friday from 4 pm"),
+        ("are we free on Friday at two for two hours", "On Friday from 2 pm to 4 pm there's some"),
+        ("are we free after six on Friday", "The calendar is free on Friday after 6 pm."),
+        ("are we free from nine pm onwards on Saturday", "On Saturday after 9 pm there's someth"),
+        ("is Sam free on Friday from five to seven", "On Friday from 5 pm to 7 pm there's som"),
+        ("what are we doing at three on Friday", "On Friday at 3 pm: Dentist at 3 pm."),
+        ("what are we doing at 11", "Today at 11 am: Bins and Plumber until noon."),
+        # A time on several days says no more than the days.
+        ("are we free at three this weekend", "On Saturday there's something on: Party at 10 pm."),
+    ],
+)
+async def test_a_time_on_a_day(text: str, reply: str) -> None:
+    assert (await (await talk()).say(text) or "").startswith(reply)
+
+
+async def test_a_time_that_is_over_today_is_tomorrow_s() -> None:
+    house = await talk(only(), now=NOW.add(hours=12), calendars=ONE)
+    assert await house.say("are we free at nine") == "The calendar is free tomorrow at 9 am."
+
+
+async def test_other_times_after_the_first() -> None:
+    house = await talk()
+    await house.hold(
+        ("are we free at nine tomorrow morning", "The calendar is free tomorrow at 9 am."),
+        ("and at five?", "The calendar is free tomorrow at 5 pm."),
+    )
+    await house.hold(
+        (
+            "are we free at three on Friday",
+            "On Friday at 3 pm there's something on: Dentist at 3 pm.",
+        ),
+        ("and at five?", "The calendar is free on Friday at 5 pm."),
+        ("and on Saturday?", "The calendar is free on Saturday at 5 pm."),
+        (
+            "what about after nine pm",
+            "On Saturday after 9 pm there's something on: Party at 10 pm.",
+        ),
+    )
+
+
 async def test_nothing_more_today() -> None:
     ha = only(event("Breakfast club", "2027-01-06T08:00:00", "2027-01-06T09:00:00"))
     house = await talk(ha, calendars=ONE)

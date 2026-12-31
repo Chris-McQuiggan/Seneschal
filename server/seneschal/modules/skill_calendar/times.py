@@ -123,6 +123,8 @@ class Clock:
 
     def window(self, said: Mapping[str, object]) -> Window | None:
         """The time that a question is about; None when it names none."""
+        if (at := self._at_times(said)) is not None:
+            return at
         days = self._days(said)
         if days is None:
             return None
@@ -144,6 +146,28 @@ class Clock:
         if "month" in said and "date" not in said:
             phrase = f"in {MONTHS[first.month - 1]}"
         return Window(start, end, phrase, today, several=first != last)
+
+    def _at_times(self, said: Mapping[str, object]) -> Window | None:
+        """The time that a question is about when it says one: "at three on Friday" is an hour then,
+        and "after six" the rest of the day. None when it says none, or is about several days."""
+        if clock_time(said)[0] is None:
+            return None
+        first, last = self._days(said) or (self.today, self.today)
+        slot = self.slot(said, (first, first))
+        if slot is None or slot.all_day or first != last:
+            return None
+        onwards = said.get("onwards") is not None
+        if not onwards and slot.end <= self.now and not {"day", "date", "part"} & set(said):
+            first = first.add(days=1)  # "am I free at nine?", in the evening
+            slot = self.slot(said, (first, first)) or slot
+        end = self.midnight(first.add(days=1)) if onwards else slot.end
+        start = formatting.clock(slot.start.hour, slot.start.minute)
+        times = f"at {start}"
+        if onwards:
+            times = f"after {start}"
+        elif clock_time(said, "to_")[0] is not None or said.get("length"):
+            times = f"from {start} to {formatting.clock(end.hour, end.minute)}"
+        return Window(slot.start, end, f"{self.phrase(first)} {times}")
 
     def phrase(self, day: Date, part: Part | None = None) -> str:
         """A day, or a part of it, as it is said after what is on: "tomorrow morning"."""
