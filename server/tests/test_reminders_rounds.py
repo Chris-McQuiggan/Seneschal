@@ -9,7 +9,13 @@ from typing import Any
 import pytest
 from whenever import Instant, ZonedDateTime
 
-from seneschal.api import Announced, HomeAssistantError, HomeAssistantUnavailable, Outcome
+from seneschal.api import (
+    Announced,
+    Carried,
+    HomeAssistantError,
+    HomeAssistantUnavailable,
+    Outcome,
+)
 from seneschal.api.outcome import TextFact
 from seneschal.modules.skill_reminders.entries import Entry, Kind
 from seneschal.modules.skill_reminders.rounds import Rounds
@@ -341,3 +347,86 @@ async def test_it_wakes_when_the_calendar_changes() -> None:
     await asyncio.sleep(0.01)
     going.cancel()
     assert night.ha.rings() == {"study": [("alarm", "07:00:30")]}
+
+
+# Requests for later.
+
+
+def later(
+    text: str = "Turn off the lights", *rooms: str, at: ZonedDateTime = SEVEN, **more: Any
+) -> Entry:
+    return Entry(Kind.LATER, at, text, character="isabeau", rooms=rooms, uid=text, **more)
+
+
+async def test_a_request_is_carried_out_in_its_room() -> None:
+    night = Night(later("Turn off the lights", "kitchen", "attic"), now=SEVEN.add(minutes=-5))
+    await night.until(SEVEN.add(seconds=-1))
+    assert night.host.asking.carried == []
+    await night.until(SEVEN.add(minutes=5))
+    assert night.host.asking.carried == [
+        ("Turn off the lights", "isabeau", "kitchen", "kitchen"),
+        ("Turn off the lights", "isabeau", None, "attic"),
+    ]
+    assert night.voices.said == []  # it worked, which can be seen
+    again = night.again(at=SEVEN.add(minutes=6))
+    await again.until(SEVEN.add(minutes=7))
+    assert again.host.asking.carried == []
+
+
+async def test_an_answer_is_said_and_so_is_what_did_not_work() -> None:
+    night = Night(
+        later("What's the time", "hall"),
+        later("Fly", "study"),
+        later("Play it", "kitchen"),
+        now=SEVEN.add(minutes=-5),
+    )
+    night.voices.busy = {"kitchen"}  # the other satellite there says it
+    asks = Outcome(key="core.music.which", continue_conversation=True)
+    night.host.asking.done = {
+        "What's the time": (Carried(outcome=Outcome(key="core.clock.time"), reads=True),),
+        "Fly": (
+            Carried(outcome=Outcome(key="core.ha.done")),
+            Carried(outcome=Outcome(key="core.ha.no_match", severity="warning")),
+        ),
+        # Nobody hears a question back.
+        "Play it": (Carried(outcome=asks, reads=True),),
+    }
+    await night.until(SEVEN)
+    assert sorted(night.voices.said) == [
+        ("hall", "core.clock.time", {}),
+        ("oven", "core.later.not_done", {"what": "play it", "when": "7 am"}),
+        ("study", "core.later.not_done", {"what": "fly", "when": "7 am"}),
+    ]
+
+
+async def test_a_request_for_the_whole_home_is_done_once() -> None:
+    night = Night(later(), later("Lock up", unknown=("Shed",)), now=SEVEN.add(minutes=-5))
+    night.places.quiet = {"study": SEVEN.add(hours=1).to_instant()}
+    failed = Carried(outcome=Outcome(key="core.error.internal", severity="error"))
+    night.host.asking.done = {"Turn off the lights": (failed,)}
+    await night.until(SEVEN)
+    assert night.host.asking.carried == [("Turn off the lights", "isabeau", None, None)]
+    assert sorted(name for name, *_ in night.voices.said) == ["hall", "kitchen"]
+
+
+@pytest.mark.parametrize(("minutes", "said"), [(5, ["core.later.not_done.late"]), (90, [])])
+async def test_a_request_that_was_missed_is_not_done_late(minutes: int, said: list[str]) -> None:
+    noted = SEVEN.add(minutes=-5).to_instant().format_iso()
+    late = SEVEN.add(minutes=minutes)
+    night = Night(later("Lock up", "hall"), now=late, noted=noted)
+    await night.until(late.add(minutes=1))
+    assert night.host.asking.carried == []
+    assert [key for _, key, _ in night.voices.said] == said
+
+
+async def test_a_request_that_breaks_is_said_to_have_failed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    night = Night(later("Lock up", "hall"), now=SEVEN.add(minutes=-1))
+
+    async def broken(*_: object) -> None:
+        raise RuntimeError
+
+    monkeypatch.setattr(night.host.asking, "carry_out", broken)
+    await night.until(SEVEN)
+    assert [key for _, key, _ in night.voices.said] == ["core.later.not_done"]

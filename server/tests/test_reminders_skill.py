@@ -17,12 +17,15 @@ from seneschal.api import (
     HomeAssistantError,
     HomeAssistantUnavailable,
     InstantFact,
+    IntentMatch,
     KnownPerson,
     ListFact,
     Outcome,
+    Rehearsal,
     RequestContext,
     TextFact,
 )
+from seneschal.api.manifest import ToolSpec
 from seneschal.modules.skill_reminders import RemindersSettings, RemindersSkill
 from seneschal.modules.skill_reminders.entries import Entry, Kind
 from seneschal.modules.skill_reminders.rounds import Said
@@ -311,6 +314,129 @@ async def test_changing() -> None:
     assert await house.key("reminders.change", what="bins") == "reminders.what_time"
     assert await house.key("reminders.instead", hour=8, half="pm") == "reminders.changed"
     assert house.there[-1] == "Put the bins out, Fri 20:00 in Hall"
+
+
+def said(words: str, **about: Any) -> RequestContext:
+    return HALL.model_copy(update={"text": words, **about})
+
+
+async def test_a_request_for_later() -> None:
+    house = House()
+    lights: dict[str, Any] = {"request": "turn off the lights"}
+    outcome = await house.do("later.add", **lights, hour=10)
+    assert (outcome.key, text(outcome, "what")) == ("core.later.set", "turn off the lights")
+    assert house.there == ["Isabeau: turn off the lights, Wed 22:00 in Hall"]
+    assert await house.key("reminders.instead", hour=11) == "later.changed"
+    assert await house.key("reminders.undo", it="it") == "later.cancelled"
+    assert await house.key("later.add", **lights, hour=7, every="day") == "later.which_half"
+    assert await house.answer("am") == "later.set"
+    assert await house.key("later.add", **lights, every="day") == "later.what_time"
+    assert await house.key("later.add", **lights, hour=9, every="rare") == "reminders.only_days"
+    assert await house.key("later.add", CHAT, **lights, hour=9) == "ask.room"
+    assert await house.key("later.add", CHAT, **lights, hour=9, room="attic") == "later.set"
+    assert house.there == [
+        "Isabeau: turn off the lights, Wed 21:00 in Attic",
+        "Isabeau: turn off the lights, Thu 07:00 in Hall",
+    ]
+
+
+async def test_a_request_that_nobody_would_understand() -> None:
+    house = House()
+    for key, comes, spoken in (
+        ("core.ha.no_match", "later.not_understood", True),
+        ("core.ha.error.no_valid_targets", "later.not_understood", True),
+        ("core.person.unknown", "later.personal", False),
+    ):
+        why = Outcome(key=key, severity="warning")
+        house.host.asking.comes["fly to the moon"] = Rehearsal(instead=why)
+        outcome = await house.do("later.add", request="fly to the moon", hour=9)
+        assert (outcome.key, outcome.yields) == (f"core.{comes}", spoken)
+        # Without a time it may well be for now, or for Home Assistant.
+        assert await house.key("later.add", request="fly to the moon", day="today") == (
+            "router.declined"
+        )
+    refused = Outcome(key="core.character.not_permitted", severity="warning")
+    house.host.asking.comes["unlock the door"] = Rehearsal(instead=refused)
+    declared = {"timezone": ZONE}
+    context = HALL.model_copy(update=declared)
+    asked = {"request": "unlock the door", "hour": 9}
+    assert await house.skill.run("core.later.add", asked, context) == refused
+    house.host.asking.comes["is anyone home"] = Rehearsal(reads=True)
+    assert await house.key("later.add", request="is anyone home", part="tonight") == (
+        "router.declined"
+    )
+    assert await house.key("later.add", request="is anyone home", hour=9) == "later.set"
+    assert await house.key("later.add", request="lock up", part="tonight") == "later.set"
+    assert house.there == [
+        "Isabeau: lock up, Wed 20:00 in Hall",
+        "Isabeau: is anyone home, Wed 21:00 in Hall",
+    ]
+
+
+async def test_the_on_before_a_day_may_be_the_requests() -> None:
+    house = House()
+    why = Outcome(key="core.ha.no_match", severity="warning")
+    house.host.asking.comes["turn the heating"] = Rehearsal(instead=why)
+    for words, there in (
+        (
+            "turn the heating on tomorrow at 6 pm",
+            ["Isabeau: turn the heating on, Thu 18:00 in Hall"],
+        ),
+        ("turn the heating tomorrow at 6 pm", []),
+    ):
+        asked = {"request": "turn the heating", "day": "tomorrow", "hour": 6, "half": "pm"}
+        await house.do("later.add", said(words), **asked)
+        assert house.there == there
+        house.ha.rows = []
+
+
+@pytest.mark.parametrize(
+    ("words", "request_", "tool", "arguments", "ours"),
+    [
+        ("play the radio at eight", "play the radio", {}, {"title": "the radio at eight"}, True),
+        ("at eight play the radio", "play the radio", {}, {"title": "at eight play"}, True),
+        ("what's the weather at seven", "what's the weather", {}, {"hour": 7}, False),
+        ("add 2 at 8", "add 2", {"read_only": True}, {"sum": "2 at 8"}, True),
+        ("tell Sam to eat at 8", "tell Sam to eat", {}, {"sum": "eat at 8"}, False),
+    ],
+)
+async def test_what_another_tool_takes_with_its_time(
+    words: str, request_: str, tool: dict[str, Any], arguments: dict[str, Any], ours: bool
+) -> None:
+    house = House()
+    spec = ToolSpec(id="core.other.do", verbatim=("sum",), **tool)
+    house.host.asking.others = [(IntentMatch(tool_id=spec.id, arguments=arguments), spec)]
+    asked = {"request": request_, "hour": 8}
+    declined = house.skill.not_for("core.later.add", asked, said(words))
+    assert (declined is None) == ours
+    # Without a time there is nothing to tell them apart by.
+    alone = {"request": request_, "day": "today"}
+    assert house.skill.not_for("core.later.add", alone, said(words)) is not None
+
+
+async def test_what_is_planned() -> None:
+    house = House()
+    assert await house.key("later.list", loose="yes") == "router.declined"
+    assert await house.key("later.list") == "later.none"
+    assert await house.key("later.cancel", what="sing", loose="yes") == "router.declined"
+    assert await house.key("later.add", request="lock up", hour=3) == "later.set"
+    assert await house.key("later.add", request="turn off the lights", hour=10) == "later.set"
+    assert await house.key("reminders.add", what="eat", hour=6) == "reminders.set"
+
+    async def listed(**said: Any) -> list[str]:
+        things = (await house.do("later.list", loose="yes", **said)).facts["things"]
+        assert isinstance(things, AgendaFact)
+        return [item.name for item in things.items]
+
+    assert await listed() == ["lock up", "turn off the lights"]
+    assert await listed(day="tonight") == ["turn off the lights"]
+    assert await house.key("later.list", day="tomorrow", loose="yes") == "router.declined"
+    assert await house.key("later.cancel", what="sing", loose="yes") == "router.declined"
+    assert await house.key("later.cancel", what="turn off the lights", loose="yes") == (
+        "later.cancelled"
+    )
+    assert await house.key("later.cancel", hour=3) == "later.cancelled"
+    assert house.there == ["Eat, Wed 18:00 in Hall"]
 
 
 async def test_after_a_reminder_is_said() -> None:

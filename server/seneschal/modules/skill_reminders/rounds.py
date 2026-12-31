@@ -1,5 +1,5 @@
 """Doing what is in the calendar at its time: an alarm becomes a timer of the satellite just before,
-and a reminder is said (ADR-034 points 3, 4, 8 and 9)."""
+a reminder is said, and a request for later is carried out (ADR-034 points 3, 4 and 7 to 9)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from typing import Protocol, cast
 from whenever import Instant, OffsetDateTime
 
 from seneschal.api import (
+    Carried,
     HomeAssistantError,
     HomeAssistantUnavailable,
     ModuleHost,
@@ -131,6 +132,8 @@ class Rounds:
         for entry in due:
             if entry.kind is Kind.REMINDER:
                 self._due(entry, now)
+            elif entry.kind is Kind.LATER:
+                self._spawn(self._carry_out(entry, now))
         for said in list(self.said.values()):
             if said.again is not None and said.again <= now:
                 said.again = None
@@ -322,6 +325,69 @@ class Rounds:
             said.aloud.discard(room)  # a display makes itself heard instead
             self.on_change()
 
+    # Requests for later.
+
+    async def _carry_out(self, entry: Entry, now: Instant) -> None:
+        """Do what a request asks for, as if it had been said in each of its rooms, or in none when
+        it is for the whole home. Only what did not work is said, and the answer to a question."""
+        rooms, late = self._rooms(entry), _until(now, entry.at.to_instant())
+        if late > LATE_S:
+            self.host.logger.info("a request for later was missed")
+            if late <= REMINDER_LATE_S:
+                await self._tell(rooms.values(), self._not_done(entry, ".late"))
+            return
+        if entry.unknown and not entry.rooms:
+            self.host.logger.warning("a request for later is for a place that is no room")
+            return
+        await asyncio.gather(
+            *(self._do(entry, room, rooms.get(room, [])) for room in entry.rooms)
+            if entry.rooms
+            else (self._do(entry, None, [], rooms.values()),)
+        )
+
+    async def _do(
+        self,
+        entry: Entry,
+        room: str | None,
+        satellites: Sequence[SatellitePlace],
+        everywhere: Iterable[Sequence[SatellitePlace]] = (),
+    ) -> None:
+        place = satellites[0] if satellites else None
+        try:
+            done = await self.host.requests.carry_out(
+                entry.text, entry.character or "", place, room
+            )
+        except Exception:
+            self.host.logger.exception("a request for later failed")
+            done = (Carried(outcome=Outcome(key="core.error.internal", severity="error")),)
+        where = [satellites] if satellites else [*everywhere]
+        failed = [one.outcome for one in done if not _worked(one.outcome)]
+        for one in done:
+            if one.reads and _worked(one.outcome):
+                await self._tell(where, one.outcome.model_copy(update={"ends": True}))
+        if failed:
+            keys = ", ".join(outcome.key for outcome in failed)
+            self.host.logger.warning("a request for later was not done: %s", keys)
+            await self._tell(where, self._not_done(entry))
+
+    def _not_done(self, entry: Entry, how: str = "") -> Outcome:
+        at = entry.at.to_instant()
+        when = formatting.instant(_ms(at), self.book.zone, self.now(), "time")
+        text = entry.text[:1].lower() + entry.text[1:]
+        facts: dict[str, Fact] = {"what": TextFact(value=text), "when": TextFact(value=when)}
+        return Outcome(key=f"core.later.not_done{how}", severity="warning", facts=facts)
+
+    async def _tell(self, rooms: Iterable[Sequence[SatellitePlace]], outcome: Outcome) -> None:
+        """Say something in each of some rooms, on the first satellite there that can."""
+
+        async def tell(satellites: Sequence[SatellitePlace]) -> None:
+            for satellite in satellites:
+                answer = await self.host.announcements.say(satellite.entity_id, outcome)
+                if answer.result == "said":
+                    return
+
+        await asyncio.gather(*map(tell, rooms))
+
     def said_at(self, device_id: str | None) -> Said | None:
         """The reminder that was last said there and that nobody answered, if any."""
         now = self.now()
@@ -360,6 +426,12 @@ class Rounds:
         """Wait for what is being said or cancelled."""
         while self._tasks:
             await asyncio.gather(*self._tasks, return_exceptions=True)
+
+
+def _worked(outcome: Outcome) -> bool:
+    """Whether something was done or answered: a question back is neither, as nobody hears it."""
+    asks = outcome.ask is not None or outcome.continue_conversation
+    return outcome.severity == "info" and not outcome.yields and not asks
 
 
 def upcoming(entries: Iterable[Entry], now: Instant) -> list[Entry]:

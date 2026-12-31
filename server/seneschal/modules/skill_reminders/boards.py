@@ -29,6 +29,7 @@ from seneschal.api import (
     ReminderRoom,
     RemindersComing,
     RemindersDue,
+    RequestContext,
     area_of,
 )
 from seneschal.api.days import WEEKDAYS
@@ -53,10 +54,11 @@ AHEAD_DAYS: Final = 366
 #: How long a client has to take what it is sent.
 SEND_S = 5.0
 
-type Why = Literal["gone", "past", "no_text", "no_room", "no_person", "away"]
-_KINDS: Final[dict[Kind, Literal["alarm", "reminder"]]] = {
+type Why = Literal["gone", "past", "no_text", "no_room", "no_person", "away", "not_understood"]
+_KINDS: Final[dict[Kind, Literal["alarm", "reminder", "request"]]] = {
     Kind.ALARM: "alarm",
     Kind.REMINDER: "reminder",
+    Kind.LATER: "request",
 }
 
 
@@ -140,7 +142,9 @@ class Boards:
 
     def reach(self, kind: Kind, rooms: Sequence[str]) -> bool:
         """Whether something can ring, or say or show a reminder, in each of some rooms, or anywhere
-        at home when none is given."""
+        at home when none is given. A request can be carried out where nothing can speak."""
+        if kind is Kind.LATER:
+            return True
         places = self._host.places
         having = {satellite.area_id for satellite in places.satellites()}
         if kind is Kind.REMINDER:
@@ -275,6 +279,7 @@ class Boards:
             id=entry.id,
             kind=_KINDS[entry.kind],
             text=_written(entry),
+            character=self._host.requests.characters().get(entry.character or ""),
             at=_iso(entry.at),
             person=entry.person,
             rooms=self._named(entry),
@@ -332,7 +337,7 @@ class Boards:
     async def _change(self, client: DisplayClient, asked: ReminderChange) -> ReminderResult:
         async def work() -> None:
             old = await self._set_one(asked.id)
-            new = await self._checked(old.kind, asked)
+            new = await self._checked(old.kind, asked, old)
             if new.rooms == old.rooms:
                 new = replace(new, unknown=old.unknown)
             if old.rule is not None and not asked.every:
@@ -369,7 +374,9 @@ class Boards:
         """One that is still to come, as the calendar has it now."""
         return _with(id_, await self._look_ahead())
 
-    async def _checked(self, kind: Kind, asked: ReminderAdd | ReminderChange) -> Entry:
+    async def _checked(
+        self, kind: Kind, asked: ReminderAdd | ReminderChange, old: Entry | None = None
+    ) -> Entry:
         """What a client wants, checked as what somebody says is."""
         text, person = " ".join(asked.text.split()), None
         if kind is Kind.ALARM:
@@ -378,7 +385,7 @@ class Boards:
         else:
             if not words(text):
                 raise Cannot("no_text")
-            if asked.person is not None:
+            if asked.person is not None and kind is Kind.REMINDER:
                 people = (await self._household()).people
                 person = next((name for name in people if called(name, asked.person)), None)
                 if person is None:
@@ -389,7 +396,22 @@ class Boards:
         ):
             raise Cannot("no_room")
         at = PlainDateTime.parse_iso(asked.at).assume_tz(self._book.zone)  # pyright: ignore[reportUnknownMemberType]
-        return Entry(kind, at, text, person, rooms=rooms)
+        character = old.character if old is not None else None
+        if old is not None and kind is Kind.LATER and words(text) != words(old.text):
+            await self._understood(text, character or "", rooms)
+        return Entry(kind, at, text, person, character, rooms)
+
+    async def _understood(self, text: str, character: str, rooms: Sequence[str]) -> None:
+        """Whether something would come of a request's new words."""
+        context = RequestContext(
+            character_id=character,
+            language="en",
+            text=text,
+            area_id=rooms[0] if rooms else None,
+            timezone=self._book.zone,
+        )
+        if (await self._host.requests.rehearse(text, context)).instead is not None:
+            raise Cannot("not_understood")
 
     def _once(self, entry: Entry) -> Entry:
         if entry.at.to_instant() <= self._now():

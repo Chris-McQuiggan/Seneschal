@@ -365,6 +365,99 @@
 				}
 			]
 		},
+		"core.later.add": {
+			"data": [
+				{
+					"sentences": [
+						"{rem_request:request} <later_when>",
+						"<later_when> {rem_request:request}",
+						"{rem_request:request} <later_no_time>",
+						"<later_no_time> {rem_request:request}",
+						"{rem_request:request} [<later_at>] {rem_rare:every} [<later_at>]",
+						"{rem_rare:every} [<later_at>] {rem_request:request}"
+					],
+					"metadata": {
+						"without": {
+							"request": "rem_no_request"
+						},
+						"first": true
+					}
+				}
+			]
+		},
+		"core.later.list": {
+			"data": [
+				{
+					"sentences": [
+						"(what's|what is) {rem_loose:loose} [<rem_which_day>]",
+						"what (do (i|we) have|have (i|we) got|have you got|do you have|are you|have you) {rem_loose:loose} [<rem_which_day>]",
+						"(is there anything|is anything|anything) {rem_loose:loose} [<rem_which_day>]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"what (are you going to do|will you do|do you have to do|have you got to do|are you (meant|supposed) to do|did (i|we) ask you to do) [later] [<rem_which_day>]",
+						"what (have|did) (i|we) (planned|scheduled) [<rem_which_day>]",
+						"(what is|what's) scheduled [<rem_which_day>]",
+						"(what|which) (requests|tasks|jobs) (are there|do you have|have you got) [for later] [<rem_which_day>]",
+						"(list|show me|tell me|read [me|out]) (the|my|our|your) (requests|tasks|jobs|plans) [for later] [<rem_which_day>]",
+						"what are you going to do {rem_next:next}"
+					]
+				}
+			]
+		},
+		"core.later.cancel": {
+			"data": [
+				{
+					"sentences": [
+						"<later_drop> (what's|what is|whatever's|whatever is|what you have|what you've got|what i|what we) [have] (planned|scheduled) [<rem_which>]",
+						"<later_drop> <rem_the> (request|task|job|plan) [for later] [<rem_which>]",
+						"<later_drop> <rem_the> <rem_clock> (request|task|job|plan) [<rem_on>]"
+					]
+				},
+				{
+					"sentences": [
+						"<later_drop> {rem_all:all} [the|my|our|your|these|those] (requests|tasks|jobs|plans) [for later]",
+						"<later_drop> (everything|all) [that] [(is|that's|you have|you've got)] planned"
+					],
+					"slots": {
+						"all": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(don't|do not) {rem_what:what} [after all|any more|anymore] [<later_when>|<later_no_time>] [after all]",
+						"(no need to|you needn't|you don't need to|you don't have to|there's no need to) {rem_what:what} [after all|any more|anymore] [<later_when>|<later_no_time>] [after all]"
+					],
+					"slots": {
+						"loose": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "rem_no_request"
+						},
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"<later_drop> [the|my|our] {rem_what:what} <later_when>"
+					],
+					"slots": {
+						"loose": "yes"
+					},
+					"metadata": {
+						"without": {
+							"what": "rem_no_request"
+						},
+						"first": true
+					}
+				}
+			]
+		},
 		"core.reminders.instead": {
 			"data": [
 				{
@@ -1476,10 +1569,40 @@
 				"our"
 			]
 		},
+		"rem_request": {
+			"wildcard": true
+		},
+		"rem_loose": {
+			"values": [
+				{
+					"in": "(planned|to be done)",
+					"out": "yes"
+				}
+			]
+		},
+		"rem_no_request": {
+			"values": [
+				"remind",
+				"reminder",
+				"reminders",
+				"wake",
+				"alarm",
+				"alarms",
+				"don't",
+				"not",
+				"cancel",
+				"planned",
+				"no"
+			]
+		},
 		"rem_now": {
 			"values": [
 				{
-					"in": "(tonight|this evening|this morning|this afternoon)",
+					"in": "(tonight|this evening)",
+					"out": "tonight"
+				},
+				{
+					"in": "(this morning|this afternoon)",
 					"out": "today"
 				}
 			]
@@ -1512,6 +1635,11 @@
 		"rem_the": "(the|my|our|that|this)",
 		"rem_me": "(me|us)",
 		"rem_which_day": "([for|on] {rem_day:day}|[for|on] <rem_date_of>|[for] {rem_now:day})",
-		"rem_which": "([(at|for|from)] <rem_clock> [<rem_on>]|<rem_on> [<rem_at>])"
+		"rem_which": "([(at|for|from)] <rem_clock> [<rem_on>]|<rem_on> [<rem_at>])",
+		"later_at": "(at|around|about) <rem_clock>",
+		"later_drop": "(cancel|delete|scrap|call off|forget|forget about|clear)",
+		"later_day": "([(on|for)] {rem_day:day}|[(on|for)] <rem_date_of>)",
+		"later_when": "(<later_at> [<later_day>]|<later_at> {rem_today:part}|<later_at> in the {rem_part:part} [<later_day>]|<later_day> [[in the] {rem_part:part}] <later_at>|{rem_today:part} <later_at>|<rem_every_of> [<later_at>]|<later_at> [on] <rem_every_of>|<later_at> in the {rem_part:part} <rem_every_of>)",
+		"later_no_time": "({rem_day:day} [[in the] {rem_part:part}|at {rem_lunch:part}]|(on|for) <rem_date_of>|{rem_today:part}|in the {rem_part:part}|at {rem_lunch:part})"
 	}
 }

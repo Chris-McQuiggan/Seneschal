@@ -33,6 +33,7 @@ WHEN: Final[dict[str, object]] = {
     "month": "integer?",
     "every": "string?",
 }
+_SOON: Final = ("hours", "minutes", "seconds")
 #: Which one is meant: by its time as it stands, and by the answers to what was asked.
 _WHICH: Final[dict[str, object]] = {
     "hour": "integer?",
@@ -58,6 +59,8 @@ def _text(description: str, example: str, *, optional: bool = False) -> FactSpec
 
 _WHAT = _text("What is to be remembered, as its hearer is told", "take the bins out")
 _PERSON = _text("Whom it is for, when somebody was named", "Sam", optional=True)
+_LATER = _text("What was asked for, as it was said", "turn off the lights")
+_AT = _text("When it was for", "7 pm")
 _WHEN = FactSpec(
     type="instant",
     description="When it is, the next time",
@@ -86,12 +89,13 @@ _EVERY = _text("The days that it repeats on", "every weekday", optional=True)
 def _of(kind: str, one: str, many: str, *names: str) -> tuple[OutcomeSpec, ...]:
     """What comes of asking for alarms, or for reminders."""
     key = f"core.{kind}"
+    whats = {"alarms": "What it is called", "reminders": "What it is of"}
     each = {
-        "what": _text("What it is called" if kind == "alarms" else "What it is of", names[0]),
+        "what": _text(whats.get(kind, "What was asked for, as it was said"), names[0]),
         "when": _WHEN,
     }
     several = _things("Those, the soonest first", *names)
-    person = {} if kind == "alarms" else {"person": _PERSON}
+    person = {"person": _PERSON} if kind == "reminders" else {}
     return (
         OutcomeSpec(
             key=f"{key}.set",
@@ -157,6 +161,25 @@ OUTCOMES: Final = (
         description="An alarm is for a room without a satellite that could ring",
     ),
     *_of("reminders", "reminder", "reminders", "take the bins out", "call your mum"),
+    *_of("later", "request for later", "requests for later", "turn off the lights", "play jazz"),
+    OutcomeSpec(
+        key="core.later.not_understood",
+        description="It was for later, and nothing here would understand it then",
+    ),
+    OutcomeSpec(
+        key="core.later.personal",
+        description="It was for later, and depends on who asks, whom nobody can tell then",
+    ),
+    OutcomeSpec(
+        key="core.later.not_done",
+        description="Said at its time, without anybody asking: a request for later did not work",
+        facts={"what": _LATER, "when": _AT},
+    ),
+    OutcomeSpec(
+        key="core.later.not_done.late",
+        description="Said later than its time: a request was missed, as something was not running",
+        facts={"what": _LATER, "when": _AT},
+    ),
     OutcomeSpec(
         key="core.reminders.what", description="Asks what it is that somebody is to be reminded of"
     ),
@@ -206,6 +229,8 @@ _CANCELLED: Final = ("cancelled", "cancelled.every", "cancelled.all", "which_all
 def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
     """The tools that alarms and reminders both have."""
     named: dict[str, object] = {"name": "string?"} if kind == "alarms" else {"what": "string?"}
+    #: Whether the words may well be for somebody else's tool: "what's planned?", "don't sing".
+    loose: dict[str, object] = {"loose": "string?"} if kind == "later" else {}
     return (
         ToolSpec(
             id=f"core.{kind}.list",
@@ -215,6 +240,7 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
                 "date": "integer?",
                 "month": "integer?",
                 "next": "string?",
+                **loose,
             },
             outcomes=(*_keys(kind, "list", "none"), *_GONE),
             read_only=True,
@@ -222,7 +248,7 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
         ToolSpec(
             id=f"core.{kind}.cancel",
             description=f"Cancel the {one} that is meant, or all of them",
-            arguments={**named, **_WHICH, "next": "string?", "all": "string?"},
+            arguments={**named, **_WHICH, "next": "string?", "all": "string?", **loose},
             outcomes=(*_keys(kind, *_FINDS, *_CANCELLED), *_GONE),
         ),
         ToolSpec(
@@ -232,6 +258,11 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
             outcomes=(*_keys(kind, "changed", *_ASKS, *_FINDS), *_GONE),
         ),
     )
+
+
+def _asked(tool: ToolSpec) -> bool:
+    """A request for later is changed only just after it was made: `core.reminders.instead`."""
+    return tool.id != "core.later.change"
 
 
 TOOLS: Final = (
@@ -276,21 +307,43 @@ TOOLS: Final = (
     ),
     *_tools("reminders", "reminder", "reminders"),
     ToolSpec(
+        id="core.later.add",
+        description="Do what is asked for at a time, once or on some days, as if it was said then",
+        arguments={
+            "request": "string",
+            **{name: type_ for name, type_ in WHEN.items() if name not in _SOON},
+        },
+        outcomes=(
+            *_keys("later", "set", *_ASKS, "not_understood", "personal"),
+            "core.reminders.only_days",
+            "core.ask.room",
+            "core.room.unknown",
+            *_GONE,
+        ),
+        delegates=True,  # a sentence of the administrator's with a time in it comes first
+        verbatim=("request",),
+    ),
+    *(tool for tool in _tools("later", "request for later", "requests for later") if _asked(tool)),
+    ToolSpec(
         id="core.reminders.instead",
         description="Say when something that was just asked for is to be, or put its time right",
         arguments=WHEN,
         outcomes=(
             *_keys("alarms", "set", "changed", *_ASKS),
             *_keys("reminders", "set", "changed", *_ASKS),
+            *_keys("later", "set", "changed", *_ASKS, "not_understood"),
             "core.ask.room",
             *_GONE,
         ),
     ),
     ToolSpec(
         id="core.reminders.undo",
-        description="Take back the alarm or the reminder that was just set",
+        description="Take back the alarm, the reminder or the request that was just set",
         arguments={"it": "string?"},
-        outcomes=("core.alarms.cancelled", "core.reminders.cancelled", *_GONE),
+        outcomes=(
+            *("core.alarms.cancelled", "core.reminders.cancelled", "core.later.cancelled"),
+            *_GONE,
+        ),
     ),
     ToolSpec(
         id="core.reminders.done",

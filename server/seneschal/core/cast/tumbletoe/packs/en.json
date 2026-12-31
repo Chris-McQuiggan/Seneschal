@@ -2877,7 +2877,7 @@
 	"core.reminders.changed": [
 		{
 			"when": "facts.every != none",
-			"say": "All changed! {every}, first {when}: {what}!"
+			"say": "All changed! I'll say it {every}, first {when}: {what}!"
 		},
 		{
 			"when": "facts.every == none",
@@ -3006,6 +3006,115 @@
 	"core.reminders.failed": [
 		{
 			"say": "Uh-oh, the calendar for alarms and reminders isn't answering!"
+		}
+	],
+	"core.later.set": [
+		{
+			"when": "facts.every != none",
+			"say": "I'll do it {every}, first {when}: {what}!"
+		},
+		{
+			"when": "facts.every == none",
+			"say": [
+				"I'll do it {when}: {what}!",
+				"[nod] I can't wait! I'll do it {when}: {what}!"
+			]
+		}
+	],
+	"core.later.changed": [
+		{
+			"when": "facts.every != none",
+			"say": "All changed! I'll do it {every}, first {when}: {what}!"
+		},
+		{
+			"when": "facts.every == none",
+			"say": "All changed! I'll do it {when}: {what}!"
+		}
+	],
+	"core.later.what_time": [
+		{
+			"say": "Ooh, what time?"
+		}
+	],
+	"core.later.which_half": [
+		{
+			"say": "Is that in the morning or in the evening?"
+		}
+	],
+	"core.later.past": [
+		{
+			"say": "Oh! That time's already gone! What time shall it be?"
+		}
+	],
+	"core.later.list": [
+		{
+			"say": [
+				"{things:relative}!",
+				"I'm going to do all of these: {things:relative}!"
+			]
+		}
+	],
+	"core.later.none": [
+		{
+			"say": [
+				"Nothing at all! Playtime!",
+				"There's nothing planned!"
+			]
+		}
+	],
+	"core.later.not_found": [
+		{
+			"say": "I can't find anything like that!"
+		}
+	],
+	"core.later.which": [
+		{
+			"say": "Which one: {things:relative}?"
+		}
+	],
+	"core.later.which_days": [
+		{
+			"say": "That one's {every}: {what}! Only the next one, or all of them?"
+		}
+	],
+	"core.later.which_all": [
+		{
+			"say": "There are {count} things planned: {things:relative}! Shall I cancel them all?"
+		}
+	],
+	"core.later.cancelled": [
+		{
+			"say": "All gone, {when}: {what}!"
+		}
+	],
+	"core.later.cancelled.every": [
+		{
+			"say": "All gone, {every}: {what}!"
+		}
+	],
+	"core.later.cancelled.all": [
+		{
+			"say": "All {count}, gone!"
+		}
+	],
+	"core.later.not_understood": [
+		{
+			"say": "I can do things later! But I don't know how to do that one!"
+		}
+	],
+	"core.later.personal": [
+		{
+			"say": "That depends on who's asking! You'll have to ask me then!"
+		}
+	],
+	"core.later.not_done": [
+		{
+			"say": "Uh-oh! This was for {when}, and it didn't work: {what}!"
+		}
+	],
+	"core.later.not_done.late": [
+		{
+			"say": "Uh-oh! This was for {when}, but I was fast asleep! It's not done: {what}!"
 		}
 	],
 	"core.calendar.agenda": [

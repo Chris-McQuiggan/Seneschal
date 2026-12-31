@@ -1,13 +1,15 @@
-"""`core.skill.reminders`: alarms and reminders, by voice (docs/modules/skill-reminders.md). They
-are events in one Home Assistant calendar; Seneschal keeps only up to when everything is done, and
-in memory what was last asked for in each place."""
+"""`core.skill.reminders`: alarms, reminders and requests for later, by voice
+(docs/modules/skill-reminders.md). They are events in one Home Assistant calendar; Seneschal keeps
+only up to when everything is done, and in memory what was last asked for in each place."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Final, cast
 
 from whenever import Instant, TimeZoneNotFoundError, ZonedDateTime
@@ -23,6 +25,7 @@ from seneschal.api import (
     HomeAssistantError,
     HomeAssistantUnavailable,
     InstantFact,
+    IntentMatch,
     ListFact,
     Manifest,
     Module,
@@ -31,6 +34,7 @@ from seneschal.api import (
     RequestContext,
     SettingChoice,
     TextFact,
+    ToolSpec,
 )
 from seneschal.api.days import WEEKDAYS
 from seneschal.api.formatting import join
@@ -58,6 +62,9 @@ AHEAD_DAYS: Final = 366
 #: What Home Assistant says a calendar must be able to do: add, remove and change.
 FEATURES: Final = 7
 WHOLE_DAY: Final = ("day", "date", "month")
+TONIGHT: Final = "tonight"
+#: From which hour on something is this evening, or tonight.
+EVENING: Final = 17
 SOON: Final = ("hours", "minutes", "seconds")
 _CLOCK: Final = ("hour", "minute", "half", "part")
 #: The ways to answer "am or pm?".
@@ -169,7 +176,8 @@ class RemindersSkill(Module[RemindersSettings]):
 
     async def _household(self) -> Household:
         people = await self.host.people()
-        return Household(self.host.places.areas(), [person.name for person in people])
+        names = [person.name for person in people]
+        return Household(self.host.places.areas(), names, self.host.requests.characters())
 
     def health(self) -> Health:
         if self.settings.calendar is None:
@@ -217,6 +225,8 @@ class RemindersSkill(Module[RemindersSettings]):
                 # "Tomorrow" and "thanks" are for what was said last, "remind me again" is not.
                 last = not after or after in _SAID or bool(arguments.get("again"))
                 fits = fits and last and self.rounds.said_at(context.device_id) is not None
+            case "core.later.add":
+                fits = fits and not self._others(arguments, context)
             case _:
                 pass
         return None if fits else Outcome(key=DECLINED)
@@ -253,6 +263,14 @@ class RemindersSkill(Module[RemindersSettings]):
                 return await self._change(Kind.ALARM, said, context)
             case "core.reminders.change":
                 return await self._change(Kind.REMINDER, said, context)
+            case "core.later.add":
+                return await self._later(said, context)
+            case "core.later.list" | "core.later.cancel":
+                find = self._list if tool_id.endswith("list") else self._cancel
+                outcome = await find(Kind.LATER, said, context)
+                missed = outcome.key in {"core.later.none", "core.later.not_found"}
+                # "What's planned?" is for the calendar when nothing is to be done.
+                return Outcome(key=DECLINED) if missed and said.get("loose") else outcome
             case "core.reminders.instead":
                 return await self._instead(said, context)
             case "core.reminders.undo":
@@ -299,6 +317,45 @@ class RemindersSkill(Module[RemindersSettings]):
         self._note(context, Deed(time.monotonic(), kind, said, entry))
         return Outcome(key=f"{_key(kind)}.set", facts=self._facts(entry, context))
 
+    def _others(self, said: Said, context: RequestContext) -> bool:
+        """Whether the whole of a request, with its time, is for another tool: "what's the weather
+        at seven", "tell everyone that dinner is at eight". Not when that only takes the time for a
+        part of a name, or of a sum: "play the radio at eight" plays nothing called that."""
+        others = self.host.requests.matches(context.text, context, (LATER,))
+        if not others or not any(name in said for name in ("hour", "every")):
+            return bool(others)
+        seams = _seams(context.text, _text(said, "request") or "")
+
+        def swallows(match: IntentMatch, tool: ToolSpec) -> bool:
+            own = () if tool.read_only else tool.verbatim  # what somebody says to others is theirs
+            return any(
+                isinstance(value, str) and name not in own and _pairs(_every_word(value)) & seams
+                for name, value in match.arguments.items()
+            )
+
+        return not all(swallows(match, tool) for match, tool in others)
+
+    async def _later(self, said: Said, context: RequestContext) -> Outcome:
+        """A request for later, once it is clear that something would understand it."""
+        request = (_text(said, "request") or "").strip(" ,.;")
+        comes = await self.host.requests.rehearse(request, context)
+        before_on = (*_every_word(request)[-1:], "on")
+        if comes.instead is not None and before_on in _seams(context.text, request):
+            # "Turn the heating on tomorrow": the "on" is the heating's.
+            with_on = await self.host.requests.rehearse(f"{request} on", context)
+            if with_on.instead is None:
+                comes, request = with_on, f"{request} on"
+        said = {**said, "request": request}
+        if not any(name in said for name in ("hour", "every")) and (comes.instead or comes.reads):
+            return Outcome(key=DECLINED)  # "is anyone home tonight?" is for now
+        if (why := comes.instead) is not None:
+            if why.key.startswith("core.person."):
+                return Outcome(key="core.later.personal", severity="warning")
+            if not why.key.startswith(("core.ha.no_match", "core.ha.error.")):
+                return why
+            return Outcome(key="core.later.not_understood", severity="warning", yields=True)
+        return await self._set(Kind.LATER, said, context)
+
     async def _entry(
         self, kind: Kind, said: Said, when: When, context: RequestContext
     ) -> Entry | Outcome:
@@ -314,6 +371,8 @@ class RemindersSkill(Module[RemindersSettings]):
             text = to_hearer(_what(said, when), own=person is None and not everywhere)
             if not text:
                 return Outcome(key=DECLINED)
+        elif kind is Kind.LATER:
+            text = _text(said, "request") or ""
         elif words(text) == (ALARM,):
             text = ""
         room = _text(said, "room")
@@ -326,7 +385,8 @@ class RemindersSkill(Module[RemindersSettings]):
             if kind is Kind.ALARM:
                 return Outcome(key="core.alarms.no_satellite", severity="warning")
             return Outcome(key="core.room.unknown", severity="warning")
-        return Entry(kind, when.at, text, person, rooms=rooms, rule=when.rule)
+        character = context.character_id if kind is Kind.LATER else None
+        return Entry(kind, when.at, text, person, character, rooms, rule=when.rule)
 
     async def _instead(self, said: Said, context: RequestContext) -> Outcome:
         """The answer to at what time, or another time for what was just set."""
@@ -381,12 +441,20 @@ class RemindersSkill(Module[RemindersSettings]):
         found = await self._book.look(now, now.add(days=AHEAD_DAYS))
         return [e for e in found if e.kind is kind and not e.all_day and e.at > now]
 
+    def _on(
+        self, entries: list[Entry], kind: Kind, said: Said, context: RequestContext
+    ) -> list[Entry]:
+        """Those on the day that was named, if one was; "tonight" leaves out the rest of today."""
+        if not any(name in said for name in WHOLE_DAY):
+            return entries
+        tonight = said.get("day") == TONIGHT
+        reading = self._reading(kind, context)
+        day = reading.now.date() if tonight else reading.day(said)
+        return [e for e in entries if e.at.date() == day and (e.at.hour >= EVENING or not tonight)]
+
     async def _list(self, kind: Kind, said: Said, context: RequestContext) -> Outcome:
         coming = await self._coming(kind, context)
-        if any(name in said for name in WHOLE_DAY):
-            day = self._reading(kind, context).day(said)
-            coming = [e for e in coming if e.at.date() == day]
-        found = firsts(coming)
+        found = firsts(self._on(coming, kind, said, context))
         if kind is Kind.ALARM and context.area_id is not None:
             here = [e for e in found if not e.rooms or context.area_id in e.rooms]
             found = here or found
@@ -408,10 +476,7 @@ class RemindersSkill(Module[RemindersSettings]):
             chosen = next((e for e in coming if _id(e) == which), None)
             return chosen or Outcome(key=f"{key}.not_found", severity="warning")
         fits = [e for e in coming if _fits(e, said)]
-        if any(name in said for name in WHOLE_DAY):
-            day = self._reading(kind, context).day(said)
-            fits = [e for e in fits if e.at.date() == day]
-        fits = firsts(fits)
+        fits = firsts(self._on(fits, kind, said, context))
         if not fits:
             return Outcome(key=f"{key}.not_found", severity="warning")
         if said.get("next"):
@@ -548,7 +613,8 @@ _SAID: Final = ("core.reminders.due", "core.reminders.late")
 _NOTHING: Final = (("it",), ("that",), ("this",), ("something",))
 #: "Remind everyone that dinner is at seven" is about seven, and for then.
 _AT_THAT_TIME: Final = ("is", "are", "s", "starts", "start", "begins", "begin", "leaves", "ends")
-_OURS: Final = ("core.alarms.", "core.reminders.")
+_OURS: Final = ("core.alarms.", "core.reminders.", "core.later.")
+LATER: Final = "core.later.add"
 #: After these, a time alone is an answer, or puts right what was just set.
 _ANSWERED: Final = tuple(
     f"{ours}{name}"
@@ -567,8 +633,32 @@ def _what(said: Said, when: When) -> str:
     return text
 
 
+_WORD: Final = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
+
+
+def _pairs(said: Sequence[str]) -> set[tuple[str, str]]:
+    return set(pairwise(said))
+
+
+def _every_word(text: str) -> list[str]:
+    """Also the small ones, which `words` leaves out."""
+    return _WORD.findall(text.casefold())
+
+
+def _seams(text: str, request: str) -> set[tuple[str, str]]:
+    """The last word of a request and the first of its time, or the other way round, as said."""
+    said, asked = _every_word(text), _every_word(request)
+    found: set[tuple[str, str]] = set()
+    size = len(asked)
+    for start in range(len(said) - size + 1):
+        if said[start : start + size] == asked:
+            before, after = said[max(start - 1, 0) : start + 1], said[start + size - 1 :][:2]
+            found |= _pairs(before) | _pairs(after)
+    return found
+
+
 def _key(kind: Kind) -> str:
-    return "core.alarms" if kind is Kind.ALARM else "core.reminders"
+    return {Kind.ALARM: "core.alarms", Kind.LATER: "core.later"}.get(kind, "core.reminders")
 
 
 def _missing(kind: Kind, why: Missing) -> Outcome:

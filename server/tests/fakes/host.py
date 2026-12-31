@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 
 from seneschal.api import (
     ActivityFeed,
     Announcements,
+    Carried,
     DisplayClients,
     FeedbackBox,
     Health,
+    IntentMatch,
     KnownPerson,
     Outcome,
     Places,
+    Rehearsal,
     RequestContext,
+    SatellitePlace,
+    ToolSpec,
 )
 from seneschal.core.modules import NoActivity, NoAnnouncements, NoDisplays, NoFeedback, NoPlaces
 
@@ -53,6 +58,38 @@ class FakeHa:
         return lambda: self.followed.remove(entry)
 
 
+class FakeRequests:
+    """Characters who may be asked for something later."""
+
+    def __init__(self) -> None:
+        self.names = {"isabeau": "Isabeau"}
+        #: The other tools that would take what was said, with their arguments.
+        self.others: list[tuple[IntentMatch, ToolSpec]] = []
+        #: What would come of a request; anything else would be done.
+        self.comes: dict[str, Rehearsal] = {}
+        #: What comes of one, and each that was carried out: its words, by whom, where.
+        self.done: dict[str, tuple[Carried, ...]] = {}
+        self.carried: list[tuple[str, str, str | None, str | None]] = []
+
+    def characters(self) -> dict[str, str]:
+        return self.names
+
+    def matches(
+        self, text: str, context: RequestContext, without: Collection[str] = ()
+    ) -> tuple[tuple[IntentMatch, ToolSpec], ...]:
+        return tuple(self.others)
+
+    async def rehearse(self, text: str, context: RequestContext) -> Rehearsal:
+        return self.comes.get(text, Rehearsal())
+
+    async def carry_out(
+        self, text: str, character_id: str, place: SatellitePlace | None, area_id: str | None
+    ) -> tuple[Carried, ...]:
+        device = None if place is None else place.device_id
+        self.carried.append((text, character_id, device, area_id))
+        return self.done.get(text, (Carried(outcome=Outcome(key="core.ha.done")),))
+
+
 class FakeHost:
     def __init__(self) -> None:
         self.ha = FakeHa()
@@ -61,6 +98,7 @@ class FakeHost:
         self.feed: ActivityFeed = NoActivity()
         self.box: FeedbackBox = NoFeedback()
         self.speaking: Announcements = NoAnnouncements()
+        self.asking = FakeRequests()
         self.where: Places = NoPlaces()
         self.denied: set[str] = set()
         self.known: list[KnownPerson] = []
@@ -98,6 +136,10 @@ class FakeHost:
     @property
     def announcements(self) -> Announcements:
         return self.speaking
+
+    @property
+    def requests(self) -> FakeRequests:
+        return self.asking
 
     async def people(self) -> list[KnownPerson]:
         return self.known

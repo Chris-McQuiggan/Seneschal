@@ -244,6 +244,54 @@ class Announcements(Protocol):
         ...
 
 
+class Rehearsal(BaseModel):
+    """What would come of a request, which was not run (`Requests.rehearse`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    #: Why nothing would, as the outcome that says so; None where it would be done or answered.
+    instead: Outcome | None = None
+    #: Whether it only asks something, and would change nothing.
+    reads: bool = False
+
+
+class Carried(BaseModel):
+    """What came of a request, or of one of several in a sentence (`Requests.carry_out`)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    outcome: Outcome
+    #: Whether it only asked something: the outcome is the answer.
+    reads: bool = False
+
+
+class Requests(Protocol):
+    """Requests that nobody makes just now, such as one for later."""
+
+    def characters(self) -> Mapping[str, str]:
+        """The characters' names, by their IDs."""
+        ...
+
+    def matches(
+        self, text: str, context: RequestContext, without: Collection[str] = ()
+    ) -> tuple[tuple[IntentMatch, ToolSpec], ...]:
+        """The tools that a text would be tried as, best first, but for some; nothing is run."""
+        ...
+
+    async def rehearse(self, text: str, context: RequestContext) -> Rehearsal:
+        """What would come of a text if the character of the request at hand was asked for it in
+        the same place by nobody in particular. Nothing is run."""
+        ...
+
+    async def carry_out(
+        self, text: str, character_id: str, place: SatellitePlace | None, area_id: str | None
+    ) -> tuple[Carried, ...]:
+        """Do what a text asks for as if it had been said to a character in that room, on that
+        satellite where there is one, by nobody in particular. What it may do is what that
+        character may. Nothing is said, and no question waits for an answer."""
+        ...
+
+
 class ModuleHost(Protocol):
     """What the core offers a module while it runs."""
 
@@ -267,6 +315,9 @@ class ModuleHost(Protocol):
 
     @property
     def announcements(self) -> Announcements: ...
+
+    @property
+    def requests(self) -> Requests: ...
 
     async def people(self) -> Sequence[KnownPerson]:
         """The people that Seneschal knows, for requests that name one: "what is Sam doing?" Who is

@@ -11,7 +11,15 @@ import seneschal_surface as surface
 from seneschal_surface.client import Refused
 from whenever import Instant, OffsetDateTime, ZonedDateTime
 
-from seneschal.api import DisplayClient, DisplayRefused, HomeAssistantError, KnownPerson, Message
+from seneschal.api import (
+    DisplayClient,
+    DisplayRefused,
+    HomeAssistantError,
+    KnownPerson,
+    Message,
+    Outcome,
+    Rehearsal,
+)
 from seneschal.core.modules import NoDisplays
 from seneschal.modules.skill_reminders import RemindersSettings, RemindersSkill
 from tests.fakes.host import FakeHost
@@ -487,3 +495,22 @@ async def test_over_the_surface_api(house: Api) -> None:
         await wait_for(lambda: states()[-1] == "not_set_up")
     finally:
         await display.close()
+
+
+async def test_a_request_for_later_on_a_display() -> None:
+    hall = Screen("hall", "hall")
+    home = await begin(hall)
+    assert await home.say("later.add", request="turn off the lights", hour=9) == "later.set"
+    assert hall.coming == ["request turn off the lights, Wed 21:00 in Hall"]
+    [one] = hall.last("coming").reminders
+    assert one.character == "Isabeau"
+    why = Outcome(key="core.ha.no_match", severity="warning")
+    home.host.asking.comes["fly"] = Rehearsal(instead=why)
+    changed: dict[str, Any] = {"id": one.id, "at": "2027-01-06T22:00", "rooms": ["attic"]}
+    assert await home.ask(hall, "change", **changed, text="fly") == "not_understood"
+    assert await home.ask(hall, "change", **changed, text="") == "no_text"
+    assert await home.ask(hall, "change", **changed, text=one.text, person="Sam") == "done"
+    assert hall.coming == ["request turn off the lights, Wed 22:00 in Attic"]
+    assert home.ha.rows[0]["summary"] == "Isabeau: Turn off the lights"
+    assert await home.ask(hall, "cancel", id=hall.last("coming").reminders[0].id) == "done"
+    assert hall.coming == home.ha.rows == []
