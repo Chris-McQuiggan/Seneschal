@@ -74,7 +74,8 @@ class Reading:
         or on `every` one of some days."""
         hours, minutes, seconds = (_number(said, n) for n in ("hours", "minutes", "seconds"))
         if hours or minutes or seconds:
-            return When(self.now.add(hours=hours, minutes=minutes, seconds=seconds))
+            at = self.now.add(hours=hours, minutes=minutes, seconds=seconds)
+            return When(at.replace_time(at.time().replace(nanosecond=0)))  # as a calendar keeps it
         if (every := _text(said, "every")) is not None:
             return self._repeated(said, repeated(every.split(",")))
         today, day = self.now.date(), self.day(said)

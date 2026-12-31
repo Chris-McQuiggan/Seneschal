@@ -84,7 +84,10 @@ class Calendar(FakeHa):
 
     def _add(self, event: Mapping[str, str]) -> None:
         uid, rule = f"u{next(self._ids)}", event.get("rrule")
-        start = PlainDateTime.parse_iso(event["dtstart"])
+        # Whole seconds are all that it keeps.
+        start = PlainDateTime.parse_iso(event["dtstart"]).replace_time(
+            PlainDateTime.parse_iso(event["dtstart"]).time().replace(nanosecond=0)
+        )
         for n in range(21 if rule else 1):
             day = start.date().add(days=n)
             if rule and "BYDAY" in rule and day.day_of_week().name[:2] not in rule:
@@ -527,6 +530,18 @@ async def test_nothing_else_changes(seed: int) -> None:
         assert all(thing in row[0].lower() for row in new)
         assert bool(new) == (way == "change")
         before = after
+
+
+async def test_one_set_by_a_length_can_be_taken_back_and_changed() -> None:
+    house = House(NOON.add(nanoseconds=123_456_789))
+    assert await house.key("alarms.set", minutes=20) == "alarms.set"
+    assert await house.key("reminders.undo", it="it") == "alarms.cancelled"
+    assert house.there == []
+    assert await house.key("reminders.add", what="stir", hours=1) == "reminders.set"
+    # "Actually, make that two hours."
+    assert await house.key("reminders.instead", hours=2) == "reminders.changed"
+    assert len(house.there) == 1
+    assert "14:00" in house.there[0]
 
 
 async def test_it_is_the_one_just_spoken_of() -> None:
