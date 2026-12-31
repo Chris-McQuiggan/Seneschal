@@ -11,7 +11,8 @@ in an emergency ([ADR-029](../adr/ADR-029-calls-over-sip.md)).
 
 ## Status
 
-Approved. Stage 1 is built; stages 2 and 3 are not.
+Approved. Stage 1 is built; stages 2 and 3 are not. [Calls on a display](#calls-on-a-display), which belongs to
+stage 2, is approved and not built.
 
 ## Stages
 
@@ -104,6 +105,33 @@ Each stage is complete by itself.
 - **Only hang-up is heard in a call.** Any other request after the wake word waits: the character
   says to hang up first. Replies are not played into the call. Timers still ring.
 
+## Calls on a display
+
+A display client ([ADR-009](../adr/ADR-009-display-clients-and-surface-api.md)) in the room of a satellite that can
+make calls may show them and give people something to touch. It is a remote control for the satellite: the sound
+stays between the satellite and the exchange, and no display gets any of it.
+
+- **What it is told,** when it declares that it shows calls: who can be called from there; the call at its own
+  satellite or, without one of its own, at a satellite in its room; and when that changes. A call has whom it is with,
+  whether they called, whether it is ringing, connecting or connected, since when, what is muted, and what can be done
+  now. When it ends, it has why: hung up, declined, busy, not answered, or failed.
+- **What it can ask for:** to call one of those it was told of, to answer, to decline, to end the call, and to mute or
+  unmute the microphone or the speaker.
+- **Names and no numbers.** Each room and contact has its name, whether it is a room or a person, and an ID that means
+  nothing elsewhere. A number or address never leaves the core for a display.
+- **The same rules as by voice.** Only rooms and contacts can be called, quiet times hold, and a call at a room rings
+  there until somebody answers. A touch needs no known person, as anyone in the room could press the satellite's
+  button.
+- **Muting is the satellite's.** Where Home Assistant has a switch or a volume of that satellite that does it, the
+  display may use it, and what was muted for a call is unmuted when it ends. Where it has none, the display is told that it
+  cannot be muted.
+- **The administrator decides for each display** whether it shows calls, and for each contact whether a display may
+  list them. Both are on. The emergency contacts are not marked as such, and no display can start an emergency.
+- **A missed call** is told once to each display that shows calls in that room, with whom and when, so that a display can
+  keep it for people who come back from a holiday. The core keeps it for as long as the administrator chooses, 30 days
+  by default, also over a restart, and tells a display that was away when it is back. One that was called back or put
+  away on one display goes from the others.
+
 ## Emergencies
 
 "Help, call my emergency contacts", "call for help", "I've fallen", "she's not breathing" and the
@@ -151,6 +179,8 @@ Optional:
 - The devices to notify. From stage 2, the emergency contacts, in order.
 - Which phone each satellite is (stage 2), found from Home Assistant's device where possible.
 - For each room: quiet times, which are the core's, and whether calls may be answered by themselves (off).
+- For each display, whether it shows calls (on), and for each contact, whether displays list them (on).
+- How long missed calls are kept (30 days), beside the other times on how long things are kept.
 
 ## Integration
 
@@ -176,6 +206,10 @@ Optional:
   the other side talking. What each kind of
   satellite can do decides its warning.
 
+- What `voip_stack`'s sensor of each phone tells a user who is not an administrator: its state, the name of the other side
+  and why a call ended.
+- Muting a satellite in a call. VoIP Stack documents no action for it, so it depends on what each satellite offers.
+
 **To be tried before stage 3:** a program that joins a Matrix call, encrypted included, and rings the
 person's app.
 
@@ -188,6 +222,9 @@ person's app.
 - A message or question is spoken, kept in memory for five minutes where it was said so that it can be said
   again, and dropped; only from which room the last one came is kept for half an hour. Traces say that a call
   was made and how it ended, not to whom.
+- A display is told the names of those it may call and of who is calling, which anyone who passes it can read.
+- A missed call is kept with whom it was from, in which room and when, encrypted like the contacts, for the time that the
+  administrator chose. It is in no log or settings export.
 - A phone line's provider knows whom it calls, as with any phone.
 
 ## Health and fallback
@@ -230,6 +267,14 @@ Stage 2:
 - [ ] A number that is not a contact's is never dialled, however it is said.
 - [ ] No room answers by itself unless it is allowed to.
 - [ ] Emergency contacts are rung until one confirms; voicemail does not count.
+
+On a display:
+
+- [ ] A call is shown, answered, declined, muted and ended there, and one that ended elsewhere is gone at once.
+- [ ] Nobody but those it was told of can be called from it, and no number is sent to it.
+- [ ] A display outside the room is told nothing of a call.
+- [ ] A call missed while the display was off, or over a restart, is told once it is back, and is gone after the time that
+      was chosen.
 
 Stage 3:
 
