@@ -103,7 +103,9 @@ Optional:
     but not where a door or a lock is concerned, and only like a room or a floor where the weather or how warm it
     is somewhere is asked: Brighton is not the brightness of a lamp. There is also only one thing to do, and it comes first:
     "show me how to open the garage door", "cancel open the door" and "the kids want to open the door" are
-    not sent. Neither is a number of nothing, "set it to nine", which would be taken for the volume.
+    not sent. Neither is a number of nothing, "set it to nine", which would be taken for the volume,
+    nor a question about the humidity, a battery or the like of something: without a sensor of that name, the
+    answer would be whether the kitchen's speaker plays.
   - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
     `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
     it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for

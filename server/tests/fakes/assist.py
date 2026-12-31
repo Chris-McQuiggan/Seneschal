@@ -33,6 +33,8 @@ DEVICES = {
     "media_player.tv": ("TV", "Living room"),
     "scene.movie": ("Movie night", None),
     "weather.home": ("Forecast", None),
+    "sensor.study_humidity": ("Study humidity", "Study"),
+    "sensor.robot_battery": ("Robovac battery", None),
     "person.alex": ("Alex", None),
     "todo.jobs": ("Jobs", None),
     "todo.shop": ("Weekly shop", None),

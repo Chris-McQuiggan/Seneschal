@@ -144,6 +144,9 @@ GIVEN = {
     "what's the outside temperature": ["what's the weather"],
     "what's the weather like today": ["what's the weather"],
     "is it cold in here": ["what's the temperature"],
+    "what's the humidity in the study": ["what's the study humidity"],
+    "how humid is it in the study": ["what's the study humidity"],
+    "what's the battery level of the robovac": ["what's the robovac battery"],
     "is it warm in the kitchen": ["what's the temperature in the kitchen"],
     # By what else it may go by.
     "start movie night": ["activate movie night"],
@@ -485,6 +488,24 @@ async def test_a_town_is_no_device_that_sounds_like_it(text: str) -> None:
     outcome = await skill.run("core.ha.delegate", {}, told)
     assert outcome.key == "core.ha.error.no_valid_targets"
     assert outcome.facts["unknown"] == TextFact(value="reeding")
+    assert home.asked == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "what's the humidity in the kitchen",
+        "how humid is it in the kitchen",
+        "what's the battery level of the front door",
+        "is the robovac using power",
+    ],
+)
+async def test_what_would_be_passed_over_is_not_asked(text: str) -> None:
+    """The looser matcher says that the kitchen's speaker plays, or that the door is locked."""
+    host, home = house()
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    told = RequestContext(character_id="a", language="en", text=text, device_id="d")
+    assert (await skill.run("core.ha.delegate", {}, told)).key == "core.ha.no_match.question"
     assert home.asked == []
 
 

@@ -133,6 +133,7 @@ class Asking:
         self._hours: str = data["minutes"]["instead"]
         self._doubts = [(kind, re.compile(said, re.I)) for kind, said in data["doubts"]]
         self._misread = pattern("misread")
+        self._passed_over = pattern("passed_over")
         self._moves = pattern("moves")
         self._order = pattern("order")
         self._leave = pattern("leave")
@@ -307,6 +308,7 @@ class Asking:
             and self.doubt(text) is None
             and not self.unplaced(text, places)
             and not self.only_a_number(text)
+            and not self.passed_over(text)
         )
 
     def doubt(self, text: str) -> Doubt | None:
@@ -372,6 +374,11 @@ class Asking:
         rest = [w for w in spoken if not (w in self._numbers or w.isdecimal())]
         known = (self._small | self._doing) - self._ways_to
         return len(rest) < len(spoken) and known.issuperset(rest)
+
+    def passed_over(self, text: str) -> bool:
+        """Whether it asks for something of a thing that the looser matcher leaves out: to "what's
+        the humidity in the kitchen" it says whether the speaker there plays."""
+        return self._passed_over.search(self.bare(text)) is not None
 
     # What to say of it.
 

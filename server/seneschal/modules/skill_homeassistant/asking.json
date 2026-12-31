@@ -4,7 +4,7 @@
 			"small": "the a an my our this that these those to by in into of from on off up down and then it them me us here there back again both all every each any some whole is are what what's whats which how many much where where's is there tell show give check please",
 			"doing": "turn switch flick flip power put set make change adjust bring activate deactivate start run open close shut raise lift lower lock unlock dim brighten pause resume stop skip mute unmute increase decrease reduce vacuum clean mow dock park send return go cancel",
 			"things": "light lights lamp lamps lighting fan fans blind blinds curtain curtains shade shades shutter shutters drape drapes cover covers window windows door doors garage gate gates lock locks valve valves switch switches plug plugs socket sockets outlet outlets heating heater heaters thermostat thermostats radiator radiators vacuum vacuums robot robots mower timer timers tv television speaker speakers stereo radio player players volume music song track temperature temp brightness color colour position speed weather time date day state status humidity battery scene script room rooms house home floor upstairs downstairs",
-			"values": "bright warm hot cold cool white red orange yellow green blue purple violet pink open opened closed locked unlocked running playing full half max maximum min minimum percent per cent % degree degrees celsius fahrenheit",
+			"values": "level bright warm hot cold cool white red orange yellow green blue purple violet pink open opened closed locked unlocked running playing full half max maximum min minimum percent per cent % degree degrees celsius fahrenheit",
 			"numbers": "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred"
 		},
 		"starts": "on off up down",
@@ -248,6 +248,14 @@
 		],
 		"or": [
 			[
+				"^(?:what's|what is) the (humidity|battery|power|energy|pressure|air quality)(?: (?:level|use|usage))? (?:in|of|for|on) (?:the |my |our )?(.+)$",
+				"what's the \\2 \\1"
+			],
+			[
+				"^how humid is it in (?:the |my |our )?(.+)$",
+				"what's the \\1 humidity"
+			],
+			[
 				"^(?:start|run|begin|do|launch|it's time for) (?:the )?(\\S+(?: \\S+){0,3})$",
 				"activate \\1"
 			],
@@ -335,6 +343,7 @@
 			]
 		],
 		"misread": "^who(?:'s| is) (?!(?:not |still |also )*(?:home|away|out|here|there|in|at|on|upstairs|downstairs|outside)\\b)|^(?:add|put) (?:it|that|them|this|those|these|some|one) (?:to|on|onto) .*\\b(?:list|to-?dos?|tasks|jobs|chores)$",
+		"passed_over": "^(?!(?:what's|what is) the humidity$)(?:what|what's|how|how's|tell me|check|is|are)\\b.*\\b(?:humidity|humid|battery|batteries|power|energy|electricity|pressure|air quality)\\b",
 		"moves": "\\b(?:un)?lock(?:s|ed|ing)?\\b|\\b(?:open|close|shut)(?:s|d|ed|ing)?\\b(?!.*\\b(?:blind|curtain|shade|drape)s?\\b)",
 		"order": "\\b(?:turn|put|set|make|change|adjust|bring|activate|deactivate|start|open|close|shut|raise|lift|lower|lock|unlock|dim|brighten|pause|resume|stop|skip|mute|unmute|increase|decrease|reduce|cancel)[.,;:]* (?:(?:(?:on|off|up|down) )?(?:the|my|our|your|his|her|their|an?|all|every|each|any|both|this|that|these|those|it|them)\\b|(?:\\S+ )?(?:doors?|gates?|garage|windows?|locks?)\\b)",
 		"leave": "\\b(?:can|could|may|might|shall|should) (?:i|we)\\b",
