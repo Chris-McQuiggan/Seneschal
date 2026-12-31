@@ -2175,6 +2175,14 @@
 			]
 		}
 	],
+	"core.timer.snoozed": [
+		{
+			"say": [
+				"A short rest. It will ring again in {duration}.",
+				"I shall allow {duration} more."
+			]
+		}
+	],
 	"core.meals.added": [
 		{
 			"when": "facts.beside == none and facts.date == none",
@@ -2750,6 +2758,263 @@
 	"core.music.failed": [
 		{
 			"say": "The music department has not replied. Do try again."
+		}
+	],
+	"core.alarms.set": [
+		{
+			"when": "facts.every == none and facts.rooms == none",
+			"say": [
+				"I've noted it: the {what} will ring {when}.",
+				"[nod] The {what} will ring {when}."
+			]
+		},
+		{
+			"when": "facts.every != none and facts.rooms == none",
+			"say": "The {what} will ring {every}, beginning {when}."
+		},
+		{
+			"when": "facts.every == none and facts.rooms != none",
+			"say": "The {what} will ring {when}, in the {rooms}."
+		},
+		{
+			"when": "facts.every != none and facts.rooms != none",
+			"say": "The {what} will ring {every} in the {rooms}, beginning {when}."
+		}
+	],
+	"core.alarms.changed": [
+		{
+			"when": "facts.every != none",
+			"say": "A change of course: the {what} will ring {every}, beginning {when}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": "A change of course: the {what} will ring {when}."
+		}
+	],
+	"core.alarms.what_time": [
+		{
+			"say": "At what hour?"
+		}
+	],
+	"core.alarms.which_half": [
+		{
+			"say": "In the morning or in the evening?"
+		}
+	],
+	"core.alarms.past": [
+		{
+			"say": "That hour lies behind us. What time shall I note?"
+		}
+	],
+	"core.alarms.list": [
+		{
+			"say": [
+				"{things:relative}.",
+				"My ledger has these: {things:relative}."
+			]
+		}
+	],
+	"core.alarms.none": [
+		{
+			"say": [
+				"There is no alarm in my ledger.",
+				"There are no alarms set."
+			]
+		}
+	],
+	"core.alarms.not_found": [
+		{
+			"say": "I find no alarm like that in my ledger."
+		}
+	],
+	"core.alarms.which": [
+		{
+			"say": "Which one do you mean: {things:relative}?"
+		}
+	],
+	"core.alarms.which_days": [
+		{
+			"say": "The {what} rings {every}. Only the next one, or all of them?"
+		}
+	],
+	"core.alarms.which_all": [
+		{
+			"say": "There are {count} alarms: {things:relative}. Shall I strike them all out?"
+		}
+	],
+	"core.alarms.cancelled": [
+		{
+			"say": "Struck out: the {what} {when}."
+		}
+	],
+	"core.alarms.cancelled.every": [
+		{
+			"say": "Struck out: the {what} for {every}."
+		}
+	],
+	"core.alarms.cancelled.all": [
+		{
+			"say": "All {count} alarms, struck from the ledger."
+		}
+	],
+	"core.alarms.no_satellite": [
+		{
+			"say": "There is nothing in that room that could ring."
+		}
+	],
+	"core.reminders.set": [
+		{
+			"when": "facts.every == none and facts.person == none",
+			"say": [
+				"I shall remind you {when}: {what}.",
+				"I've made a note of it, {when}: {what}."
+			]
+		},
+		{
+			"when": "facts.every != none and facts.person == none",
+			"say": "I shall remind you {every}, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none and facts.person != none",
+			"say": "I shall remind {person} {when}: {what}."
+		},
+		{
+			"when": "facts.every != none and facts.person != none",
+			"say": "I shall remind {person} {every}, beginning {when}: {what}."
+		}
+	],
+	"core.reminders.changed": [
+		{
+			"when": "facts.every != none",
+			"say": "I shall remind you {every} now, beginning {when}: {what}."
+		},
+		{
+			"when": "facts.every == none",
+			"say": "I shall say it {when} instead: {what}."
+		}
+	],
+	"core.reminders.what": [
+		{
+			"say": "Of what shall I remind you?"
+		}
+	],
+	"core.reminders.what_time": [
+		{
+			"say": "When shall I remind you?"
+		}
+	],
+	"core.reminders.which_half": [
+		{
+			"say": "In the morning or in the evening?"
+		}
+	],
+	"core.reminders.past": [
+		{
+			"say": "That hour lies behind us. When shall I say it?"
+		}
+	],
+	"core.reminders.list": [
+		{
+			"say": [
+				"{things:relative}.",
+				"My notes say: {things:relative}."
+			]
+		}
+	],
+	"core.reminders.none": [
+		{
+			"say": "My page of reminders is blank."
+		}
+	],
+	"core.reminders.not_found": [
+		{
+			"say": "I find no reminder like that in my notes."
+		}
+	],
+	"core.reminders.which": [
+		{
+			"say": "Which one do you mean: {things:relative}?"
+		}
+	],
+	"core.reminders.which_days": [
+		{
+			"say": "That one comes {every}: {what}. Only the next one, or all of them?"
+		}
+	],
+	"core.reminders.which_all": [
+		{
+			"say": "There are {count} reminders: {things:relative}. Shall I strike them all out?"
+		}
+	],
+	"core.reminders.cancelled": [
+		{
+			"say": "Struck from my notes, {when}: {what}."
+		}
+	],
+	"core.reminders.cancelled.every": [
+		{
+			"say": "Struck from my notes, {every}: {what}."
+		}
+	],
+	"core.reminders.cancelled.all": [
+		{
+			"say": "All {count} reminders, struck from my notes."
+		}
+	],
+	"core.reminders.due": [
+		{
+			"when": "facts.person != none",
+			"say": "A note for {person}: {what}."
+		},
+		{
+			"when": "facts.person == none",
+			"say": [
+				"My notes say it is time: {what}.",
+				"You asked to be reminded: {what}."
+			]
+		}
+	],
+	"core.reminders.late": [
+		{
+			"when": "facts.person != none",
+			"say": "A note that comes late, for {person}. It was for {when}: {what}."
+		},
+		{
+			"when": "facts.person == none",
+			"say": "A note that comes late. It was for {when}: {what}."
+		}
+	],
+	"core.reminders.done": [
+		{
+			"say": [
+				"Splendid. I've ticked it off.",
+				"Very good."
+			]
+		}
+	],
+	"core.reminders.again": [
+		{
+			"say": "I shall say it again {when}: {what}."
+		}
+	],
+	"core.reminders.only_times": [
+		{
+			"say": "I travel by the clock. I can't remind you when something happens."
+		}
+	],
+	"core.reminders.only_days": [
+		{
+			"say": "I can repeat it on days of the week, but by no other almanac."
+		}
+	],
+	"core.reminders.unclear": [
+		{
+			"say": "That slipped past me. Tell me what it is for, and when."
+		}
+	],
+	"core.reminders.failed": [
+		{
+			"say": "The calendar for alarms and reminders is out of reach at present."
 		}
 	],
 	"core.calendar.agenda": [

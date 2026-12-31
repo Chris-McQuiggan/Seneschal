@@ -12,7 +12,13 @@ from aiohttp import web
 from pydantic import BaseModel
 
 from seneschal.core.characters import Character
-from seneschal.core.ha_setup import HA_SETUP_SETTINGS, HaSetup, HaSetupError, HaSetupState
+from seneschal.core.ha_setup import (
+    HA_SETUP_SETTINGS,
+    CalendarResult,
+    HaSetup,
+    HaSetupError,
+    HaSetupState,
+)
 from tests.fakes.home_assistant import FakeHomeAssistant
 
 ALPHA = Character(id="alpha", name="Alpha", port=10700)
@@ -92,10 +98,15 @@ class Home:
         r["POST /auth/token"] = self._token
         r["POST /auth/revoke"] = self._revoke
         r["POST /api/config/config_entries/flow/f-bravo"] = self._confirm
-        r["POST /api/config/config_entries/flow"] = lambda _r, _d: (
+        r["POST /api/config/config_entries/flow"] = lambda _r, d: (
             200,
-            {"type": "form", "flow_id": "f-new", "step_id": "user"},
+            {
+                "type": "form",
+                "flow_id": "f-new" if d["handler"] == "wyoming" else "f-calendar",
+                "step_id": "user",
+            },
         )
+        r["POST /api/config/config_entries/flow/f-calendar"] = self._calendar
         r["POST /api/config/config_entries/flow/f-new"] = self._user_step
 
     def _token(self, _r: web.Request, form: dict[str, object]) -> tuple[int, object]:
@@ -121,6 +132,15 @@ class Home:
         assert data == {"host": "seneschal.example", "port": CHARLIE.port}
         self.registry.extend(entities(CHARLIE))
         return 200, {"type": "create_entry", "title": "Seneschal - Charlie"}
+
+    def _calendar(self, _r: web.Request, data: dict[str, object]) -> tuple[int, object]:
+        assert data == {"calendar_name": "Alarms and reminders"}
+        title = {"title": "Alarms and reminders", "entry_id": "e-cal"}
+        self.entries.append({**title, "domain": "local_calendar", "state": "loaded"})
+        self.registry.append(
+            {"entity_id": "calendar.alarms_and_reminders", "config_entry_id": "e-cal"}
+        )
+        return 200, {"type": "create_entry", "title": "Alarms and reminders"}
 
     def _create(self, msg: dict[str, object]) -> object:
         new = {k: v for k, v in msg.items() if k not in {"id", "type", "_token"}}
@@ -493,3 +513,27 @@ async def test_a_new_character_may_take_a_deleted_ones_name(home: Home) -> None:
     assert [r["config_entry_id"] for r in home.registry if "config_entry_id" in r] == [
         "e-alpha-2"
     ] * 3
+
+
+async def test_a_calendar_for_alarms_and_reminders(home: Home) -> None:
+    setup = make(home, Settings(), entities_s=0.0)
+
+    async def made() -> CalendarResult | None:
+        url = setup.start(1, ORIGIN, "http://ha.example:8123", "", calendar=True)
+        [state] = parse_qs(urlparse(url).query)["state"]
+        return (await setup.finish(1, state, "good-code", [ALPHA], actor="admin")).calendar
+
+    calendar = "calendar.alarms_and_reminders"
+    assert await made() == CalendarResult(calendar="made", entity_id=calendar)
+    # The one that is there is used, also when it was made by hand.
+    assert await made() == CalendarResult(calendar="existing", entity_id=calendar)
+    home.registry.pop()
+    failed = await made()
+    assert failed is not None
+    assert (failed.calendar, failed.entity_id) == ("failed", None)
+    home.entries.clear()
+    home.fake.rest["POST /api/config/config_entries/flow"] = lambda _r, _d: (404, {})
+    failed = await made()
+    assert failed is not None
+    assert "404" in str(failed.problem)
+    assert (await setup.finish(1, begin(setup), "good-code", [ALPHA], actor="a")).calendar is None

@@ -18,7 +18,12 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const info = ref<HaSetupInfo | null>(null);
-const form = ref<HaSetupStart>({ ha_url: "", wyoming_host: "", remove: [] });
+const form = ref<HaSetupStart>({
+	ha_url: "",
+	wyoming_host: "",
+	remove: [],
+	calendar: false,
+});
 const error = ref("");
 const busy = ref(false);
 const finishing = ref(false);
@@ -35,6 +40,7 @@ async function load(): Promise<void> {
 			ha_url: info.value.ha_url,
 			wyoming_host: info.value.announce_address ?? window.location.hostname,
 			remove: info.value.deleted.map((d) => d.id),
+			calendar: info.value.calendar ?? false,
 		};
 	} catch (err) {
 		error.value ||= message(err); // keep a failed setup's reason in view
@@ -138,6 +144,12 @@ onMounted(async () => {
 					</tr>
 				</tbody>
 			</v-table>
+			<p v-if="report.calendar" class="mt-4" data-calendar>
+				{{ t(`setup.calendar.${report.calendar.calendar}`) }}
+				<span v-if="report.calendar.problem" class="text-error text-body-2">
+					{{ report.calendar.problem }}
+				</span>
+			</p>
 			<template v-if="report.removed && report.removed.length > 0">
 				<h2 class="text-subtitle-1 mt-4">{{ t("setup.removedHeading") }}</h2>
 				<v-table density="compact">
@@ -213,6 +225,16 @@ onMounted(async () => {
 					:hint="t('setup.hostHint')"
 					persistent-hint
 					class="mb-4"
+				/>
+				<v-checkbox
+					v-if="info.calendar"
+					v-model="form.calendar"
+					:label="t('setup.calendar.make')"
+					:hint="t('setup.calendar.hint')"
+					persistent-hint
+					density="compact"
+					class="mb-4"
+					data-make-calendar
 				/>
 				<v-btn type="submit" color="primary" :loading="busy">
 					{{ t("setup.signIn") }}

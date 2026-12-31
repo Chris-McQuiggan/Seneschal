@@ -212,3 +212,19 @@ async def test_builtin_entry_points_load(tmp_path: Path) -> None:
     assert {"core.stt.wyoming", "core.tts.wyoming", "core.skill.homeassistant"} <= set(host.modules)
     assert all(m.manifest is not None for m in host.modules.values())
     await db.close()
+
+
+async def test_a_module_keeps_one_note(tmp_path: Path) -> None:
+    db = Database(tmp_path / "s.db", MIGRATIONS)
+    await db.open()
+    try:
+        store = SettingsStore(db)
+        assert await store.note("one") == ""
+        await store.keep_note("one", "a")
+        await store.keep_note("one", "b")
+        await store.keep_note("two", "c")
+        assert (await store.note("one"), await store.note("two")) == ("b", "c")
+        # It is no setting.
+        assert await store.keys() == []
+    finally:
+        await db.close()

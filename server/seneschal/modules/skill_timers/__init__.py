@@ -69,6 +69,13 @@ class TimersSettings(BaseModel):
     #: Per room (area ID), the satellite (device ID) whose timer list holds timers started there
     #: by name. A room not named uses its first satellite with a timer list, by name.
     room_timer_satellite: dict[str, str] = Field(default_factory=dict[str, str])
+    snooze: int = Field(
+        default=9,
+        ge=1,
+        le=120,
+        title="Snooze for (minutes)",
+        description='After how long a timer or an alarm rings again when somebody says "snooze".',
+    )
 
 
 @dataclass(frozen=True)
@@ -112,7 +119,9 @@ class TimersSkill(Module[TimersSettings]):
         super().__init__(host, settings)
         self.ringing_now = Ringing(host, self._ringers)
         self._lists = TimerLists(host)
-        self._changing = Changing(host, self._lists, self._start_like, self.ringing_now.hush)
+        self._changing = Changing(
+            host, self._lists, self._start_like, self.ringing_now.hush, settings.snooze * 60
+        )
 
     @classmethod
     def manifest(cls) -> Manifest:

@@ -775,6 +775,13 @@
 			"failed": "Could not set up '{name}'",
 			"skipped": "Not set up"
 		},
+		"calendar": {
+			"make": "Make a calendar for alarms and reminders",
+			"hint": "A local calendar in Home Assistant called 'Alarms and reminders'. Without a calendar there are only timers.",
+			"made": "Made the calendar for alarms and reminders.",
+			"existing": "Alarms and reminders use the calendar that was there already.",
+			"failed": "Could not make the calendar for alarms and reminders."
+		},
 		"notRevoked": "Seneschal could not revoke the Home Assistant sign-in. Remove it in Home Assistant: your profile, Security, Refresh tokens.",
 		"byHand": "Do it by hand instead",
 		"byHandIntro": "In Home Assistant, as an administrator, for each character:",

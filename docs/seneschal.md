@@ -550,8 +550,8 @@ entry with three entities. Each character is then one Assist pipeline:
   **Set up in Home Assistant** asks an HA administrator to sign in once, and with that sign-in
   adds each character's Wyoming entry that HA lacks (confirming HA's discovery of it, or through
   HA's manual Wyoming flow at an address the administrator gives; for the Home Assistant app,
-  always the latter: ADR-020), creates or updates the characters' pipelines, and revokes and
-  discards the token. It updates only the pipelines it created, and never changes or deletes
+  always the latter: ADR-020), creates or updates the characters' pipelines, makes the calendar for alarms and reminders where
+  that is asked for, and revokes and discards the token. It updates only the pipelines it created, and never changes or deletes
   another: a character whose only pipeline was made by hand gets one of Seneschal's beside it.
   The same steps can be done by hand from the instructions the panel shows.
 - **Prefer handling commands locally must be off.** It is a setup requirement, not an option:
@@ -1107,21 +1107,21 @@ of patterns the administrator can change (section 13).
 
 ### 9.2 Built-in skills (v1)
 
-| Skill                      | Tools (examples)                                                                                                                                                                                                                                      |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core.skill.timers`        | `start` (in another room too), `cancel`, `pause`, `resume`, `change`, `left`: as people say it, for the timer they mean, done by HA; `ring` (where a running timer rings), `silence` (section 10.1)                                                   |
-| `core.skill.display`       | The commands each display client declares, and `accept_offer` (section 12)                                                                                                                                                                            |
-| `core.skill.clock`         | `time`, `date`, `day_of_week`                                                                                                                                                                                                                         |
-| `core.skill.maths`         | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)                                                                                                                                                     |
-| `core.skill.random`        | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                                                                                                                                                                       |
-| `core.skill.chat`          | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant                                                                                                                                                |
-| `core.skill.feedback`      | `report`: the last reply was wrong, and what was wanted instead, for the administrator                                                                                                                                                                |
-| `core.skill.calls`         | `tell`, `ask`: a message or question for another room or a person, or a message for a floor or all; `call`: that nobody can be phoned; `alert`, `cancel_alert`: the household alert, for help or a fire; `emergency`: the advice to ring from a phone |
-| `core.skill.weather` (v2)  | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
-| `core.skill.lists` (v2)    | `add`, `read`, `mine`, `has`, `done`, `remove`, `clear`, `which`: the shopping list, the to-do lists and any other, several things at once, and what is due; `undo`, `other`: putting that right                                                      |
-| `core.skill.calendar` (v2) | `agenda`, `next`, `find`, `free`, `add`: what is on for the household or a person, when something is, whether a day is free, and adding to a calendar; `undo`, `other`: putting that right                                                            |
-| `core.skill.reminders`     | For v2. `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`: doing something at a time                                                                                            |
-| `core.skill.homeassistant` | As section 9.1                                                                                                                                                                                                                                        |
+| Skill                       | Tools (examples)                                                                                                                                                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `core.skill.timers`         | `start` (in another room too), `cancel`, `pause`, `resume`, `change`, `left`: as people say it, for the timer they mean, done by HA; `ring` (where a running timer rings), `silence` (section 10.1)                                                   |
+| `core.skill.display`        | The commands each display client declares, and `accept_offer` (section 12)                                                                                                                                                                            |
+| `core.skill.clock`          | `time`, `date`, `day_of_week`                                                                                                                                                                                                                         |
+| `core.skill.maths`          | `calculate` (arithmetic, percentages, powers, roots), `convert` (measurements, metric, UK and US)                                                                                                                                                     |
+| `core.skill.random`         | `coin`, `dice`, `number` (between two others), `pick` (one of the things named)                                                                                                                                                                       |
+| `core.skill.chat`           | Small talk: greetings, thanks, jokes and more, and the administrator's own; tried after Home Assistant                                                                                                                                                |
+| `core.skill.feedback`       | `report`: the last reply was wrong, and what was wanted instead, for the administrator                                                                                                                                                                |
+| `core.skill.calls`          | `tell`, `ask`: a message or question for another room or a person, or a message for a floor or all; `call`: that nobody can be phoned; `alert`, `cancel_alert`: the household alert, for help or a fire; `emergency`: the advice to ring from a phone |
+| `core.skill.weather` (v2)   | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
+| `core.skill.lists` (v2)     | `add`, `read`, `mine`, `has`, `done`, `remove`, `clear`, `which`: the shopping list, the to-do lists and any other, several things at once, and what is due; `undo`, `other`: putting that right                                                      |
+| `core.skill.calendar` (v2)  | `agenda`, `next`, `find`, `free`, `add`: what is on for the household or a person, when something is, whether a day is free, and adding to a calendar; `undo`, `other`: putting that right                                                            |
+| `core.skill.reminders` (v2) | `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`, not built: doing something at a time                                                                                         |
+| `core.skill.homeassistant`  | As section 9.1                                                                                                                                                                                                                                        |
 
 ### 9.3 App skills (v2)
 
@@ -1525,7 +1525,7 @@ Pi 4 itself works, but much more slowly, and has no target.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
   Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast (built); the
-  home's lists (built); calendars (built); alarms, reminders and requests for later; telling the administrator that a
+  home's lists (built); calendars (built); alarms and reminders by voice (built), on displays, and requests for later; telling the administrator that a
   reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms
   (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;

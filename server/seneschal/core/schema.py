@@ -194,4 +194,12 @@ MIGRATIONS: tuple[str, ...] = (
     ALTER TABLE display_pairings ADD COLUMN satellite_device_id TEXT;
     ALTER TABLE display_pairings ADD COLUMN area_id TEXT;
     """,
+    # 14: the one small note that a module may keep for itself, such as up to when reminders are
+    # done (ADR-034). It is no setting, so it is neither shown, exported nor in the audit log.
+    """
+    CREATE TABLE module_notes (
+        module TEXT PRIMARY KEY,
+        note TEXT NOT NULL
+    ) STRICT;
+    """,
 )

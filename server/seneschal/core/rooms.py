@@ -372,8 +372,11 @@ class RoomPlaces:
         rooms: Rooms,
         states: DomainStates | None = None,
         quiet: Callable[[str | None, Instant], Instant | None] = lambda _area, _at: None,
+        timers_on: Callable[[], Iterable[str]] = tuple,
     ) -> None:
         self._rooms = rooms
+        #: The satellites, by device ID, that hold their rooms' timers.
+        self._timers_on = timers_on
         self._states = states
         self._quiet = quiet
 
@@ -385,7 +388,9 @@ class RoomPlaces:
         return [FloorRef(id=f.id, name=f.name, aliases=f.aliases) for f in floors]
 
     def satellites(self) -> list[SatellitePlace]:
-        return self._rooms.satellite_places()
+        chosen = set(self._timers_on())
+        places = self._rooms.satellite_places()
+        return sorted(places, key=lambda place: place.device_id not in chosen)
 
     def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
         return self._quiet(area_id, at or Instant.now())

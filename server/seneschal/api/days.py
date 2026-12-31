@@ -1,8 +1,9 @@
-"""The days that people name: "tomorrow", "next Friday", "the 5th of March"."""
+"""The days that people name, "tomorrow", "next Friday", "the 5th of March", and the times."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 from whenever import Date
 
@@ -47,4 +48,16 @@ def numbered(day: int, month: int | None, today: Date) -> Date | None:
     return None
 
 
-__all__ = ["WEEKDAYS", "named", "numbered"]
+def clock_time(said: Mapping[str, object], prefix: str = "") -> tuple[int | None, int]:
+    """The hour and the minute that a tool was given, by those names after a prefix. "Quarter to
+    four" is hour 4 and minute -15, which is of the hour before. No hour when none was said."""
+    at, past = said.get(f"{prefix}hour"), said.get(f"{prefix}minute")
+    if not isinstance(at, int):
+        return None, 0
+    past = past if isinstance(past, int) else 0
+    if past < 0:
+        return (at - 1) % 24 or 12, past + 60
+    return at % 24, past
+
+
+__all__ = ["WEEKDAYS", "clock_time", "named", "numbered"]

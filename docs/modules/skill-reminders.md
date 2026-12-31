@@ -13,7 +13,7 @@ phone. A display shows a reminder when it is due, and what is coming.
 
 ## Status
 
-Approved.
+Approved. Stage 1 is built. It has not been heard on a real satellite.
 
 ## Stages
 
@@ -27,42 +27,42 @@ Each stage is complete by itself.
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                  |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `core.skill.reminders`                                                                                                                                                                                                                                                                                                                                                                 |
-| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                                |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                           |
-| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                           |
-| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                             |
-| Tools             | `core.alarms.set` (time, days, name, room), `core.alarms.list`, `core.alarms.cancel`, `core.alarms.change`; `core.reminders.add` (what, time, days, for whom, room), `core.reminders.list`, `core.reminders.cancel`, `core.reminders.change`, `core.reminders.again`, `core.reminders.done`; in stage 3 `core.later.add` (request, time, days), `core.later.list`, `core.later.cancel` |
-| Outcomes          | For each of the three: set, which there are, none, cancelled, changed, which one is meant (asks), only the next or all (asks), at what time (asks); `core.reminders.due` and `core.reminders.late` for what is said at its time; `core.reminders.only_times`; `core.later.not_understood`, `core.later.not_done`; `core.reminders.failed`                                              |
-| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                                                                                                                                      |
-| Home Assistant    | Commands `calendar/event/subscribe`, `create`, `update` and `delete`, on the chosen calendar only; `timer_list.create_timer` and `assist_satellite.announce`, which are used already                                                                                                                                                                                                   |
-| Display clients   | In stage 2, over the Surface API: what is due, what is coming, and what is answered or changed there                                                                                                                                                                                                                                                                                   |
-| Secrets           | None                                                                                                                                                                                                                                                                                                                                                                                   |
-| Locales           | `en` at first                                                                                                                                                                                                                                                                                                                                                                          |
-| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                                 |
+| Field             | Value                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.reminders`                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Resources         | Negligible                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Tools             | `core.alarms.set` (time, days, name, room), `core.alarms.list`, `core.alarms.cancel`, `core.alarms.change`; `core.reminders.add` (what, time, days, for whom, room), `core.reminders.list`, `core.reminders.cancel`, `core.reminders.change`, `core.reminders.again`, `core.reminders.done`; `core.reminders.instead` and `undo`, for a minute after one was set; in stage 3 `core.later.add` (request, time, days), `core.later.list`, `core.later.cancel` |
+| Outcomes          | For each of the three: set, which there are, none, cancelled, changed, which one is meant (asks), only the next or all (asks), at what time (asks); `core.reminders.due` and `core.reminders.late` for what is said at its time; `core.reminders.only_times`, `only_days` and `unclear` for what cannot be; `core.later.not_understood`, `core.later.not_done`; `core.reminders.failed`                                                                     |
+| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Home Assistant    | Commands `calendar/event/subscribe`, `create`, `update` and `delete`, on the chosen calendar only; `subscribe_entities` for whether that is there; `timer_list.create_timer`, `cancel_timer` and `assist_satellite.announce`, which are used already                                                                                                                                                                                                        |
+| Display clients   | In stage 2, over the Surface API: what is due, what is coming, and what is answered or changed there                                                                                                                                                                                                                                                                                                                                                        |
+| Secrets           | None                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Locales           | `en` at first                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## User experience
 
 ### Alarms
 
-| Said                                                                                       | What happens                                                                                              |
-| ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| "Set an alarm for seven", "wake me at half past six tomorrow"                              | It rings in the room where it was asked for                                                               |
-| "Set an alarm for seven every weekday", "... at weekends", "... every Monday and Thursday" | It rings on each of those days                                                                            |
-| "Set a school alarm in the kitchen for quarter past eight"                                 | It has that name, and rings in that room                                                                  |
-| "What alarms are there?", "when does my alarm go off?"                                     | Those of this room, or of the whole home, the soonest first                                               |
-| "Cancel my alarm", "cancel the seven o'clock alarm"                                        | It is gone. When several fit, the character asks which; when it repeats, whether only the next one or all |
-| "No alarm tomorrow"                                                                        | Only tomorrow's is left out                                                                               |
-| "Move my alarm to half past seven"                                                         | It is at that time, once or always as was asked                                                           |
-| "Snooze", "ten more minutes", while it rings or just after                                 | It rings again in nine minutes, or in that long                                                           |
+| Said                                                                                       | What happens                                                                                                 |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| "Set an alarm for seven", "wake me at half past six tomorrow"                              | It rings in the room where it was asked for                                                                  |
+| "Set an alarm for seven every weekday", "... at weekends", "... every Monday and Thursday" | It rings on each of those days                                                                               |
+| "Set a school alarm in the kitchen for quarter past eight"                                 | It has that name, and rings in that room                                                                     |
+| "What alarms are there?", "when does my alarm go off?"                                     | Those of this room, or of the whole home, the soonest first                                                  |
+| "Cancel my alarm", "cancel the seven o'clock alarm"                                        | It is gone. When several fit, the character asks which; when it repeats, whether only the next one or all    |
+| "No alarm tomorrow"                                                                        | Only tomorrow's is left out                                                                                  |
+| "Move my alarm to half past seven"                                                         | It is at that time, once or always as was asked                                                              |
+| "Snooze", "ten more minutes", while it rings or just after                                 | [The timers module](skill-timers.md#in-peoples-own-words) has it ring again in nine minutes, or in that long |
 
 ### Reminders
 
 | Said                                                                           | What happens                                               |
 | ------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| "Remind me to take the bins out tomorrow at seven"                             | The character says it at that time, where it was asked for |
+| "Remind me to take the bins out tomorrow at seven pm"                          | The character says it at that time, where it was asked for |
 | "Remind me in twenty minutes to check the oven"                                | The same                                                   |
 | "Remind me to call mum", "remind me tomorrow to ..."                           | The character asks at what time                            |
 | "Remind Sam to feed the cat at six", "remind everyone that dinner is at seven" | It is said in every room, to Sam or to everyone            |
@@ -110,11 +110,14 @@ Stage 3.
 - **A time** is any that people say: "seven", "half past six", "19:30", "noon", "in an hour and a half". Without a day
   it is the next time that the clock shows it. An alarm for five to eleven is in the morning unless the evening
   is named.
+- **Morning or evening?** On another day than today, or on days that repeat, "six" may be either: the character
+  asks "am or pm?". It does not ask for an alarm from five to eleven, nor for twelve, which is noon.
 - **A part of the day** is a time too, for a reminder: the morning is at 8, lunchtime at 12, the afternoon at 15, the
   evening at 19, tonight at 20.
 - **The reply names the day and the time**, and the room if it is another one. "No, half past" and "cancel that" put it
   right, for a minute.
 - **The clocks change:** an alarm at seven is at seven before and after it.
+- **Repeating** is on days of the week. For "every month" or "every other day" the character says that it cannot.
 - **Only times:** for "when I get home" or "when the washing is done" the character says that it only knows times.
 
 ### Where
@@ -138,7 +141,8 @@ Required:
 
 Optional:
 
-- `snooze`: how long. 9 minutes by default.
+- `snooze`: for how long a reminder is put off when somebody says "later" and no time. 9 minutes by default. For what
+  rings, an alarm included, that is [a setting of the timers module](skill-timers.md#configuration).
 - `parts_of_the_day`: at what time each is.
 - `say_again`: after how long a reminder is said a second time, or never. 2 minutes by default.
 
@@ -151,7 +155,8 @@ can be changed there. Both are on by default, since anyone in the room can do th
   Assistant can add to, change and delete from. How an event says what it is, for whom and where is in
   [the ADR](../adr/ADR-034-alarms-and-reminders-in-a-calendar.md#decision).
 - **Making one** is part of the one-time sign-in of a Home Assistant administrator, as for the pipelines
-  (design 5.3). It adds a local calendar called "Alarms and reminders".
+  (design 5.3). It adds a local calendar called "Alarms and reminders", or finds the one of that name, and chooses
+  it here. The **Setup** page offers it until a calendar is chosen.
 - **Following it.** The module subscribes to the next two days, and subscribes again each day, after a reconnection,
   and when Home Assistant has loaded the calendar again. It also reads the calendar every 15 minutes, so that a
   change is never missed for longer.
@@ -204,15 +209,15 @@ Not shown until a calendar is chosen.
 
 Stage 1:
 
-- [ ] Each sentence above reaches its tool, with each way to say a time and a day.
-- [ ] An alarm rings at its time on the satellite of its room, repeats on its days, and is left out or moved for
+- [x] Each sentence above reaches its tool, with each way to say a time and a day.
+- [x] An alarm rings at its time on the satellite of its room, repeats on its days, and is left out or moved for
       one day.
-- [ ] A reminder is said in its room, to whom it is for, and not again once somebody has answered.
-- [ ] One that was added, changed or removed in Home Assistant behaves the same as one that was asked for.
+- [x] A reminder is said in its room, to whom it is for, and not again once somebody has answered.
+- [x] One that was added, changed or removed in Home Assistant behaves the same as one that was asked for.
 - [ ] Nothing is lost or done twice over a restart of Seneschal or of Home Assistant, a reconnection, a reload of the
       calendar, and a change of the clocks.
-- [ ] Nothing in the calendar changes that was not meant, tested with calendars made up at random.
-- [ ] Each shipped character has lines for every outcome.
+- [x] Nothing in the calendar changes that was not meant, tested with calendars made up at random.
+- [x] Each shipped character has lines for every outcome.
 - [ ] Heard on a real satellite.
 
 Stage 2:

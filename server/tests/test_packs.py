@@ -85,6 +85,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_mealie import MealieSkill
     from seneschal.modules.skill_music_assistant import MusicSkill
     from seneschal.modules.skill_random import RandomSkill
+    from seneschal.modules.skill_reminders import RemindersSkill
     from seneschal.modules.skill_timers import TimersSkill
     from seneschal.modules.skill_weather import WeatherSkill
 
@@ -101,6 +102,7 @@ def test_every_built_in_outcome_is_declared() -> None:
         MealieSkill,
         MusicSkill,
         RandomSkill,
+        RemindersSkill,
         TimersSkill,
         WeatherSkill,
     )

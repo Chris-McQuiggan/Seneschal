@@ -699,6 +699,19 @@ async def test_one_that_rang(home: Home) -> None:
     assert home.running == ["pasta 5:00 at study", "rice 5:00 at study"]
 
 
+async def test_snoozing(home: Home) -> None:
+    await home.goes(("snooze", "ha.no_match"))
+    home.ha.start("study", 5 * MINUTE, "rice")
+    await home.goes(("snooze", "ha.no_match"))
+    home.ha.rang(home.ha.start("study", 1 * MINUTE, "school alarm"), ago=5)
+    await home.goes(("snooze", "timer.snoozed"))
+    assert home.running == ["rice 5:00 at study", "school alarm 9:00 at study"]
+    await home.goes(("snooze", "ha.no_match"))  # it has been, already
+    home.ha.rang(home.ha.start("study", 1 * MINUTE, "alarm"))
+    await home.goes(("snooze for five minutes", "timer.snoozed"))
+    assert "alarm 5:00 at study" in home.running
+
+
 async def test_one_that_rang_a_while_ago(home: Home) -> None:
     home.ha.rang(home.ha.start("study", 10 * MINUTE, "pasta"), ago=200)
     # Nothing else runs that could be meant.

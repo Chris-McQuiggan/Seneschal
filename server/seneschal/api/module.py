@@ -125,7 +125,10 @@ class Places(Protocol):
 
     def floors(self) -> Sequence[FloorRef]: ...
 
-    def satellites(self) -> Sequence[SatellitePlace]: ...
+    def satellites(self) -> Sequence[SatellitePlace]:
+        """The satellites, by name; those that the administrator chose to hold their rooms' timers
+        come first."""
+        ...
 
     def quiet_until(self, area_id: str | None, at: Instant | None = None) -> Instant | None:
         """When the quiet time that is on in a room at a moment, now unless given, ends; None when
@@ -268,6 +271,15 @@ class ModuleHost(Protocol):
     async def people(self) -> Sequence[KnownPerson]:
         """The people that Seneschal knows, for requests that name one: "what is Sam doing?" Who is
         speaking is in the request's context."""
+        ...
+
+    async def note(self) -> str:
+        """What the module noted for itself with `keep_note`, also before a restart; else empty."""
+        ...
+
+    async def keep_note(self, note: str) -> None:
+        """Keep one short note, instead of the one before. For where the module was, not for what
+        somebody said or did: it is not encrypted, and is in every backup."""
         ...
 
     def may_control(self, entity_id: str) -> bool:

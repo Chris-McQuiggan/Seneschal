@@ -9,7 +9,7 @@ from typing import Final, Literal, cast
 from whenever import Date, Time, ZonedDateTime
 
 from seneschal.api import formatting
-from seneschal.api.days import named, numbered
+from seneschal.api.days import clock_time, named, numbered
 from seneschal.modules.skill_calendar.diary import Slot
 
 type Part = Literal["morning", "afternoon", "evening", "night"]
@@ -163,14 +163,14 @@ class Clock:
         first, last = days
         if said.get("all_day"):
             return Slot(self.midnight(first), self.midnight(last.add(days=1)), all_day=True)
-        hour, minute = _clock(said, "hour", "minute")
+        hour, minute = clock_time(said)
         if hour is None:
             return None
         half, name = _text(said, "half"), _text(said, "part")
         part = TODAYS.get(name or "", name)
         if half is None and part is not None:
             half = "am" if part == "morning" else "pm"
-        to_hour, to_minute = _clock(said, "to_hour", "to_minute")
+        to_hour, to_minute = clock_time(said, "to_")
         to_half = _text(said, "to_half")
         start = self._starts(first, (hour, minute), half)
         if to_hour is not None and half is None and to_half is not None:
@@ -209,17 +209,6 @@ class Clock:
         day = start.date()
         ends = [self.at(day, h + more, minute) for more in (0, 24) for h in hours]
         return min(at for at in ends if at > start)
-
-
-def _clock(said: Mapping[str, object], hour: str, minute: str) -> tuple[int | None, int]:
-    """The hour and the minute that are said; "quarter to four" is of the hour before."""
-    at, past = said.get(hour), said.get(minute)
-    if not isinstance(at, int):
-        return None, 0
-    past = past if isinstance(past, int) else 0
-    if past < 0:
-        return (at - 1) % 24 or 12, past + 60
-    return at % 24, past
 
 
 def _text(said: Mapping[str, object], name: str) -> str | None:

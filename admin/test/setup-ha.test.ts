@@ -103,8 +103,45 @@ describe("Set up in Home Assistant", () => {
 			ha_url: "http://ha.example:8123",
 			wyoming_host: "seneschal.example",
 			remove: [],
+			calendar: false,
 		});
 		expect(go).toHaveBeenCalledWith("http://ha.example:8123/auth/authorize?x");
+	});
+
+	it("makes a calendar for alarms unless it is not wanted", async () => {
+		vi.spyOn(browser, "go").mockImplementation(() => undefined);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /ha-setup": { status: 200, body: { ...INFO, calendar: true } },
+			"POST /ha-setup/start": { status: 200, body: { authorize_url: "x" } },
+		});
+		const { wrapper } = await mountAt("/setup", SetupView);
+		const wanted = (): unknown =>
+			calls.filter((c) => c.path === "/ha-setup/start").at(-1)?.body;
+		await wrapper.find("form").trigger("submit");
+		await flushPromises();
+		expect(wanted()).toMatchObject({ calendar: true });
+		await wrapper.find("[data-make-calendar] input").setValue(false);
+		await wrapper.find("form").trigger("submit");
+		await flushPromises();
+		expect(wanted()).toMatchObject({ calendar: false });
+	});
+
+	it.each([
+		[{ calendar: "made" as const }, "Made the calendar"],
+		[
+			{ calendar: "failed" as const, problem: "Refused (404)." },
+			"Refused (404).",
+		],
+	])("says what became of the calendar", async (calendar, said) => {
+		fakeCore({
+			...SIGNED_IN,
+			"GET /ha-setup": { status: 200, body: INFO },
+			"POST /ha-setup/finish": { status: 200, body: { ...REPORT, calendar } },
+		});
+		const { wrapper } = await mountAt("/setup?code=c&state=s", SetupView);
+		await flushPromises();
+		expect(wrapper.find("[data-calendar]").text()).toContain(said);
 	});
 
 	it("lists the steps to do it by hand", async () => {

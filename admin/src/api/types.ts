@@ -302,6 +302,17 @@ export interface NthWeekday {
 	weekday: "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday" | "sunday";
 }
 /**
+ * What became of the calendar for alarms and reminders.
+ *
+ * This interface was referenced by `AdminApi`'s JSON-Schema
+ * via the `definition` "CalendarResult".
+ */
+export interface CalendarResult {
+	calendar: "existing" | "made" | "failed";
+	entity_id?: string | null;
+	problem?: string | null;
+}
+/**
  * Debug capture (design 13): bounded, so that it never becomes a store of recordings.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
@@ -1046,6 +1057,7 @@ export interface HaSetupFinish {
 }
 export interface HaSetupInfo {
 	announce_address: string | null;
+	calendar?: boolean;
 	characters: CharacterSetup[];
 	deleted: DeletedOut[];
 	ha_url: string;
@@ -1054,6 +1066,7 @@ export interface HaSetupRedirect {
 	authorize_url: string;
 }
 export interface HaSetupStart {
+	calendar?: boolean;
 	ha_url: string;
 	/**
 	 * @maxItems 64
@@ -1866,6 +1879,7 @@ export interface SettingsImported {
 	sections: string[];
 }
 export interface SetupReport {
+	calendar?: CalendarResult | null;
 	characters: CharacterResult[];
 	removed?: RemovalResult[];
 	revoked: boolean;
