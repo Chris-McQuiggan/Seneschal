@@ -2137,7 +2137,12 @@
 	],
 	"core.timer.cancel_alike": [
 		{
-			"say": "Those timers all look the same to me! Shall I cancel them all?"
+			"say": "Those timers all look the same to me: {timers}! Shall I cancel them all, or only the first?"
+		}
+	],
+	"core.timer.which_alike": [
+		{
+			"say": "Those timers all look the same to me: {timers}! Do you mean them all, or only the first?"
 		}
 	],
 	"core.timer.finished": [

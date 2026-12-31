@@ -425,20 +425,81 @@ async def test_no_such_timer(home: Home) -> None:
 async def test_two_that_nothing_tells_apart(home: Home) -> None:
     home.ha.start("study", 5 * MINUTE)
     home.ha.start("study", 5 * MINUTE)
-    await home.goes(("pause the timer", "timer.alike"))
+    await home.goes(("pause the timer", "timer.which_alike"), ("no", "ask.cancelled"))
     reply = await home.goes(("cancel the timer", "timer.cancel_alike"), ("no", "ask.cancelled"))
     assert len(home.running) == 2
     await home.goes(("cancel the timer", "timer.cancel_alike"), ("yes please", "timer_cancelled"))
     assert home.running == []
     assert reply.text
-    # Not where that would cancel another as well.
+    # No other is cancelled with them.
     for place, minutes in (("study", 5), ("study", 5), ("desk", 6)):
         home.ha.start(place, minutes * MINUTE)
-    await home.goes(("cancel the five minute timer", "timer.alike"))
-    await home.goes(("cancel my timers", "timer.alike"))
-    assert len(home.running) == 3
+    await home.goes(
+        ("cancel the five minute timer", "timer.cancel_alike"), ("both", "timer_cancelled")
+    )
+    assert home.running == ["timer 6:00 at desk"]
+    home.ha.start("study", 5 * MINUTE)
+    home.ha.start("study", 5 * MINUTE)
     await home.goes(("cancel all timers in the study", "timer_cancelled"))
-    assert home.running == []
+    assert "timer 5:00 at study" not in home.running
+
+
+async def test_one_of_two_that_nothing_tells_apart(home: Home) -> None:
+    for answer, ended in (("the first one", 0), ("the second", 1), ("only the first", 0)):
+        ids = [home.ha.start("study", 5 * MINUTE).timer_id for _ in range(2)]
+        await home.goes(("cancel the timer", "timer.cancel_alike"), (answer, "timer_cancelled"))
+        assert home.ha.by_id == [("cancel_timer", ids[ended])]
+        assert home.running == ["timer 5:00 at study"]
+        await home.goes(("cancel the timer", "timer_cancelled"))
+        home.ha.by_id.clear()
+
+
+async def test_a_list_that_cannot_do_it_by_id(home: Home) -> None:
+    """Home Assistant's agent is told in words then, and for two alike there are none."""
+    home.ha.fixed.add("timer_list.study")
+    home.ha.start("study", 5 * MINUTE)
+    home.ha.start("study", 6 * MINUTE)
+    await home.goes(("cancel the five minute timer", "timer_cancelled"))
+    assert home.running == ["timer 6:00 at study"]
+    assert home.ha.asked == ["cancel the 5 minute timer"]
+    home.ha.start("study", 6 * MINUTE)
+    await home.goes(("cancel the timer", "timer.cancel_alike"), ("the first", "timer.alike"))
+    assert len(home.running) == 2
+    await home.goes(("cancel all timers", "timer.alike"))
+    home.ha.timers.clear()
+    # An amount of two units goes in two sentences.
+    home.ha.start("study", 5 * MINUTE)
+    home.ha.asked.clear()
+    await home.goes(("add an hour and ten seconds to the timer", "timer_changed"))
+    assert home.running == ["timer 1:05:10 at study"]
+    assert len(home.ha.asked) == 2
+
+
+@pytest.mark.parametrize(
+    ("said", "came", "then"),
+    [
+        ("pause the timer", "timer_paused", "5:00 paused"),
+        ("add a minute to the timer", "timer_changed", "6:00"),
+        ("take a minute off the timer", "timer_changed", "4:00"),
+        ("add an hour and a half to the timer", "timer_changed", "1:35:00"),
+        ("add an hour and ten seconds to the timer", "timer_changed", "1:05:10"),
+    ],
+)
+async def test_one_of_two_alike_is_paused_or_changed(
+    home: Home, said: str, came: str, then: str
+) -> None:
+    for answer, changed in (("only the first", 1), ("both", 2)):
+        for _ in range(2):
+            home.ha.start("study", 5 * MINUTE)
+        await home.goes((said, "timer.which_alike"), (answer, came))
+        assert home.running == sorted(
+            [f"timer {then} at study"] * changed + ["timer 5:00 at study"] * (2 - changed)
+        )
+        # Those are what is taken back.
+        await home.goes(("undo that", "timer_resumed" if "paused" in then else "timer_changed"))
+        assert home.running == ["timer 5:00 at study"] * 2
+        home.ha.timers.clear()
+    assert home.ha.asked == []
 
 
 async def test_a_timer_that_is_called_like_a_room(home: Home) -> None:
@@ -722,6 +783,9 @@ async def test_only_a_character_there_is_asks_home_assistant(home: Home) -> None
     context = RequestContext(character_id="nobody", language="en", text="", timezone="UTC")
     outcome = await home.api.core.conversation.delegate("cancel the timer", context)
     assert (outcome.key, home.ha.asked) == ("core.ha.unavailable", [])
+    refused = home.api.core.conversation.refusal(context)
+    assert refused is not None
+    assert refused.key == "core.ha.unavailable"
 
 
 async def test_a_character_that_may_not_ask_home_assistant(home: Home) -> None:
@@ -729,9 +793,15 @@ async def test_a_character_that_may_not_ask_home_assistant(home: Home) -> None:
     denied = Permissions(denied_tools=("core.ha.delegate",))
     known = home.api.core.known
     known["isabeau"] = known["isabeau"].model_copy(update={"permissions": denied})
-    for said in ("cancel the timer", "set a timer for ten minutes"):
+    for said in (
+        "cancel the timer",
+        "cancel all timers",
+        "pause the timer",
+        "add a minute to the timer",
+        "set a timer for ten minutes",
+    ):
         await home.goes((said, "character.not_permitted"))
-    assert home.running == ["timer 5:00 at study"]
+    assert (home.running, home.ha.by_id) == (["timer 5:00 at study"], [])
 
 
 async def test_two_places_do_not_speak_of_the_same(home: Home) -> None:
@@ -758,8 +828,10 @@ REQUESTS = {
 async def test_no_other_timer_is_ever_changed(home: Home) -> None:
     """What is done is done to one that may be meant, or it is asked which."""
     chance = random.Random(0)
+    home.ha.fixed |= {"timer_list.desk", "timer_list.bedroom"}
     names = [None, None, None, None, "pasta", "kitchen", "beef lasagne"]
     came: set[str] = set()
+    asks = {"timer.which", "timer.which_alike", "timer.cancel_alike", "timer.alike"}
     for _ in home.each(range(300)):
         for _ in range(chance.randint(2, 6)):
             length = chance.choice([5, 5, 90]) * MINUTE
@@ -780,7 +852,7 @@ async def test_no_other_timer_is_ever_changed(home: Home) -> None:
         now = {t.timer_id: str(t) if t.running else "" for t in home.ha.timers}
         changed = [t for t in home.ha.timers if now[t.timer_id] != before[t.timer_id]]
         what = said, before, moved, reply
-        assert short(reply) in {done, "timer.which", "timer.alike", "timer.cancel_alike"}, what
+        assert short(reply) in {done, *asks}, what
         if short(reply) != done:
             assert changed == [], what
         elif not changed:  # it was so already
@@ -788,7 +860,7 @@ async def test_no_other_timer_is_ever_changed(home: Home) -> None:
         else:
             assert len(changed) == 1, what
             assert means(called, changed[0], {**rooms, **moved}), what
-    assert came == {*REQUESTS.values(), "timer.which", "timer.alike", "timer.cancel_alike"}
+    assert came == {*REQUESTS.values(), *asks}
 
 
 def means(called: str, timer: HaTimer, rooms: dict[str, str]) -> bool:

@@ -150,6 +150,11 @@ class House(FakeHa):
                 self.turn(room, p["service"].removeprefix("turn_"))
             return None
         data = p["service_data"]
+        if p["service"] == "cancel_timer":
+            assert self.timers[data["timer_id"]]["list"] == entity
+            self.finish(data["timer_id"], "cancelled")
+            return None
+        assert p["service"] == "create_timer"
         self.created += 1
         timer_id = f"t{self.created}"
         h, m, s = (int(v) for v in data["duration"].split(":"))
@@ -430,9 +435,17 @@ async def test_it_asks_which_timer(home: Home) -> None:
     outcome = await skill.run("core.timers.ring", {"ring": "study", "timer": "b"}, HALL)
     assert outcome.key == "core.timer.ringing_changed"
     assert set(skill.ringing_now.watches) == {"b"}
-    # Two that nothing tells apart are not offered.
+    # Two that nothing tells apart: one of them, or both.
     ha.start("a", "hall", 300)
-    assert (await skill.run("core.timers.ring", {"ring": "study"}, HALL)).ask is None
+    outcome = await skill.run("core.timers.ring", {"ring": "kitchen"}, HALL)
+    assert outcome.key == "core.timer.which_alike"
+    assert outcome.ask is not None
+    both = outcome.ask.choices["both"]
+    outcome = await skill.run("core.timers.ring", {"ring": "kitchen", "timer": both}, HALL)
+    assert outcome.key == "core.timer.ringing_changed"
+    assert "name" not in outcome.facts
+    rings = {t: set(w.rings) for t, w in skill.ringing_now.watches.items()}
+    assert rings == {"a": {"kitchen"}, "b": {"study", "kitchen"}}
 
 
 async def test_the_house_is_searched_when_the_requester_has_none(home: Home) -> None:
@@ -669,7 +682,7 @@ async def test_stop_is_for_a_satellite_that_rings_first(home: Home) -> None:
     ha.turn("hall", "off", ago=60)
     assert await cancel(skill, name="pasta") == "core.timer.over"
     assert await cancel(skill) == "core.ha.done.timer_cancelled"
-    assert told(skill) == ["cancel the timer"]
+    assert ha.timers["runs"]["status"] == "cancelled"
 
 
 async def test_a_satellite_that_does_not_tell_whether_it_rings(home: Home) -> None:
@@ -683,7 +696,7 @@ async def test_a_satellite_that_does_not_tell_whether_it_rings(home: Home) -> No
         assert await cancel(skill) == "core.timer.silenced"
     ha.finish("done", ago=90)
     assert await cancel(skill) == "core.ha.done.timer_cancelled"
-    assert told(skill) == ["cancel the timer"]
+    assert ha.timers["runs"]["status"] == "cancelled"
     ha.timers.pop("runs")
     assert await cancel(skill) == "core.timer.over"
 
@@ -709,16 +722,6 @@ async def test_whether_it_rings_cannot_be_asked(
 
 async def test_one_that_is_started_again_rings_where_it_did(home: Home) -> None:
     skill, ha = home
-    host = skill.host
-    assert isinstance(host, FakeHost)
-
-    def agent(_text: str) -> Outcome:
-        for timer_id, timer in ha.timers.items():
-            if timer["status"] == "active":
-                ha.finish(timer_id, "cancelled")
-        return Outcome(key="core.ha.done.timer_cancelled")
-
-    host.agent = agent
 
     async def ask(tool: str, **arguments: object) -> str:
         after = HALL.model_copy(update={"after": last[-1]})

@@ -2141,7 +2141,12 @@
 	],
 	"core.timer.cancel_alike": [
 		{
-			"say": "Those timers are identical. Shall I cancel all of them?"
+			"say": "Those timers are identical: {timers}. Shall I cancel all of them, or only the first?"
+		}
+	],
+	"core.timer.which_alike": [
+		{
+			"say": "Those timers are identical: {timers}. Do you mean all of them, or only the first?"
 		}
 	],
 	"core.timer.finished": [

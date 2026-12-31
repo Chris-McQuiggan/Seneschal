@@ -423,6 +423,7 @@ class Core:
                 said=self._said_at,
             ),
             delegate=self._delegated,
+            refusal=self._refused,
             people=self._known_people,
         )
         self.displays.on_change.append(self._displays_changed)
@@ -703,6 +704,9 @@ class Core:
 
     async def _delegated(self, text: str, context: RequestContext) -> Outcome:
         return await self.conversation.delegate(text, context)
+
+    def _refused(self, context: RequestContext) -> Outcome | None:
+        return self.conversation.refusal(context)
 
     async def _known_people(self) -> list[KnownPerson]:
         return [KnownPerson(id=person.id, name=person.name) for person in await self.people.all()]

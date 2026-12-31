@@ -14,7 +14,8 @@ from pydantic import BaseModel
 from seneschal.api import HomeAssistantUnavailable, Rings
 from seneschal.core.characters import Permissions
 from seneschal.core.conversation import Reply
-from seneschal.modules.skill_timers import TimersSkill, clock, seconds
+from seneschal.modules.skill_timers import TimersSkill, seconds
+from seneschal.modules.skill_timers.lists import clock
 from tests.test_admin_api import Api
 
 LISTS = {

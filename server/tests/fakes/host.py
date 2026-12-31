@@ -67,6 +67,8 @@ class FakeHost:
         #: What Home Assistant's own agent was asked, and what came of it.
         self.delegated: list[str] = []
         self.agent: Callable[[str], Outcome] = lambda _text: Outcome(key="core.ha.done")
+        #: What a character that may not ask it is told.
+        self.refused: Outcome | None = None
 
     @property
     def logger(self) -> logging.Logger:
@@ -105,6 +107,9 @@ class FakeHost:
     async def delegate(self, text: str, context: RequestContext) -> Outcome:
         self.delegated.append(text)
         return self.agent(text)
+
+    def refusal(self, context: RequestContext) -> Outcome | None:
+        return self.refused
 
     def report_health(self, health: Health) -> None:
         self.reports.append(health)

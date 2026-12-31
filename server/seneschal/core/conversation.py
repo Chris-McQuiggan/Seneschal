@@ -1503,9 +1503,22 @@ class Conversation:
         _note_tool(by)
         return outcome
 
+    def refusal(self, context: RequestContext) -> Outcome | None:
+        """Why this character may not have a request passed on to Home Assistant
+        (`seneschal.api.ModuleHost.refusal`)."""
+        character = next((c for c in self._characters() if c.id == context.character_id), None)
+        if character is None:
+            return Outcome(key="core.ha.unavailable", severity="error")
+        return self._refusal(character)
+
+    def _refusal(self, character: Character) -> Outcome | None:
+        if character.permissions.allows(DELEGATE_MODULE, DELEGATE_TOOL):
+            return None
+        return self._not_permitted(character, DELEGATE_MODULE, DELEGATE_TOOL)
+
     async def _delegate(self, character: Character, context: RequestContext) -> Outcome:
-        if not character.permissions.allows(DELEGATE_MODULE, DELEGATE_TOOL):
-            return self._not_permitted(character, DELEGATE_MODULE, DELEGATE_TOOL)
+        if (refused := self._refusal(character)) is not None:
+            return refused
         skill = self._modules.instance(DELEGATE_MODULE)
         if not isinstance(skill, Skill):
             return Outcome(key="core.ha.unavailable", severity="error")

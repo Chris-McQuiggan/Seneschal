@@ -558,8 +558,7 @@ def test_an_amount_in_its_words(amount: int) -> None:
 
 
 def test_cancelling_all_of_them_in_its_words() -> None:
-    assert told(WORDS.cancel_all(None)) == ("CancelAllTimers", {})
-    assert told(WORDS.cancel_all("Kitchen")) == ("CancelAllTimers", {"area": "Kitchen"})
+    assert told(WORDS.cancel_all()) == ("CancelAllTimers", {})
 
 
 def test_one_that_is_on_no_list() -> None:

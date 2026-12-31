@@ -18,7 +18,6 @@
 		"start_named": "set a timer for {length} called {name}",
 		"cancel": "cancel {timer}",
 		"cancel_all": "cancel all timers",
-		"cancel_room": "cancel all timers in the {room}",
 		"pause": "pause {timer}",
 		"resume": "resume {timer}",
 		"add": "add {length} to {timer}",

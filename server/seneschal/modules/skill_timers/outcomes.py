@@ -32,6 +32,7 @@ _NOT_DONE = (
     "core.timer.not_found",
     "core.timer.over",
     "core.timer.which",
+    "core.timer.which_alike",
     "core.timer.alike",
 )
 
@@ -236,13 +237,20 @@ OUTCOMES = (
     ),
     OutcomeSpec(
         key="core.timer.alike",
-        description="Several timers fit, and nothing tells them apart",
+        description="Nothing tells a timer from others, and its list cannot be asked for one of "
+        "them: it is left alone",
+        facts={"timers": _timers("Those that fit")},
+    ),
+    OutcomeSpec(
+        key="core.timer.which_alike",
+        description="Several timers fit, and nothing tells them apart: asks whether all of them "
+        "are meant, or only the first",
         facts={"timers": _timers("Those that fit")},
     ),
     OutcomeSpec(
         key="core.timer.cancel_alike",
         description="A timer is to be cancelled that nothing tells from others: asks whether to "
-        "cancel all of them",
+        "cancel all of them, or only the first",
         facts={"timers": _timers("Those that fit")},
     ),
     OutcomeSpec(

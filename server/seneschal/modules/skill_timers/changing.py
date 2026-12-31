@@ -1,10 +1,10 @@
 """What people want of the timers that run: to cancel one, pause it, give it more time, or hear how
 long is left (docs/modules/skill-timers.md).
 
-The lists say which timers there are, and so which one is meant; Home Assistant's own agent does
-what is asked, told in words of its own that are for that very timer. What it has no words for is
-done here: asking which, telling of several, taking back what was just done, and what is said of one
-that has rung.
+The lists say which timers there are, and so which one is meant. That one is cancelled, paused or
+changed by its ID. How long is left Home Assistant's own agent says, asked in words of its own that
+are for that very timer; so it is told what a list cannot do. The rest is done here: asking which,
+telling of several, taking back what was just done, and what is said of one that has rung.
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ from seneschal.api import (
     CountFact,
     DurationFact,
     Fact,
+    HomeAssistantError,
     ModuleHost,
     Outcome,
     RequestContext,
@@ -30,7 +31,15 @@ from seneschal.api import (
     TextFact,
     TimersFact,
 )
-from seneschal.modules.skill_timers.lists import Here, Status, Timer, TimerLists, about, lengths
+from seneschal.modules.skill_timers.lists import (
+    Here,
+    Status,
+    Timer,
+    TimerLists,
+    about,
+    clock,
+    lengths,
+)
 from seneschal.modules.skill_timers.ringing import LONGEST_S
 from seneschal.modules.skill_timers.words import STATUS, Way, Words, words_for
 
@@ -54,6 +63,14 @@ DONE: Mapping[Way, str] = {
     "add": CHANGED,
     "take": CHANGED,
     "left": "core.ha.query_answer.timer",
+}
+#: The action of a timer list for each.
+ACTIONS: Mapping[Way, str] = {
+    "cancel": "cancel_timer",
+    "pause": "pause_timer",
+    "resume": "unpause_timer",
+    "add": "add_time",
+    "take": "subtract_time",
 }
 #: What becomes of a timer.
 AFTER: Mapping[Way, Status] = {"pause": "paused", "resume": "active"}
@@ -416,16 +433,49 @@ class Changing:
         return Outcome(key="core.timer.which", facts=facts, ask=Ask(argument="timer", choices=ways))
 
     def _alike(self, request: Request, timers: Sequence[Timer], way: Way | None) -> Outcome:
-        """That nothing tells these timers apart, for Home Assistant no more than for anyone; all
-        of them can be cancelled together, where that cancels no other."""
+        """Ask whether all of these timers are meant or only the first, as nothing in their names
+        tells them apart."""
         facts: dict[str, Fact] = {"timers": self.listed(request, timers)}
-        if way != "cancel" or request.for_all or self._all_of(request, timers) is None:
-            return Outcome(key="core.timer.alike", severity="warning", facts=facts)
+        timers = self._in_order(request, timers)
         every = ",".join(t.timer_id for t in timers)
-        ask = Ask(argument="timer", yes=every, choices=dict.fromkeys(request.words.all, every))
-        return Outcome(key="core.timer.cancel_alike", facts=facts, ask=ask)
+        choices = dict.fromkeys(request.words.all, every)
+        for place, timer in zip(request.words.order, timers, strict=False):
+            for called in request.words.called(place):
+                choices.setdefault(called, timer.timer_id)
+        if way == "cancel":
+            ask = Ask(argument="timer", yes=every, choices=choices)
+            return Outcome(key="core.timer.cancel_alike", facts=facts, ask=ask)
+        ask = Ask(argument="timer", choices=choices)
+        return Outcome(key="core.timer.which_alike", facts=facts, ask=ask)
 
     # Having Home Assistant do it.
+
+    async def _do(
+        self, request: Request, timers: Sequence[Timer], timer: Timer, way: Way, amount: int = 0
+    ) -> Outcome:
+        """Do something to this very timer, whatever others are called. A list that cannot is left
+        to Home Assistant's agent. A character that may not ask that agent may not do this."""
+        if (refused := self._host.refusal(request.context)) is not None:
+            return refused
+        data = {"timer_id": timer.timer_id, **({"duration": clock(amount)} if amount else {})}
+        try:
+            await self._host.home_assistant.command(
+                "call_service",
+                domain="timer_list",
+                service=ACTIONS[way],
+                service_data=data,
+                target={"entity_id": timer.list_id},
+            )
+        except HomeAssistantError as err:
+            self._host.logger.info("%s failed for a timer: %s", ACTIONS[way], err)
+        else:
+            return Outcome(key=DONE[way])
+        outcome = Outcome(key=DONE[way])
+        for part in request.words.amounts(amount) if amount else [""]:
+            outcome = await self._tell(request, timers, timer, way, part)
+            if not done(outcome):
+                break
+        return outcome
 
     async def _tell(
         self, request: Request, timers: Sequence[Timer], timer: Timer, way: Way, length: str = ""
@@ -445,7 +495,8 @@ class Changing:
         same = [
             t for t in timers if t.name == timer.name and round(t.length) == round(timer.length)
         ]
-        return self._alike(request, same, way)
+        facts: dict[str, Fact] = {"timers": self.listed(request, same)}
+        return Outcome(key="core.timer.alike", severity="warning", facts=facts)
 
     async def _unlisted(self, request: Request, way: Way, amount: int = 0) -> Outcome:
         """What comes of a request that no timer on the lists is meant by. With none on them at
@@ -455,7 +506,7 @@ class Changing:
         if known or request.running or request.text("it") is not None:
             return nothing
         if way == "cancel" and request.text("every") is not None:
-            outcome = await self._host.delegate(words.cancel_all(None), request.context)
+            outcome = await self._host.delegate(words.cancel_all(), request.context)
             count = _number(outcome, "ha_speech")
             if not done(outcome) or count is None:
                 return nothing
@@ -543,37 +594,16 @@ class Changing:
             return await self._unlisted(request, "cancel")
         if len(timers) > 1 and not request.for_all:
             return self.which(request, timers, "cancel")
-        said = self._all_of(request, timers) if len(timers) > 1 else None
-        if said is None:
-            return await self._each(request, "cancel", timers)
-        again = self._again(timers)
-        outcome = await self._host.delegate(said, request.context)
-        if not done(outcome):
-            return outcome
-        ids = tuple(t.timer_id for t in timers)
-        self.spoke_of(request.context, Deed("cancel", ids, again=again))
-        return self._did(request, "cancel", timers)
-
-    def _all_of(self, request: Request, timers: Sequence[Timer]) -> str | None:
-        """Home Assistant's words to cancel these timers at once; None when that would cancel
-        others too."""
-        running = request.running
-        if len(timers) == len(running):
-            return request.words.cancel_all(None)
-        areas = {t.area_id for t in timers}
-        area = self._lists.area(areas.pop()) if len(areas) == 1 else None
-        if area is None or len(timers) < sum(t.area_id == area.id for t in running):
-            return None
-        return request.words.cancel_all(area.name)
+        return await self._each(request, "cancel", timers)
 
     async def _each(self, request: Request, way: Way, timers: Sequence[Timer]) -> Outcome:
-        """Have Home Assistant cancel timers, pause them or let them go on, one after another.
-        What stops it is said only when it did nothing before."""
+        """Cancel timers, pause them or let them go on, one after another. What stops it is said
+        only when it did nothing before."""
         now = {t.timer_id: t for t in request.running}
         again = self._again(timers) if way == "cancel" else ()
         changed: list[Timer] = []
         for timer in timers:
-            outcome = await self._tell(request, list(now.values()), timer, way)
+            outcome = await self._do(request, list(now.values()), timer, way)
             if not done(outcome):
                 if changed:
                     break
@@ -641,10 +671,9 @@ class Changing:
                 facts["name"] = TextFact(value=short.name)
             return Outcome(key="core.timer.too_much", severity="warning", facts=facts)
         for timer in timers:
-            for part in request.words.amounts(amount):
-                outcome = await self._tell(request, request.running, timer, way, part)
-                if not done(outcome):
-                    return outcome
+            outcome = await self._do(request, request.running, timer, way, amount)
+            if not done(outcome):
+                return outcome
         self.spoke_of(request.context, Deed(way, tuple(t.timer_id for t in timers), amount))
         by = amount if way == "add" else -amount
         changed = {"added" if way == "add" else "taken": lasting(amount)}
@@ -657,7 +686,7 @@ class Changing:
             length = round(timer.length)  # "no, fifteen" is in what the timer was said in
             amount = number * next((u for u in (3600, 60) if length % u == 0), 1)
         start = self._start_like(timer)
-        outcome = await self._tell(request, request.running, timer, "cancel")
+        outcome = await self._do(request, request.running, timer, "cancel")
         if not done(outcome):
             return outcome
         return await start(amount or round(timer.length), request.context)

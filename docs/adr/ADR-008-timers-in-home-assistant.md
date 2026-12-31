@@ -5,7 +5,8 @@
 Accepted
 
 Date: 2026-12-13; accepted 2026-12-16; point 5 amended on 2026-12-28: a satellite that keeps its own
-timers is given none back
+timers is given none back; point 2 amended on 2026-12-31: a
+running timer is changed by its ID
 
 ## Context
 
@@ -43,7 +44,11 @@ document](../integrations/home-assistant.md#timers) gives the versions):
    to MQTT and runs no timer service.
 2. **Voice requests are delegated** to HA's built-in agent with the satellite's device and
    satellite IDs, so starting, cancelling, pausing, resuming, changing and asking about timers
-   behave exactly as HA's own (design 9.1).
+   behave exactly as HA's own (design 9.1). A timer on a list is
+   cancelled, paused, resumed and given more or less time by its ID instead, with the list's own
+   actions, so that this can be done to any timer, also to one that no sentence tells from another.
+   That takes the same permission of the character as a request that is delegated (amended
+   2026-12-31).
 3. **`core.skill.timers` adds only what HA's intents do not do:** starting a timer in a named room
    (on the timer list of a satellite in that area, confirmed in the reply), and asking for a room
    when the request has no device. HA's status intent already answers for every timer in the

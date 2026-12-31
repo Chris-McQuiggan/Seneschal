@@ -68,8 +68,8 @@ class Words:
         length = " ".join(self._amount(n, unit) for n, unit in self._split(seconds))
         return str(self._known["start_named" if name else "start"]).format(length=length, name=name)
 
-    def cancel_all(self, room: str | None) -> str:
-        return str(self._known["cancel_room" if room else "cancel_all"]).format(room=room)
+    def cancel_all(self) -> str:
+        return str(self._known["cancel_all"])
 
     def about(self, way: Way, timer: str, length: str = "") -> str:
         """A sentence about a timer, as `calling` calls it; to add or take, with one of

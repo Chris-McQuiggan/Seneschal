@@ -12,7 +12,7 @@ from typing import Any
 
 from whenever import Instant
 
-from seneschal.api import without_politeness
+from seneschal.api import HomeAssistantError, without_politeness
 from tests.fakes.assist import answered, recognised
 
 #: The room and the floor that Home Assistant has each satellite in. The office has a second one.
@@ -65,6 +65,9 @@ class TimersHa:
         self.asked: list[str] = []
         #: Satellites that keep their timers themselves, on no list.
         self.unlisted: set[str] = set()
+        #: What was done to timers by their ID, and the lists that cannot do that.
+        self.by_id: list[tuple[str, str]] = []
+        self.fixed: set[str] = set()
         #: What it says of a sentence instead of what its own sentences do, such as one that an
         #: administrator wrote.
         self.theirs: dict[str, dict[str, Any]] = {}
@@ -126,10 +129,29 @@ class TimersHa:
         if msg["domain"] != "timer_list":
             return None
         entity, data = msg["target"]["entity_id"], msg["service_data"]
-        hours, minutes, seconds = (int(part) for part in data["duration"].split(":"))
+        hours, minutes, seconds = (int(part) for part in data.get("duration", "0:0:0").split(":"))
         length = hours * 3600 + minutes * 60 + seconds
+        if msg["service"] != "create_timer":
+            return self._by_id(msg["service"], entity, data["timer_id"], length)
         timer = self.start(entity.removeprefix("timer_list."), length, data.get("name"))
         return {"response": {entity: {"timer_id": timer.timer_id}}}
+
+    def _by_id(self, action: str, entity: str, timer_id: str, length: int) -> None:
+        if entity in self.fixed:
+            raise HomeAssistantError("not_supported", "Not supported.")
+        [timer] = [t for t in self.timers if t.timer_id == timer_id]
+        assert timer.place == entity.removeprefix("timer_list.")
+        self.by_id.append((action, timer_id))
+        match action:
+            case "cancel_timer":
+                timer.status = "cancelled"
+            case "pause_timer":
+                timer.status = "paused"
+            case "unpause_timer":
+                timer.status = "active"
+            case _:
+                assert length
+                timer.left += length if action == "add_time" else -length
 
     # Its own agent.
 
