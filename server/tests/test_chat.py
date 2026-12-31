@@ -108,6 +108,21 @@ def test_each_kind_is_heard(recognizer: TemplateIntents, kind: str, said: list[s
         assert not recognizer.recognize(text, CTX)  # only ever a last resort
 
 
+@pytest.mark.parametrize("said", ["tell me another one", "another", "one more please"])
+async def test_another_one_is_for_what_was_just_told(
+    recognizer: TemplateIntents, said: str
+) -> None:
+    async def after(key: str | None) -> str:
+        context = CTX.model_copy(update={"text": said, "after": key})
+        (match,) = recognizer.recognize(said, context)
+        return (await chat().run(match.tool_id, match.arguments, context)).key
+
+    assert await after("core.chat.joke") == "core.chat.joke"
+    assert await after("core.chat.song") == "core.chat.song"
+    assert await after("core.clock.time") == DECLINED
+    assert await after(None) == DECLINED
+
+
 def test_every_kind_has_an_example() -> None:
     assert [k for k, _ in SAID] == list(KINDS)
 

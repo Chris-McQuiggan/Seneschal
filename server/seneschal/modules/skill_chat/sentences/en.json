@@ -186,6 +186,18 @@
 				}
 			]
 		},
+		"core.chat.another": {
+			"data": [
+				{
+					"sentences": [
+						"[can you|could you] (tell|give|sing) (me|us) another [one]",
+						"(another|one more|another one|one more time) [please]",
+						"(do|have) you (have|got|know) (another|any more|any others|more) [one]",
+						"go on another [one]"
+					]
+				}
+			]
+		},
 		"core.chat.joke": {
 			"data": [
 				{
