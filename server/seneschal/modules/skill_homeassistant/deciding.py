@@ -152,7 +152,8 @@ class Deciding:
     async def _accounted(self, text: str) -> Request | Outcome:
         """A request that none of Home Assistant's sentences covers, when all its words are known
         or in the name of something in the home; what to say of any other. A word heard wrongly
-        is taken for the name that it is like, but not for a door or a lock."""
+        is taken for the name that it is like, but not for a door or a lock. In a question about the
+        weather that is only a room's: Brighton is no brightness."""
         how = self._how
         bare = how.bare(text)
         if (doubt := how.doubt(text)) is not None:
@@ -160,7 +161,9 @@ class Deciding:
             return doubtful(doubt.kind if fits else "", how.asks(bare))
         if how.only_a_number(bare):  # which the looser matcher takes for the volume
             return doubtful("", how.asks(bare))
-        left = how.unplaced(bare, await self._names(bare), like=not how.moves(bare))
+        names = await self._names(bare)
+        like = places(self._host) if how.of_a_place(bare) else names
+        left = how.unplaced(bare, names, like=() if how.moves(bare) else like)
         if not left:
             return Request(bare, _LOOSELY, loosely=True)
         name = how.name(bare, left)

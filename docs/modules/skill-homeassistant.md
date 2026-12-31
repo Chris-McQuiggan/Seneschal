@@ -100,7 +100,8 @@ Optional:
     that it was said with.
   - What none of its sentences covers is left to the looser matcher only when each word is known, or is in
     the name of something in the home. A word much like one in a name counts, since names are often misheard,
-    but not where a door or a lock is concerned. There is also only one thing to do, and it comes first:
+    but not where a door or a lock is concerned, and only like a room or a floor where the weather or how warm it
+    is somewhere is asked: Brighton is not the brightness of a lamp. There is also only one thing to do, and it comes first:
     "show me how to open the garage door", "cancel open the door" and "the kids want to open the door" are
     not sent. Neither is a number of nothing, "set it to nine", which would be taken for the volume.
   - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
