@@ -1055,9 +1055,9 @@
 	"core.chat.help": [
 		{
 			"say": [
-				"The lights, the time, timers and sums. Also footnotes.",
-				"You might ask for a light, a timer, or how many ounces are in a pound.",
-				"I can turn things on and off, keep the time, and do small sums elegantly."
+				"The lights, timers, alarms, reminders and the weather. Also footnotes.",
+				"You might ask me to add ink to the shopping list, or how many ounces are in a pound.",
+				"Say “wake me at seven”, or “tell the study tea is ready”, and I shall see that it happens. Elegantly."
 			]
 		}
 	],

@@ -1058,9 +1058,9 @@
 	"core.chat.help": [
 		{
 			"say": [
-				"I can see to the lights, keep a timer, and do a sum or two.",
-				"Ask me the time, or for a timer, or to turn something on. Slow and steady.",
-				"Lights, timers, sums, that sort of thing. Weather permitting."
+				"I can see to the lights, keep a timer, and tell you if there's rain coming.",
+				"Ask me to wake you, to remind you of something, or to put bread on the shopping list. Slow and steady.",
+				"Say “set a timer for ten minutes”, or “will it rain tomorrow?”. That one's my favourite."
 			]
 		}
 	],

@@ -1059,9 +1059,9 @@
 	"core.chat.help": [
 		{
 			"say": [
-				"Lights, timers, sums, and tidying up after you all.",
-				"Ask me for the lights, the time, a timer or a sum. I also dust.",
-				"I can turn things on and off, time your cooking and settle an argument with a coin."
+				"Try me with the lights, a timer, an alarm for the morning or the shopping list. I also dust.",
+				"I can turn things on and off, wake you, remind you, and tell you whether to take an umbrella.",
+				"Say “remind me to feed the cat at six”, or “tell the kitchen dinner is ready”. I do enjoy passing on a message."
 			]
 		}
 	],

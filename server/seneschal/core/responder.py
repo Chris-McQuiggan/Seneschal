@@ -231,7 +231,7 @@ PLAIN_LINES: dict[str, str] = {
     "core.chat.who": "I'm {name}.",
     "core.chat.who_am_i": "You're {person}.",
     "core.chat.who_am_i.unknown": "Sorry, I can't tell who you are.",
-    "core.chat.help": "You can ask me for the time, a timer or a sum, or to turn something on.",
+    "core.chat.help": "Ask me to turn something on, or for a timer, a reminder or the weather.",
     "core.chat.real": "I'm an assistant, not a person.",
     "core.chat.joke": "Sorry, I don't know any jokes.",
     "core.chat.praise": "Thank you.",

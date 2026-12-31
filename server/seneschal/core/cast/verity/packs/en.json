@@ -1055,9 +1055,9 @@
 	"core.chat.help": [
 		{
 			"say": [
-				"Lights and devices, timers, arithmetic and unit conversions. I enjoy those last ones.",
-				"Ask for a light, a timer, the time, or a conversion with awkward units.",
-				"I control the house, keep time and do sums. Reliably, on the whole."
+				"Lights and devices, timers, alarms, reminders and unit conversions. I enjoy those last ones.",
+				"Ask for the forecast, add something to the shopping list, or send a message to another room.",
+				"Say “turn off the lights at ten”, or “remind me to check the boiler at six”. It will happen. Reliably, on the whole."
 			]
 		}
 	],

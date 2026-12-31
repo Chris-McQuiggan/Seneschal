@@ -32,37 +32,37 @@ Approved
 
 ## User experience
 
-| Said                                                                                | Tool                       | Isabeau might say                                                  |
-| ----------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------ |
-| "Hello", "hi", "hey there", "I'm home"                                              | `core.chat.hello`          | "Hello, Sam. Shoes, please."                                       |
-| "Good morning", "morning, Isabeau"                                                  | `core.chat.good_morning`   | "Good morning, Sam. The hall is dusted."                           |
-| "Good afternoon", "afternoon"                                                       | `core.chat.good_afternoon` | "Good afternoon. The light is showing up every fingerprint."       |
-| "Good evening", "evening, Isabeau"                                                  | `core.chat.good_evening`   | "Good evening, Sam. The lamps are lit."                            |
-| "How are you?", "how's it going?", "are you all right?", "how was your day?"        | `core.chat.how_are_you`    | "Immaculate, thank you for asking."                                |
-| "Thank you", "thanks", "thanks, Isabeau", "cheers", "much appreciated"              | `core.chat.thanks`         | "My pleasure. Do use a coaster."                                   |
-| "Goodbye", "bye", "see you later", "I'm off out"                                    | `core.chat.goodbye`        | "Goodbye. I'll mind the hall."                                     |
-| "Good night", "sleep well", "I'm going to bed"                                      | `core.chat.good_night`     | "Good night. I'll see to the candles."                             |
-| "Who are you?", "what's your name?", "tell me about yourself", "what do you do?"    | `core.chat.who`            | "Isabeau. I keep the hall, and most of its secrets."               |
-| "Who am I?", "what's my name?", "do you recognise me?"                              | `core.chat.who_am_i`       | "You're Sam. I never forget who walks on my floors."               |
-| "What can you do?", "help", "what can I ask you?", "how can you help?"              | `core.chat.help`           | "Lights, timers, sums, and tidying up after you all."              |
-| "Are you real?", "are you human?", "are you a robot?", "are you an AI?"             | `core.chat.real`           | "I'm no person, but the dust is real enough."                      |
-| "Tell me a joke", "make me laugh", "say something funny"                            | `core.chat.joke`           | "I told the suit of armour to stand down. It fell apart."          |
-| "Well done", "good job", "you're the best", "nice one", "that's perfect"            | `core.chat.praise`         | "I do have standards."                                             |
-| "Sorry", "my mistake", "I didn't mean that"                                         | `core.chat.sorry`          | "Already swept away."                                              |
-| "I love you", "I like you", "I missed you"                                          | `core.chat.fond`           | "And I you. Now, wipe your feet."                                  |
-| "Merry Christmas", "happy new year", "happy birthday"                               | `core.chat.wishes`         | "And to you, Sam. The silver is out."                              |
-| "How old are you?", "when is your birthday?"                                        | `core.chat.age`            | "Older than the carpets, younger than the stain on them."          |
-| "Who made you?", "who do you work for?"                                             | `core.chat.maker`          | "I came with Seneschal. The polish is my own."                     |
-| "Where do you live?", "where are you from?"                                         | `core.chat.home`           | "Here, in the hall. Someone must."                                 |
-| "What's your favourite colour?", "what do you like?", "what's your favourite food?" | `core.chat.favourite`      | "Beeswax. In all three senses."                                    |
-| "What are you doing?", "are you busy?", "what are you up to?"                       | `core.chat.doing`          | "Counting the spoons. Do go on."                                   |
-| "Do you sleep?", "are you awake?", "did you sleep well?"                            | `core.chat.sleep`          | "Only when the clocks are wound."                                  |
-| "Are you there?", "can you hear me?", "testing"                                     | `core.chat.there`          | "Where else would I be?"                                           |
-| "I'm bored", "entertain me", "what should I do?"                                    | `core.chat.bored`          | "There is always the silver."                                      |
-| "I'm tired", "I'm exhausted", "it's been a long day"                                | `core.chat.tired`          | "Then sit, Sam. The hall will keep."                               |
-| "I'm sad", "I've had a bad day", "I'm lonely"                                       | `core.chat.sad`            | "I'm sorry, Sam. I'm glad you said so."                            |
-| "Sing me a song", "can you sing?", "tell me a poem"                                 | `core.chat.song`           | "Dust to dust, and wax to floor; kindly wipe your feet once more." |
-| "You're useless", "you're annoying", "I don't like you"                             | `core.chat.grumble`        | "Noted. The hall is still spotless."                               |
+| Said                                                                                | Tool                       | Isabeau might say                                                                              |
+| ----------------------------------------------------------------------------------- | -------------------------- | ---------------------------------------------------------------------------------------------- |
+| "Hello", "hi", "hey there", "I'm home"                                              | `core.chat.hello`          | "Hello, Sam. Shoes, please."                                                                   |
+| "Good morning", "morning, Isabeau"                                                  | `core.chat.good_morning`   | "Good morning, Sam. The hall is dusted."                                                       |
+| "Good afternoon", "afternoon"                                                       | `core.chat.good_afternoon` | "Good afternoon. The light is showing up every fingerprint."                                   |
+| "Good evening", "evening, Isabeau"                                                  | `core.chat.good_evening`   | "Good evening, Sam. The lamps are lit."                                                        |
+| "How are you?", "how's it going?", "are you all right?", "how was your day?"        | `core.chat.how_are_you`    | "Immaculate, thank you for asking."                                                            |
+| "Thank you", "thanks", "thanks, Isabeau", "cheers", "much appreciated"              | `core.chat.thanks`         | "My pleasure. Do use a coaster."                                                               |
+| "Goodbye", "bye", "see you later", "I'm off out"                                    | `core.chat.goodbye`        | "Goodbye. I'll mind the hall."                                                                 |
+| "Good night", "sleep well", "I'm going to bed"                                      | `core.chat.good_night`     | "Good night. I'll see to the candles."                                                         |
+| "Who are you?", "what's your name?", "tell me about yourself", "what do you do?"    | `core.chat.who`            | "Isabeau. I keep the hall, and most of its secrets."                                           |
+| "Who am I?", "what's my name?", "do you recognise me?"                              | `core.chat.who_am_i`       | "You're Sam. I never forget who walks on my floors."                                           |
+| "What can you do?", "help", "what can I ask you?", "how can you help?"              | `core.chat.help`           | "Try me with the lights, a timer, an alarm for the morning or the shopping list. I also dust." |
+| "Are you real?", "are you human?", "are you a robot?", "are you an AI?"             | `core.chat.real`           | "I'm no person, but the dust is real enough."                                                  |
+| "Tell me a joke", "make me laugh", "say something funny"                            | `core.chat.joke`           | "I told the suit of armour to stand down. It fell apart."                                      |
+| "Well done", "good job", "you're the best", "nice one", "that's perfect"            | `core.chat.praise`         | "I do have standards."                                                                         |
+| "Sorry", "my mistake", "I didn't mean that"                                         | `core.chat.sorry`          | "Already swept away."                                                                          |
+| "I love you", "I like you", "I missed you"                                          | `core.chat.fond`           | "And I you. Now, wipe your feet."                                                              |
+| "Merry Christmas", "happy new year", "happy birthday"                               | `core.chat.wishes`         | "And to you, Sam. The silver is out."                                                          |
+| "How old are you?", "when is your birthday?"                                        | `core.chat.age`            | "Older than the carpets, younger than the stain on them."                                      |
+| "Who made you?", "who do you work for?"                                             | `core.chat.maker`          | "I came with Seneschal. The polish is my own."                                                 |
+| "Where do you live?", "where are you from?"                                         | `core.chat.home`           | "Here, in the hall. Someone must."                                                             |
+| "What's your favourite colour?", "what do you like?", "what's your favourite food?" | `core.chat.favourite`      | "Beeswax. In all three senses."                                                                |
+| "What are you doing?", "are you busy?", "what are you up to?"                       | `core.chat.doing`          | "Counting the spoons. Do go on."                                                               |
+| "Do you sleep?", "are you awake?", "did you sleep well?"                            | `core.chat.sleep`          | "Only when the clocks are wound."                                                              |
+| "Are you there?", "can you hear me?", "testing"                                     | `core.chat.there`          | "Where else would I be?"                                                                       |
+| "I'm bored", "entertain me", "what should I do?"                                    | `core.chat.bored`          | "There is always the silver."                                                                  |
+| "I'm tired", "I'm exhausted", "it's been a long day"                                | `core.chat.tired`          | "Then sit, Sam. The hall will keep."                                                           |
+| "I'm sad", "I've had a bad day", "I'm lonely"                                       | `core.chat.sad`            | "I'm sorry, Sam. I'm glad you said so."                                                        |
+| "Sing me a song", "can you sing?", "tell me a poem"                                 | `core.chat.song`           | "Dust to dust, and wax to floor; kindly wipe your feet once more."                             |
+| "You're useless", "you're annoying", "I don't like you"                             | `core.chat.grumble`        | "Noted. The hall is still spotless."                                                           |
 
 The table shows examples; each tool has more, with the small words people add ("oh, thank you so
 much").

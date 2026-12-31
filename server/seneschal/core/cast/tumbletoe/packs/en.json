@@ -1051,9 +1051,9 @@
 	"core.chat.help": [
 		{
 			"say": [
-				"I can do lights, and timers, and sums, and flip a coin!",
-				"Ask me to turn something on! Or time something! I'm really fast!",
-				"Lights! Timers! The time! What shall we do first?"
+				"I can do lights, and timers, and alarms, and run messages to other rooms! That's the best one!",
+				"Say “tell everyone dinner is ready”! Or ask me to flip a coin! I'm really fast!",
+				"Lights! Timers! Reminders! The shopping list! What shall we do first?"
 			]
 		}
 	],
