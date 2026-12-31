@@ -246,6 +246,15 @@ SAID: list[tuple[str, Arguments, tuple[str, ...]]] = [
     ),
     ("later.cancel", {"all": "yes"}, ("cancel all requests", "cancel everything planned")),
     ("alarms.list", {"next": "yes"}, ("when's my next alarm",)),
+    ("alarms.list", {}, ("what time's my alarm", "when does my alarm go off")),
+    (
+        "alarms.list",
+        TOMORROW,
+        ("what time is my alarm tomorrow", "what time am I getting up tomorrow"),
+    ),
+    ("alarms.list", {"name": "school"}, ("when's the school alarm",)),
+    ("reminders.list", {"what": "bin"}, ("when's the bin reminder",)),
+    ("reminders.list", {"what": "the cat"}, ("when are you reminding me about the cat",)),
     ("alarms.list", TOMORROW, ("what alarms are set for tomorrow", "is there an alarm tomorrow")),
     ("alarms.cancel", {}, ("cancel my alarm", "turn off my alarm", "delete the alarm")),
     (

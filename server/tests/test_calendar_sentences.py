@@ -170,8 +170,11 @@ SAID: list[tuple[str, Arguments, tuple[str, ...]]] = [
             "stick dentist on the calendar at 3 on Friday",
             "could you add dentist to our calendar for Friday at three please",
             "schedule dentist for Friday at three",
+            "add dentist on Friday at three",
+            "add a dentist appointment for Friday at three",
         ),
     ),
+    ("add", {"what": "meeting", **FRI, "hour": 3}, ("add a meeting on Friday at three",)),
     ("add", {"what": "the school play"}, ("add the school play to the calendar",)),
     (
         "add",

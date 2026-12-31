@@ -6,7 +6,7 @@ it work for long.
 
     expression := term (("plus" | "minus" | "and") term)*     "five and six"
     term       := factor (("times" | "divided by") factor)*
-    factor     := unary ("of" factor)?            "a third of 90", "15 percent of 80"
+    factor     := unary (("of" | "off") factor)?  "a third of 90", "20 percent off 60"
     unary      := "minus" unary | "square root of" unary | "cube root of" unary | power
     power      := atom ("squared" | "cubed" | "percent" | "to the power of" unary)*
     atom       := number | "(" expression ")"
@@ -373,6 +373,9 @@ def _factor(r: _Reader) -> Fraction:
     if r.at("of"):
         r.take()
         value = _check(value * _factor(r))
+    elif r.at("off") and r.peek(-1) == "percent":  # "20 percent off 60"
+        r.take()
+        value = _check((1 - value) * _factor(r))
     return value
 
 
@@ -416,7 +419,7 @@ def has_number(text: str) -> bool:
 
 _OPERATORS = {
     "and", "point", "of", "plus", "minus", "times", "divide", "power",
-    "sqrt", "cbrt", "squared", "cubed", "percent", "(", ")", "a", "an", "hundred",
+    "sqrt", "cbrt", "squared", "cubed", "percent", "off", "(", ")", "a", "an", "hundred",
 }  # fmt: skip
 
 

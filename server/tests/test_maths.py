@@ -54,6 +54,8 @@ def result(expression: str) -> dict[str, str]:
         ("twelve times seven", "84"),
         ("15 percent of 80", "12"),
         ("15% of 80", "12"),
+        ("20 percent off 60", "48"),
+        ("20% off 60 plus 5", "53"),
         ("15 per cent of 80", "12"),
         ("the square root of 144", "12"),
         ("square root of a quarter", "0.5"),

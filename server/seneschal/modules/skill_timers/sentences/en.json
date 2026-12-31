@@ -348,6 +348,73 @@
 						"(turn|switch|shut) off (the|my|that|this) {name} timer",
 						"(turn|switch|shut) (the|my|that|this) {name} timer off"
 					]
+				},
+				{
+					"sentences": [
+						"(stop|silence|end|cancel) (the|my) {name}"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same",
+								"and",
+								"all",
+								"music",
+								"song",
+								"lights",
+								"light",
+								"it",
+								"that",
+								"this"
+							]
+						}
+					}
 				}
 			]
 		},
@@ -660,6 +727,76 @@
 					},
 					"slots": {
 						"it": "undo"
+					}
+				},
+				{
+					"sentences": [
+						"(stop|end|cancel) (the|my) {name}"
+					],
+					"metadata": {
+						"without": {
+							"name": [
+								"timer",
+								"timers",
+								"alarm",
+								"alarms",
+								"reminder",
+								"minute",
+								"minutes",
+								"min",
+								"mins",
+								"hour",
+								"hours",
+								"hr",
+								"hrs",
+								"second",
+								"seconds",
+								"sec",
+								"secs",
+								"to",
+								"onto",
+								"o'clock",
+								"am",
+								"pm",
+								"a.m",
+								"p.m",
+								"noon",
+								"midnight",
+								"tomorrow",
+								"tonight",
+								"until",
+								"till",
+								"a",
+								"an",
+								"another",
+								"one",
+								"ones",
+								"first",
+								"second",
+								"third",
+								"fourth",
+								"fifth",
+								"last",
+								"latest",
+								"newest",
+								"other",
+								"wrong",
+								"right",
+								"same",
+								"and",
+								"all",
+								"music",
+								"song",
+								"lights",
+								"light",
+								"it",
+								"that",
+								"this"
+							]
+						}
+					},
+					"slots": {
+						"maybe": "yes"
 					}
 				}
 			]
@@ -1908,6 +2045,7 @@
 						"<timer_ref> status",
 						"(where is|where's) <timer_ref> [at]",
 						"when (does|will|is) <timer_ref> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
+						"(what|at what) time (does|will|is) <timer_ref> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
 						"when (do|will|are) <timer_many> [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
 						"is <timer_ref> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]",
 						"are <timer_many> (still running|still going|still on|running|going|on|set|paused|<timer_over>) [yet|now]"
@@ -1972,6 +2110,7 @@
 						"<timer_how_long> (does|do|has|have) {timer_pronoun:it} (have|got|need) [<timer_left>]",
 						"<timer_how_long> (until|till|before|is it until) {timer_pronoun:it} <timer_ends>",
 						"when (does|do|will|is|are) {timer_pronoun:it} [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
+						"(what|at what) time (does|do|will|is|are) {timer_pronoun:it} [be] (go off|finish|end|ring|run out|stop|<timer_over>|due)",
 						"is {timer_pronoun:it} (still running|still going|running|paused|<timer_over>) [yet|now]",
 						"are {timer_pronoun:it} (still running|still going|running|paused|<timer_over>) [yet|now]",
 						"(check|check on) {timer_pronoun:it}"
