@@ -1522,7 +1522,7 @@ Pi 4 itself works, but much more slowly, and has no target.
   7. Throughout: the admin panel, settings export and import, and backups.
   8. Before the release, once the panel's design is settled: a documentation site for the people who
      use Seneschal, on GitHub Pages. It is built from Markdown in `docs/`, starting with
-     [the install guide](install.md), and links to the design documents rather than holding them.
+     [the install guide](install.md) and [the user guide](guide/index.md), and links to the design documents rather than holding them.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
   Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast (built); the

@@ -33,19 +33,20 @@ its own.
 
 ## Where things live
 
-| Need                                                                                         | Read                                                                             |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Requirements, architecture, glossary, roadmap, questions                                     | [docs/seneschal.md](docs/seneschal.md) (canonical)                               |
-| Why a decision was made                                                                      | [docs/adr/](docs/adr/)                                                           |
-| Hosts, runtimes and external services                                                        | [docs/environment.md](docs/environment.md)                                       |
-| Runtime dependencies and licences                                                            | [docs/dependencies.json](docs/dependencies.json)                                 |
-| Module-specific behaviour                                                                    | `docs/modules/<module>.md`, from [the template](docs/templates/module.md)        |
-| How Seneschal uses Home Assistant, the HA permissions, and the HA facts the design relies on | [docs/integrations/home-assistant.md](docs/integrations/home-assistant.md)       |
-| What a display client needs, for whoever writes one                                          | [protocol/surface/README.md](protocol/surface/README.md)                         |
-| What is built and what is unverified                                                         | [docs/status.md](docs/status.md)                                                 |
-| Installing, updating and troubleshooting, for the person who installs it                     | [docs/install.md](docs/install.md)                                               |
-| Checks on real hardware, and their results                                                   | [docs/qualification/](docs/qualification/README.md)                              |
-| How a release is built, signed and checked                                                   | [docs/releasing.md](docs/releasing.md)                                           |
+| Need                                                                                                  | Read                                                                       |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Requirements, architecture, glossary, roadmap, questions                                              | [docs/seneschal.md](docs/seneschal.md) (canonical)                         |
+| Why a decision was made                                                                               | [docs/adr/](docs/adr/)                                                     |
+| Hosts, runtimes and external services                                                                 | [docs/environment.md](docs/environment.md)                                 |
+| Runtime dependencies and licences                                                                     | [docs/dependencies.json](docs/dependencies.json)                           |
+| Module-specific behaviour                                                                             | `docs/modules/<module>.md`, from [the template](docs/templates/module.md)  |
+| How Seneschal uses Home Assistant, the HA permissions, and the HA facts the design relies on          | [docs/integrations/home-assistant.md](docs/integrations/home-assistant.md) |
+| What a display client needs, for whoever writes one                                                   | [protocol/surface/README.md](protocol/surface/README.md)                   |
+| What is built and what is unverified                                                                  | [docs/status.md](docs/status.md)                                           |
+| Installing, updating and troubleshooting, for the person who installs it                              | [docs/install.md](docs/install.md)                                         |
+| Using Seneschal, for the household and its administrator; keep it in step with behaviour it describes | [docs/guide/](docs/guide/index.md)                                         |
+| Checks on real hardware, and their results                                                            | [docs/qualification/](docs/qualification/README.md)                        |
+| How a release is built, signed and checked                                                            | [docs/releasing.md](docs/releasing.md)                                     |
 
 ## Documentation authority
 

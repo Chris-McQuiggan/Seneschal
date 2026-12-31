@@ -12,6 +12,7 @@ In development, with no release yet. [The status page](docs/status.md) says what
 has been checked.
 
 - [Installing Seneschal](docs/install.md)
+- [The user guide](docs/guide/index.md): what you can say, characters, voices, displays and privacy
 - [The design](docs/seneschal.md), and [the decisions](docs/adr/) behind it
 
 ## Highlights
