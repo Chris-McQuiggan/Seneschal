@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from whenever import Date, Instant, OffsetDateTime, Weekday
 
 from seneschal.api import WorldState
+from seneschal.api.days import easter
 
 log = logging.getLogger(__name__)
 
@@ -252,21 +253,6 @@ class BridgesFile(_Model):
 
 
 # The calendar's arithmetic.
-
-
-def easter(year: int) -> Date:
-    """Easter Sunday in the Gregorian calendar (the anonymous Gregorian algorithm)."""
-    a = year % 19
-    b, c = divmod(year, 100)
-    d, e = divmod(b, 4)
-    f = (b + 8) // 25
-    g = (b - f + 1) // 3
-    h = (19 * a + b - d - g + 15) % 30
-    i, k = divmod(c, 4)
-    el = (32 + 2 * e + 2 * i - h - k) % 7
-    m = (a + 11 * h + 22 * el) // 451
-    month, day = divmod(h + el - 7 * m + 114, 31)
-    return Date(year, month, day + 1)
 
 
 def nth_weekday(year: int, month: int, weekday: Weekday, nth: int) -> Date | None:

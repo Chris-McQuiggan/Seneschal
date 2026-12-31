@@ -169,7 +169,8 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   registries, in any case, and an area's aliases answer "which room?" too. A sentence that two
   tools share is reported as a problem. Claims, answers and
   display clients' sentences are described below.
-- `core.skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character.
+- `core.skill.clock`: the time, date and day of the week in Home Assistant's time zone, in character;
+  the time in other cities and countries, and how long it is until a day or a time.
 - `core.skill.maths`: exact spoken arithmetic and conversions (length, mass, volume with UK and US
   measures, temperature with gas marks, speed, area, and volume to weight for five ingredients),
   rounded only for speech.

@@ -2839,6 +2839,18 @@
 					"default": "instant",
 					"title": "Type",
 					"type": "string"
+				},
+				"zone": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Zone"
 				}
 			},
 			"required": [

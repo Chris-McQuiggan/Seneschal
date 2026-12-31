@@ -1,4 +1,5 @@
 {
+	"language": "en",
 	"intents": {
 		"core.clock.time": {
 			"data": [
@@ -21,7 +22,10 @@
 						"(what's|what is) today's date",
 						"what date is it [today]",
 						"tell me the date",
-						"[do you know|tell me] what the date is"
+						"[do you know|tell me] what the date is",
+						"what month is it",
+						"which month is it",
+						"<clock_what> the month"
 					]
 				}
 			]
@@ -37,6 +41,551 @@
 					]
 				}
 			]
+		},
+		"core.clock.elsewhere": {
+			"data": [
+				{
+					"sentences": [
+						"<clock_what> the [current|local] time <clock_now> (in|over in|at|for) {clock_place:place} <clock_now>",
+						"what time is it <clock_now> (in|over in|for) {clock_place:place} <clock_now>",
+						"(do you know|tell me|can you tell me) (what time it is|the time) <clock_now> (in|over in) {clock_place:place} <clock_now>",
+						"<clock_what> the {clock_place:place} time"
+					]
+				},
+				{
+					"sentences": [
+						"{clock_more:more} [in|over in] {clock_place:place}"
+					]
+				}
+			]
+		},
+		"core.clock.difference": {
+			"data": [
+				{
+					"sentences": [
+						"<clock_what> the time difference (with|to|in|between here and|between us and|from here to) {clock_place:place}",
+						"<clock_what> the time difference between {clock_place:place} and (here|us)",
+						"how (far|many hours|much) {clock_gap:gap} (is|are) {clock_place:place}",
+						"how many hours (is|are) {clock_place:place} {clock_gap:gap}"
+					]
+				}
+			]
+		},
+		"core.clock.until": {
+			"data": [
+				{
+					"sentences": [
+						"how (many|much) [more] (days|sleeps|nights) <clock_left> <clock_until> <clock_when>",
+						"how many [more] {clock_weeks:weeks} <clock_left> <clock_until> <clock_when>",
+						"how long <clock_left> <clock_until> <clock_when>",
+						"how (far|long) (away|off) is <clock_when>",
+						"how many (days|sleeps) (away|off) is <clock_when>",
+						"how many {clock_weeks:weeks} (away|off) is <clock_when>"
+					]
+				},
+				{
+					"sentences": [
+						"how long <clock_left> <clock_until> <clock_at>",
+						"how (many|much) [more] (time|minutes|hours) <clock_left> <clock_until> <clock_at>"
+					]
+				}
+			]
+		},
+		"core.clock.date_of": {
+			"data": [
+				{
+					"sentences": [
+						"(when is|when's|when will|what day is|what date is|what day of the week is|which day is|what day does|<clock_what> the date of|what day will) <clock_feast> [on|be|fall on|fall|be on]",
+						"what (day|day of the week) (is|will) [it] [be] [on] <clock_date> [be]",
+						"(which|what) day (does|will) <clock_date> fall [on]",
+						"<clock_what> the date [on|for] {clock_day:day}",
+						"what (will|is) the date [be] [on] {clock_day:day}",
+						"what date is [it] [on] {clock_day:day}",
+						"what day (is|will) [it] [be] {clock_day:day}"
+					]
+				}
+			]
+		},
+		"core.clock.year": {
+			"data": [
+				{
+					"sentences": [
+						"(what|which) year is it [now]",
+						"<clock_what> the year"
+					]
+				}
+			]
+		},
+		"core.clock.week": {
+			"data": [
+				{
+					"sentences": [
+						"(what|which) week [number] [of the year] (is it|are we in) [now]",
+						"<clock_what> the week number"
+					]
+				}
+			]
 		}
+	},
+	"lists": {
+		"clock_place": {
+			"wildcard": true
+		},
+		"clock_feast": {
+			"values": [
+				{
+					"in": "christmas [day]",
+					"out": "christmas"
+				},
+				{
+					"in": "christmas eve",
+					"out": "christmas_eve"
+				},
+				{
+					"in": "boxing day",
+					"out": "boxing_day"
+				},
+				{
+					"in": "new year's eve",
+					"out": "new_years_eve"
+				},
+				{
+					"in": "([the] new year|new year's [day])",
+					"out": "new_year"
+				},
+				{
+					"in": "(valentine's [day]|valentines [day])",
+					"out": "valentines"
+				},
+				{
+					"in": "(saint|st|st.) patrick's day",
+					"out": "st_patricks"
+				},
+				{
+					"in": "(april fools|april fool's|april fools') [day]",
+					"out": "april_fools"
+				},
+				{
+					"in": "(halloween|hallowe'en)",
+					"out": "halloween"
+				},
+				{
+					"in": "(bonfire night|guy fawkes [night|day])",
+					"out": "bonfire"
+				},
+				{
+					"in": "easter [sunday|day]",
+					"out": "easter"
+				},
+				{
+					"in": "good friday",
+					"out": "good_friday"
+				},
+				{
+					"in": "easter monday",
+					"out": "easter_monday"
+				},
+				{
+					"in": "(pancake day|shrove tuesday)",
+					"out": "pancake_day"
+				},
+				{
+					"in": "ash wednesday",
+					"out": "ash_wednesday"
+				},
+				{
+					"in": "palm sunday",
+					"out": "palm_sunday"
+				},
+				{
+					"in": "(mother's day|mothers day|mothers' day|mothering sunday)",
+					"out": "mothers_day"
+				},
+				{
+					"in": "(father's day|fathers day|fathers' day)",
+					"out": "fathers_day"
+				},
+				{
+					"in": "thanksgiving [day]",
+					"out": "thanksgiving"
+				},
+				{
+					"in": "(burns night|burn's night|burns' night)",
+					"out": "burns"
+				}
+			]
+		},
+		"clock_day": {
+			"values": [
+				{
+					"in": "tomorrow",
+					"out": "tomorrow"
+				},
+				{
+					"in": "[the] day after tomorrow",
+					"out": "day-after"
+				},
+				{
+					"in": "[this] monday",
+					"out": "monday"
+				},
+				{
+					"in": "[this] tuesday",
+					"out": "tuesday"
+				},
+				{
+					"in": "[this] wednesday",
+					"out": "wednesday"
+				},
+				{
+					"in": "[this] thursday",
+					"out": "thursday"
+				},
+				{
+					"in": "[this] friday",
+					"out": "friday"
+				},
+				{
+					"in": "[this] saturday",
+					"out": "saturday"
+				},
+				{
+					"in": "[this] sunday",
+					"out": "sunday"
+				},
+				{
+					"in": "next monday",
+					"out": "next-monday"
+				},
+				{
+					"in": "next tuesday",
+					"out": "next-tuesday"
+				},
+				{
+					"in": "next wednesday",
+					"out": "next-wednesday"
+				},
+				{
+					"in": "next thursday",
+					"out": "next-thursday"
+				},
+				{
+					"in": "next friday",
+					"out": "next-friday"
+				},
+				{
+					"in": "next saturday",
+					"out": "next-saturday"
+				},
+				{
+					"in": "next sunday",
+					"out": "next-sunday"
+				}
+			]
+		},
+		"clock_date": {
+			"values": [
+				{
+					"in": "(1st|first)",
+					"out": 1
+				},
+				{
+					"in": "(2nd|second)",
+					"out": 2
+				},
+				{
+					"in": "(3rd|third)",
+					"out": 3
+				},
+				{
+					"in": "(4th|fourth)",
+					"out": 4
+				},
+				{
+					"in": "(5th|fifth)",
+					"out": 5
+				},
+				{
+					"in": "(6th|sixth)",
+					"out": 6
+				},
+				{
+					"in": "(7th|seventh)",
+					"out": 7
+				},
+				{
+					"in": "(8th|eighth)",
+					"out": 8
+				},
+				{
+					"in": "(9th|ninth)",
+					"out": 9
+				},
+				{
+					"in": "(10th|tenth)",
+					"out": 10
+				},
+				{
+					"in": "(11th|eleventh)",
+					"out": 11
+				},
+				{
+					"in": "(12th|twelfth)",
+					"out": 12
+				},
+				{
+					"in": "(13th|thirteenth)",
+					"out": 13
+				},
+				{
+					"in": "(14th|fourteenth)",
+					"out": 14
+				},
+				{
+					"in": "(15th|fifteenth)",
+					"out": 15
+				},
+				{
+					"in": "(16th|sixteenth)",
+					"out": 16
+				},
+				{
+					"in": "(17th|seventeenth)",
+					"out": 17
+				},
+				{
+					"in": "(18th|eighteenth)",
+					"out": 18
+				},
+				{
+					"in": "(19th|nineteenth)",
+					"out": 19
+				},
+				{
+					"in": "(20th|twentieth)",
+					"out": 20
+				},
+				{
+					"in": "(21st|twenty first)",
+					"out": 21
+				},
+				{
+					"in": "(22nd|twenty second)",
+					"out": 22
+				},
+				{
+					"in": "(23rd|twenty third)",
+					"out": 23
+				},
+				{
+					"in": "(24th|twenty fourth)",
+					"out": 24
+				},
+				{
+					"in": "(25th|twenty fifth)",
+					"out": 25
+				},
+				{
+					"in": "(26th|twenty sixth)",
+					"out": 26
+				},
+				{
+					"in": "(27th|twenty seventh)",
+					"out": 27
+				},
+				{
+					"in": "(28th|twenty eighth)",
+					"out": 28
+				},
+				{
+					"in": "(29th|twenty ninth)",
+					"out": 29
+				},
+				{
+					"in": "(30th|thirtieth)",
+					"out": 30
+				},
+				{
+					"in": "(31st|thirty first)",
+					"out": 31
+				}
+			]
+		},
+		"clock_number": {
+			"range": {
+				"from": 1,
+				"to": 31
+			}
+		},
+		"clock_month": {
+			"values": [
+				{
+					"in": "january",
+					"out": 1
+				},
+				{
+					"in": "february",
+					"out": 2
+				},
+				{
+					"in": "march",
+					"out": 3
+				},
+				{
+					"in": "april",
+					"out": 4
+				},
+				{
+					"in": "may",
+					"out": 5
+				},
+				{
+					"in": "june",
+					"out": 6
+				},
+				{
+					"in": "july",
+					"out": 7
+				},
+				{
+					"in": "august",
+					"out": 8
+				},
+				{
+					"in": "september",
+					"out": 9
+				},
+				{
+					"in": "october",
+					"out": 10
+				},
+				{
+					"in": "november",
+					"out": 11
+				},
+				{
+					"in": "december",
+					"out": 12
+				}
+			]
+		},
+		"clock_hour": {
+			"range": {
+				"from": 0,
+				"to": 23
+			}
+		},
+		"clock_minute": {
+			"range": {
+				"from": 0,
+				"to": 59
+			}
+		},
+		"clock_past": {
+			"values": [
+				{
+					"in": "half past",
+					"out": 30
+				},
+				{
+					"in": "[a] quarter past",
+					"out": 15
+				},
+				{
+					"in": "[a] quarter to",
+					"out": -15
+				},
+				{
+					"in": "ten past",
+					"out": 10
+				},
+				{
+					"in": "ten to",
+					"out": -10
+				},
+				{
+					"in": "twenty past",
+					"out": 20
+				},
+				{
+					"in": "twenty to",
+					"out": -20
+				},
+				{
+					"in": "five past",
+					"out": 5
+				},
+				{
+					"in": "five to",
+					"out": -5
+				}
+			]
+		},
+		"clock_half": {
+			"values": [
+				{
+					"in": "(am|a.m.|a.m|a m|in the morning|this morning)",
+					"out": "am"
+				},
+				{
+					"in": "(pm|p.m.|p.m|p m|in the afternoon|this afternoon|in the evening|this evening|at night|tonight)",
+					"out": "pm"
+				}
+			]
+		},
+		"clock_noon": {
+			"values": [
+				{
+					"in": "(noon|midday)",
+					"out": 12
+				},
+				{
+					"in": "midnight",
+					"out": 0
+				}
+			]
+		},
+		"clock_next": {
+			"values": [
+				{
+					"in": "next",
+					"out": "yes"
+				}
+			]
+		},
+		"clock_weeks": {
+			"values": [
+				{
+					"in": "weeks",
+					"out": "yes"
+				}
+			]
+		},
+		"clock_more": {
+			"values": [
+				{
+					"in": "(and|what about|how about)",
+					"out": "yes"
+				}
+			]
+		},
+		"clock_gap": {
+			"values": [
+				{
+					"in": "(ahead|behind|ahead of us|behind us)",
+					"out": "yes"
+				}
+			]
+		}
+	},
+	"expansion_rules": {
+		"clock_now": "[right now|now|at the moment|currently]",
+		"clock_date": "(the {clock_date:date} [[of] {clock_month:month}]|({clock_date:date}|{clock_number:date}) {clock_month:month}|{clock_month:month} [the] ({clock_date:date}|{clock_number:date}))",
+		"clock_feast": "([next] {clock_feast:feast} [this year]|{clock_feast:feast} {clock_next:next} year)",
+		"clock_when": "(<clock_feast>|{clock_day:day}|<clock_date>)",
+		"clock_at": "({clock_hour:hour} [o'clock]|{clock_hour:hour}[ ]{clock_half:half}|{clock_hour:hour} o'clock {clock_half:half}|{clock_hour:hour}(:|.| ){clock_minute:minute}|{clock_hour:hour}(:|.| ){clock_minute:minute}[ ]{clock_half:half}|{clock_past:minute} {clock_hour:hour} [o'clock] [{clock_half:half}]|{clock_noon:hour})",
+		"clock_until": "(until|till|til|'til|to|before)",
+		"clock_left": "[is it|is there|are there|is left|are left|left|do (i|we) have|have (i|we) got|more]",
+		"clock_what": "(what's|what is)"
 	}
 }

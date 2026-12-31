@@ -831,6 +831,111 @@
 			]
 		}
 	],
+	"core.clock.elsewhere": [
+		{
+			"when": "facts.day != none",
+			"say": "It's {now:time} {day:relative} in {place}. Time zones are a bug nobody will let me fix."
+		},
+		{
+			"when": "facts.day == none",
+			"say": [
+				"It's {now:time} in {place}.",
+				"{now:time} in {place}, offsets included."
+			]
+		}
+	],
+	"core.clock.which_city": [
+		{
+			"say": "{place} spans several time zones. Which city?"
+		}
+	],
+	"core.clock.ahead": [
+		{
+			"say": "{place} is {difference} ahead of us at the moment."
+		}
+	],
+	"core.clock.behind": [
+		{
+			"say": "{place} is {difference} behind us at the moment."
+		}
+	],
+	"core.clock.same_time": [
+		{
+			"say": "{place} is on the same time as us. A rare mercy."
+		}
+	],
+	"core.clock.days_until": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{days} until {what}. I've checked for leap years.",
+				"It's {days} until {what}."
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "It's {days} until {date}."
+		}
+	],
+	"core.clock.weeks_until": [
+		{
+			"when": "facts.what != none and facts.days != none",
+			"say": "{weeks} and {days} until {what}."
+		},
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{weeks} until {what}, with no remainder."
+		},
+		{
+			"when": "facts.what == none and facts.days != none",
+			"say": "{weeks} and {days} until {date}."
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "{weeks} until {date}, with no remainder."
+		}
+	],
+	"core.clock.time_until": [
+		{
+			"say": [
+				"{left} until {at:time}.",
+				"It's {left} until {at:time}, to the nearest minute."
+			]
+		}
+	],
+	"core.clock.is_today": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{what} is today. I have verified it."
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That's today."
+		}
+	],
+	"core.clock.date_of": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{what} is {date}.",
+				"{what} falls on {date}."
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That's {date}."
+		}
+	],
+	"core.clock.year": [
+		{
+			"say": "It's {year}. The counter incremented without incident."
+		}
+	],
+	"core.clock.week": [
+		{
+			"say": "It's week {week}, by the ISO count."
+		}
+	],
 	"core.maths.result": [
 		{
 			"when": "facts.spoken != none",

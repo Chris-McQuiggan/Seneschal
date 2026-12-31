@@ -445,6 +445,7 @@ export interface DurationFact {
 export interface InstantFact {
 	epoch_ms: number;
 	type?: "instant";
+	zone?: string | null;
 }
 /**
  * A calendar date in the household's time zone, as an ISO date.

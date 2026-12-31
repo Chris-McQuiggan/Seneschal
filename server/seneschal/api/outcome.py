@@ -63,10 +63,12 @@ class InstantFact(_Fact):
 
     type: Literal["instant"] = "instant"
     epoch_ms: int
+    #: The time zone it is said in, such as another city's; None is the household's.
+    zone: str | None = None
 
     @classmethod
-    def of(cls, instant: Instant) -> InstantFact:
-        return cls(epoch_ms=instant.timestamp(unit="millisecond"))
+    def of(cls, instant: Instant, zone: str | None = None) -> InstantFact:
+        return cls(epoch_ms=instant.timestamp(unit="millisecond"), zone=zone)
 
     def instant(self) -> Instant:
         return Instant.from_timestamp(self.epoch_ms, unit="millisecond")

@@ -48,6 +48,21 @@ def numbered(day: int, month: int | None, today: Date) -> Date | None:
     return None
 
 
+def easter(year: int) -> Date:
+    """Easter Sunday in the Gregorian calendar (the anonymous Gregorian algorithm)."""
+    a = year % 19
+    b, c = divmod(year, 100)
+    d, e = divmod(b, 4)
+    f = (b + 8) // 25
+    g = (b - f + 1) // 3
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = divmod(c, 4)
+    el = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * el) // 451
+    month, day = divmod(h + el - 7 * m + 114, 31)
+    return Date(year, month, day + 1)
+
+
 def clock_time(said: Mapping[str, object], prefix: str = "") -> tuple[int | None, int]:
     """The hour and the minute that a tool was given, by those names after a prefix. "Quarter to
     four" is hour 4 and minute -15, which is of the hour before. No hour when none was said."""
@@ -60,4 +75,4 @@ def clock_time(said: Mapping[str, object], prefix: str = "") -> tuple[int | None
     return at % 24, past
 
 
-__all__ = ["WEEKDAYS", "clock_time", "named", "numbered"]
+__all__ = ["WEEKDAYS", "clock_time", "easter", "named", "numbered"]
