@@ -347,7 +347,7 @@ breath. A setup script does the host's part on Debian: it shares the sound of th
 the screen (on a kiosk, the kiosk's user), turns on PipeWire's echo cancellation against whichever
 speaker is in use, for microphones without their own audio processor, and ties the satellite to that
 user's session with a systemd service, since the audio socket is replaced when the session restarts.
-The satellite joins Home Assistant like any other and is then assigned characters on the **Devices**
+The satellite joins Home Assistant like any other and is then assigned characters on the **Rooms and satellites**
 page. A display client with it lowers its own media while the satellite listens or speaks
 (section 12). Spike S13 measures it on a computer that also plays media.
 
@@ -452,7 +452,8 @@ carry the same permission checks.
     core refuses a companion service of another version, saying why in the panel.
 - The LLM and the upstream speech servers are never companion services: the `llm`, `stt` and `tts`
   modules are clients of separate servers, on the core's host or any other.
-- Every module reports `health: ok | degraded | down` with a reason, and the router consults
+- Every module reports `health: ok | degraded | down` with a reason, and can add that it has never
+  been set up (`needs_setup`) or which part it waits for (`because`). The router consults
   health before choosing a module. A `down` module's fallback (section 4.1) is used and the
   admin panel shows it.
 - Module isolation is a robustness boundary, not a security boundary: only modules the
@@ -465,7 +466,7 @@ Several modules of one kind may be installed. Settings pick one per kind, or per
 where that makes sense (responder, tts voice, intent language), with an ordered fallback list.
 Removing a module removes its tools; requests that needed them get the `unavailable` outcome,
 and the intent templates it contributed go with it. The administrator can also switch a module
-off on the panel's **Modules** page without removing it: it is not started, its tools and
+off on the panel's **Skills** page without removing it: it is not started, its tools and
 sentences go as if it were removed, so requests for them go to Home Assistant's agent; its kind
 falls back as when it is down, it reports no health, and its settings are kept for when it is
 switched on again.
@@ -567,7 +568,7 @@ entry with three entities. Each character is then one Assist pipeline:
   ([the HA document](integrations/home-assistant.md)).
 - **Assigning characters to satellites.** Since HA 2025.10 a satellite has two wake words, each
   with its own assistant (pipeline), so two characters can share a satellite. The panel's
-  **Devices** page sets both on ESPHome-protocol satellites (Voice PE, other ESPHome devices,
+  **Rooms and satellites** page sets both on ESPHome-protocol satellites (Voice PE, other ESPHome devices,
   Linux Voice Assistant) through their own Home Assistant select entities, which needs no
   administrator. Other satellites are set in Home Assistant.
 - **Why an endpoint per character.** Home Assistant's Wyoming conversation agent serves one agent
@@ -808,7 +809,7 @@ fills.
   first, unless the last reply asked something or was about the recipe too, such as its ingredients. A
   phrase of the administrator's own can mean any of this.
 - **Listening for more** ([ADR-033](adr/ADR-033-listening-for-more.md)). After a reply that asks nothing a
-  satellite may listen again, so that the next request needs no wake word. The **Devices** page sets
+  satellite may listen again, so that the next request needs no wake word. The **Rooms and satellites** page sets
   this for each satellite: automatic, always or never. Automatic is only where the satellite's own
   display, connected now, can end the wait (section 12), and only while no media player of the
   satellite's or in its room plays: Home Assistant gives a person up to 15 seconds to begin, with the
@@ -986,7 +987,7 @@ Wake word detection runs on the satellites: microWakeWord on ESPHome devices suc
 PE, and microWakeWord or openWakeWord in Linux Voice Assistant. Seneschal lets the administrator
 change them three ways:
 
-1. **Assign (v1).** The **Devices** page shows each satellite's available wake words and sets its
+1. **Assign (v1).** The **Rooms and satellites** page shows each satellite's available wake words and sets its
    wake word 1 and 2 and the character that answers each (section 5.3).
 2. **Import (v2).** The administrator adds existing microWakeWord models (a model file and its
    JSON manifest), checked before they are offered.
@@ -1038,7 +1039,7 @@ custom wake words work as stock ones do ([the HA document](integrations/home-ass
 - A device without an area gives no room. A tool needing one asks ("which room?" in character),
   keeps listening for the answer, and runs when it comes (section 6.5).
 - Text requests from the HA app carry no satellite, so no room unless the request names one.
-- The admin panel's **Devices** page lists every satellite with its room, its wake words and the
+- The admin panel's **Rooms and satellites** page lists every satellite with its room, its wake words and the
   characters answering them, whether it listens for more after a reply (section 6.5), any display
   client paired to it, and its surface capabilities. It can override the room for a device without
   changing HA. An override applies to Seneschal's own tools only: requests delegated to Home Assistant
@@ -1182,7 +1183,7 @@ timers on its LED ring and rings them. Seneschal stores no timers.
     timer twice.
 - **Home Assistant restarts.** A timer on a satellite with no such client is lost when Home
   Assistant restarts. Linux Voice Assistant still rings its own, but they can no longer be asked
-  about or changed by voice. This is accepted for v1, and the panel's **Devices** page says so.
+  about or changed by voice. This is accepted for v1, and the panel's **Rooms and satellites** page says so.
 - **Offers.** A display client can offer a timer, such as a recipe step's duration (section 12).
   "Start the timer" accepts the offer; the client starts the timer on its own list.
 
@@ -1464,8 +1465,10 @@ forever):
 
 ### 14.2 Health
 
-The admin panel's **Health** page shows each module, companion service, upstream server, connection
-and fallback in use. Home Assistant does not mark the character endpoints' Wyoming entities
+The admin panel's **Overview** page says in plain words what needs attention, each with a link to where
+it is put right: what was never set up apart from what stopped working, and what only waits for
+another part, such as Home Assistant, with that part. Every module, companion service, upstream server
+and connection is one tap away. Home Assistant does not mark the character endpoints' Wyoming entities
 unavailable when the core is unreachable, so an outage shows there only as failed pipeline runs
 ([the HA document](integrations/home-assistant.md)). The core is therefore a single point of failure
 for every character: it exits when it cannot recover, the container's restart policy starts it

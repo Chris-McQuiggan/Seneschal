@@ -78,7 +78,7 @@ On the **Setup** page:
 ## 5. Try it
 
 - **By typing:** in Home Assistant, open Assist, choose the character, and ask "what time is it?".
-- **By voice:** on Seneschal's **Devices** page, choose the character for a satellite's wake word.
+- **By voice:** on Seneschal's **Rooms and satellites** page, choose the character for a satellite's wake word.
 
 Then make it yours: characters and their words on **Characters**, voices it should know on
 **People**, and the calendar and weather it lives by on **World**. [The user guide](guide/index.md) goes
@@ -89,7 +89,7 @@ through each, and says [what you can ask](guide/talking.md).
 A display such as a [Skyhold](https://github.com/Chris-McQuiggan/Skyhold) wall panel can then be asked
 for things by voice: "open the calendar", "pause", "turn it up".
 
-1. On Seneschal's **Display clients** page, say what people will call the display and where it is, then
+1. On Seneschal's **Displays** page, say what people will call the display and where it is, then
    choose **Pair**. It shows a pairing code once.
 2. Paste the code into the display. In Skyhold, add **seneschal** on its admin remote's
    **Configuration** page, paste it there, tick what voice may do, and save.
@@ -118,7 +118,7 @@ anyone, everyone signing in through it has to wait a little.
 
 ## Keeping it going
 
-**Back up.** On **General**, download a backup with a passphrase. It restores on any install, so
+**Back up.** On **Backup**, download a backup with a passphrase. It restores on any install, so
 keep the file and the passphrase somewhere else.
 
 **Update.** Back up first. Replace `compose.yaml` with the new release's, then run these with the
@@ -134,16 +134,17 @@ data for good.
 
 ## When something is wrong
 
-Start with the **Health** page: it names each part that is not working, and why.
+Start with the **Overview** page: it says what is not working or not set up, and links to where you
+put it right. **Show every part** lists the rest.
 
 | What you see                                           | What to do                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home Assistant does not find the character             | Expected with Docker's usual networking, which discovery does not cross. **Set up in Home Assistant** adds it by address                                                                                                                                                                |
-| Home Assistant cannot connect to the character         | Run `docker compose logs seneschal`. If it "refused a connection from an unlisted address", add Home Assistant's address on **General**. When both run on one computer, the address may be that of Docker's network, such as `172.18.0.1`                                               |
+| Home Assistant cannot connect to the character         | Run `docker compose logs seneschal`. If it "refused a connection from an unlisted address", add Home Assistant's address on **Connection**. When both run on one computer, the address may be that of Docker's network, such as `172.18.0.1`                                            |
 | Every request gets an answer in Home Assistant's words | In the character's assistant in Home Assistant, switch **Prefer handling commands locally** off                                                                                                                                                                                         |
 | Only some requests, such as playing an album, do       | An automation in Home Assistant with sentences of its own is answering them before the character is asked. Music Assistant's voice blueprint makes one. Switch that automation off under **Settings > Automations & scenes**. Anything only that automation could do then stops working |
 | The character does not control something               | Expose it to Assist in Home Assistant                                                                                                                                                                                                                                                   |
-| Speech is not understood, or there is no voice         | On **Speech**, press **Check** on each server, then **Test** to see what a speech-to-text server hears. If it hears the test but not you, turn on **Debug capture** on **Traces** for a while: it keeps each request's audio and text, so you can compare them                          |
+| Speech is not understood, or there is no voice         | On **Speech**, press **Check** on each server, then **Test** to see what a speech-to-text server hears. If it hears the test but not you, turn on **Debug capture** on **Request history** for a while: it keeps each request's audio and text, so you can compare them                 |
 | Signing in says the request came from another site     | Your reverse proxy changes the `Host` header, or its scheme for Seneschal is not `https`. See [Open it by a name](#open-it-by-a-name)                                                                                                                                                   |
 | The browser cannot open the page                       | Use `https`, and check that `docker compose ps` lists `seneschal` as healthy                                                                                                                                                                                                            |
 

@@ -47,19 +47,19 @@ Alarms, reminders and requests for later are kept in a calendar in Home Assistan
 - "What's on the calendar tomorrow?", "add dentist on Friday at three to the calendar"
 - "What's the weather like tomorrow?", "will it rain this afternoon?", "do I need an umbrella?"
 
-No calendar is read out until you choose it, in the calendar module's settings on **Modules**. One
+No calendar is read out until you choose it, in **Calendar** on **Skills**. One
 can be for everyone, or private to one person and read out only when their voice is recognised.
 
 ## Lists, meals and recipes
 
 - "Add milk and eggs to the shopping list", "what's on the shopping list?", "take milk off the
   shopping list"
-- "What's on my list?", for the list chosen for you in the lists module's settings
+- "What's on my list?", for the list chosen for you in **Lists** on **Skills**
 - "What's for dinner tonight?", "find a recipe for lasagne", "put lasagne on the meal plan for
   Friday"
 
 Lists are Home Assistant's to-do lists. Meals and recipes need [Mealie](https://mealie.io) in Home
-Assistant. Switch its module on, on **Modules**.
+Assistant. Switch **Recipes** on, on **Skills**.
 
 ## Music
 
@@ -68,8 +68,8 @@ Assistant. Switch its module on, on **Modules**.
 - "Carry on with my book", "stop the music in half an hour"
 - "Pause", "next", "turn it up", "volume five"
 
-Finding music needs [Music Assistant](https://www.music-assistant.io) in Home Assistant. Switch its
-module on, on **Modules**, then choose speakers on **Music**. Pausing and volume work without it.
+Finding music needs [Music Assistant](https://www.music-assistant.io) in Home Assistant. Switch
+**Music** on, on **Skills**, then choose speakers on **Music**. Pausing and volume work without it.
 
 ## Messages between rooms
 
@@ -114,6 +114,6 @@ meaning.
 ## What it will not do
 
 Seneschal does not itself move locks, alarm panels, blinds, garage doors, gates or valves, or run
-scripts, unless the administrator allows it in the Home Assistant module's settings. Home Assistant
+scripts, unless the administrator allows it in **Home control** on **Skills**. Home Assistant
 follows its own list: **anything exposed to Assist there can be controlled by anyone who can speak
 to a satellite.** Do not expose a lock that a visitor, or a voice through a window, should not open.

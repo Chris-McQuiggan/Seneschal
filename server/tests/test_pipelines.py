@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable
 from seneschal.api import HomeAssistantError, HomeAssistantUnavailable
 from seneschal.core.characters import Character
 from seneschal.core.ledger import MISSES
-from seneschal.core.pipelines import PipelineCheck
+from seneschal.core.pipelines import UNUSED, PipelineCheck
 from tests.test_admin_api import Api
 
 ALPHA = Character(id="alpha", name="Alpha", port=10700)
@@ -130,6 +130,16 @@ async def test_a_renamed_character_is_still_found_under_its_old_name() -> None:
     assert await found.check()
     assert found.problems("alpha") == ()
     assert found.owner("Alpha") == prime
+
+
+async def test_a_character_no_pipeline_uses_has_still_to_be_set_up(api: Api) -> None:
+    problems: dict[str, tuple[str, ...]] = {"isabeau": (UNUSED,)}
+    api.core.pipelines._problems = problems  # pyright: ignore[reportPrivateUsage]
+    character = api.core.health().components["character.isabeau"]
+    assert (character.state, character.needs_setup) == ("degraded", True)
+    problems["isabeau"] = (UNUSED, "pipeline 'Mixed' uses another voice")
+    character = api.core.health().components["character.isabeau"]
+    assert (character.state, character.needs_setup) == ("degraded", False)
 
 
 async def test_missed_transcripts_degrade_the_character(api: Api) -> None:

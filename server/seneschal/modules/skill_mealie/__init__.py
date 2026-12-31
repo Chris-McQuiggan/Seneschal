@@ -54,7 +54,7 @@ from seneschal.modules.skill_mealie.kitchen import (
 )
 from seneschal.modules.skill_mealie.when import ANSWERS, When
 
-#: How often Mealie is asked for today's plan, for the Health page, and how soon again when it
+#: How often Mealie is asked for today's plan, for the Overview page, and how soon again when it
 #: or Home Assistant did not answer.
 CHECK_S = 900.0
 CHECK_AGAIN_S = 60.0
@@ -471,7 +471,7 @@ class MealieSkill(Module[MealieSettings]):
             await asyncio.sleep(wait)
 
     async def _check(self) -> float:
-        """Look at Mealie for the Health page; how long until the next look."""
+        """Look at Mealie for the Overview page; how long until the next look."""
         try:
             if not await self._kitchen.installed():
                 self._problem = "Home Assistant has no Mealie"
@@ -488,7 +488,7 @@ class MealieSkill(Module[MealieSettings]):
 
     def health(self) -> Health:
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         if self._problem:
             return Health.degraded(self._problem)
         if not self._kitchen.answers:

@@ -1,4 +1,4 @@
-"""The sentences each tool is matched by, for the Modules page, and the administrator's own.
+"""The sentences each tool is matched by, for the Skills page, and the administrator's own.
 
 The administrator's sentences are files, `sentences/<locale>/*.json` in the data directory, in the
 structure modules use. The panel writes one of them, `panel.json`, and shows the others as they are.

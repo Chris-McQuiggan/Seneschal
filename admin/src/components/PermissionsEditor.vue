@@ -3,10 +3,12 @@
 // off here, so a skill added later is allowed too.
 import { useI18n } from "vue-i18n";
 import type { Permissions, SkillOut } from "../api/types";
+import { useParts } from "../parts";
 
 const props = defineProps<{ modelValue: Permissions; skills: SkillOut[] }>();
 const emit = defineEmits<{ "update:modelValue": [value: Permissions] }>();
 const { t } = useI18n();
+const { partName } = useParts();
 
 function denied(list: string[] | undefined, id: string): boolean {
 	return (list ?? []).includes(id);
@@ -57,8 +59,8 @@ function unknown(): string[] {
 			:model-value="!denied(modelValue.denied_skills, skill.id)"
 			:label="
 				skill.running
-					? skill.id
-					: t('permissions.notRunning', { skill: skill.id })
+					? partName(skill.id)
+					: t('permissions.notRunning', { skill: partName(skill.id) })
 			"
 			color="primary"
 			density="compact"

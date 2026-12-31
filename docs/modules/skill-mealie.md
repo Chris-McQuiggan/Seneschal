@@ -108,7 +108,7 @@ also finds recipes, and "it" is the recipe that is open. This module never tells
 Optional:
 
 - `shopping_list`: the Mealie list that ingredients go on. Default: the only one. The panel offers
-  Mealie's lists by name, on the **Modules** page, while the module is on. If there are several and
+  Mealie's lists by name, on the **Skills** page, while the module is on. If there are several and
   none is chosen, the character says so.
 
 The module is off until the administrator switches it on. It then reports whether Home Assistant has

@@ -26,6 +26,8 @@ log = logging.getLogger(__name__)
 INTERVAL_S = 300.0
 #: The option of a satellite's assistant select for Home Assistant's preferred pipeline.
 PREFERRED = "preferred"
+#: The problem of a character that no pipeline uses: it has still to be set up there.
+UNUSED = "no Home Assistant pipeline uses this character"
 
 
 class _Ha(Protocol):
@@ -156,7 +158,7 @@ class PipelineCheck:
             return False
         for cid, problems in found.items():
             if cid not in used:
-                problems.append("no Home Assistant pipeline uses this character")
+                problems.append(UNUSED)
         self._owners = owners
         previous = self._problems
         self._problems = {cid: tuple(p) for cid, p in found.items()}

@@ -61,7 +61,7 @@ from seneschal.modules.skill_music_assistant.players import (
     words,
 )
 
-#: How often the players are looked for, for the Health page, and how soon again while Home
+#: How often the players are looked for, for the Overview page, and how soon again while Home
 #: Assistant is away.
 CHECK_S = 900.0
 CHECK_AGAIN_S = 10.0
@@ -560,7 +560,7 @@ class MusicSkill(Module[MusicSettings]):
 
     def health(self) -> Health:
         if not self.host.home_assistant.connected:
-            return Health.down("Home Assistant unreachable")
+            return Health.without_home_assistant()
         if self._problem:
             return Health.degraded(self._problem)
         if self._finder.unknown:

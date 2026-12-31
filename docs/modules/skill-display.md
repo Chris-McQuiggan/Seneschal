@@ -61,8 +61,8 @@ Approved
   fan" is "200 degrees or 180 degrees fan".
 - "Play lasagne" that fits two videos is answered with "Which would you like: Beef lasagne or
   Vegetable lasagne?"; "the beef one" plays it. So is "open the calendar" on a display with two.
-- The administrator sees each client's commands on the **Display clients** page, with what to say for
-  them, and can switch any of them off for voice in Seneschal as well. On the **Modules** page they can
+- The administrator sees each client's commands on the **Displays** page, with what to say for
+  them, and can switch any of them off for voice in Seneschal as well. On the **Skills** page they can
   add sentences for an action, which every display then has.
 
 ## Configuration

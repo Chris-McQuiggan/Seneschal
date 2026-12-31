@@ -109,7 +109,7 @@ describe("the speaker ID service card", () => {
 		});
 		const wrapper = await mountCard();
 		const rows = wrapper.findAll("tbody tr").map((r) => r.text());
-		expect(rows[0]).toContain("This host (paired automatically)");
+		expect(rows[0]).toContain("This host (pairs itself once the service runs)");
 		expect(rows[0]).toContain("Never");
 		expect(rows[1]).toContain("Upstairs");
 		expect(rows[1]).not.toContain("Never");

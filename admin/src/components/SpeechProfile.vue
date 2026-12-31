@@ -194,9 +194,7 @@ async function save(): Promise<void> {
 				/>
 				<p class="text-body-2 mt-2">
 					{{ t("profile.speakerId") }}
-					<router-link to="/general">{{
-						t("profile.generalPage")
-					}}</router-link>
+					<router-link to="/speech">{{ t("profile.speechPage") }}</router-link>
 				</p>
 			</div>
 			<v-btn

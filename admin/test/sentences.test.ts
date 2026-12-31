@@ -1,7 +1,7 @@
 import { flushPromises } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ModuleOut, SentencesOut } from "../src/api/types";
-import ModulesView from "../src/views/ModulesView.vue";
+import SkillsView from "../src/views/SkillsView.vue";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
 
@@ -81,7 +81,8 @@ describe("sentences on the Modules page", () => {
 		const calls = core({
 			"PUT /sentences/core.clock.time/en": { status: 200, body: changed },
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.get('[data-test="toggle"]').trigger("click");
 		await wrapper.get('[data-test="toggle-sentences"]').trigger("click");
 		const tool = wrapper.get('[data-test="tool-sentences"]');
 		expect(tool.text()).toContain("what time is it [now]");
@@ -109,7 +110,8 @@ describe("sentences on the Modules page", () => {
 				},
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.get('[data-test="toggle"]').trigger("click");
 		await wrapper.get('[data-test="toggle-sentences"]').trigger("click");
 		const own = wrapper.get('[data-test="own"] textarea');
 		await own.setValue("time <x>");
@@ -130,7 +132,7 @@ describe("sentences on the Modules page", () => {
 				body: sentences({ tools: [] }),
 			},
 		});
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
 		expect(wrapper.get('[data-test="sentence-problems"]').text()).toContain(
 			"en: a clash",
 		);
@@ -142,7 +144,8 @@ describe("sentences on the Modules page", () => {
 
 	it("leaves sentences out while nothing matches them", async () => {
 		core({ "GET /sentences": { status: 409, body: { error: {} } } });
-		const { wrapper } = await mountAt("/modules", ModulesView);
+		const { wrapper } = await mountAt("/skills", SkillsView);
+		await wrapper.get('[data-test="toggle"]').trigger("click");
 		expect(wrapper.find('[data-test="toggle-sentences"]').exists()).toBe(false);
 		expect(wrapper.findAll('[data-test="module"]')).toHaveLength(1);
 	});

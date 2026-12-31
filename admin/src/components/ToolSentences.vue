@@ -7,12 +7,14 @@ import type {
 	SentencesOut,
 	ToolSentences as Tool,
 } from "../api/types";
+import { useParts } from "../parts";
 
 /** One tool's sentences: those it came with, and the administrator's own, edited here. */
 const props = defineProps<{ tool: Tool; locales: string[] }>();
 const emit = defineEmits<{ saved: [SentencesOut] }>();
 
 const { t } = useI18n();
+const { partName } = useParts();
 const drafts = reactive<Record<string, string>>({});
 const busy = ref("");
 const error = ref("");
@@ -68,7 +70,9 @@ async function save(locale: string): Promise<void> {
 			density="compact"
 			class="my-2"
 			:text="
-				t('modules.sentences.unmatched', { module: 'core.intent.templates' })
+				t('modules.sentences.unmatched', {
+					module: partName('core.intent.templates'),
+				})
 			"
 		/>
 		<template v-for="locale in locales" :key="locale">

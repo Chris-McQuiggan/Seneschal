@@ -179,7 +179,7 @@ Timers live in Home Assistant's timer lists ([ADR-008](../adr/ADR-008-timers-in-
 ## Satellites
 
 - ESPHome-protocol satellites (Voice PE, other ESPHome devices, Linux Voice Assistant) have two
-  wake words and two assistants, set through select entities. Seneschal's **Devices** page sets
+  wake words and two assistants, set through select entities. Seneschal's **Rooms and satellites** page sets
   them. It finds them by the translation keys in the entity registry, which do not change when a
   user renames an entity: `wake_word` and `wake_word_n` (options: the wake words' names and
   `no_wake_word`), `pipeline` and `pipeline_n` (options: the pipelines' names and `preferred`).

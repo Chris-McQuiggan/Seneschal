@@ -34,7 +34,7 @@ Approved
 ## User experience
 
 - "Set a timer in the kitchen for ten minutes" or a display's own command is understood exactly.
-- The administrator sees every sentence per tool on the **Modules** page, and can add their own. What
+- The administrator sees every sentence per tool on the **Skills** page, and can add their own. What
   displays may be asked is there while one of them can do it.
   The **Phrases** page tries a request to see which tool and arguments it gives. Trying runs
   nothing. A sentence that

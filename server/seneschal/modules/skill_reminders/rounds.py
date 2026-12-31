@@ -91,7 +91,7 @@ class Rounds:
     answered: dict[str, Instant] = field(default_factory=dict[str, Instant])
     #: Whom to tell when something is due, or was answered.
     on_change: Callable[[], None] = lambda: None
-    #: The alarm that could not ring last, for the Health page.
+    #: The alarm that could not ring last, for the Overview page.
     problem: str = ""
     _started: dict[Key, dict[str, Started]] = field(default_factory=dict[Key, dict[str, Started]])
     _tasks: set[asyncio.Task[None]] = field(default_factory=set[asyncio.Task[None]])

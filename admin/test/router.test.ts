@@ -44,9 +44,11 @@ describe("the router's guard", () => {
 			"GET /session": { status: 200, body: SESSION },
 			"DELETE /session": { status: 204 },
 		});
-		expect((await land("/sign-in")).name).toBe("health");
-		expect((await land("/general")).name).toBe("general");
-		expect((await land("/no/such/page")).name).toBe("health");
+		expect((await land("/sign-in")).name).toBe("overview");
+		// The names that these pages had before.
+		expect((await land("/general")).name).toBe("connection");
+		expect((await land("/modules")).name).toBe("skills");
+		expect((await land("/no/such/page")).name).toBe("overview");
 		expect(session.account?.name).toBe("admin");
 		await signOut();
 		expect(session.account).toBeNull();

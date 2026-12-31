@@ -4,8 +4,8 @@ import App from "../src/App.vue";
 import AccountsView from "../src/views/AccountsView.vue";
 import AuditView from "../src/views/AuditView.vue";
 import FirstAccountView from "../src/views/FirstAccountView.vue";
-import GeneralView from "../src/views/GeneralView.vue";
-import HealthView from "../src/views/HealthView.vue";
+import ConnectionView from "../src/views/ConnectionView.vue";
+import OverviewView from "../src/views/OverviewView.vue";
 import SignInView from "../src/views/SignInView.vue";
 import { resetSession } from "../src/session";
 import { fakeCore, mountAt, SESSION } from "./helpers";
@@ -72,7 +72,7 @@ describe("signing in", () => {
 			name: "admin",
 			password: "a long password",
 		});
-		expect(router.currentRoute.value.name).toBe("health");
+		expect(router.currentRoute.value.name).toBe("overview");
 	});
 
 	it("shows why a first account failed", async () => {
@@ -146,18 +146,25 @@ describe("the pages", () => {
 					status,
 					version: "0.0.0",
 					components: {
-						tts: { state: "down", reason: "no server answers" },
+						"core.tts.wyoming":
+							status === "ok"
+								? { state: "ok", reason: "" }
+								: { state: "down", reason: "no server answers" },
 						database: { state: "ok", reason: "" },
 					},
 					notices: ["A notice for the administrator."],
 				},
 			}),
 		});
-		const { wrapper } = await mountAt("/", HealthView);
-		expect(wrapper.text()).toContain("Something needs attention");
-		expect(wrapper.text()).toContain("no server answers");
+		const { wrapper } = await mountAt("/", OverviewView);
+		expect(wrapper.text()).toContain("Speech output isn't working.");
+		expect(wrapper.text()).toContain("No server answers.");
 		expect(wrapper.text()).toContain("A notice for the administrator.");
-		expect(wrapper.findAll("tbody tr")[0]?.text()).toContain("database");
+		expect(wrapper.text()).not.toContain("core.tts.wyoming");
+		await wrapper.get('[data-test="toggle-parts"]').trigger("click");
+		expect(wrapper.findAll('[data-test="part"]')[0]?.text()).toContain(
+			"core.tts.wyoming",
+		);
 		status = "ok";
 		await vi.advanceTimersByTimeAsync(10_000);
 		await flushPromises();
@@ -168,7 +175,7 @@ describe("the pages", () => {
 
 	it("shows a health error", async () => {
 		fakeCore({ ...SIGNED_IN, "GET /health": { status: 500 } });
-		const { wrapper } = await mountAt("/", HealthView);
+		const { wrapper } = await mountAt("/", OverviewView);
 		expect(wrapper.find(".v-alert").exists()).toBe(true);
 		wrapper.unmount();
 	});
@@ -186,7 +193,7 @@ describe("the pages", () => {
 				body: { ...SETTINGS, value: (call.body as { value: unknown }).value },
 			}),
 		});
-		const { wrapper } = await mountAt("/general", GeneralView);
+		const { wrapper } = await mountAt("/connection", ConnectionView);
 		expect(wrapper.text()).toContain("A token is stored");
 		expect(wrapper.text()).toContain("AB:CD");
 		const inputs = wrapper.findAll("input");
@@ -227,7 +234,7 @@ describe("the pages", () => {
 				},
 			},
 		});
-		const { wrapper } = await mountAt("/general", GeneralView);
+		const { wrapper } = await mountAt("/connection", ConnectionView);
 		expect(wrapper.text()).toContain("Secrets are locked");
 		expect(wrapper.text()).toContain(
 			"A certificate configured for this install.",

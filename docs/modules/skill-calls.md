@@ -229,7 +229,7 @@ person's app.
 
 ## Health and fallback
 
-Calls appear on the Health page only once they are set up. In stage 1 that means that a device chosen
+Calls appear on the Overview page only once they are set up. In stage 1 that means that a device chosen
 for the alert, and no longer in Home Assistant, degrades it.
 
 | Health     | Examples                                                                              | Behaviour and fallback                                                                 |

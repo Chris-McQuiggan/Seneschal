@@ -3,23 +3,31 @@
 		"title": "Seneschal",
 		"signOut": "Sign out",
 		"nav": {
-			"health": "Health",
+			"overview": "Overview",
 			"setup": "Setup",
-			"characters": "Characters",
-			"devices": "Devices",
+			"devices": "Rooms and satellites",
+			"displays": "Displays",
 			"people": "People",
-			"world": "World",
-			"displays": "Display clients",
-			"speech": "Speech",
 			"phrases": "Phrases",
-			"modules": "Modules",
-			"general": "General",
+			"calls": "Messages and help",
+			"music": "Music",
+			"characters": "Characters",
+			"world": "World",
+			"speech": "Speech",
+			"skills": "Skills",
+			"connection": "Connection",
+			"backup": "Backup",
+			"privacy": "Privacy",
 			"accounts": "Accounts",
 			"feedback": "Feedback",
-			"traces": "Traces",
-			"audit": "Audit log",
-			"calls": "Messages and help",
-			"music": "Music"
+			"traces": "Request history",
+			"audit": "Audit log"
+		},
+		"groups": {
+			"home": "Home",
+			"household": "Household",
+			"voice": "Voice",
+			"system": "System"
 		}
 	},
 	"common": {
@@ -54,22 +62,157 @@
 		"passkeyNotUsed": "No passkey was used. Try again, or sign in with your password."
 	},
 	"health": {
-		"title": "Health",
-		"status": {
-			"ok": "Everything is working",
-			"degraded": "Something needs attention",
-			"down": "Something is not working"
-		},
+		"notSetUp": "Not set up",
 		"state": {
 			"ok": "OK",
-			"degraded": "Degraded",
-			"down": "Down"
+			"degraded": "Needs attention",
+			"down": "Not working"
+		}
+	},
+	"overview": {
+		"title": "Overview",
+		"allWell": "Everything is working",
+		"attention": "These need a look:",
+		"part": {
+			"needsSetup": "{name} isn't set up.",
+			"degraded": "{name} needs attention.",
+			"down": "{name} isn't working."
 		},
-		"component": "Part",
-		"stateHeader": "State",
-		"reason": "Reason",
-		"notices": "Notices",
-		"version": "Version {version}"
+		"character": {
+			"needsSetup": "{name} isn't set up in Home Assistant, so nobody can talk to them.",
+			"degraded": "{name} needs attention.",
+			"down": "{name} isn't working."
+		},
+		"skill": "The skill “{name}”",
+		"setUp": "Set it up",
+		"look": "Have a look",
+		"waiting": "Waiting for it: {names}.",
+		"showParts": "Show every part",
+		"hideParts": "Hide every part",
+		"version": "Version {version} and updates"
+	},
+	"parts": {
+		"home_assistant": {
+			"name": "The connection to Home Assistant"
+		},
+		"rooms": {
+			"name": "The list of rooms"
+		},
+		"announcement": {
+			"name": "Announcing the characters on the network"
+		},
+		"export": {
+			"name": "Sending traces to your own collector"
+		},
+		"world": {
+			"name": "The world"
+		},
+		"database": {
+			"name": "The database"
+		},
+		"secrets": {
+			"name": "The store for passwords and tokens"
+		},
+		"speaker_id": {
+			"name": "Recognising people by voice"
+		},
+		"core": {
+			"stt": {
+				"wyoming": {
+					"name": "Speech recognition",
+					"does": "Turns what people say into words."
+				}
+			},
+			"tts": {
+				"wyoming": {
+					"name": "Speech output",
+					"does": "Gives the characters their voices."
+				}
+			},
+			"intent": {
+				"templates": {
+					"name": "Understanding requests",
+					"does": "Matches what was said with what the skills can do."
+				}
+			},
+			"responder": {
+				"templates": {
+					"name": "Wording of replies",
+					"does": "Puts answers in each character's own words."
+				}
+			},
+			"surface": {
+				"display": {
+					"name": "Showing on displays",
+					"does": "Tells displays who answers, what was heard and what is said."
+				}
+			},
+			"skill": {
+				"calendar": {
+					"name": "Calendar",
+					"does": "Says what is on, and adds to it."
+				},
+				"calls": {
+					"name": "Messages and help",
+					"does": "Says messages in other rooms, and calls for help."
+				},
+				"chat": {
+					"name": "Small talk",
+					"does": "Greetings, jokes and other small talk."
+				},
+				"clock": {
+					"name": "Clock",
+					"does": "Says the time and the date."
+				},
+				"display": {
+					"name": "Display control",
+					"does": "Controls displays by voice, and answers what they ask."
+				},
+				"feedback": {
+					"name": "Feedback",
+					"does": "Lets people report a wrong reply."
+				},
+				"homeassistant": {
+					"name": "Home control",
+					"does": "Controls the house, and hands on what no other skill answers."
+				},
+				"lists": {
+					"name": "Lists",
+					"does": "Shopping and to-do lists."
+				},
+				"maths": {
+					"name": "Maths",
+					"does": "Sums, percentages and converting measures."
+				},
+				"mealie": {
+					"name": "Recipes",
+					"does": "Recipes and meal plans from Mealie."
+				},
+				"music_assistant": {
+					"name": "Music",
+					"does": "Plays music with Music Assistant."
+				},
+				"random": {
+					"name": "Chance",
+					"does": "Tosses coins, rolls dice and picks for you."
+				},
+				"reminders": {
+					"name": "Alarms and reminders",
+					"does": "Wakes and reminds people."
+				},
+				"timers": {
+					"name": "Timers",
+					"does": "Sets timers and says how long is left."
+				},
+				"weather": {
+					"name": "Weather",
+					"does": "Says the weather and the forecast."
+				}
+			}
+		}
+	},
+	"privacy": {
+		"recording": "Seneschal keeps recordings only while debug capture is on. That is on the {traces} page."
 	},
 	"speech": {
 		"title": "Speech",
@@ -96,7 +239,7 @@
 		"remove": "Remove",
 		"add": "Add a server",
 		"uriInvalid": "A Wyoming server as tcp://host:port.",
-		"otherSettings": "Timeouts and other settings are on the Modules page.",
+		"otherSettings": "Timeouts and other settings are on the Skills page.",
 		"unreachable": "Could not be asked: {problem}.",
 		"offers": {
 			"stt": "{name} {version}: {installed} of {count} models installed; languages {languages}",
@@ -106,9 +249,6 @@
 			"stt": "It offers no speech-to-text.",
 			"tts": "It offers no text-to-speech."
 		},
-		"speakerId": "Speaker ID service",
-		"speakerIdNone": "No speaker ID service is paired, so every speaker is unknown.",
-		"pairOnGeneral": "Pair one on the General page",
 		"find": {
 			"title": "Find servers",
 			"intro": "Looks for Wyoming servers on the network for a few seconds: those announced over zeroconf (Wyoming servers started with --zeroconf), the compose file's whisper and piper services, and Home Assistant's host, where its Whisper and Piper apps answer once their ports are published in each app's network settings. In a container, announced servers are found only with host networking.",
@@ -126,11 +266,9 @@
 		}
 	},
 	"modules": {
-		"title": "Modules",
-		"intro": "Every installed module, what its manifest declares and how it is now. A module switched off is not started: its tools and sentences go with it, and the page says what happens instead. Its settings are kept.",
+		"title": "Skills",
+		"intro": "What Seneschal can do. Tap a skill to change its settings and what people say for it. One that is off keeps its settings.",
 		"toPhrases": "Try a request, or add phrases of your own",
-		"enabled": "On",
-		"off": "Off",
 		"confirmOff": "Switch off {id}? {effect}",
 		"version": "Version {version}",
 		"whileOff": "While it is off: {fallback}.",
@@ -190,12 +328,10 @@
 			"orphansHint": "They are kept, and matched again when the tool is back.",
 			"remove": "Remove"
 		},
-		"settings": "Settings",
-		"hideSettings": "Hide settings",
-		"noSettings": "This module has no settings.",
-		"settingsSaved": "Saved; the module is running with these settings.",
-		"settingsSavedOff": "Saved, for when the module is switched on.",
-		"settingsSavedFailed": "Saved, but the module did not start with these settings.",
+		"noSettings": "It has no settings.",
+		"settingsSaved": "Saved, and in use.",
+		"settingsSavedOff": "Saved, for when it is switched on.",
+		"settingsSavedFailed": "Saved, but it did not start with these settings.",
 		"setOn": "set on the {page} page",
 		"guardedAllowed": "Anyone who can speak to a satellite can control: {items}.",
 		"guarded": {
@@ -214,7 +350,7 @@
 		"private": "Private",
 		"privateOf": "{name} is private",
 		"privateHint": "Read out only when Seneschal recognises that person's voice.",
-		"nothingToUse": "There is nothing to choose from. The module has to be on, and Home Assistant has to have some.",
+		"nothingToUse": "There is nothing to choose from. The skill has to be on, and Home Assistant has to have some.",
 		"emptyIsDefault": "Leave empty for the default.",
 		"linesHint": "One per line, in order.",
 		"jsonHint": "As JSON.",
@@ -276,7 +412,7 @@
 					},
 					"mealie": {
 						"shopping_list": "Shopping list for recipes' ingredients",
-						"shopping_listHint": "One of Mealie's lists; Default is the only one. The lists show while the module is on and Home Assistant has Mealie."
+						"shopping_listHint": "One of Mealie's lists; Default is the only one. The lists show while the skill is on and Home Assistant has Mealie."
 					},
 					"weather": {
 						"weather": "Weather at home",
@@ -324,7 +460,14 @@
 					}
 				}
 			}
-		}
+		},
+		"others": "How it hears, understands and answers",
+		"enabledFor": "{name} is on",
+		"id": "Module",
+		"kinds": "Kind",
+		"inside": "Technical details",
+		"hideInside": "Hide technical details",
+		"off": "Off"
 	},
 	"phrases": {
 		"title": "Phrases",
@@ -346,7 +489,7 @@
 			"repliesHint": "One reply per line, for every character. {'{'}person{'}'} is the name of whoever is speaking; a reply with it is skipped when nobody knows. For a different reply from one character, open its responses from the {characters} page.",
 			"language": "Language",
 			"add": "Add small talk",
-			"off": "The small talk module is switched off, so none of this is used. Switch it on, on the {modules} page."
+			"off": "The small talk skill is switched off, so none of this is used. Switch it on, on the {modules} page."
 		},
 		"says": {
 			"understood": "Home Assistant understands: {does}.",
@@ -367,7 +510,7 @@
 				"now_only": "This is not passed on to Home Assistant, which only knows how things are now.",
 				"left_alone": "This is not passed on to Home Assistant, because it asks for something to be left as it is.",
 				"no_valid_targets": "This is not passed on to Home Assistant, which has nothing called “{unknown}”.",
-				"unavailable": "This is not passed on to Home Assistant, because its module is switched off.",
+				"unavailable": "This is not passed on to Home Assistant, because the skill for it is switched off.",
 				"other": "This is not passed on to Home Assistant: it has no sentence for it, and could misread it."
 			}
 		},
@@ -441,14 +584,14 @@
 		}
 	},
 	"general": {
-		"title": "General",
+		"title": "Connection",
 		"homeAssistant": "Home Assistant",
 		"token": "Long-lived access token",
 		"tokenHint": "For Seneschal's own non-administrator user in Home Assistant.",
 		"tokenStored": "A token is stored. Enter a new one to replace it.",
 		"tokenMissing": "No token is stored.",
 		"removeToken": "Remove the token",
-		"secretsLocked": "Secrets are locked, so the token cannot be read or changed. See Health for the reason.",
+		"secretsLocked": "Secrets are locked, so the token cannot be read or changed. The Overview page says why.",
 		"endpoints": "Character endpoints",
 		"certificate": "This panel's certificate",
 		"fingerprint": "SHA-256 fingerprint",
@@ -513,7 +656,7 @@
 	},
 	"restart": {
 		"seneschal": "Restart Seneschal",
-		"module": "Restart module",
+		"module": "Try again",
 		"confirm": "Restart Seneschal now? It is unavailable for a few seconds, and you may need to sign in again.",
 		"slow": "Seneschal has not come back yet. Reload this page in a moment.",
 		"afterChange": "This change takes effect only when Seneschal restarts. Restart Seneschal now? It is unavailable for a few seconds, and you may need to sign in again.",
@@ -547,7 +690,7 @@
 		"failed": "{section} was stored, but could not be put to use: {message}. It takes effect when Seneschal next starts."
 	},
 	"companions": {
-		"title": "Speaker identification service",
+		"title": "Recognising people by voice",
 		"connected": "Connected, version {version}.",
 		"connectedNotReady": "Connected, but not ready: {reason}",
 		"refused": "The last service to connect was refused: {reason}",
@@ -564,7 +707,8 @@
 		"pair": "Pair",
 		"showOnce": "Give these settings to the service \"{name}\". The token is shown only this once.",
 		"confirmRevoke": "Revoke the pairing \"{name}\"? Its service is disconnected and cannot connect again.",
-		"confirmRevokeLocal": "Revoke this host's pairing? Its service is disconnected until Seneschal restarts and pairs it again."
+		"confirmRevokeLocal": "Revoke this host's pairing? Its service is disconnected until Seneschal restarts and pairs it again.",
+		"localReady": "This host (pairs itself once the service runs)"
 	},
 	"people": {
 		"title": "People",
@@ -581,8 +725,8 @@
 		"scores": "Recent match scores",
 		"confirmDelete": "Remove {name}, with their voice profile and match scores?",
 		"confirmForget": "Remove {name}'s voice profile? They are no longer recognised until they enrol again.",
-		"secretsLocked": "Secrets are locked, so voice profiles cannot be read or made. See Health for the reason.",
-		"notReady": "The speaker ID service is not ready, so voices cannot be enrolled or recognised. See General.",
+		"secretsLocked": "Secrets are locked, so voice profiles cannot be read or made. The Overview page says why.",
+		"notReady": "The speaker ID service is not ready, so voices cannot be enrolled or recognised. The Speech page says why.",
 		"enrolTitle": "Enrol {name}'s voice",
 		"enrolIntro": "Read each sentence aloud in your normal voice, in a quiet room, about an arm's length from the microphone. At least {min} usable recordings are needed, and up to {max} are used. The recordings are not kept: only the voice profile made from them is.",
 		"record": "Record",
@@ -621,14 +765,15 @@
 		"satelliteIntro": "On {satellite}, say the wake word and then the sentence below. Each time, the next sentence is asked for; after {count} the enrolment finishes by itself.",
 		"satelliteProgress": "{count} of {needed} sentences",
 		"satelliteEnded": "The enrolment ended before it finished. Cancel, then start again to try once more.",
-		"needs": "What tools need",
-		"needsIntro": "A tool can need to know who is asking: by voice or by name, or by a voice only. A tool that needs a person asks for a name when it has none. This only makes a person harder to impersonate by accident; it never authorises anything.",
-		"needFor": "What {tool} needs",
+		"needs": "Who can ask for what",
+		"needsIntro": "Everyone can ask for everything unless you choose otherwise here. A request can need a voice or a name, or a recognised voice. When a name is needed and none is known, the character asks for one. This makes it harder to pass for somebody else by accident; it never permits anything.",
+		"needFor": "Who can ask for this: {tool}",
 		"need": {
 			"none": "Anyone",
 			"any": "A voice or a name",
 			"voice": "A recognised voice"
-		}
+		},
+		"asking": "{n} not for just anyone"
 	},
 	"accounts": {
 		"title": "Accounts",
@@ -642,7 +787,7 @@
 		"confirmDelete": "Delete the account {name}?"
 	},
 	"traces": {
-		"title": "Traces",
+		"title": "Request history",
 		"about": "The latest requests and how long each step took, kept for 7 days, at most 1,000 of them. They hold no transcripts and no names. While debug capture is on, what was said is kept separately.",
 		"refresh": "Refresh",
 		"none": "No requests yet.",
@@ -688,7 +833,7 @@
 		"clearConfirm": "Delete the audio and text of every captured request? The traces themselves stay.",
 		"cleared": "Deleted.",
 		"warning": "Debug capture is on: the audio and text of every request are recorded and kept for {n} hours.",
-		"warningLink": "Turn it off on the Traces page",
+		"warningLink": "Turn it off on the Request history page",
 		"captured": "recorded",
 		"heard": "What was said",
 		"nothingHeard": "Nothing was made out.",
@@ -703,7 +848,7 @@
 		"detail": "Detail"
 	},
 	"devices": {
-		"title": "Devices",
+		"title": "Rooms and satellites",
 		"intro": "Satellites in Home Assistant: the room each is in, its wake words and the character answering each.",
 		"refresh": "Read again from Home Assistant",
 		"none": "Home Assistant has no voice satellites yet. Add one there, then read again.",
@@ -998,7 +1143,7 @@
 		"licenceHint": "The terms it is shared under, as plain text. Saved as LICENCE in the character's folder."
 	},
 	"displays": {
-		"title": "Display clients",
+		"title": "Displays",
 		"intro": "Displays that show what the assistant is doing and that voice can control, such as a kitchen screen. Each connects to Seneschal with its own pairing and says what it can do; Seneschal works the same without any.",
 		"refresh": "Refresh",
 		"state": "State",
@@ -1184,7 +1329,6 @@
 		"hostHint": "For example speech.example or 192.0.2.20. Home Assistant's address is filled in to start with.",
 		"keepLocal": "If that computer is off, use the ones on this computer",
 		"speakerId": "Telling voices apart still runs on this computer. To run it on the other one instead, pair it on the",
-		"generalPage": "General page",
 		"look": "Look for them",
 		"kind": {
 			"stt": "Speech recogniser",

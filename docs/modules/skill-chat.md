@@ -73,7 +73,7 @@ much").
   greeting on Christmas Day can say so.
 - The lines are edited on the **Responses** page like any other.
 - **The administrator adds more ways to say each one,** in either of the two places that do this
-  already: sentences for a tool, on the **Modules** page, or a phrase of their own on the
+  already: sentences for a tool, on the **Skills** page, or a phrase of their own on the
   **Phrases** page ("ta very much" means "thank you").
 - `core.chat.sad` is answered kindly and plainly by every character, never with a joke. It gives no
   advice.

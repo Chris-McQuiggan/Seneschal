@@ -14,7 +14,7 @@ host, and on a Raspberry Pi 5 (8 GB) when one is available; the Pi 5 run holds u
 - [ ] A reply of about ten words is synthesised in under 400 ms (the `tts` trace).
 - [ ] The four containers together use under 2 GB.
 - [ ] Two satellites asked at the same moment are both answered, each correctly.
-- [ ] With speech-to-text stopped, a request fails as the design says and **Health** names the
+- [ ] With speech-to-text stopped, a request fails as the design says and **Overview** names the
       server; with text-to-speech stopped, the character speaks its fallback line; with speaker ID
       stopped, commands still work and the person is unknown.
 - [ ] The host stays cool enough not to slow down through 100 requests in a row.

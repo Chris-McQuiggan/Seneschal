@@ -167,7 +167,7 @@ class HomeAssistantSkill(Module[HomeAssistantSkillSettings]):
     def health(self) -> Health:
         if self.host.home_assistant.connected:
             return Health.ok()
-        return Health.down("Home Assistant is not connected")
+        return Health.without_home_assistant()
 
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext

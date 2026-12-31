@@ -40,7 +40,7 @@ satellite.
 - "Set a timer in the kitchen for ten minutes" from another room starts it on a kitchen
   satellite's list, and the reply names the kitchen.
 - From the HA app's text chat, a timer request asks "which room?" and keeps listening.
-- On the **Devices** page the administrator can choose which satellite holds a room's timers when
+- On the **Rooms and satellites** page the administrator can choose which satellite holds a room's timers when
   a room has several.
 
 ## Configuration
@@ -225,7 +225,7 @@ A satellite without the switch still takes part, by speaking:
 - If no satellite involved has one, nothing says that the timer was dealt with, so it announces
   three times in all, 30 seconds apart, and stops sooner if anyone asks a character to stop. The
   satellite that holds the timer is then silenced on the satellite itself.
-- The **Devices** page says which satellites cannot ring for another room.
+- The **Rooms and satellites** page says which satellites cannot ring for another room.
 
 ### How it works
 

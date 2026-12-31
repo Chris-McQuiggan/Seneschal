@@ -2,7 +2,7 @@
 
 A satellite is what hears you and speaks: a Home Assistant Voice Preview Edition, for example, or [a
 Linux computer with a microphone and a speaker](../../packaging/satellite/README.md). Add it to Home
-Assistant first. It then appears on Seneschal's **Devices** page.
+Assistant first. It then appears on Seneschal's **Rooms and satellites** page.
 
 ## Which room it is in
 
@@ -10,7 +10,7 @@ Put each satellite in an area in Home Assistant. That is how "turn on the lights
 where you are. The room comes only from the satellite that heard you. Seneschal does not track
 anyone.
 
-You can choose another room on **Devices**, but that counts only for what Seneschal does itself.
+You can choose another room on **Rooms and satellites**, but that counts only for what Seneschal does itself.
 Setting the area in Home Assistant is better.
 
 ## Who answers

@@ -767,7 +767,7 @@ async def test_health(ha: WeatherHa) -> None:
     ask = Asking(ha)
     assert await checked(ask) == Health.ok()
     ha.connected = False
-    assert ask.skill.health() == Health.down("Home Assistant unreachable")
+    assert ask.skill.health() == Health.without_home_assistant()
     ha.connected = True
     gone = Asking(ha, weather="weather.gone")
     assert await checked(gone) == Health.degraded("weather.gone is not there, or is denied")

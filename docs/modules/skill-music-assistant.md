@@ -83,7 +83,7 @@ Not tried with a streaming service, real speakers or speech.
 - When the person is known, by their voice or because they said who they are, music plays as their
   Music Assistant user: their playlists, their history and their place in a book. Anyone else plays
   as Seneschal's user. The character never asks who is speaking just to play music.
-- Lines are edited on the **Responses** page and sentences on the **Modules** page, like any other
+- Lines are edited on the **Responses** page and sentences on the **Skills** page, like any other
   tool's.
 
 ### What stays with Home Assistant
@@ -112,7 +112,7 @@ On the panel's **Music** page. Optional:
 Groups of speakers are made in Music Assistant. A group called "Upstairs" is used for "upstairs",
 whichever speakers it has.
 
-The module is off until the administrator switches it on, on the **Modules** page. It then reports
+The module is off until the administrator switches it on, on the **Skills** page. It then reports
 whether Home Assistant has Music Assistant.
 
 ## Integration
@@ -150,7 +150,7 @@ the non-administrator user:
 - **Whose music.** `play_media` and `get_library` take a `username`, the Music Assistant user to act
   as; the module gives the person's from `listeners`. Without one, Music Assistant uses the user
   linked to Seneschal's in Home Assistant, or its default. A name Music Assistant does not know is
-  tried again without it, and shown on the Health page.
+  tried again without it, and shown on the Overview page.
 - **What a voice match decides here** is whose playlists, history and place in a book are used, and
   nothing else. Someone mistaken for another person could hear that person's playlists, or move their
   place in a book. It gives control of no player that a stranger's request would not (ADR-006).
@@ -166,7 +166,7 @@ the non-administrator user:
   asks, it is saved for the one Music Assistant user that Home Assistant is connected as.
 - **Limits on control** are those of `core.skill.homeassistant` (ADR-012): a player that its list of
   patterns denies is not used, and is not named. While that module is off nothing keeps the list, so
-  no player may be used, and the Health page says so.
+  no player may be used, and the Overview page says so.
 
 A request takes as long as Music Assistant's search. After 10 seconds it gives `core.music.failed`, though
 the music may still start.

@@ -3,13 +3,13 @@ import {
 	mdiAccountMultiple,
 	mdiAccountCircle,
 	mdiAccountVoice,
-	mdiCog,
+	mdiBackupRestore,
 	mdiCastle,
 	mdiChartTimelineVariant,
 	mdiMonitorDashboard,
-	mdiHeartPulse,
 	mdiHistory,
 	mdiHomeImportOutline,
+	mdiLanConnect,
 	mdiLogout,
 	mdiMessageAlert,
 	mdiMessageText,
@@ -17,7 +17,9 @@ import {
 	mdiMusic,
 	mdiPhoneAlert,
 	mdiPuzzle,
+	mdiShieldAccount,
 	mdiSpeaker,
+	mdiViewDashboard,
 } from "@mdi/js";
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -31,24 +33,46 @@ const router = useRouter();
 const route = useRoute();
 const drawer = ref<boolean | null>(null);
 
-const pages = [
-	{ to: "/", icon: mdiHeartPulse, label: "app.nav.health" },
-	{ to: "/setup", icon: mdiHomeImportOutline, label: "app.nav.setup" },
-	{ to: "/characters", icon: mdiAccountVoice, label: "app.nav.characters" },
-	{ to: "/devices", icon: mdiSpeaker, label: "app.nav.devices" },
-	{ to: "/people", icon: mdiAccountCircle, label: "app.nav.people" },
-	{ to: "/world", icon: mdiCastle, label: "app.nav.world" },
-	{ to: "/displays", icon: mdiMonitorDashboard, label: "app.nav.displays" },
-	{ to: "/speech", icon: mdiMicrophone, label: "app.nav.speech" },
-	{ to: "/phrases", icon: mdiMessageText, label: "app.nav.phrases" },
-	{ to: "/calls", icon: mdiPhoneAlert, label: "app.nav.calls" },
-	{ to: "/music", icon: mdiMusic, label: "app.nav.music" },
-	{ to: "/modules", icon: mdiPuzzle, label: "app.nav.modules" },
-	{ to: "/general", icon: mdiCog, label: "app.nav.general" },
-	{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
-	{ to: "/feedback", icon: mdiMessageAlert, label: "app.nav.feedback" },
-	{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },
-	{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
+const groups = [
+	{
+		label: "app.groups.home",
+		pages: [
+			{ to: "/", icon: mdiViewDashboard, label: "app.nav.overview" },
+			{ to: "/setup", icon: mdiHomeImportOutline, label: "app.nav.setup" },
+			{ to: "/devices", icon: mdiSpeaker, label: "app.nav.devices" },
+			{ to: "/displays", icon: mdiMonitorDashboard, label: "app.nav.displays" },
+		],
+	},
+	{
+		label: "app.groups.household",
+		pages: [
+			{ to: "/people", icon: mdiAccountCircle, label: "app.nav.people" },
+			{ to: "/phrases", icon: mdiMessageText, label: "app.nav.phrases" },
+			{ to: "/calls", icon: mdiPhoneAlert, label: "app.nav.calls" },
+			{ to: "/music", icon: mdiMusic, label: "app.nav.music" },
+		],
+	},
+	{
+		label: "app.groups.voice",
+		pages: [
+			{ to: "/characters", icon: mdiAccountVoice, label: "app.nav.characters" },
+			{ to: "/world", icon: mdiCastle, label: "app.nav.world" },
+			{ to: "/speech", icon: mdiMicrophone, label: "app.nav.speech" },
+			{ to: "/skills", icon: mdiPuzzle, label: "app.nav.skills" },
+		],
+	},
+	{
+		label: "app.groups.system",
+		pages: [
+			{ to: "/connection", icon: mdiLanConnect, label: "app.nav.connection" },
+			{ to: "/backup", icon: mdiBackupRestore, label: "app.nav.backup" },
+			{ to: "/privacy", icon: mdiShieldAccount, label: "app.nav.privacy" },
+			{ to: "/accounts", icon: mdiAccountMultiple, label: "app.nav.accounts" },
+			{ to: "/feedback", icon: mdiMessageAlert, label: "app.nav.feedback" },
+			{ to: "/traces", icon: mdiChartTimelineVariant, label: "app.nav.traces" },
+			{ to: "/audit", icon: mdiHistory, label: "app.nav.audit" },
+		],
+	},
 ] as const;
 
 // Asked again on every page: another administrator may have turned debug capture on or off, and
@@ -84,9 +108,17 @@ async function leave(): Promise<void> {
 				</v-btn>
 			</v-app-bar>
 			<v-navigation-drawer v-model="drawer">
-				<v-list nav>
+				<v-list
+					v-for="group in groups"
+					:key="group.label"
+					nav
+					density="compact"
+					role="group"
+					:aria-label="t(group.label)"
+				>
+					<v-list-subheader>{{ t(group.label) }}</v-list-subheader>
 					<v-list-item
-						v-for="page in pages"
+						v-for="page in group.pages"
 						:key="page.to"
 						:to="page.to"
 						:prepend-icon="page.icon"

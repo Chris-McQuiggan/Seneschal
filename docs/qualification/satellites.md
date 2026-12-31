@@ -16,7 +16,7 @@ satellite.
 
 ## Wake words and characters
 
-- [ ] The **Devices** page lists the satellite, in its room.
+- [ ] The **Rooms and satellites** page lists the satellite, in its room.
 - [ ] It sets two wake words and two characters, and says that the satellite agrees.
 - [ ] From 3 m in a quiet room, each wake word works 9 times out of 10, and its own character answers,
       each in its own voice (criteria 1 and 2).

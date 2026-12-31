@@ -335,7 +335,9 @@ class Rooms:
         if self.problem:
             return Health.degraded(self.problem)
         if not self._loaded:
-            return Health.degraded("registries not read yet")
+            return Health(
+                state="degraded", reason="registries not read yet", because="home_assistant"
+            )
         if missing:
             return Health.degraded(
                 "a room override names an area Home Assistant no longer has: " + ", ".join(missing)

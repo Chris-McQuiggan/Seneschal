@@ -2664,6 +2664,16 @@
 			"additionalProperties": false,
 			"description": "A module's or a connection's health, with a reason the admin panel can show.",
 			"properties": {
+				"because": {
+					"default": "",
+					"title": "Because",
+					"type": "string"
+				},
+				"needs_setup": {
+					"default": false,
+					"title": "Needs Setup",
+					"type": "boolean"
+				},
 				"reason": {
 					"default": "",
 					"title": "Reason",
@@ -3104,7 +3114,7 @@
 		},
 		"ModuleOut": {
 			"additionalProperties": false,
-			"description": "An installed module, from its manifest, and how it is now (ADR-014: the Modules page).",
+			"description": "An installed module, from its manifest, and how it is now (ADR-014: the Skills page).",
 			"properties": {
 				"enabled": {
 					"title": "Enabled",
@@ -5583,7 +5593,7 @@
 		},
 		"SentencesOut": {
 			"additionalProperties": false,
-			"description": "Every sentence Seneschal matches, by tool (the Modules page).",
+			"description": "Every sentence Seneschal matches, by tool (the Skills page).",
 			"properties": {
 				"locales": {
 					"items": {

@@ -613,13 +613,22 @@ describe("the People page", () => {
 			"PUT /tools/core.clock.time/person": { status: 204 },
 		});
 		const { wrapper } = await mountAt("/people", PeopleView);
-		expect(wrapper.text()).toContain("What tools need");
+		const needs = wrapper.get('[data-test="needs"]');
+		expect(needs.text()).toContain("Who can ask for what");
+		// Folded, by skill.
+		expect(needs.find('[data-tool="core.clock.time"]').exists()).toBe(false);
+		expect(needs.find('[data-test="asking"]').exists()).toBe(false);
+		await needs.get('[data-skill="core.skill.clock"] button').trigger("click");
+		await flushPromises();
 		expect(wrapper.find('[data-tool="core.clock.time"]').text()).toContain(
 			"Say the time",
 		);
 		const select = wrapper.findComponent(VSelect);
 		select.vm.$emit("update:modelValue", "voice");
 		await flushPromises();
+		expect(needs.get('[data-test="asking"]').text()).toBe(
+			"1 not for just anyone",
+		);
 		select.vm.$emit("update:modelValue", "none");
 		await flushPromises();
 		const puts = calls.filter((c) => c.method === "PUT").map((c) => c.body);

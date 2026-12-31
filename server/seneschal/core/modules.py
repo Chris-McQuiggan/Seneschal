@@ -54,7 +54,7 @@ from seneschal.core.settings import SettingsStore
 log = logging.getLogger(__name__)
 
 ENTRY_POINT_GROUP = "seneschal.modules"
-#: The settings key of which modules are switched off (ADR-014: the Modules page).
+#: The settings key of which modules are switched off (ADR-014: the Skills page).
 MODULES_SETTINGS = "modules"
 
 type ModuleClass = type[Module[BaseModel]]

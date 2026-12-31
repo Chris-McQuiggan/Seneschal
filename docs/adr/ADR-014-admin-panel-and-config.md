@@ -37,6 +37,20 @@ the administrator also edits by hand would give settings two writers.
      default ([ADR-022](ADR-022-observability.md)).
    - **Health**, **Traces**, **Audit log**, **Backup and restore** (voice data excluded unless
      included for that backup), **Settings export and import**, **Updates**.
+
+   *Amended 2026-12-31:* the pages are grouped by what someone comes to do, and named in plain words.
+   What each can do is unchanged.
+
+   - **Home**: Overview (was Health, with Updates), Setup, Rooms and satellites (was Devices), Displays
+     (was Display clients).
+   - **Household**: People, Phrases, Messages and help, Music.
+   - **Voice**: Characters, World, Speech (with the speaker ID service and its pairings), Skills (was
+     Modules).
+   - **System**: Connection (Home Assistant, the character endpoints, the certificate and monitoring),
+     Backup (with settings export and import), Privacy (how long things are kept), Accounts, Feedback,
+     Request history (was Traces), Audit log.
+
+   The Overview shows only what needs attention, and folds the rest away.
 3. **Settings live in the database**, validated by Pydantic models, and change only through the
    panel and the Admin API, each change in the audit log. They can be exported as JSON with a
    `version` key and no secrets, to review, keep in version control or copy to another install,
