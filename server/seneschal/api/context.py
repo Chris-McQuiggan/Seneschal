@@ -66,6 +66,8 @@ class RequestContext(BaseModel):
     #: The outcome of the last reply on this satellite or in this chat, such as
     #: `core.ha.done.timer_started`, while it is recent enough that "it" is what that was about.
     after: str | None = None
+    #: The entity IDs in Home Assistant that that reply was about (`Outcome.about`), for as long.
+    about: tuple[str, ...] = ()
     #: Which turn of the conversation it is in. Requests in one sentence are in the same one, and so
     #: is the answer to what one of them asked: what they were about together is "them" after that.
     #: None outside a conversation.

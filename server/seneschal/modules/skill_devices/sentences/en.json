@@ -1,0 +1,904 @@
+{
+	"intents": {
+		"core.devices.adjust": {
+			"data": [
+				{
+					"sentences": [
+						"(dim|darken|lower|soften) <devices_lights> [down] [<devices_much>]",
+						"(dim|darken) <devices_in> [<devices_much>]",
+						"(dim|darken) [the] {area:room} [<devices_much>]"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "dimmer"
+					}
+				},
+				{
+					"sentences": [
+						"(brighten|lighten) [up] <devices_lights> [up] [<devices_much>]",
+						"(brighten|lighten) [up] ([the] {area:room}|this room|it in here) [up] [<devices_much>]"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "brighter"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|bring|put|take) <devices_lights> {devices_up:way} [<devices_much>] [<devices_in>]",
+						"(turn|bring|put|take) {devices_up:way} <devices_lights> [<devices_much>]",
+						"<devices_lights> {devices_up:way} [<devices_much>]",
+						"(make|get|have) <devices_lights> [<devices_much>] {devices_bright:way}",
+						"[<devices_lights>] [<devices_much>] {devices_bright:way} <devices_in>",
+						"[<devices_much>] {devices_bright:way} (light|lights) [<devices_in>]",
+						"(make|get) (it|this room|things) [<devices_much>] {devices_bright:way} <devices_in>",
+						"(make|get) (this room|[the] {area:room}) [<devices_much>] {devices_bright:way}",
+						"<devices_wish> [<devices_much>] {devices_bright:way} <devices_in>",
+						"(make|get|have) <devices_lights> [<devices_much>] {devices_warm:way}",
+						"[a] [<devices_much>] {devices_warm:way} (light|lights) [<devices_in>]"
+					],
+					"slots": {
+						"kind": "light"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|put|set|bring|make) <devices_lights> [up] [to|at|on] <devices_full>",
+						"<devices_lights> [to|at|on] <devices_full>",
+						"<devices_full> <devices_in>",
+						"(turn|bring|put) <devices_lights> (all the way|right|fully) up",
+						"(make|have) <devices_lights> as bright as (they|it) (go|goes|can be|can go|get|gets)"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "up",
+						"amount": "most"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|put|set|bring|dim) <devices_lights> [down] [to|at|on] <devices_least>",
+						"(turn|bring|put|dim) <devices_lights> (all the way|right|fully) down",
+						"(make|have|dim) <devices_lights> as (low|dim|dark) as (they|it) (go|goes|can be|can go|get|gets)",
+						"(turn|bring|put) <devices_lights> [down] as low as (they|it) (go|goes|can be|can go|get|gets)"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "down",
+						"amount": "most"
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> bright <devices_in>",
+						"<devices_lights> (is|are) <devices_too> bright",
+						"[the] {area:room} is <devices_too> bright"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "dimmer",
+						"complaint": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> (dark|dim|gloomy|dingy) <devices_in>",
+						"(it's|it is) not (bright|light) enough [<devices_in>]",
+						"(it isn't|it's not) (bright|light) enough [<devices_in>]",
+						"<devices_lights> (is|are) <devices_too> (dim|dark|low)",
+						"[the] {area:room} is <devices_too> (dark|dim|gloomy|dingy)"
+					],
+					"slots": {
+						"kind": "light",
+						"way": "brighter",
+						"complaint": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|bring|put|take) <devices_heating> {devices_up:way} [<devices_much>] [<devices_in>]",
+						"(turn|bring|put|take) {devices_up:way} <devices_heating> [<devices_much>] [<devices_in>]",
+						"<devices_heating> {devices_up:way} [<devices_much>]",
+						"(make|get|have) <devices_heating> [<devices_much>] {devices_warm:way}",
+						"[<devices_much>] {devices_warm:way} <devices_in>",
+						"(make|get) (it|this room|things) [<devices_much>] {devices_warm:way} <devices_in>",
+						"(make|get) (this room|[the] {area:room}) [<devices_much>] {devices_warm:way}",
+						"<devices_wish> [<devices_much>] {devices_warm:way} <devices_in>"
+					],
+					"slots": {
+						"kind": "climate"
+					}
+				},
+				{
+					"sentences": [
+						"(warm|heat) (it|things) up [<devices_much>] <devices_in>",
+						"(warm|heat) [up] (this room|[the] {area:room}) [up] [<devices_much>]",
+						"(raise|increase) <devices_heating> [<devices_much>]"
+					],
+					"slots": {
+						"kind": "climate",
+						"way": "warmer"
+					}
+				},
+				{
+					"sentences": [
+						"cool (it|things) down [<devices_much>] <devices_in>",
+						"cool [down] (this room|[the] {area:room}) [down] [<devices_much>]",
+						"(lower|reduce|decrease) <devices_heating> [<devices_much>]"
+					],
+					"slots": {
+						"kind": "climate",
+						"way": "cooler"
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> (cold|chilly|cool) [<devices_in>]",
+						"(it's|it is) (not warm enough|freezing) <devices_in>",
+						"(it isn't|it's not|it is not) warm enough [<devices_in>]",
+						"[the] {area:room} is <devices_too> (cold|chilly|cool)"
+					],
+					"slots": {
+						"kind": "climate",
+						"way": "warmer",
+						"complaint": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> (hot|warm) [<devices_in>]",
+						"(it's|it is) (boiling|roasting) <devices_in>",
+						"[the] {area:room} is <devices_too> (hot|warm)"
+					],
+					"slots": {
+						"kind": "climate",
+						"way": "cooler",
+						"complaint": "yes"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|bring|put|take) <devices_fan> {devices_up:way} [<devices_much>]",
+						"(turn|bring|put|take) {devices_up:way} <devices_fan> [<devices_much>]",
+						"<devices_fan> {devices_up:way} [<devices_much>]",
+						"(make|get|have) <devices_fan> [go] [<devices_much>] {devices_fast:way}"
+					],
+					"slots": {
+						"kind": "fan"
+					}
+				},
+				{
+					"sentences": [
+						"speed [up] <devices_fan> [up] [<devices_much>]"
+					],
+					"slots": {
+						"kind": "fan",
+						"way": "faster"
+					}
+				},
+				{
+					"sentences": [
+						"slow [down] <devices_fan> [down] [<devices_much>]"
+					],
+					"slots": {
+						"kind": "fan",
+						"way": "slower"
+					}
+				},
+				{
+					"sentences": [
+						"(turn|bring|put|take) <devices_it> {devices_up:way} [<devices_much>] [again]",
+						"(turn|bring|put|take) {devices_up:way} <devices_it> [<devices_much>]",
+						"{devices_up:way} <devices_much>",
+						"(make|have|get) <devices_it> [<devices_much>] {devices_any:way} [again]",
+						"<devices_wish> [<devices_much>] {devices_any:way}",
+						"[<devices_so>] [<devices_much>] {devices_any:way} [again]",
+						"<devices_it> [<devices_much>] {devices_any:way}"
+					],
+					"slots": {
+						"it": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> bright"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "dimmer",
+						"complaint": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"<devices_is_too> (dark|dim|gloomy|dingy)"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "brighter",
+						"complaint": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"dim <devices_it> [down] [<devices_much>]",
+						"<devices_too> bright"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "dimmer"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(brighten|lighten) <devices_it> [up] [<devices_much>]",
+						"<devices_too> (dim|dark)"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "brighter"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"[(turn|put|set|make) <devices_it>] [up] [to|at|on] <devices_full>",
+						"[(turn|make|have) <devices_it>] as bright as (it|they) (go|goes|can be|can go|get|gets)"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "brighter",
+						"amount": "most"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"[(turn|put|set|make) <devices_it>] [down] [to|at|on] <devices_least>",
+						"[(turn|make|have|dim) <devices_it>] [down] as (low|dim|dark) as (it|they) (go|goes|can be|can go|get|gets)"
+					],
+					"slots": {
+						"it": "yes",
+						"way": "down",
+						"amount": "most"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"[<devices_so>] [<devices_even>] more [please]",
+						"[<devices_so>] {devices_amount:amount} more"
+					],
+					"slots": {
+						"more": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(dim|darken) [the|my|our] {devices_name:name} [<devices_much>]"
+					],
+					"slots": {
+						"way": "dimmer"
+					},
+					"metadata": {
+						"without": {
+							"name": "devices_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(brighten|lighten) [up] [the|my|our] {devices_name:name} [<devices_much>]"
+					],
+					"slots": {
+						"way": "brighter"
+					},
+					"metadata": {
+						"without": {
+							"name": "devices_no_name"
+						}
+					}
+				},
+				{
+					"sentences": [
+						"(turn|bring|put) [the|my|our] {devices_name:name} {devices_up:way} [<devices_much>]",
+						"(turn|bring|put) {devices_up:way} [the|my|our] {devices_name:name} [<devices_much>]",
+						"(make|get|have) [the|my|our] {devices_name:name} [<devices_much>] {devices_any:way}"
+					],
+					"metadata": {
+						"without": {
+							"name": "devices_no_name"
+						}
+					}
+				}
+			]
+		},
+		"core.devices.it": {
+			"data": [
+				{
+					"sentences": [
+						"(turn|switch|shut) <devices_it> [back] off [again|now]",
+						"(turn|switch|shut) off <devices_it> [again|now]",
+						"[back] off again"
+					],
+					"slots": {
+						"power": "off"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(turn|switch|put) <devices_it> [back] on [again|now]",
+						"(turn|switch) on <devices_it> [again|now]",
+						"[back] on again"
+					],
+					"slots": {
+						"power": "on"
+					},
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(set|turn|put|make|change|dim|brighten|bring) <devices_it> [up|down] [to|at] {devices_percent:percent}[ ](%|percent|per cent)",
+						"[<devices_so>] [to|at|make that] {devices_percent:percent}[ ](%|percent|per cent)"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(set|turn|put|make|change|bring) <devices_it> [up|down] [to|at] {devices_degrees:degrees}[ ](°|degrees|degree) [celsius|fahrenheit]",
+						"[<devices_so>] [to|at|make that] {devices_degrees:degrees}[ ](°|degrees|degree) [celsius|fahrenheit]"
+					],
+					"metadata": {
+						"first": true
+					}
+				},
+				{
+					"sentences": [
+						"(set|turn|make|change|paint) <devices_it> [to|into] [a|the colour|the color] {devices_colour:colour}"
+					],
+					"metadata": {
+						"first": true
+					}
+				}
+			]
+		},
+		"core.devices.all_off": {
+			"data": [
+				{
+					"sentences": [
+						"(turn|switch|shut) (everything|every thing|it all|all of it|the lot|absolutely everything|all the things) off [<devices_in>]",
+						"(turn|switch|shut) off (everything|every thing|it all|all of it|the lot|absolutely everything|all the things) [<devices_in>]",
+						"(everything|every thing|it all|all of it|the lot|absolutely everything|all the things) off [<devices_in>]",
+						"(turn|switch|shut) (the|this) (whole|entire) room off",
+						"(turn|switch|shut) off (the|this) (whole|entire) room"
+					]
+				},
+				{
+					"sentences": [
+						"(turn|switch|shut) (everything|every thing|it all|all of it|the lot|absolutely everything|all the things) off <devices_home>",
+						"(turn|switch|shut) off (everything|every thing|it all|all of it|the lot|absolutely everything|all the things) <devices_home>",
+						"(everything|every thing|it all|all of it|the lot|absolutely everything|all the things) off <devices_home>",
+						"(turn|switch|shut) off (the|this) (whole|entire) (house|home|flat|apartment|place)",
+						"(turn|switch|shut) (the|this) (whole|entire) (house|home|flat|apartment|place) off"
+					],
+					"slots": {
+						"home": "yes"
+					}
+				}
+			]
+		},
+		"core.devices.undo": {
+			"data": [
+				{
+					"sentences": [
+						"(undo|revert|reverse|cancel) [<devices_it>]",
+						"[no] (put|change|turn|set|bring) <devices_it> back [again]",
+						"[no] (put|change|turn|set|bring) <devices_it> back (to|the way|to the way|to how|how|as|like) <devices_it> (was|were) [before]",
+						"[(go|change|put it|put them)] back to (how|the way|what) <devices_it> (was|were) [before]",
+						"[no] take that back"
+					],
+					"metadata": {
+						"first": true
+					}
+				}
+			]
+		}
+	},
+	"language": "en",
+	"lists": {
+		"devices_up": {
+			"values": [
+				{
+					"in": "up",
+					"out": "up"
+				},
+				{
+					"in": "down",
+					"out": "down"
+				}
+			]
+		},
+		"devices_bright": {
+			"values": [
+				{
+					"in": "brighter",
+					"out": "brighter"
+				},
+				{
+					"in": "lighter",
+					"out": "brighter"
+				},
+				{
+					"in": "less dim",
+					"out": "brighter"
+				},
+				{
+					"in": "less dark",
+					"out": "brighter"
+				},
+				{
+					"in": "dimmer",
+					"out": "dimmer"
+				},
+				{
+					"in": "darker",
+					"out": "dimmer"
+				},
+				{
+					"in": "less bright",
+					"out": "dimmer"
+				},
+				{
+					"in": "softer",
+					"out": "dimmer"
+				}
+			]
+		},
+		"devices_warm": {
+			"values": [
+				{
+					"in": "warmer",
+					"out": "warmer"
+				},
+				{
+					"in": "hotter",
+					"out": "warmer"
+				},
+				{
+					"in": "less cold",
+					"out": "warmer"
+				},
+				{
+					"in": "cooler",
+					"out": "cooler"
+				},
+				{
+					"in": "colder",
+					"out": "cooler"
+				},
+				{
+					"in": "less warm",
+					"out": "cooler"
+				},
+				{
+					"in": "less hot",
+					"out": "cooler"
+				}
+			]
+		},
+		"devices_fast": {
+			"values": [
+				{
+					"in": "faster",
+					"out": "faster"
+				},
+				{
+					"in": "quicker",
+					"out": "faster"
+				},
+				{
+					"in": "stronger",
+					"out": "faster"
+				},
+				{
+					"in": "slower",
+					"out": "slower"
+				},
+				{
+					"in": "weaker",
+					"out": "slower"
+				}
+			]
+		},
+		"devices_any": {
+			"values": [
+				{
+					"in": "brighter",
+					"out": "brighter"
+				},
+				{
+					"in": "lighter",
+					"out": "brighter"
+				},
+				{
+					"in": "less dim",
+					"out": "brighter"
+				},
+				{
+					"in": "less dark",
+					"out": "brighter"
+				},
+				{
+					"in": "dimmer",
+					"out": "dimmer"
+				},
+				{
+					"in": "darker",
+					"out": "dimmer"
+				},
+				{
+					"in": "less bright",
+					"out": "dimmer"
+				},
+				{
+					"in": "softer",
+					"out": "dimmer"
+				},
+				{
+					"in": "warmer",
+					"out": "warmer"
+				},
+				{
+					"in": "hotter",
+					"out": "warmer"
+				},
+				{
+					"in": "less cold",
+					"out": "warmer"
+				},
+				{
+					"in": "cooler",
+					"out": "cooler"
+				},
+				{
+					"in": "colder",
+					"out": "cooler"
+				},
+				{
+					"in": "less warm",
+					"out": "cooler"
+				},
+				{
+					"in": "less hot",
+					"out": "cooler"
+				},
+				{
+					"in": "faster",
+					"out": "faster"
+				},
+				{
+					"in": "quicker",
+					"out": "faster"
+				},
+				{
+					"in": "stronger",
+					"out": "faster"
+				},
+				{
+					"in": "slower",
+					"out": "slower"
+				},
+				{
+					"in": "weaker",
+					"out": "slower"
+				}
+			]
+		},
+		"devices_amount": {
+			"values": [
+				{
+					"in": "a bit",
+					"out": "bit"
+				},
+				{
+					"in": "a little",
+					"out": "bit"
+				},
+				{
+					"in": "a little bit",
+					"out": "bit"
+				},
+				{
+					"in": "a tiny bit",
+					"out": "bit"
+				},
+				{
+					"in": "slightly",
+					"out": "bit"
+				},
+				{
+					"in": "a touch",
+					"out": "bit"
+				},
+				{
+					"in": "a tad",
+					"out": "bit"
+				},
+				{
+					"in": "a fraction",
+					"out": "bit"
+				},
+				{
+					"in": "a wee bit",
+					"out": "bit"
+				},
+				{
+					"in": "just a bit",
+					"out": "bit"
+				},
+				{
+					"in": "just a little",
+					"out": "bit"
+				},
+				{
+					"in": "just a touch",
+					"out": "bit"
+				},
+				{
+					"in": "just slightly",
+					"out": "bit"
+				},
+				{
+					"in": "ever so slightly",
+					"out": "bit"
+				},
+				{
+					"in": "a lot",
+					"out": "lot"
+				},
+				{
+					"in": "lots",
+					"out": "lot"
+				},
+				{
+					"in": "much",
+					"out": "lot"
+				},
+				{
+					"in": "way",
+					"out": "lot"
+				},
+				{
+					"in": "loads",
+					"out": "lot"
+				},
+				{
+					"in": "far",
+					"out": "lot"
+				},
+				{
+					"in": "a good bit",
+					"out": "lot"
+				},
+				{
+					"in": "quite a bit",
+					"out": "lot"
+				},
+				{
+					"in": "a great deal",
+					"out": "lot"
+				},
+				{
+					"in": "a whole lot",
+					"out": "lot"
+				},
+				{
+					"in": "considerably",
+					"out": "lot"
+				},
+				{
+					"in": "significantly",
+					"out": "lot"
+				}
+			]
+		},
+		"devices_percent": {
+			"range": {
+				"from": 0,
+				"to": 100
+			}
+		},
+		"devices_degrees": {
+			"range": {
+				"from": 5,
+				"to": 95
+			}
+		},
+		"devices_name": {
+			"wildcard": true
+		},
+		"devices_colour": {
+			"values": [
+				{
+					"in": "red",
+					"out": "red"
+				},
+				{
+					"in": "green",
+					"out": "green"
+				},
+				{
+					"in": "blue",
+					"out": "blue"
+				},
+				{
+					"in": "yellow",
+					"out": "yellow"
+				},
+				{
+					"in": "orange",
+					"out": "orange"
+				},
+				{
+					"in": "purple",
+					"out": "purple"
+				},
+				{
+					"in": "pink",
+					"out": "pink"
+				},
+				{
+					"in": "turquoise",
+					"out": "turquoise"
+				},
+				{
+					"in": "cyan",
+					"out": "cyan"
+				},
+				{
+					"in": "magenta",
+					"out": "magenta"
+				},
+				{
+					"in": "violet",
+					"out": "violet"
+				},
+				{
+					"in": "lavender",
+					"out": "lavender"
+				},
+				{
+					"in": "gold",
+					"out": "gold"
+				},
+				{
+					"in": "teal",
+					"out": "teal"
+				},
+				{
+					"in": "indigo",
+					"out": "indigo"
+				},
+				{
+					"in": "lime",
+					"out": "lime"
+				},
+				{
+					"in": "crimson",
+					"out": "crimson"
+				},
+				{
+					"in": "coral",
+					"out": "coral"
+				},
+				{
+					"in": "salmon",
+					"out": "salmon"
+				},
+				{
+					"in": "warm white",
+					"out": "2700"
+				},
+				{
+					"in": "soft white",
+					"out": "2700"
+				},
+				{
+					"in": "white",
+					"out": "4000"
+				},
+				{
+					"in": "neutral white",
+					"out": "4000"
+				},
+				{
+					"in": "normal",
+					"out": "4000"
+				},
+				{
+					"in": "normal again",
+					"out": "4000"
+				},
+				{
+					"in": "cool white",
+					"out": "5500"
+				},
+				{
+					"in": "cold white",
+					"out": "5500"
+				},
+				{
+					"in": "daylight",
+					"out": "5500"
+				},
+				{
+					"in": "bright white",
+					"out": "5500"
+				}
+			]
+		},
+		"devices_no_name": {
+			"values": [
+				"and",
+				"then",
+				"to",
+				"percent",
+				"%",
+				"degrees",
+				"volume",
+				"music",
+				"sound",
+				"timer",
+				"alarm",
+				"it",
+				"that",
+				"them",
+				"everything"
+			]
+		}
+	},
+	"expansion_rules": {
+		"devices_it": "(it|that|them|those|this|these|both|both of them|all of them)",
+		"devices_much": "[by] {devices_amount:amount}",
+		"devices_so": "(no|yes|and|now|ok|okay|just|make it|but|actually)",
+		"devices_even": "(even|some|a little bit|once)",
+		"devices_in": "([in|over] here|in (this|the) room|(in|on) [the] {area:room}|[on] [the] {floor:floor})",
+		"devices_home": "(in the (house|home|flat|apartment)|in the (whole|entire) (house|home|flat|apartment)|at home|everywhere|in (every|each) room|in all [of] the rooms|in (this|our|my) (house|home|flat|apartment)|(around|throughout|all over) the house)",
+		"devices_lights": "([all [of]] [the|my|our|these|those] (light|lights|lighting) [<devices_in>]|[all [of]] [the] {area:room} (light|lights|lighting)|[all [of]] [the] {floor:floor} (light|lights|lighting))",
+		"devices_heating": "([the|my|our] [central] (heating|heat|thermostat|thermostats|temperature|radiator|radiators) [<devices_in>]|[the] {area:room} (heating|heat|thermostat|temperature|radiator|radiators))",
+		"devices_fan": "([the|my|our|this|that] (fan|fans) [<devices_in>]|[the] {area:room} (fan|fans))",
+		"devices_wish": "((i want|i'd like|i would like|i need|can we have|could we have|let's have|can you have) (it|this|them|things)|(it should be|it could be|it needs to be|it has to be))",
+		"devices_too": "[a bit|a little|far|way|much|really|just|still|slightly] too",
+		"devices_is_too": "(it's|it is|that's|that is|they're|they are|this is) <devices_too>",
+		"devices_full": "(full|maximum|max|full (brightness|power|blast)|(maximum|max) brightness|the (brightest|maximum|max))",
+		"devices_least": "(minimum|min|(minimum|min|lowest) brightness|the (lowest|dimmest|minimum))"
+	}
+}

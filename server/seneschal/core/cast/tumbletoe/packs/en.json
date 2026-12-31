@@ -3665,6 +3665,176 @@
 			]
 		}
 	],
+	"core.devices.brighter": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent!",
+				"The {room} {what} are brighter!",
+				"I turned the {what} up! Zoom!",
+				"Brighter! I can see my toes!"
+			]
+		}
+	],
+	"core.devices.dimmer": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent!",
+				"The {room} {what} are dimmer!",
+				"I turned the {what} down! Cosy!",
+				"Dimmer! Ooh, spooky."
+			]
+		}
+	],
+	"core.devices.warmer": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A warmer light from the {what}!",
+				"Warmer! Like toast!"
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Up to {degrees} degrees! Toasty!",
+				"{degrees} degrees in the {room}!",
+				"I set the {what} to {degrees} degrees!"
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I turned the {what} up!"
+		}
+	],
+	"core.devices.cooler": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A cooler light from the {what}!",
+				"Cooler! Like snow!"
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Down to {degrees} degrees! Brr!",
+				"{degrees} degrees in the {room}!",
+				"I set the {what} to {degrees} degrees!"
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I turned the {what} down!"
+		}
+	],
+	"core.devices.faster": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent!",
+				"Faster! Hold on to your hat!"
+			]
+		}
+	],
+	"core.devices.slower": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent!",
+				"Slower! My hat's safe!"
+			]
+		}
+	],
+	"core.devices.limit": [
+		{
+			"say": [
+				"That's as far as the {what} will go!",
+				"The {what} can't go any further that way! I checked!"
+			]
+		}
+	],
+	"core.devices.set": [
+		{
+			"say": [
+				"The {what}, at {percent} percent!",
+				"The {what}, at {degrees} degrees!",
+				"The {what}, all {colour}!",
+				"{colour}! Good choice!"
+			]
+		}
+	],
+	"core.devices.off": [
+		{
+			"say": [
+				"The {what}, off!",
+				"[nod] I got the {what}! All off!"
+			]
+		}
+	],
+	"core.devices.on": [
+		{
+			"say": [
+				"The {what}, on!",
+				"[nod] I got the {what}! All on!"
+			]
+		}
+	],
+	"core.devices.nothing_on": [
+		{
+			"when": "facts.what != none",
+			"say": "I need the {what} on first!"
+		},
+		{
+			"when": "facts.what == none and facts.room == none and facts.floor == none",
+			"say": "There's nothing on! I looked everywhere!"
+		},
+		{
+			"when": "facts.what == none and facts.room != none",
+			"say": "There's nothing on in the {room}! I ran all round it!"
+		},
+		{
+			"when": "facts.what == none and facts.floor != none",
+			"say": "There's nothing on {floor}! I ran all round it!"
+		}
+	],
+	"core.devices.all_off": [
+		{
+			"say": [
+				"I turned off {things}!",
+				"That's {things} off in the {room}!",
+				"[nod] {things}! All off! Phew!"
+			]
+		}
+	],
+	"core.devices.which_all": [
+		{
+			"say": [
+				"That's {things}! Shall I really turn it all off?",
+				"I counted {things}! All off?"
+			]
+		}
+	],
+	"core.devices.undone": [
+		{
+			"say": [
+				"Back how it was!",
+				"I put it back! Like it never happened!"
+			]
+		}
+	],
+	"core.devices.cannot": [
+		{
+			"say": "The {what} won't change like that! I tried!"
+		}
+	],
+	"core.devices.cannot.off": [
+		{
+			"say": "The {what} is off, so there's no temperature to change!"
+		}
+	],
+	"core.devices.cannot.range": [
+		{
+			"say": "The {what} stays between two temperatures! I can't move just one!"
+		}
+	],
 	"core.lists.added": [
 		{
 			"say": [

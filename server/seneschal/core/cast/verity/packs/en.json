@@ -3670,6 +3670,176 @@
 			]
 		}
 	],
+	"core.devices.brighter": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent.",
+				"The {room} {what} are brighter.",
+				"I've turned the {what} up. More lumens.",
+				"Brighter. Output increased."
+			]
+		}
+	],
+	"core.devices.dimmer": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent.",
+				"The {room} {what} are dimmer.",
+				"I've turned the {what} down. Power saved, noted.",
+				"Dimmer. Output reduced."
+			]
+		}
+	],
+	"core.devices.warmer": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A warmer light from the {what}.",
+				"Warmer. Longer wavelengths."
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Target up to {degrees} degrees.",
+				"{degrees} degrees in the {room}. The loop will settle shortly.",
+				"I've set the {what} to {degrees} degrees."
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I've turned the {what} up."
+		}
+	],
+	"core.devices.cooler": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A cooler light from the {what}.",
+				"Cooler. Shorter wavelengths."
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Target down to {degrees} degrees.",
+				"{degrees} degrees in the {room}.",
+				"I've set the {what} to {degrees} degrees. The loop will settle shortly."
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I've turned the {what} down."
+		}
+	],
+	"core.devices.faster": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent.",
+				"Faster. Good airflow."
+			]
+		}
+	],
+	"core.devices.slower": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent.",
+				"Slower. Less noise on the sensors."
+			]
+		}
+	],
+	"core.devices.limit": [
+		{
+			"say": [
+				"That's as far as the {what} will go.",
+				"The {what} is at the end of its range."
+			]
+		}
+	],
+	"core.devices.set": [
+		{
+			"say": [
+				"The {what}, at {percent} percent.",
+				"The {what}, at {degrees} degrees.",
+				"The {what}, in {colour}.",
+				"{colour}. Rendering nicely."
+			]
+		}
+	],
+	"core.devices.off": [
+		{
+			"say": [
+				"I've switched off the {what}.",
+				"[nod] The {what}: off."
+			]
+		}
+	],
+	"core.devices.on": [
+		{
+			"say": [
+				"I've switched on the {what}.",
+				"[nod] The {what}: on."
+			]
+		}
+	],
+	"core.devices.nothing_on": [
+		{
+			"when": "facts.what != none",
+			"say": "That needs the {what} on first."
+		},
+		{
+			"when": "facts.what == none and facts.room == none and facts.floor == none",
+			"say": "There's nothing on. Reading zero."
+		},
+		{
+			"when": "facts.what == none and facts.room != none",
+			"say": "There's nothing on in the {room}."
+		},
+		{
+			"when": "facts.what == none and facts.floor != none",
+			"say": "There's nothing on {floor}."
+		}
+	],
+	"core.devices.all_off": [
+		{
+			"say": [
+				"I've turned off {things}.",
+				"That's {things} off in the {room}.",
+				"[nod] {things}: all off. Power saved, noted."
+			]
+		}
+	],
+	"core.devices.which_all": [
+		{
+			"say": [
+				"That would be {things}. Should I shut it all down?",
+				"I count {things}. Should I turn it all off?"
+			]
+		}
+	],
+	"core.devices.undone": [
+		{
+			"say": [
+				"Reverted.",
+				"Rolled back. It's as it was."
+			]
+		}
+	],
+	"core.devices.cannot": [
+		{
+			"say": "The {what} has no such control."
+		}
+	],
+	"core.devices.cannot.off": [
+		{
+			"say": "The {what} is off, so there's no temperature to change."
+		}
+	],
+	"core.devices.cannot.range": [
+		{
+			"say": "The {what} follows a range of temperatures, so I can't change just one."
+		}
+	],
 	"core.lists.added": [
 		{
 			"say": [

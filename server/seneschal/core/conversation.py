@@ -85,7 +85,7 @@ from seneschal.core.identity import Turn
 from seneschal.core.ledger import normalise
 from seneschal.core.listening import WAIT_S, Listening, Why
 from seneschal.core.modules import ModuleHost
-from seneschal.core.reasons import explains, without_reason
+from seneschal.core.reasons import explains, is_how_it_is, without_reason
 from seneschal.core.responder import has_words, plain_reply
 from seneschal.core.rooms import Area
 from seneschal.core.several import Call, Reading
@@ -243,9 +243,9 @@ class _Turns:
         return self._question is not None
 
     @property
-    def last(self) -> str | None:
-        """What was last done, as an outcome's key."""
-        return self._done[-1].key if self._done else None
+    def last(self) -> Outcome | None:
+        """What was last done."""
+        return self._done[-1] if self._done else None
 
     def answer(self, context: RequestContext) -> _Answer:
         """What to say of them all, whose question waits from now on."""
@@ -323,6 +323,8 @@ class _Said:
     pending: _Pending | None
     #: Whom it is for, if its tool needs to know who is speaking.
     person_id: str | None
+    #: The entities that it was about.
+    about: tuple[str, ...] = ()
 
     def rather_than(self, tool_id: str) -> bool:
         """Whether "read that again" means this reply and not what a tool can read out: it asks
@@ -487,6 +489,7 @@ class Conversation:
                     log.exception("the speaker could not be found; treating them as unknown")
         heard = text
         text = self._uncalled(text, character, device_id)
+        recent = self._recent(place(device_id, conversation_id))
         context = RequestContext(
             character_id=character.id,
             language=language or character.language,
@@ -499,7 +502,8 @@ class Conversation:
             person=turn.person,
             timezone=self.timezone,
             world=self._world_now(),
-            after=self._after(place(device_id, conversation_id)),
+            after=recent.reply.outcome_key if recent else None,
+            about=recent.about if recent else (),
             turn=number,
         )
         key = conversation_id or device_id
@@ -688,6 +692,7 @@ class Conversation:
             self._clock(),
             self._pending.get(key),
             exchange.person_id if self._is_personal(exchange.tool) else None,
+            exchange.about,
         )
 
     def _is_personal(self, tool_id: str | None) -> bool:
@@ -705,13 +710,13 @@ class Conversation:
         reply = Reply(text=text, outcome_key=outcome.key)
         self._said[device_id] = _Said(device_id, reply, None, self._clock(), None, None)
 
-    def _after(self, where: str | None) -> str | None:
-        """What was last said on a satellite or in a chat, as an outcome's key; None when that was
-        too long ago for "it" to be about it."""
+    def _recent(self, where: str | None) -> _Said | None:
+        """What was last said on a satellite or in a chat; None when that was too long ago for
+        "it" to be about it."""
         said = self._said.get(where or "")
         if said is None or self._clock() - said.at >= AFTER_S:
             return None
-        return said.reply.outcome_key
+        return said
 
     def forget_old(self) -> None:
         """Drop the replies that are too old to be said again."""
@@ -791,6 +796,13 @@ class Conversation:
         said, reading = context.text, reading or self._reading(context)
         polite = politeness_before(said, "en")  # English, like v1
         parts = await several.requests(without_politeness(said, "en"), reading, polite=polite)
+        places = (*self._areas(), *self._floors())
+        if any(is_how_it_is(part, places) for part in parts):
+            # "It's too dark in here" is a request alone, and beside "turn on the lights" is why.
+            plain = self._reasonless(said)
+            if plain != said:
+                bare = context.model_copy(update={"text": plain})
+                return await self.requests(bare, reading) or (plain,)
         if parts:
             for text in {said, self.plainly(said) or said}:
                 if await self._written(context.model_copy(update={"text": text})):
@@ -816,11 +828,12 @@ class Conversation:
         _note_tool(next(filter(self._is_personal, turns.tools), turns.tools[-1]))
         return turns.answer(request.context)
 
-    async def _alone(self, text: str, request: _Request, after: str | None) -> Outcome:
+    async def _alone(self, text: str, request: _Request, after: Outcome | None) -> Outcome:
         """The outcome of one of the requests in a sentence, `after` that of the one before."""
-        context = request.context.model_copy(
-            update={"text": text, "after": after or request.context.after}
-        )
+        update: dict[str, object] = {"text": text}
+        if after is not None:
+            update |= {"after": after.key, "about": after.about}
+        context = request.context.model_copy(update=update)
         outcome, _ = await self._answer_one(replace(request, context=context))
         return outcome
 
@@ -994,6 +1007,7 @@ class Conversation:
         if (exchange := _exchange.get(None)) is not None:
             exchange.area_id = context.area_id
             exchange.person_id = context.person.id if context.person else None
+            exchange.about = tuple(dict.fromkeys(e for o in (*before, outcome) for e in o.about))
         with self._tracer.start_as_current_span(
             "respond", attributes={"seneschal.outcome": outcome.key}
         ):
@@ -1507,7 +1521,7 @@ class Conversation:
                 done: list[Carried] = []
                 parts = await self.requests(context, request.reading) or (context.text,)
                 for part in parts:
-                    outcome = await self._alone(part, request, done[-1].outcome.key if done else "")
+                    outcome = await self._alone(part, request, done[-1].outcome if done else None)
                     done.append(Carried(outcome=outcome, reads=self._read(outcome)))
                 return tuple(done)
         finally:

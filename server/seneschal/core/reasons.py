@@ -163,6 +163,16 @@ def explains(clause: str) -> bool:
     return _explains(said) and not any(some.search(said) for some in more)
 
 
+def is_how_it_is(clause: str, places: Iterable[str] = ()) -> bool:
+    """Whether a part of what was said is only how it is in here or in one of these `places`: "it's
+    too dark in here". Alone, that may ask for something; beside a request, it is the reason."""
+    names = "|".join(re.escape(name) for name in sorted(places, key=len, reverse=True) if name)
+    said = _tidied(clause)
+    if re.match(r"(?:i'?m|i am|we're|we are)\b", said, re.IGNORECASE):  # which says who, not what
+        return False
+    return re.fullmatch(_state(names), said, re.IGNORECASE) is not None
+
+
 def is_unfinished(clause: str) -> bool:
     """Whether more must follow what was said, though it is set apart: "should I", "don't"."""
     return _UNFINISHED.search(_tidied(clause)) is not None
@@ -198,14 +208,18 @@ def _split(said: str, names: str) -> Iterable[tuple[str, str]]:
             yield said[:first], said[after:]
         if _explains(said[before:]) and _TAKES_BACK.search(said[before:]) is None:
             yield said[before:], said[:last]
-    # All that belongs to it: "it's cold outside" asks for nothing.
-    about = rf"{_ABOUT_NOW}|{_LEVELS}" + (f"|{_in(names)}" if names else "")
-    it_is = _IT_IS + (rf"|(?:(?:the|my|our) )?(?:{names})(?:'s| is)" if names else "")
-    state = rf"((?:{it_is}) {_SO}(?: (?:{about}))*+)"
+    state = rf"({_state(names)})"
     if found := re.match(rf"{state} (.+)$", said, re.IGNORECASE):
         yield found[1], found[2]
     if found := re.match(rf"(.+?) {state}$", said, re.IGNORECASE):
         yield found[2], found[1]
+
+
+def _state(names: str) -> str:
+    """How it is, with all that belongs to it: "it's cold outside" asks for nothing."""
+    about = rf"{_ABOUT_NOW}|{_LEVELS}" + (f"|{_in(names)}" if names else "")
+    it_is = _IT_IS + (rf"|(?:(?:the|my|our) )?(?:{names})(?:'s| is)" if names else "")
+    return rf"(?:{it_is}) {_SO}(?: (?:{about}))*+"
 
 
 def _explains(clause: str) -> bool:
@@ -246,4 +260,4 @@ def _placed(reason: str, request: str, names: str) -> str | None:
     return None
 
 
-__all__ = ["explains", "is_so", "is_unfinished", "without_reason"]
+__all__ = ["explains", "is_how_it_is", "is_so", "is_unfinished", "without_reason"]

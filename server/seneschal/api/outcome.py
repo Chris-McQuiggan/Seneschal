@@ -331,5 +331,8 @@ class Outcome(BaseModel):
     #: The general outcome it is a case of, such as `core.display.refused`: a character with no
     #: line for `key` says its line for this one, so none needs a line for one product's outcomes.
     like: str | None = Field(default=None, pattern=_KEY)
+    #: The entity IDs in Home Assistant that it changed or told of. They are never said: the next
+    #: request on the same satellite may call them "it" (`RequestContext.about`).
+    about: tuple[str, ...] = ()
     #: Set when the outcome asks the person to choose; see `Ask`.
     ask: Ask | None = None

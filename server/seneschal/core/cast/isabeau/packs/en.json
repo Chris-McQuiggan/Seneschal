@@ -3704,6 +3704,176 @@
 			]
 		}
 	],
+	"core.devices.brighter": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent.",
+				"The {room} {what} are up a little.",
+				"I've turned the {what} up. Much better for the needlework.",
+				"Brighter. I can see the dust from here."
+			]
+		}
+	],
+	"core.devices.dimmer": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent.",
+				"The {room} {what} are down a little.",
+				"I've turned the {what} down. Very flattering.",
+				"Dimmer. Candlelight suits this house."
+			]
+		}
+	],
+	"core.devices.warmer": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A warmer glow from the {what}.",
+				"Warmer. Like firelight."
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Up to {degrees} degrees.",
+				"{degrees} degrees in the {room}. I'll air the lighter blankets.",
+				"I've set the {what} to {degrees} degrees."
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I've turned the {what} up."
+		}
+	],
+	"core.devices.cooler": [
+		{
+			"when": "facts.kind == 'light'",
+			"say": [
+				"A cooler light from the {what}.",
+				"Cooler. Like a clear morning."
+			]
+		},
+		{
+			"when": "facts.kind != 'light'",
+			"say": [
+				"Down to {degrees} degrees.",
+				"{degrees} degrees in the {room}.",
+				"I've set the {what} to {degrees} degrees. There are shawls in the chest."
+			]
+		},
+		{
+			"when": "facts.kind != 'light' and facts.degrees == none",
+			"say": "I've turned the {what} down."
+		}
+	],
+	"core.devices.faster": [
+		{
+			"say": [
+				"The {what}, up to {percent} percent.",
+				"Faster. I'll weigh down the napkins."
+			]
+		}
+	],
+	"core.devices.slower": [
+		{
+			"say": [
+				"The {what}, down to {percent} percent.",
+				"Slower. The curtains thank you."
+			]
+		}
+	],
+	"core.devices.limit": [
+		{
+			"say": [
+				"That's as far as the {what} will go, I'm afraid.",
+				"The {what} can do no more in that direction."
+			]
+		}
+	],
+	"core.devices.set": [
+		{
+			"say": [
+				"The {what}, at {percent} percent.",
+				"The {what}, at {degrees} degrees.",
+				"The {what}, in {colour}.",
+				"[smile] {colour}, then. It's your hall."
+			]
+		}
+	],
+	"core.devices.off": [
+		{
+			"say": [
+				"I've switched off the {what}.",
+				"[nod] That's the {what} off."
+			]
+		}
+	],
+	"core.devices.on": [
+		{
+			"say": [
+				"I've switched on the {what}.",
+				"[nod] The {what}, on."
+			]
+		}
+	],
+	"core.devices.nothing_on": [
+		{
+			"when": "facts.what != none",
+			"say": "I'd need the {what} on first."
+		},
+		{
+			"when": "facts.what == none and facts.room == none and facts.floor == none",
+			"say": "There's nothing on. All is quiet."
+		},
+		{
+			"when": "facts.what == none and facts.room != none",
+			"say": "There's nothing on in the {room}. I've looked."
+		},
+		{
+			"when": "facts.what == none and facts.floor != none",
+			"say": "There's nothing on {floor}. I've been round."
+		}
+	],
+	"core.devices.all_off": [
+		{
+			"say": [
+				"I've turned off {things}.",
+				"That's {things} off in the {room}.",
+				"[nod] {things}, all off. The house may rest."
+			]
+		}
+	],
+	"core.devices.which_all": [
+		{
+			"say": [
+				"That would be {things}. Shall I put the whole house to bed?",
+				"I count {things}. Shall I turn it all off?"
+			]
+		}
+	],
+	"core.devices.undone": [
+		{
+			"say": [
+				"Just as it was.",
+				"I've put it back as it was."
+			]
+		}
+	],
+	"core.devices.cannot": [
+		{
+			"say": "The {what} won't be changed like that, I'm afraid."
+		}
+	],
+	"core.devices.cannot.off": [
+		{
+			"say": "The {what} is off, so there's no temperature to change."
+		}
+	],
+	"core.devices.cannot.range": [
+		{
+			"say": "The {what} keeps between two temperatures, so I can't move just one."
+		}
+	],
 	"core.lists.added": [
 		{
 			"say": [

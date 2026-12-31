@@ -1,0 +1,23 @@
+{
+	"kinds": {
+		"light": { "one": "lights", "several": "lights" },
+		"climate": { "one": "heating", "several": "heating" },
+		"fan": { "one": "fan", "several": "fans" }
+	},
+	"counted": {
+		"light": { "one": "one light", "several": "{n} lights" },
+		"fan": { "one": "one fan", "several": "{n} fans" },
+		"media_player": { "one": "what was playing", "several": "what was playing" }
+	},
+	"counted_now": {
+		"media_player": { "one": "what's playing", "several": "what's playing" }
+	},
+	"called": {
+		"light": ["light", "lights", "lamp", "lamps"],
+		"climate": ["heating", "heater", "thermostat", "radiator", "radiators"],
+		"fan": ["fan", "fans"]
+	},
+	"requests": { "on": "turn on {name}", "off": "turn off {name}", "resume": "resume {name}" },
+	"colours": { "2700": "warm white", "4000": "white", "5500": "cool white" },
+	"left_out": ["the", "my", "our", "your", "that", "this"]
+}

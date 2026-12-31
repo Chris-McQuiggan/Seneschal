@@ -242,7 +242,7 @@ async def talk(house: Api) -> Talk:
         talk.asked.append(msg["text"])
         done = {"response_type": "action_done", "speech": {"plain": {"speech": "Done"}}}
         lost = {"response_type": "error", "speech": {}, "data": {"code": "no_intent_match"}}
-        known = {"turn on the lights", "dim the lights"}
+        known = {"turn on the lights"}
         return {"response": done if msg["text"].casefold() in known else lost}
 
     house.ha.handlers["conversation/process"] = answer
@@ -494,7 +494,7 @@ async def test_a_request_nobody_understands_may_be_said_again(talk: Talk) -> Non
     assert reply.text
     # Said in other words, it goes on.
     await talk.says("make it cosy")
-    reply = await talk.says("dim the lights", woke=False)
+    reply = await talk.says("turn on the lights", woke=False)
     assert (reply.outcome_key, reply.continue_conversation) == ("core.ha.done", True)
 
 

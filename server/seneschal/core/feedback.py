@@ -48,6 +48,8 @@ class Exchange:
     area_id: str | None = None
     person_id: str | None = None
     trace_id: str | None = None
+    #: The entities that the reply was about; never part of a report.
+    about: tuple[str, ...] = ()
     #: Whether it was a request at all, rather than a step of an enrolment.
     request: bool = True
     at_ms: int = field(default_factory=lambda: _now_ms())  # noqa: PLW0108 - defined below
