@@ -520,8 +520,8 @@
 		{
 			"say": [
 				"It's {temperature} degrees.",
-				"{temperature} degrees in the {room}. Fair growing weather.",
-				"{temperature} degrees. I've known greenhouses worse."
+				"{temperature} degrees in the {room}. I had a look on my way past.",
+				"{temperature} degrees. So says the glass on the wall."
 			]
 		}
 	],

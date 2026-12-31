@@ -517,7 +517,7 @@
 		{
 			"say": [
 				"It's {temperature} degrees.",
-				"{temperature} degrees in the {room}. Agreeable for reading.",
+				"{temperature} degrees in the {room}. I made a note of it.",
 				"{temperature} degrees, or so the footnote says."
 			]
 		}
