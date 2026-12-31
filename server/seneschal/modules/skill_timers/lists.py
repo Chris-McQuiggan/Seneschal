@@ -232,6 +232,11 @@ def _alike(one: str, other: str) -> bool:
     return difflib.SequenceMatcher(None, one, other).ratio() >= ALIKE
 
 
+def clock(total: int) -> str:
+    """A length as Home Assistant's `HH:MM:SS`."""
+    return f"{total // 3600:02d}:{total % 3600 // 60:02d}:{total % 60:02d}"
+
+
 def about(seconds: float) -> int:
     """What is left as people say it: to the minute above ten minutes, to the half minute above
     two, and to five seconds above ten."""

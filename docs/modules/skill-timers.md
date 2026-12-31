@@ -17,20 +17,20 @@ satellite.
 
 ## Manifest summary
 
-| Field             | Value                                                                                                                                                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ID                | `core.skill.timers`                                                                                                                                                                                                                         |
-| Kinds             | `skill`                                                                                                                                                                                                                                     |
-| Module API        | 0 (internal)                                                                                                                                                                                                                                |
-| Isolation         | `in_process`                                                                                                                                                                                                                                |
-| Resources         | Negligible                                                                                                                                                                                                                                  |
-| Tools             | `core.timers.start`; `cancel`, `pause`, `resume`, `change` and `left`, for [the timer that is meant](#which-timer-is-meant); `ring`, for [where it rings](#what-it-adds) too; `core.timers.silence` (optional `name`), which anyone may use |
-| Outcomes          | Home Assistant's, `core.ha.done.timer_*` and `core.ha.query_answer.timer`, for what it did; [the module's own](#what-comes-of-it); the core's `core.ask.room`; those of [ringing in several rooms](#what-it-adds)                           |
-| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                           |
-| Home Assistant    | `assist_satellite/get_configuration`; `timer_list/item/list`; `timer_list.create_timer`; delegation through `core.skill.homeassistant`; those of [ringing in several rooms](#what-it-adds)                                                  |
-| Secrets           | None                                                                                                                                                                                                                                        |
-| Locales           | `en` in v1                                                                                                                                                                                                                                  |
-| Runtime libraries | None beyond the core's                                                                                                                                                                                                                      |
+| Field             | Value                                                                                                                                                                                                                                                                   |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ID                | `core.skill.timers`                                                                                                                                                                                                                                                     |
+| Kinds             | `skill`                                                                                                                                                                                                                                                                 |
+| Module API        | 0 (internal)                                                                                                                                                                                                                                                            |
+| Isolation         | `in_process`                                                                                                                                                                                                                                                            |
+| Resources         | Negligible                                                                                                                                                                                                                                                              |
+| Tools             | `core.timers.start`; `cancel`, `pause`, `resume`, `change` and `left`, for [the timer that is meant](#which-timer-is-meant); `ring`, for [where it rings](#what-it-adds) too; `core.timers.silence` (optional `name`), which anyone may use                             |
+| Outcomes          | Home Assistant's, `core.ha.done.timer_*` and `core.ha.query_answer.timer`, for what it did; [the module's own](#what-comes-of-it); the core's `core.ask.room`; those of [ringing in several rooms](#what-it-adds)                                                       |
+| Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                       |
+| Home Assistant    | `assist_satellite/get_configuration`; `timer_list/item/list`; `timer_list.create_timer`, `cancel_timer`, `pause_timer`, `unpause_timer`, `add_time`, `subtract_time`; delegation through `core.skill.homeassistant`; those of [ringing in several rooms](#what-it-adds) |
+| Secrets           | None                                                                                                                                                                                                                                                                    |
+| Locales           | `en` in v1                                                                                                                                                                                                                                                              |
+| Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                  |
 
 ## User experience
 
@@ -91,7 +91,11 @@ Optional:
 
 ### How Home Assistant is asked
 
-- **Its own agent does it**, for the device and the satellite that heard the request, told in a sentence that
+- **A timer on a list is changed by its ID**, whatever others are called. When nothing tells the timers that
+  fit apart, the character asks whether all of them are meant or only the first; "the second one" is
+  understood too.
+- **Its own agent does the rest**: it starts timers, says how long is left, and is told what a list refuses.
+  It is asked for the device and the satellite that heard the request, told in a sentence that
   it has. `words.json` has these for each language. For what it did, the reply says which timer, and what is
   left.
 - **For that timer alone.** Home Assistant finds a timer by its name, its length or its room, or as the
@@ -106,21 +110,20 @@ Optional:
 
 ### What comes of it
 
-| Outcome                                                               | When                                                                     |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `core.timer.how_long`, `core.timer.how_much`                          | It asks for how long, or for how much more or less                       |
-| `core.timer.which`                                                    | It asks which of several (`timers`)                                      |
-| `core.timer.left`                                                     | What is left of several timers, or which are running (`timers`, `count`) |
-| `core.timer.not_found`                                                | No such timer; which are running instead (`timers`)                      |
-| `core.timer.over`                                                     | It rang already (`ago`)                                                  |
-| `core.timer.too_much`                                                 | More was to be taken off than it has left (`left`)                       |
-| `core.timer.alike`, `core.timer.cancel_alike`                         | Nothing tells several apart; the second asks whether to cancel them all  |
-| `core.timer.started`, `core.timer.no_timer_list`, `core.timer.failed` | A timer was started in a room, or could not be                           |
+| Outcome                                                               | When                                                                                     |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `core.timer.how_long`, `core.timer.how_much`                          | It asks for how long, or for how much more or less                                       |
+| `core.timer.which`                                                    | It asks which of several (`timers`)                                                      |
+| `core.timer.left`                                                     | What is left of several timers, or which are running (`timers`, `count`)                 |
+| `core.timer.not_found`                                                | No such timer; which are running instead (`timers`)                                      |
+| `core.timer.over`                                                     | It rang already (`ago`)                                                                  |
+| `core.timer.too_much`                                                 | More was to be taken off than it has left (`left`)                                       |
+| `core.timer.which_alike`, `core.timer.cancel_alike`                   | Nothing tells several apart: it asks whether all are meant or only the first (`timers`)  |
+| `core.timer.alike`                                                    | The same, on a list that refuses to be asked for one of them: nothing is done (`timers`) |
+| `core.timer.started`, `core.timer.no_timer_list`, `core.timer.failed` | A timer was started in a room, or could not be                                           |
 
 ### What it cannot do
 
-- **Tell apart timers with the same name, length and place**: Home Assistant has no sentence for one of them.
-  The character says so, and asks whether to cancel them all where that cancels no other.
 - Set several timers for the same length in one request ("two timers for five minutes").
 - End a timer at a time of day ("until half past ten"), or do something when it ends ("remind me to ...").
 
@@ -138,6 +141,10 @@ explains):
   room in the follow-up (design 6.5), then runs it with the room as its `room` argument.
 - A room is an area ID, from the core's `area` list of Home Assistant's area names. A room's
   satellites, with the administrator's room overrides, come from the module host's places.
+- `cancel`, `pause`, `resume` and `change` act on each timer that is meant by its ID, on the list that
+  holds it: `timer_list.cancel_timer`, `pause_timer`, `unpause_timer`, `add_time` and `subtract_time`. If
+  the list refuses, Home Assistant's agent is told in words. A character that may not have requests
+  passed on to Home Assistant may not do this either: the tool asks the module host first (`refusal`).
 - The tools say in their manifest that they ask Home Assistant's agent themselves (`delegates`), which they
   do through the module host. The core first asks whether an administrator wrote a sentence there for what
   was said, and leaves the request to Home Assistant if so.

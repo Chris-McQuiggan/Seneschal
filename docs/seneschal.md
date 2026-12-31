@@ -1153,8 +1153,8 @@ timers on its LED ring and rings them. Seneschal stores no timers.
   delegated to HA with the satellite's device (section 9.1), so the timers behave exactly as Home
   Assistant's own. `core.skill.timers` adds only what HA's intents do not do:
   - **People's own words** ("no, fifteen minutes", "cancel that", "is the pasta ready?"). It finds the
-    timer that is meant, or all of those last spoken of together ("them"), asks when several may be, and has HA
-    do it in a sentence that finds that timer and no other
+    timer that is meant, or all of those last spoken of together ("them"), asks when several may be, and
+    changes it by its ID on HA's list, or asks HA in a sentence that finds that timer and no other
     ([the timers document](modules/skill-timers.md#asking-for-timers)).
   - **Starting in another room** ("set a timer in the kitchen"): created on the timer list of a
     satellite in that room, and confirmed in the reply so that a mishearing is obvious.

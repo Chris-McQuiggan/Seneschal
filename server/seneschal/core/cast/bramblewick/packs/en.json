@@ -2144,7 +2144,12 @@
 	],
 	"core.timer.cancel_alike": [
 		{
-			"say": "They're as alike as acorns, those timers. Shall I cancel the lot?"
+			"say": "They're as alike as acorns, those timers: {timers}. Shall I cancel the lot, or only the first?"
+		}
+	],
+	"core.timer.which_alike": [
+		{
+			"say": "They're as alike as acorns, those timers: {timers}. D'you mean the lot, or only the first?"
 		}
 	],
 	"core.timer.finished": [

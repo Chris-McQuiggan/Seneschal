@@ -376,8 +376,9 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
 - Timers asked for in people's own words, in `core.skill.timers`: "time the eggs for six minutes", "no,
   fifteen", "five more minutes", "cancel that", "pause the other one", "is the pasta ready?", "cancel my
   timers". The timer that is meant is found on the satellites' lists, it is asked which when several fit, and
-  Home Assistant's own agent does it, told in a sentence that finds that timer alone. Timers that nothing
-  tells apart are said to be so. Tried by typed requests with five simulated satellites and the 2027.1
+  Home Assistant's own agent does it, told in a sentence that finds that timer alone. A running
+  timer is cancelled, paused or changed by its ID, so that this can be done to one of several that nothing tells
+  apart. Tried by typed requests with five simulated satellites and the 2027.1
   development image, with timers, names and rooms made up at random: none changed that was not meant. Not
   tried by speech, nor with a real satellite.
 

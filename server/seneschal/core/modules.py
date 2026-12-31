@@ -124,6 +124,11 @@ async def _nobody(_text: str, _context: RequestContext) -> Outcome:
     return Outcome(key="core.ha.unavailable", severity="error")
 
 
+def _nothing_allowed(_context: RequestContext) -> Outcome | None:
+    """What a character may ask Home Assistant's own agent before the core knows any."""
+    return Outcome(key="core.ha.unavailable", severity="error")
+
+
 async def _no_people() -> Sequence[KnownPerson]:
     return ()
 
@@ -178,6 +183,7 @@ class _Host:
     speaking: Announcements
     control: Callable[[str], bool]
     agent: Callable[[str, RequestContext], Awaitable[Outcome]]
+    refused: Callable[[RequestContext], Outcome | None]
     known: Callable[[], Awaitable[Sequence[KnownPerson]]]
     logger: logging.Logger = field(init=False)
 
@@ -217,6 +223,9 @@ class _Host:
     async def delegate(self, text: str, context: RequestContext) -> Outcome:
         return await self.agent(text, context)
 
+    def refusal(self, context: RequestContext) -> Outcome | None:
+        return self.refused(context)
+
     def report_health(self, health: Health) -> None:
         self.module.reported = health
 
@@ -239,6 +248,7 @@ class ModuleHost:
         feedback: FeedbackBox | None = None,
         announcements: Announcements | None = None,
         delegate: Callable[[str, RequestContext], Awaitable[Outcome]] = _nobody,
+        refusal: Callable[[RequestContext], Outcome | None] = _nothing_allowed,
         people: Callable[[], Awaitable[Sequence[KnownPerson]]] = _no_people,
     ) -> None:
         self._settings = settings
@@ -249,6 +259,7 @@ class ModuleHost:
         self._feedback = NoFeedback() if feedback is None else feedback
         self._announcements = NoAnnouncements() if announcements is None else announcements
         self._delegate = delegate
+        self._refusal = refusal
         self._people = people
         self.modules: dict[str, LoadedModule] = {}
         #: The modules switched off; read from settings by `start_all`.
@@ -347,6 +358,7 @@ class ModuleHost:
                     self._announcements,
                     self.may_control,
                     self._delegate,
+                    self._refusal,
                     self._people,
                 ),
                 settings,

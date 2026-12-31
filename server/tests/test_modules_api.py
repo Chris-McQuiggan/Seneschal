@@ -37,6 +37,11 @@ async def test_modules_are_listed_from_their_manifests(api: Api) -> None:
     assert maths["tools"]
     assert by_id["core.skill.timers"]["ha_actions"] == [
         "timer_list.create_timer",
+        "timer_list.cancel_timer",
+        "timer_list.pause_timer",
+        "timer_list.unpause_timer",
+        "timer_list.add_time",
+        "timer_list.subtract_time",
         "assist_satellite.announce",
         "switch.turn_on",
         "switch.turn_off",

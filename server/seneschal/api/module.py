@@ -282,6 +282,12 @@ class ModuleHost(Protocol):
         the same permission as for any request that is passed on."""
         ...
 
+    def refusal(self, context: RequestContext) -> Outcome | None:
+        """What `delegate` answers a character that may not have requests passed on to Home
+        Assistant; None where it may. For a tool that `delegates` and does some of it itself: it
+        asks before it acts, so that what the character may do does not depend on the way."""
+        ...
+
     def report_health(self, health: Health) -> None: ...
 
 

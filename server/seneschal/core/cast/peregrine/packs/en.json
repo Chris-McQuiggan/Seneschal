@@ -2141,7 +2141,12 @@
 	],
 	"core.timer.cancel_alike": [
 		{
-			"say": "My ledger has those timers down as identical. Shall I strike them all out?"
+			"say": "My ledger has those timers down as identical: {timers}. Shall I strike them all out, or only the first?"
+		}
+	],
+	"core.timer.which_alike": [
+		{
+			"say": "My ledger has those timers down as identical: {timers}. Do you mean them all, or only the first?"
 		}
 	],
 	"core.timer.finished": [

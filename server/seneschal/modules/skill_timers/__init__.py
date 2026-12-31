@@ -46,7 +46,7 @@ from seneschal.api import (
     TextFact,
 )
 from seneschal.modules.skill_timers.changing import STARTED, Again, Changing, done, seconds, text
-from seneschal.modules.skill_timers.lists import Timer, TimerLists
+from seneschal.modules.skill_timers.lists import Timer, TimerLists, clock
 from seneschal.modules.skill_timers.outcomes import OUTCOMES, TOOLS
 from seneschal.modules.skill_timers.ringing import Ringing, Watch, as_dict, as_rows
 from seneschal.modules.skill_timers.words import MOST, words_for
@@ -56,6 +56,7 @@ MAX_S = MOST * 3600
 #: The `ring` argument for every room, and for the room it was said in.
 EVERYWHERE = "*"
 HERE = "here"
+RINGING_CHANGED = "core.timer.ringing_changed"
 #: "Just ring it here", whose "just" the sentences do not see, as politeness is left out of them.
 _JUST_HERE = re.compile(r".*\bjust\b(?!.*\b(?:too|also|as well)\b)", re.IGNORECASE)
 #: Home Assistant's `AssistSatelliteEntityFeature.ANNOUNCE`.
@@ -68,11 +69,6 @@ class TimersSettings(BaseModel):
     #: Per room (area ID), the satellite (device ID) whose timer list holds timers started there
     #: by name. A room not named uses its first satellite with a timer list, by name.
     room_timer_satellite: dict[str, str] = Field(default_factory=dict[str, str])
-
-
-def clock(total: int) -> str:
-    """A length as Home Assistant's `HH:MM:SS`."""
-    return f"{total // 3600:02d}:{total % 3600 // 60:02d}:{total % 60:02d}"
 
 
 @dataclass(frozen=True)
@@ -131,6 +127,11 @@ class TimersSkill(Module[TimersSettings]):
                 domains=("timer_list", "assist_satellite", "switch"),
                 actions=(
                     "timer_list.create_timer",
+                    "timer_list.cancel_timer",
+                    "timer_list.pause_timer",
+                    "timer_list.unpause_timer",
+                    "timer_list.add_time",
+                    "timer_list.subtract_time",
                     "assist_satellite.announce",
                     "switch.turn_on",
                     "switch.turn_off",
@@ -439,12 +440,19 @@ class TimersSkill(Module[TimersSettings]):
         if not fitting:  # "tell me when it's done" is for the washing, perhaps
             it = request.text("it") is not None
             return Outcome(key=DECLINED) if it else self._changing.none(request)
-        if len(fitting) > 1:
+        if len(fitting) > 1 and not request.for_all:
             return self._changing.which(request, fitting)
         change = text(arguments, "change")
         if change is None and arguments.get("ring") == HERE and _JUST_HERE.match(context.text):
             change = "only"
-        return await self._ring_in(fitting[0], asked, change, request.here.satellite)
+        own = request.here.satellite
+        outcomes = [await self._ring_in(timer, asked, change, own) for timer in fitting]
+        if len(outcomes) == 1:
+            return outcomes[0]
+        # Said once for all of them, by what became of one that changed.
+        came = next((o for o in outcomes if o.key == RINGING_CHANGED), outcomes[0])
+        facts = {name: fact for name, fact in came.facts.items() if name != "name"}
+        return came.model_copy(update={"facts": facts})
 
     async def _ring_in(
         self, timer: Timer, asked: Asked, change: str | None, own: SatellitePlace | None
@@ -483,7 +491,7 @@ class TimersSkill(Module[TimersSettings]):
         facts |= self._where(
             rooms, silent, timer.finishes, everywhere=asked.everywhere and change is None
         )
-        return Outcome(key="core.timer.ringing_changed", facts=facts)
+        return Outcome(key=RINGING_CHANGED, facts=facts)
 
     async def ringing(self) -> dict[str, Rings]:
         """What each satellite can do for a timer kept elsewhere, for the panel."""

@@ -253,7 +253,10 @@ PLAIN_LINES: dict[str, str] = {
     "core.timer.too_much": "It only has {left} left.",
     "core.timer.left": "Left now: {timers}.",
     "core.timer.alike": "I can't tell those timers apart.",
-    "core.timer.cancel_alike": "I can't tell those timers apart. Shall I cancel them all?",
+    "core.timer.cancel_alike": "Those timers are alike: {timers}. Shall I cancel them all, "
+    "or only the first?",
+    "core.timer.which_alike": "Those timers are alike: {timers}. Do you mean all of them, "
+    "or only the first?",
     "core.timer.over": "That timer rang {ago} ago.",
     "core.meals.planned": "On the meal plan: {meals}.",
     "core.meals.ahead": "On the meal plan: {meals:day}.",
