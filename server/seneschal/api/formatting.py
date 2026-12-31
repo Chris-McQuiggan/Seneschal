@@ -195,6 +195,8 @@ def agenda(
         name, day = item.name, item.date()
         if item.at_ms is not None and not (item.late and day != today):
             name = f"{name} at {instant(item.at_ms, timezone, now, 'time')}"
+        elif item.until_ms is not None:
+            name = f"{name} until {instant(item.until_ms, timezone, now, 'time')}"
         days.setdefault("late" if item.late else day, {}).setdefault(item.slot, []).append(name)
     said: list[str] = []
     for day, slots in days.items():

@@ -69,7 +69,7 @@ Optional:
   `{name:relative}` says the day of a single one too, and `{name:day}` later days by their names alone,
   for a line that says which week it is about. Of tasks, those that should have been done by now come
   after "overdue", and those without a day after "with no day set", unless none has one; a time is said
-  after the name ("today, ring the plumber at 3 pm"). Timers are said with what is left of each ("four
+  after the name ("today, ring the plumber at 3 pm"), and the end of what has begun already after "until". Timers are said with what is left of each ("four
   minutes on the pasta timer and eight minutes on the fifteen minute timer in the Kitchen");
   `{name:names}` says only what they are called, and `{name:or}` that as a choice. The weather is said
   as after "it is" or "it will be" ("cloudy, between 4 and 11 degrees, with light rain from 3 pm until

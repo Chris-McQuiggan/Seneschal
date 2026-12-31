@@ -422,6 +422,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   works with every list that Home Assistant has. Tried by text with Home Assistant's own shopping list, a local list
   and Mealie's, through the development version of Home Assistant 2027.1; not with speech.
 
+- The home's calendars (v2), `core.skill.calendar`: what is on today, on a day, in a part of it, this week or in a month,
+  for everyone or one person; what is next; when and where something is; whether a day is free; and putting something
+  on, with a question for a day or time that was not said. "And on Friday?", "no, at five" and "undo that" go on from
+  there. A calendar can be one person's, and private: then only that person's voice hears it. It does nothing until the
+  administrator chooses calendars on the Modules page. Tried by text with a local calendar and two that cannot be
+  written to, through the development version of Home Assistant 2027.1; not with speech, nor with Google or CalDAV.
+
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a
   reference client. The panel's **Display clients** page names a display and pairs it with a satellite

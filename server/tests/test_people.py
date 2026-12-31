@@ -1041,3 +1041,10 @@ async def test_displays_are_told_that_a_failed_request_is_over(
             satellite_id=None,
         )
     assert phases == ["thinking", "answered"]
+
+
+async def test_a_skill_knows_the_people_of_the_home(world: World) -> None:
+    sam = await world.core.people.add("Sam")
+    skill = world.core.modules.instance("core.skill.lists")
+    assert skill is not None
+    assert [(p.id, p.name) for p in await skill.host.people()] == [(sam.id, "Sam")]

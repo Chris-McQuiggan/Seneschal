@@ -2751,6 +2751,167 @@
 			"say": "The musicians will not answer me. Try again in a while."
 		}
 	],
+	"core.calendar.agenda": [
+		{
+			"say": [
+				"{when}: {things}.",
+				"{when}, by the diary: {things}."
+			]
+		}
+	],
+	"core.calendar.agenda.partly": [
+		{
+			"say": "{when}: {things}. {missing} didn't answer, so there may be more."
+		}
+	],
+	"core.calendar.agenda.more": [
+		{
+			"say": "{when}: {things}, and {more} more. Shall I go on?"
+		}
+	],
+	"core.calendar.agenda.rest": [
+		{
+			"say": "Then {things:relative}. That is all of it."
+		}
+	],
+	"core.calendar.nothing_on": [
+		{
+			"say": [
+				"There's nothing in the diary {when}.",
+				"The page is blank {when}. A good time for a fire and a book."
+			]
+		}
+	],
+	"core.calendar.nothing_on.partly": [
+		{
+			"say": "I can't see anything {when}, though {missing} didn't answer."
+		}
+	],
+	"core.calendar.nothing_on.more": [
+		{
+			"say": [
+				"There's nothing more in the diary {when}.",
+				"That was all of it {when}. You may put your feet up."
+			]
+		}
+	],
+	"core.calendar.next": [
+		{
+			"say": "Next in the diary: {things:relative}."
+		}
+	],
+	"core.calendar.next.partly": [
+		{
+			"say": "Next: {things:relative}, as far as I can see. {missing} didn't answer."
+		}
+	],
+	"core.calendar.nothing_ahead": [
+		{
+			"say": "There's nothing in the diary from here on."
+		}
+	],
+	"core.calendar.nothing_ahead.partly": [
+		{
+			"say": "I can't see anything ahead, though {missing} didn't answer."
+		}
+	],
+	"core.calendar.found": [
+		{
+			"say": [
+				"{things:relative}.",
+				"I have it here: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.found.place": [
+		{
+			"say": "{things:relative}. The place is {place}."
+		}
+	],
+	"core.calendar.found.no_place": [
+		{
+			"say": "The diary doesn't say where, only when: {things:relative}."
+		}
+	],
+	"core.calendar.not_found": [
+		{
+			"say": "I can't find {what} in the diary."
+		}
+	],
+	"core.calendar.not_found.partly": [
+		{
+			"say": "I can't find {what}, though {missing} didn't answer."
+		}
+	],
+	"core.calendar.free": [
+		{
+			"say": [
+				"The diary is clear {when}.",
+				"Nothing is written down {when}."
+			]
+		}
+	],
+	"core.calendar.free.partly": [
+		{
+			"say": "The diary looks clear {when}, though {missing} didn't answer."
+		}
+	],
+	"core.calendar.busy": [
+		{
+			"say": "{when} there's something on: {things}."
+		}
+	],
+	"core.calendar.added": [
+		{
+			"say": [
+				"It's in the diary: {things:relative}.",
+				"[nod] I've written it down: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.added.instead": [
+		{
+			"say": "Struck out and written anew: {things:relative}."
+		}
+	],
+	"core.calendar.which_day": [
+		{
+			"say": [
+				"Which day shall I write down for {what}?",
+				"Which day is {what}?"
+			]
+		}
+	],
+	"core.calendar.what_time": [
+		{
+			"say": "What time is {what} {when}?"
+		}
+	],
+	"core.calendar.removed": [
+		{
+			"say": "I've struck it out again: {things:relative}."
+		}
+	],
+	"core.calendar.stays": [
+		{
+			"say": "I can't strike that out from here. It's still in the diary: {things:relative}."
+		}
+	],
+	"core.calendar.read_only": [
+		{
+			"say": "I may read that calendar, but not write in it."
+		}
+	],
+	"core.calendar.private": [
+		{
+			"say": "That diary is somebody's own. I don't read out other people's business."
+		}
+	],
+	"core.calendar.failed": [
+		{
+			"say": "The calendar isn't answering just now."
+		}
+	],
 	"core.weather.now": [
 		{
 			"when": "facts.later != none",

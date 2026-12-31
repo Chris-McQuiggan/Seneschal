@@ -44,6 +44,7 @@ __all__ = ["house"]
 
 CTX = RequestContext(character_id="alpha", language="en-GB", text="", timezone="Europe/London")
 SKILLS = (
+    "calendar",
     "chat",
     "clock",
     "display",

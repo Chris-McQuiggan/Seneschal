@@ -2747,6 +2747,161 @@
 			"say": "The music department has not replied. Do try again."
 		}
 	],
+	"core.calendar.agenda": [
+		{
+			"say": [
+				"{when}: {things}.",
+				"{when}, by the itinerary: {things}."
+			]
+		}
+	],
+	"core.calendar.agenda.partly": [
+		{
+			"say": "{when}: {things}. There is no word from {missing}, so there may be more."
+		}
+	],
+	"core.calendar.agenda.more": [
+		{
+			"say": "{when}: {things}, and {more} more. Shall I read on?"
+		}
+	],
+	"core.calendar.agenda.rest": [
+		{
+			"say": "Then {things:relative}. There the page ends."
+		}
+	],
+	"core.calendar.nothing_on": [
+		{
+			"say": [
+				"There is nothing on the calendar {when}.",
+				"The map is quite blank {when}."
+			]
+		}
+	],
+	"core.calendar.nothing_on.partly": [
+		{
+			"say": "I can see nothing {when}, but there is no word from {missing}."
+		}
+	],
+	"core.calendar.nothing_on.more": [
+		{
+			"say": "There is nothing further on the calendar {when}."
+		}
+	],
+	"core.calendar.next": [
+		{
+			"say": "Next on the itinerary: {things:relative}."
+		}
+	],
+	"core.calendar.next.partly": [
+		{
+			"say": "Next: {things:relative}, as far as I can see. There is no word from {missing}."
+		}
+	],
+	"core.calendar.nothing_ahead": [
+		{
+			"say": "There is nothing on the horizon for a year."
+		}
+	],
+	"core.calendar.nothing_ahead.partly": [
+		{
+			"say": "I can see nothing ahead, but there is no word from {missing}."
+		}
+	],
+	"core.calendar.found": [
+		{
+			"say": [
+				"{things:relative}.",
+				"I have it charted: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.found.place": [
+		{
+			"say": "{things:relative}. The place is {place}."
+		}
+	],
+	"core.calendar.found.no_place": [
+		{
+			"say": "The calendar does not say where, only when: {things:relative}."
+		}
+	],
+	"core.calendar.not_found": [
+		{
+			"say": "I can't find {what} on the calendar."
+		}
+	],
+	"core.calendar.not_found.partly": [
+		{
+			"say": "I can't find {what}, but there is no word from {missing}."
+		}
+	],
+	"core.calendar.free": [
+		{
+			"say": [
+				"The way is clear {when}.",
+				"Nothing is charted {when}."
+			]
+		}
+	],
+	"core.calendar.free.partly": [
+		{
+			"say": "The way looks clear {when}, but there is no word from {missing}."
+		}
+	],
+	"core.calendar.busy": [
+		{
+			"say": "{when} there is something on: {things}."
+		}
+	],
+	"core.calendar.added": [
+		{
+			"say": [
+				"I've entered it: {things:relative}.",
+				"It's on the calendar: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.added.instead": [
+		{
+			"say": "A change of course: {things:relative}."
+		}
+	],
+	"core.calendar.which_day": [
+		{
+			"say": "On which day is {what}?"
+		}
+	],
+	"core.calendar.what_time": [
+		{
+			"say": "At what time is {what} {when}?"
+		}
+	],
+	"core.calendar.removed": [
+		{
+			"say": "I've struck it from the calendar: {things:relative}."
+		}
+	],
+	"core.calendar.stays": [
+		{
+			"say": "I can't strike that out from here. It is still there: {things:relative}."
+		}
+	],
+	"core.calendar.read_only": [
+		{
+			"say": "That calendar is not mine to write in."
+		}
+	],
+	"core.calendar.private": [
+		{
+			"say": "That calendar is somebody's own, and I never read other people's diaries."
+		}
+	],
+	"core.calendar.failed": [
+		{
+			"say": "The calendar is out of reach at present."
+		}
+	],
 	"core.weather.now": [
 		{
 			"when": "facts.later != none",

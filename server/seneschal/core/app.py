@@ -42,6 +42,7 @@ from seneschal.api import (
     HomeAssistantUnavailable,
     IntentMatch,
     IntentRecognizer,
+    KnownPerson,
     LinePreview,
     NoSettings,
     Outcome,
@@ -421,7 +422,8 @@ class Core:
                 heard=lambda c, text: self.identity.ledger.take(c, text, 0),
                 said=self._said_at,
             ),
-            delegate=lambda text, context: self.conversation.delegate(text, context),  # noqa: PLW0108 - `conversation` is made below
+            delegate=self._delegated,
+            people=self._known_people,
         )
         self.displays.on_change.append(self._displays_changed)
         self.modules.restarted.append(self._module_restarted)
@@ -698,6 +700,12 @@ class Core:
                 self._spawn(self._remember_display(display))
         if change == "connection":
             self._spawn(self.beside.follow())
+
+    async def _delegated(self, text: str, context: RequestContext) -> Outcome:
+        return await self.conversation.delegate(text, context)
+
+    async def _known_people(self) -> list[KnownPerson]:
+        return [KnownPerson(id=person.id, name=person.name) for person in await self.people.all()]
 
     def _places_read(self) -> None:
         self._spawn(self.displays.tell_places())

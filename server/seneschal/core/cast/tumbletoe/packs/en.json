@@ -2738,6 +2738,161 @@
 			"say": "Uh-oh, the music got stuck! Try again?"
 		}
 	],
+	"core.calendar.agenda": [
+		{
+			"say": [
+				"{when}: {things}!",
+				"Ooh, {when}: {things}!"
+			]
+		}
+	],
+	"core.calendar.agenda.partly": [
+		{
+			"say": "{when}: {things}! {missing} didn't answer, so there might be more!"
+		}
+	],
+	"core.calendar.agenda.more": [
+		{
+			"say": "{when}: {things}, and {more} more! Shall I keep going?"
+		}
+	],
+	"core.calendar.agenda.rest": [
+		{
+			"say": "Then {things:relative}! That's everything!"
+		}
+	],
+	"core.calendar.nothing_on": [
+		{
+			"say": [
+				"Nothing on the calendar {when}!",
+				"Nothing at all {when}! We could play!"
+			]
+		}
+	],
+	"core.calendar.nothing_on.partly": [
+		{
+			"say": "I can't see anything {when}, but {missing} didn't answer!"
+		}
+	],
+	"core.calendar.nothing_on.more": [
+		{
+			"say": "Nothing more on the calendar {when}!"
+		}
+	],
+	"core.calendar.next": [
+		{
+			"say": "Next: {things:relative}!"
+		}
+	],
+	"core.calendar.next.partly": [
+		{
+			"say": "Next: {things:relative}, I think! {missing} didn't answer!"
+		}
+	],
+	"core.calendar.nothing_ahead": [
+		{
+			"say": "There's nothing on the calendar at all!"
+		}
+	],
+	"core.calendar.nothing_ahead.partly": [
+		{
+			"say": "I can't see anything coming, but {missing} didn't answer!"
+		}
+	],
+	"core.calendar.found": [
+		{
+			"say": [
+				"{things:relative}!",
+				"Found it: {things:relative}!"
+			]
+		}
+	],
+	"core.calendar.found.place": [
+		{
+			"say": "{things:relative}! The place is {place}!"
+		}
+	],
+	"core.calendar.found.no_place": [
+		{
+			"say": "It doesn't say where, only when: {things:relative}!"
+		}
+	],
+	"core.calendar.not_found": [
+		{
+			"say": "I looked and looked, but I can't find {what} on the calendar!"
+		}
+	],
+	"core.calendar.not_found.partly": [
+		{
+			"say": "I can't find {what}, but {missing} didn't answer!"
+		}
+	],
+	"core.calendar.free": [
+		{
+			"say": [
+				"The calendar is free {when}!",
+				"Nothing in the way {when}!"
+			]
+		}
+	],
+	"core.calendar.free.partly": [
+		{
+			"say": "The calendar looks free {when}, but {missing} didn't answer!"
+		}
+	],
+	"core.calendar.busy": [
+		{
+			"say": "{when} there's something on: {things}!"
+		}
+	],
+	"core.calendar.added": [
+		{
+			"say": [
+				"It's on the calendar: {things:relative}!",
+				"I wrote it down: {things:relative}!"
+			]
+		}
+	],
+	"core.calendar.added.instead": [
+		{
+			"say": "All changed: {things:relative}!"
+		}
+	],
+	"core.calendar.which_day": [
+		{
+			"say": "Ooh, which day is {what}?"
+		}
+	],
+	"core.calendar.what_time": [
+		{
+			"say": "What time is {what} {when}?"
+		}
+	],
+	"core.calendar.removed": [
+		{
+			"say": "It's off the calendar again: {things:relative}!"
+		}
+	],
+	"core.calendar.stays": [
+		{
+			"say": "I can't take that off from here! It's still there: {things:relative}!"
+		}
+	],
+	"core.calendar.read_only": [
+		{
+			"say": "That calendar won't let me write on it!"
+		}
+	],
+	"core.calendar.private": [
+		{
+			"say": "That calendar is somebody's own! I'm not allowed to peek!"
+		}
+	],
+	"core.calendar.failed": [
+		{
+			"say": "Uh-oh, the calendar isn't answering!"
+		}
+	],
 	"core.weather.now": [
 		{
 			"when": "facts.later != none",

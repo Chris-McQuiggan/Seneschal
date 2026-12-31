@@ -2747,6 +2747,161 @@
 			"say": "Music Assistant did not respond correctly. Please try again."
 		}
 	],
+	"core.calendar.agenda": [
+		{
+			"say": [
+				"{when}: {things}.",
+				"{when}, from the calendar: {things}."
+			]
+		}
+	],
+	"core.calendar.agenda.partly": [
+		{
+			"say": "{when}: {things}. No response from {missing}, so this may be incomplete."
+		}
+	],
+	"core.calendar.agenda.more": [
+		{
+			"say": "{when}: {things}, and {more} more. Should I continue?"
+		}
+	],
+	"core.calendar.agenda.rest": [
+		{
+			"say": "Then {things:relative}. End of the list."
+		}
+	],
+	"core.calendar.nothing_on": [
+		{
+			"say": [
+				"Nothing is scheduled {when}.",
+				"The calendar has no entries {when}."
+			]
+		}
+	],
+	"core.calendar.nothing_on.partly": [
+		{
+			"say": "No entries found {when}, but {missing} didn't respond."
+		}
+	],
+	"core.calendar.nothing_on.more": [
+		{
+			"say": "Nothing further is scheduled {when}."
+		}
+	],
+	"core.calendar.next": [
+		{
+			"say": [
+				"Next: {things:relative}.",
+				"The next entry: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.next.partly": [
+		{
+			"say": "Next: {things:relative}, from what I have. {missing} didn't respond."
+		}
+	],
+	"core.calendar.nothing_ahead": [
+		{
+			"say": "Nothing is scheduled in the coming year."
+		}
+	],
+	"core.calendar.nothing_ahead.partly": [
+		{
+			"say": "No upcoming entries found, but {missing} didn't respond."
+		}
+	],
+	"core.calendar.found": [
+		{
+			"say": "{things:relative}."
+		}
+	],
+	"core.calendar.found.place": [
+		{
+			"say": "{things:relative}. Location: {place}."
+		}
+	],
+	"core.calendar.found.no_place": [
+		{
+			"say": "No location is given, only when: {things:relative}."
+		}
+	],
+	"core.calendar.not_found": [
+		{
+			"say": "No match on the calendar for {what}."
+		}
+	],
+	"core.calendar.not_found.partly": [
+		{
+			"say": "No match for {what}, but {missing} didn't respond."
+		}
+	],
+	"core.calendar.free": [
+		{
+			"say": [
+				"The calendar is clear {when}.",
+				"No conflicts {when}."
+			]
+		}
+	],
+	"core.calendar.free.partly": [
+		{
+			"say": "No conflicts found {when}, but {missing} didn't respond."
+		}
+	],
+	"core.calendar.busy": [
+		{
+			"say": "{when} there's something on: {things}."
+		}
+	],
+	"core.calendar.added": [
+		{
+			"say": [
+				"Scheduled: {things:relative}.",
+				"It's on the calendar: {things:relative}."
+			]
+		}
+	],
+	"core.calendar.added.instead": [
+		{
+			"say": "Rescheduled: {things:relative}."
+		}
+	],
+	"core.calendar.which_day": [
+		{
+			"say": "Which day is {what}?"
+		}
+	],
+	"core.calendar.what_time": [
+		{
+			"say": "What time is {what} {when}?"
+		}
+	],
+	"core.calendar.removed": [
+		{
+			"say": "Removed from the calendar: {things:relative}."
+		}
+	],
+	"core.calendar.stays": [
+		{
+			"say": "That calendar doesn't allow removal from here. It still has this: {things:relative}."
+		}
+	],
+	"core.calendar.read_only": [
+		{
+			"say": "That calendar is read-only from here."
+		}
+	],
+	"core.calendar.private": [
+		{
+			"say": "That calendar belongs to somebody else, so I can't share it."
+		}
+	],
+	"core.calendar.failed": [
+		{
+			"say": "The calendar isn't responding."
+		}
+	],
 	"core.weather.now": [
 		{
 			"when": "facts.later != none",

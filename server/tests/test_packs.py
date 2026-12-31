@@ -73,6 +73,7 @@ def test_catalogue_joins_modules_and_the_core() -> None:
 
 def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.core.responder import PLAIN_LINES
+    from seneschal.modules.skill_calendar import CalendarSkill
     from seneschal.modules.skill_calls import CallsSkill
     from seneschal.modules.skill_chat import ChatSkill
     from seneschal.modules.skill_clock import ClockSkill
@@ -88,6 +89,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_weather import WeatherSkill
 
     skills = (
+        CalendarSkill,
         CallsSkill,
         ChatSkill,
         ClockSkill,

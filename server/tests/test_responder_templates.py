@@ -370,6 +370,12 @@ def test_a_time_in_an_agenda_is_the_households() -> None:
     assert fmt.fact(fact, "Europe/Berlin", NOW) == "ring the plumber at 4 pm"
 
 
+def test_what_has_begun_is_said_with_its_end() -> None:
+    begun = PLUMBER.model_copy(update={"at_ms": None, "until_ms": PLUMBER.at_ms})
+    fact = AgendaFact(items=(begun,))
+    assert fmt.fact(fact, "Europe/Berlin", NOW) == "ring the plumber until 4 pm"
+
+
 def timers(*items: tuple[str | None, float, float] | TimerItem) -> TimersFact:
     """Timers, each as its name, its length and what is left, in minutes."""
     return TimersFact(
