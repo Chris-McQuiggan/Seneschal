@@ -56,6 +56,38 @@ SAID: list[tuple[str, Arguments, tuple[str, ...]]] = [
             "tomorrow at half past six wake me up",
         ),
     ),
+    (
+        "alarms.set",
+        {"hour": 7, "part": "morning", **TOMORROW},
+        (
+            "wake me at seven tomorrow morning",
+            "set an alarm for seven tomorrow morning",
+            "wake me tomorrow morning at seven",
+        ),
+    ),
+    (
+        "alarms.change",
+        {"to_hour": 6, "to_part": "morning", "to_day": "tomorrow"},
+        ("move my alarm to six tomorrow morning",),
+    ),
+    (
+        "alarms.cancel",
+        {"hour": 7, "part": "morning", **TOMORROW},
+        ("cancel the alarm at seven tomorrow morning",),
+    ),
+    (
+        "reminders.add",
+        {"hour": 10, "part": "night", "day": "friday", **BINS},
+        (
+            "remind me to take the bins out at ten on Friday night",
+            "remind me at ten on Friday night to take the bins out",
+        ),
+    ),
+    (
+        "later.add",
+        {"request": "turn off the lights", "hour": 9, "part": "evening", **TOMORROW},
+        ("turn off the lights at nine tomorrow evening",),
+    ),
     ("alarms.set", {"hour": 7, "half": "am"}, ("set a 7 am alarm", "set an alarm for 7am")),
     (
         "alarms.set",
