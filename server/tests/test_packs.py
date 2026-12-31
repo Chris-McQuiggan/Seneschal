@@ -77,6 +77,7 @@ def test_every_built_in_outcome_is_declared() -> None:
     from seneschal.modules.skill_calls import CallsSkill
     from seneschal.modules.skill_chat import ChatSkill
     from seneschal.modules.skill_clock import ClockSkill
+    from seneschal.modules.skill_devices import DevicesSkill
     from seneschal.modules.skill_display import DisplaySkill
     from seneschal.modules.skill_feedback import FeedbackSkill
     from seneschal.modules.skill_homeassistant import HomeAssistantSkill
@@ -94,6 +95,7 @@ def test_every_built_in_outcome_is_declared() -> None:
         CallsSkill,
         ChatSkill,
         ClockSkill,
+        DevicesSkill,
         DisplaySkill,
         FeedbackSkill,
         HomeAssistantSkill,

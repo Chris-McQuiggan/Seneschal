@@ -19,8 +19,17 @@ If you are not in the room where it should happen, name the room: "play some jaz
 
 ## The home
 
-- "Turn on the lamp", "dim the lights", "set the heating to 20", "is the back door locked?"
+- "Turn on the lamp", "set the heating to 20", "is the back door locked?"
+- "Dim the lights", "a bit brighter", "make the lights warmer", "it's too dark in here"
+- "Turn the heating up", "it's too cold", "turn the fan down"
+- "Turn it off again", "make it red", "set it to 50 percent", for what you just spoke of
+- "Turn everything off", "turn off everything in the house"
 - "Turn off the lights at ten", "turn off the fan in half an hour"
+
+"Everything" is the lights and fans that are on, and what plays. Heating, sockets and switches stay as they are. For
+the whole house, the character says how much is on and asks first.
+
+How far one "brighter" or "warmer" goes is set in the devices skill's settings on **Skills**.
 
 Home Assistant carries out most of these, for whatever you have exposed to Assist there. Names and
 rooms are the ones you gave them in Home Assistant. The **Phrases** page lists what Home Assistant

@@ -165,11 +165,24 @@ async def test_what_home_assistant_did_without_naming_it_is_said_in_a_line(home:
     assert outcome == "core.ha.done.other", said
     assert said.startswith("Brightness set")
     assert said != "Brightness set"
-    # "It" is known only from the conversation.
+
+
+async def test_it_is_what_home_assistant_acted_on(home: Home) -> None:
     first = await home.owner.run(home.pipeline, "turn on the bed light")
-    then = await home.owner.run(home.pipeline, "turn it off", conversation=first.conversation)
-    assert (await home.owner.state(BED))["state"] == "off"
-    assert await home.outcome() == "core.ha.done.other", then.said
+    before = (await home.owner.state(BED))["attributes"]["brightness"]
+    for text, outcome, state in (
+        ("a bit dimmer", "core.devices.dimmer", "on"),
+        ("undo that", "core.devices.undone", "on"),
+        ("turn it off", "core.devices.off", "off"),
+    ):
+        said = await home.owner.run(home.pipeline, text, conversation=first.conversation)
+        assert await home.outcome() == outcome, said.said
+        light = await home.owner.state(BED)
+        assert light["state"] == state
+        if outcome == "core.devices.dimmer":
+            assert light["attributes"]["brightness"] < before
+        elif state == "on":
+            assert light["attributes"]["brightness"] == before
 
 
 async def test_what_home_assistant_could_misread_does_nothing(home: Home) -> None:

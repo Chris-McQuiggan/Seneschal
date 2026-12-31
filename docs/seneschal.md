@@ -872,6 +872,8 @@ and answers each as if it had been said alone, in the order they were said.
 - **"Them"** is what the requests of one sentence were about together. They, and the answer to what one of them
   asked, share a turn of the conversation (`RequestContext.turn`), by which a skill knows: timers that were set
   together are cancelled, changed and brought back together (section 10.1).
+- **How it is, beside a request, is the reason for it:** "it's too dark in here, turn on the lights" turns them on. Alone
+  it may be a request (`core.skill.devices`).
 
 A correction in the same breath ("play some jazz, no, some rock") is not followed, nor is "but" or "or", which
 change what is wanted. English, like v1.
@@ -1119,6 +1121,7 @@ of patterns the administrator can change (section 13).
 | `core.skill.feedback`       | `report`: the last reply was wrong, and what was wanted instead, for the administrator                                                                                                                                                                |
 | `core.skill.calls`          | `tell`, `ask`: a message or question for another room or a person, or a message for a floor or all; `call`: that nobody can be phoned; `alert`, `cancel_alert`: the household alert, for help or a fire; `emergency`: the advice to ring from a phone |
 | `core.skill.weather` (v2)   | `report`, `expect`, `when`, `measure`: the weather now and in the forecast, whether it will rain and when, how cold it gets; `sun`: sunrise and sunset                                                                                                |
+| `core.skill.devices` (v2)   | `adjust`: lights, heating and fans brighter, warmer or faster than they are, and the other way; `it`: what was just spoken of, off, on or at a value; `all_off`: everything in a room, on a floor or at home; `undo`                                  |
 | `core.skill.lists` (v2)     | `add`, `read`, `mine`, `has`, `done`, `remove`, `clear`, `which`: the shopping list, the to-do lists and any other, several things at once, and what is due; `undo`, `other`: putting that right                                                      |
 | `core.skill.calendar` (v2)  | `agenda`, `next`, `find`, `free`, `add`: what is on for the household or a person, when something is, whether a day is free, and adding to a calendar; `undo`, `other`: putting that right                                                            |
 | `core.skill.reminders` (v2) | `core.alarms.*` and `core.reminders.*`: alarms and reminders, once or repeating, for a room or a person; `core.later.*`: doing what is asked for at a time                                                                                            |

@@ -424,6 +424,13 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   works with every list that Home Assistant has. Tried by text with Home Assistant's own shopping list, a local list
   and Mealie's, through the development version of Home Assistant 2027.1; not with speech.
 
+- Lights, heating and fans by how they are (v2), `core.skill.devices`: dimmer and brighter, a warmer or cooler white,
+  the heating a degree up or down, and a fan faster or slower, in the room, another, on a floor or by name; "it" for
+  what was just spoken of, to turn it off or on, or give it a value or a colour; everything in a room or at home off;
+  and "undo that". It is on from the start, and changes only what is exposed to Assist and what direct tools may
+  control. Tried by text with the demo devices of the development version of Home Assistant 2027.1; not with speech,
+  nor with real lights or heating.
+
 - The home's calendars (v2), `core.skill.calendar`: what is on today, on a day, in a part of it, this week or in a month,
   for everyone or one person; what is next; when and where something is; whether a day is free; and putting something
   on, with a question for a day or time that was not said. "And on Friday?", "no, at five" and "undo that" go on from

@@ -117,6 +117,20 @@ def no_list(lists: Sequence[str]) -> Outcome:
 def outcome_from_response(
     result: object, found: Understood | None = None, how: Asking | None = None, said: str = ""
 ) -> Outcome:
+    """What came of a request (`_outcome_of`), with the entities that Home Assistant changed or
+    told of, which are "it" in the next one."""
+    data = as_dict(as_dict(as_dict(result).get("response")).get("data"))
+    outcome = _outcome_of(result, found, how, said)
+    return outcome.model_copy(update={"about": tuple(_entities(data))})
+
+
+def _entities(data: Mapping[str, object]) -> list[str]:
+    """The entities that a request was successful with, in Home Assistant's order."""
+    success = (as_dict(target) for target in as_list(data.get("success")))
+    return [str(t["id"]) for t in success if t.get("type") == "entity" and t.get("id")]
+
+
+def _outcome_of(result: object, found: Understood | None, how: Asking | None, said: str) -> Outcome:
     """Map a `conversation/process` result to an outcome, keeping HA's speech as `ha_speech`.
     `found` is what Home Assistant understood, which names the action or the question; `how` is
     the way it is asked in the language of what was `said`."""
@@ -136,9 +150,7 @@ def outcome_from_response(
             # Home Assistant's own sentence says what went wrong.
             facts["failed"] = ListFact(items=tuple(n for n in failed if n))
             return Outcome(key="core.ha.done", facts=facts)
-        changed = frozenset(
-            str(t["id"]) for t in success if t.get("type") == "entity" and t.get("id")
-        )
+        changed = frozenset(_entities(data))
         if found is None:
             return Outcome(key="core.ha.done", facts=facts)
         name = action(found, changed)
@@ -230,6 +242,12 @@ def _no_target(facts: Mapping[str, Fact], found: Understood, how: Asking | None)
 def together(outcomes: Sequence[Outcome]) -> Outcome:
     """One outcome for the requests in one: "turn off the kitchen lights and the hall lights". It
     is what they share, with the names and rooms of all."""
+    joined = _joined(outcomes)
+    about = tuple(dict.fromkeys(entity for o in outcomes for entity in o.about))
+    return joined.model_copy(update={"about": about})
+
+
+def _joined(outcomes: Sequence[Outcome]) -> Outcome:
     first = outcomes[0]
     done = [o for o in outcomes if o.severity == "info"]
     if len(outcomes) == 1 or not done:

@@ -176,6 +176,10 @@
 					"name": "Home control",
 					"does": "Controls the house, and hands on what no other skill answers."
 				},
+				"devices": {
+					"name": "Lights and heating",
+					"does": "Brighter, warmer or faster than now, “turn it off again”, and everything off."
+				},
 				"lists": {
 					"name": "Lists",
 					"does": "Shopping and to-do lists."
@@ -419,6 +423,16 @@
 						"weatherHint": "Default is the one that your characters' world uses, else the first with a forecast for both hours and days.",
 						"outside": "Thermometer outside",
 						"outsideHint": "A temperature sensor of your own, for how warm it is now. Default is what the weather service says."
+					},
+					"devices": {
+						"brightness_step": "Brightness for one change, in percent",
+						"brightness_stepHint": "How far “brighter” and “dimmer” go. “A bit” is half of it, and “a lot” is twice as much.",
+						"temperature_step": "Degrees for one change",
+						"temperature_stepHint": "How far “warmer” and “cooler” go. “A lot” is twice as much.",
+						"all_lights": "“Everything” turns off lights",
+						"all_fans": "“Everything” turns off fans",
+						"all_playing": "“Everything” pauses what plays",
+						"all_playingHint": "Heating, sockets and switches always stay as they are."
 					},
 					"lists": {
 						"shopping_list": "Shopping list",
