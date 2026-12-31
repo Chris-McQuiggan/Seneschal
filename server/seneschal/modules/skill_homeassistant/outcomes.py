@@ -139,9 +139,13 @@ def outcome_from_response(
         changed = frozenset(
             str(t["id"]) for t in success if t.get("type") == "entity" and t.get("id")
         )
-        name = action(found, changed) if found else None
         if found is None:
             return Outcome(key="core.ha.done", facts=facts)
+        name = action(found, changed)
+        if not found.intent and not success and not speech.strip():
+            # Its looser matcher takes "cancel that" for a change of mind, the one thing that it
+            # says nothing to and that changes nothing.
+            name = "never_mind"
         if name is None:
             if result_said := speech.strip().rstrip(".!"):
                 return Outcome(
