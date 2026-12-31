@@ -134,7 +134,7 @@ class Deed:
     kind: Kind
     said: Said
     entry: Entry | None = None
-    #: Whether it was to move one that there is.
+    #: Whether it was to move one that there is, or was about one: `said` says which.
     moves: bool = False
 
 
@@ -219,8 +219,11 @@ class RemindersSkill(Module[RemindersSettings]):
                 fits = fits and deed is not None and after.startswith(_ANSWERED)
             case "core.reminders.undo":
                 made = deed is not None and deed.entry is not None
-                fits = fits and made and after.endswith((".set", ".changed"))
-                fits = fits and after.startswith(_OURS)
+                made = made and after.endswith((".set", ".changed"))
+                # "Cancel it" is also for the one just spoken of, to which nothing was done.
+                told = deed is not None and deed.moves and not arguments.get("undo")
+                told = told and after.endswith(_SPOKEN)
+                fits = fits and (made or told) and after.startswith(_OURS)
             case "core.reminders.done" | "core.reminders.again":
                 # "Tomorrow" and "thanks" are for what was said last, "remind me again" is not.
                 last = not after or after in _SAID or bool(arguments.get("again"))
@@ -274,7 +277,7 @@ class RemindersSkill(Module[RemindersSettings]):
             case "core.reminders.instead":
                 return await self._instead(said, context)
             case "core.reminders.undo":
-                return await self._undo(context)
+                return await self._undo(said, context)
             case "core.reminders.done":
                 self.rounds.answer(context.device_id)
                 return Outcome(key="core.reminders.done")
@@ -394,8 +397,9 @@ class RemindersSkill(Module[RemindersSettings]):
         if deed is None:
             return Outcome(key=DECLINED)
         if deed.moves:
-            to = {f"to_{name}": value for name, value in said.items() if name != "every"}
-            return await self._change(deed.kind, {**deed.said, **to}, context)
+            to = {f"to_{n}": value for n, value in said.items() if n not in {"every", "scope"}}
+            scope = {"scope": said["scope"]} if "scope" in said else {}
+            return await self._change(deed.kind, {**deed.said, **to, **scope}, context)
         together = {**_without(deed.said, said), **said}
         if deed.entry is None:
             return await self._set(deed.kind, together, context)
@@ -410,8 +414,11 @@ class RemindersSkill(Module[RemindersSettings]):
         self._note(context, Deed(time.monotonic(), deed.kind, together, new))
         return Outcome(key=f"{_key(deed.kind)}.changed", facts=self._facts(new, context))
 
-    async def _undo(self, context: RequestContext) -> Outcome:
+    async def _undo(self, said: Said, context: RequestContext) -> Outcome:
         deed = self._deed(context)
+        if deed is not None and deed.moves:
+            scope = {"scope": said["scope"]} if "scope" in said else {}
+            return await self._cancel(deed.kind, {**deed.said, **scope}, context)
         found = await self._made(deed.entry) if deed and deed.entry else None
         if deed is None or found is None:
             return Outcome(key=DECLINED)
@@ -461,6 +468,9 @@ class RemindersSkill(Module[RemindersSettings]):
         if not found:
             return Outcome(key=f"{_key(kind)}.none")
         found = found[:1] if said.get("next") else found
+        if len(found) == 1:  # "it", from now on
+            which = {"which": _id(found[0])}
+            self._note(context, Deed(time.monotonic(), kind, which, moves=True))
         facts: dict[str, Fact] = {"things": _things(found), "count": CountFact(value=len(found))}
         return Outcome(key=f"{_key(kind)}.list", facts=facts)
 
@@ -619,8 +629,10 @@ LATER: Final = "core.later.add"
 _ANSWERED: Final = tuple(
     f"{ours}{name}"
     for ours in _OURS
-    for name in ("what_time", "which_half", "past", "set", "changed")
+    for name in ("what_time", "which_half", "past", "set", "changed", "list", "which_days")
 )
+#: After these, "it" is the one that was spoken of.
+_SPOKEN: Final = (".list", ".which_days")
 
 
 def _what(said: Said, when: When) -> str:

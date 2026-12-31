@@ -77,7 +77,8 @@
 					"sentences": [
 						"(when is|when's|what is|what's|what time is|at what time is) (my|the|our) {rem_next:next} alarm",
 						"(what|which) alarm is {rem_next:next}",
-						"(what is|what's|when is|when's) the {rem_next:next} alarm"
+						"(what is|what's|when is|when's) the {rem_next:next} alarm",
+						"how long [is it|have (i|we) got|do (i|we) have] (until|till|before|to) (my|the|our) [{rem_next:next}] alarm [(goes|is going) off|rings]"
 					]
 				},
 				{
@@ -303,7 +304,8 @@
 					"sentences": [
 						"(when is|when's|what is|what's|what time is|at what time is) (my|the|our) {rem_next:next} reminder",
 						"(what|which) reminder is {rem_next:next}",
-						"(what is|what's|when is|when's) the {rem_next:next} reminder"
+						"(what is|what's|when is|when's) the {rem_next:next} reminder",
+						"how long [is it|have (i|we) got|do (i|we) have] (until|till|before|to) (my|the|our) [{rem_next:next}] reminder [(goes|is going) off|rings]"
 					]
 				},
 				{
@@ -462,7 +464,7 @@
 			"data": [
 				{
 					"sentences": [
-						"[(no|sorry|actually|make (it|that)|no make (it|that)|actually make (it|that)|i (said|meant)|no i (said|meant)|sorry i meant|move it to|change (it|that) to|it's|let's say|say|and|better|rather)] [at|for] <rem_time> [instead|then|please]",
+						"[(no|sorry|actually|make (it|that)|no make (it|that)|actually make (it|that)|i (said|meant)|no i (said|meant)|sorry i meant|(move|set|put|change|push) (it|that) [back|forward|on] (to|until|till|for)|it's|let's say|say|and|better|rather)] [at|for] <rem_time> [instead|then|please]",
 						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_past:minute}",
 						"[(no|sorry|actually|make (it|that)|i (said|meant)|no i (said|meant))] {rem_half:half}"
 					]
@@ -473,10 +475,20 @@
 			"data": [
 				{
 					"sentences": [
-						"[no] (undo|cancel|scrap|remove|delete|forget) [{rem_that:it}]",
-						"[no] (don't|do not) (wake|remind) (me|us) [after all]",
-						"take {rem_that:it} back"
+						"[no] (cancel|scrap|remove|delete|forget) [{rem_that:it}]",
+						"[no] (turn|switch) {rem_that:it} off",
+						"[no] (turn|switch) off {rem_that:it}",
+						"[no] (don't|do not) (wake|remind) (me|us) [after all]"
 					]
+				},
+				{
+					"sentences": [
+						"[no] undo [{rem_that:it}]",
+						"take {rem_that:it} back"
+					],
+					"slots": {
+						"undo": "yes"
+					}
 				}
 			]
 		},

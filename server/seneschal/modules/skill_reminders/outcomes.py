@@ -221,6 +221,8 @@ def _keys(kind: str, *names: str) -> tuple[str, ...]:
     return tuple(f"core.{kind}.{name}" for name in names)
 
 
+#: What comes of taking back one that is known.
+_TAKEN: Final = ("cancelled", "cancelled.every", "which_days", "not_found", "none")
 _ASKS: Final = ("what_time", "which_half", "past")
 _FINDS: Final = ("none", "not_found", "which", "which_days")
 _CANCELLED: Final = ("cancelled", "cancelled.every", "cancelled.all", "which_all")
@@ -327,21 +329,24 @@ TOOLS: Final = (
     ToolSpec(
         id="core.reminders.instead",
         description="Say when something that was just asked for is to be, or put its time right",
-        arguments=WHEN,
+        arguments={**WHEN, "scope": "string?"},
         outcomes=(
-            *_keys("alarms", "set", "changed", *_ASKS),
-            *_keys("reminders", "set", "changed", *_ASKS),
-            *_keys("later", "set", "changed", *_ASKS, "not_understood"),
+            *_keys("alarms", "set", "changed", "which_days", "not_found", "none", *_ASKS),
+            *_keys("reminders", "set", "changed", "which_days", "not_found", "none", *_ASKS),
+            *_keys("later", "set", "changed", "which_days", "not_found", *_ASKS, "not_understood"),
             "core.ask.room",
             *_GONE,
         ),
     ),
     ToolSpec(
         id="core.reminders.undo",
-        description="Take back the alarm, the reminder or the request that was just set",
-        arguments={"it": "string?"},
+        description="Take back the alarm, the reminder or the request that was just set, or "
+        "cancel the one that was just spoken of",
+        arguments={"it": "string?", "undo": "string?", "scope": "string?"},
         outcomes=(
-            *("core.alarms.cancelled", "core.reminders.cancelled", "core.later.cancelled"),
+            *_keys("alarms", *_TAKEN),
+            *_keys("reminders", *_TAKEN),
+            *_keys("later", *_TAKEN),
             *_GONE,
         ),
     ),
