@@ -81,7 +81,8 @@ On the **Setup** page:
 - **By voice:** on Seneschal's **Devices** page, choose the character for a satellite's wake word.
 
 Then make it yours: characters and their words on **Characters**, voices it should know on
-**People**, and the calendar and weather it lives by on **World**.
+**People**, and the calendar and weather it lives by on **World**. [The user guide](guide/index.md) goes
+through each, and says [what you can ask](guide/talking.md).
 
 ## Connect a display
 
