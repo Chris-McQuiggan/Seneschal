@@ -144,8 +144,10 @@ class CalendarSkill(Module[CalendarSettings]):
         try:
             await self._look()
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            if not self.host.home_assistant.connected:  # which the core has said already
+                return AWAY_S
             self.host.logger.info("the calendars cannot be read: %s", err)
-            return CHECK_AGAIN_S if self.host.home_assistant.connected else AWAY_S
+            return CHECK_AGAIN_S
         return CHECK_AGAIN_S if self._missing() else CHECK_S
 
     async def _look(self) -> dict[str, Calendar]:

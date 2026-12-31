@@ -135,8 +135,10 @@ class ListsSkill(Module[ListsSettings]):
         try:
             await self._lists.all(fresh=True)
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            if not self.host.home_assistant.connected:  # which the core has said already
+                return AWAY_S
             self.host.logger.info("the to-do lists cannot be read: %s", err)
-            return CHECK_AGAIN_S if self.host.home_assistant.connected else AWAY_S
+            return CHECK_AGAIN_S
         return CHECK_AGAIN_S if self._finder.missing() else CHECK_S
 
     def health(self) -> Health:
