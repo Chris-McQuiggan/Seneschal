@@ -66,9 +66,15 @@ class Calendar(FakeHa):
                 self._remove(payload)
             case "calendar/event/update":
                 kept = self._remove(payload)  # as Home Assistant does with what is left out
-                if "recurrence_range" not in payload:
+                if "recurrence_id" in payload and "recurrence_range" not in payload:
+                    # One time of an event stays a part of it, and gets no rule of its own.
                     kept.pop("rrule", None)
-                self._add({**kept, **payload["event"]})
+                    event = {**payload["event"]}
+                    event.pop("rrule", None)
+                    self._add({**kept, **event})
+                    self.rows[-1] |= {name: payload[name] for name in ("uid", "recurrence_id")}
+                else:
+                    self._add({**kept, **payload["event"]})
             case _:
                 raise AssertionError(type_)
         return None
@@ -156,13 +162,13 @@ class House:
 
     @property
     def there(self) -> list[str]:
-        """What is in the calendar, each that repeats once."""
-        found: dict[str, str] = {}
+        """What is in the calendar, each that repeats once, and the times of it that were moved."""
+        found: dict[tuple[str, bool], str] = {}
         for row in sorted(self.ha.rows, key=lambda r: _moment(r["start"])):
             at_ = _moment(row["start"]).to_tz(ZONE)  # pyright: ignore[reportUnknownMemberType]
             when = f"{at_.date().day_of_week().name[:3].title()} {at_.time().format_iso()[:5]}"
             place = f" in {row['location']}" if row.get("location") else ""
-            found.setdefault(row["uid"], f"{row['summary']}, {when}{place}")
+            found.setdefault((row["uid"], "rrule" in row), f"{row['summary']}, {when}{place}")
         return list(found.values())
 
 

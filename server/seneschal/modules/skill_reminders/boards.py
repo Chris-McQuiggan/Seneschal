@@ -347,10 +347,12 @@ class Boards:
             else:
                 days = repeated(asked.days or ())
             new = self._repeating(new, days) if days else self._once(new)
-            if old.rule is not None and new.rule is None:
-                # Home Assistant would keep the rule. Added first, so that nothing can be lost.
+            moved = old.recurrence is not None and old.rule is None
+            if (old.rule is not None and new.rule is None) or (moved and new.rule is not None):
+                # Home Assistant would keep the rule, and gives none to one time that was moved.
+                # Added first, so that nothing can be lost.
                 await self._book.add(new)
-                await self._book.remove(old, every=True)
+                await self._book.remove(old, every=not moved)
                 return
             await self._book.change(old, new, every=old.rule is not None)
 

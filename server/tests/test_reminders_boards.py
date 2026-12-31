@@ -422,6 +422,21 @@ async def test_one_that_repeats_in_another_way_keeps_its_rule() -> None:
     assert hall.coming == ["reminder pay it, Wed 19:00"]
 
 
+async def test_one_time_that_was_moved_can_repeat_by_itself() -> None:
+    hall = Screen("hall", "hall")
+    home = await begin(hall)
+    await home.say("alarms.set", hour=7, every="weekdays")
+    alarm = {"rooms": ["hall"], "text": "School"}
+    asked = {"id": id_of(hall, ""), "at": "2027-01-07T08:00", **alarm}
+    assert await home.ask(hall, "change", **asked) == "done"
+    asked = {"id": id_of(hall, "school"), "at": "2027-01-07T08:00", **alarm}
+    assert await home.ask(hall, "change", **asked, days=["thursday"]) == "done"
+    assert hall.coming == [
+        "alarm school, Thu 08:00 in Hall again",
+        "alarm , Fri 07:00 in Hall again",
+    ]
+
+
 async def test_what_the_administrator_allows() -> None:
     hidden, shown = Screen("hidden", "hall"), Screen("shown", "hall")
     home = await begin(hidden, shown, not_shown_on=["hidden"], not_changed_on=["shown"])
