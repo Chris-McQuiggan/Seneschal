@@ -527,3 +527,44 @@ async def test_nothing_else_changes(seed: int) -> None:
         assert all(thing in row[0].lower() for row in new)
         assert bool(new) == (way == "change")
         before = after
+
+
+async def test_it_is_the_one_just_spoken_of() -> None:
+    house = House()
+    assert await house.key("alarms.set", hour=7, day="tomorrow") == "alarms.set"
+    assert await house.key("alarms.list") == "alarms.list"
+    # "Change it to eight": on the day that it is on.
+    assert await house.key("reminders.instead", hour=8) == "alarms.changed"
+    assert house.there == ["Alarm, Thu 08:00 in Hall"]
+    # Nothing was done that "undo that" could be for, but "cancel it" is for the alarm.
+    assert await house.key("alarms.list") == "alarms.list"
+    assert await house.key("reminders.undo", it="it", undo="yes") == "router.declined"
+    assert await house.key("alarms.list") == "alarms.list"
+    assert await house.key("reminders.undo", it="it") == "alarms.cancelled"
+    assert house.there == []
+
+
+async def test_it_is_none_of_several_or_of_what_was_said_before() -> None:
+    house = House()
+    for hour in (7, 9):
+        assert await house.key("alarms.set", hour=hour, day="tomorrow") == "alarms.set"
+    assert await house.key("alarms.list") == "alarms.list"
+    house.after = "core.weather.now"
+    assert await house.key("reminders.instead", hour=8) == "router.declined"
+    # The next one alone is one again.
+    assert await house.key("alarms.list", next="yes") == "alarms.list"
+    assert await house.key("reminders.undo", it="it") == "alarms.cancelled"
+    assert house.there == ["Alarm, Thu 09:00 in Hall"]
+
+
+async def test_it_may_repeat() -> None:
+    house = House()
+    assert await house.key("alarms.set", hour=7, every="weekdays") == "alarms.set"
+    assert await house.key("alarms.list") == "alarms.list"
+    assert await house.key("reminders.instead", hour=8) == "alarms.which_days"
+    assert await house.answer("all of them") == "alarms.changed"
+    assert house.there == ["Alarm, Thu 08:00 in Hall"]
+    assert await house.key("alarms.list") == "alarms.list"
+    assert await house.key("reminders.undo", it="it") == "alarms.which_days"
+    assert await house.answer("all of them") == "alarms.cancelled.every"
+    assert house.there == []
