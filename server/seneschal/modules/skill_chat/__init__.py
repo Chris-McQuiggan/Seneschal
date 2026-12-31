@@ -68,6 +68,10 @@ _LAST = ("thanks", "praise", "wishes", "goodbye", "good_night")
 #: The outcome of "who am I?" when nobody knows.
 STRANGER = "core.chat.who_am_i.unknown"
 OWN = "core.chat.own"
+#: "Another one", which is for what was just told or sung. It is asked for before Home Assistant is,
+#: which would look for something called that.
+ANOTHER = "core.chat.another"
+_MORE = ("core.chat.joke", "core.chat.song")
 #: What a reply may use beyond its own words. Each may be missing from a request.
 _IN_REPLIES = ("person", "sunrise", "sunset")
 MAX_ENTRIES = 200
@@ -191,6 +195,12 @@ class ChatSkill(Module[ChatSettings]):
                     for kind, description in KINDS.items()
                 ),
                 ToolSpec(
+                    id=ANOTHER,
+                    outcomes=_MORE,
+                    read_only=True,
+                    description="Another joke or song, just after one",
+                ),
+                ToolSpec(
                     id=OWN,
                     arguments={"entry": "string"},
                     outcomes=(f"{OWN}.*",),
@@ -222,6 +232,8 @@ class ChatSkill(Module[ChatSettings]):
     async def run(
         self, tool_id: str, arguments: Mapping[str, object], context: RequestContext
     ) -> Outcome:
+        if tool_id == ANOTHER:
+            return Outcome(key=context.after if context.after in _MORE else DECLINED)
         # The administrator's own comes first, so that it can replace a kind.
         entry = self._own(context)
         if entry is None and tool_id == OWN:

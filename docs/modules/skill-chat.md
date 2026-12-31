@@ -47,6 +47,7 @@ Approved
 | "What can you do?", "help", "what can I ask you?", "how can you help?"              | `core.chat.help`           | "Try me with the lights, a timer, an alarm for the morning or the shopping list. I also dust." |
 | "Are you real?", "are you human?", "are you a robot?", "are you an AI?"             | `core.chat.real`           | "I'm no person, but the dust is real enough."                                                  |
 | "Tell me a joke", "make me laugh", "say something funny"                            | `core.chat.joke`           | "I told the suit of armour to stand down. It fell apart."                                      |
+| "Tell me another one", "one more", just after a joke or a song                      | as the last one            | "The rug and I have an understanding. It lies, and I see through it."                          |
 | "Well done", "good job", "you're the best", "nice one", "that's perfect"            | `core.chat.praise`         | "I do have standards."                                                                         |
 | "Sorry", "my mistake", "I didn't mean that"                                         | `core.chat.sorry`          | "Already swept away."                                                                          |
 | "I love you", "I like you", "I missed you"                                          | `core.chat.fond`           | "And I you. Now, wipe your feet."                                                              |
@@ -83,7 +84,9 @@ much").
 - `core.chat.real` never claims to be a person, whatever the character.
 - Thanks, praise, good wishes, goodbyes and good nights are what people say last: a satellite does not
   listen for more after them (design 6.5).
-- Nothing is remembered between requests, and the character never starts a conversation. Free
+- "Another one" is for the joke or song that was just told, for the few minutes in which "it" would
+  mean something too. After anything else it is left to the other skills and Home Assistant.
+- Nothing else is remembered between requests, and the character never starts a conversation. Free
   conversation comes with the LLM (v2), which takes these requests over with the same outcomes as
   its fallback.
 
