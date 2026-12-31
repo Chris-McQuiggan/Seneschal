@@ -24,7 +24,7 @@ from __future__ import annotations
 import itertools
 import json
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher
 from functools import cache
@@ -104,6 +104,7 @@ class Asking:
         self._doing = frozenset(data["known"]["doing"].split())
         self._starts = self._doing | frozenset(data["starts"].split())
         self._things = frozenset(data["things"].split())
+        self._of_a_place = frozenset(data["of_a_place"].split())
         self._numbers = frozenset(data["known"]["numbers"].split())
         self._ways_to = frozenset(data["ways_to"].split())
         self._nameless = frozenset(data["nameless"].split())
@@ -351,11 +352,17 @@ class Asking:
         asked = left.start() == 0 if left else self._leave.search(said) is not None
         return asked and self.moves(said)
 
-    def unplaced(self, text: str, names: frozenset[str], *, like: bool = False) -> tuple[str, ...]:
-        """The words of a request that are neither known nor in these names; with `like`, nor
-        close to one that is."""
+    def of_a_place(self, text: str) -> bool:
+        """Whether it is about something that each place has, such as the weather."""
+        return not self._of_a_place.isdisjoint(words(text))
+
+    def unplaced(
+        self, text: str, names: frozenset[str], *, like: Collection[str] = ()
+    ) -> tuple[str, ...]:
+        """The words of a request that are neither known nor in these names, nor close to one of
+        those that are `like`."""
         left = [w for w in words(self.bare(text)) if not (w in self._known or w.isdecimal())]
-        near = [n for n in names if len(n) >= _ALIKE_LETTERS] if like else []
+        near = [n for n in like if len(n) >= _ALIKE_LETTERS]
         return tuple(w for w in left if w not in names and not any(_alike(w, n) for n in near))
 
     def only_a_number(self, text: str) -> bool:

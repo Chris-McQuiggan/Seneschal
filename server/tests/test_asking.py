@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from seneschal.api import DurationFact, Outcome, RequestContext, Standing
+from seneschal.api import DurationFact, Outcome, RequestContext, Standing, TextFact
 from seneschal.modules.skill_homeassistant import HomeAssistantSkill, HomeAssistantSkillSettings
 from seneschal.modules.skill_homeassistant.asking import Asking, asking
 from seneschal.modules.skill_homeassistant.deciding import MOST_PARTS
@@ -474,6 +474,18 @@ def test_a_number_that_says_of_what(text: str) -> None:
     how = asking("en")
     assert how is not None
     assert not how.only_a_number(text)
+
+
+@pytest.mark.parametrize("text", ["what's the weather in reeding", "how warm is it in reeding"])
+async def test_a_town_is_no_device_that_sounds_like_it(text: str) -> None:
+    """There is a reading lamp, which "turn on the reeding lamp" is taken for."""
+    host, home = house()
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    told = RequestContext(character_id="a", language="en", text=text, device_id="d")
+    outcome = await skill.run("core.ha.delegate", {}, told)
+    assert outcome.key == "core.ha.error.no_valid_targets"
+    assert outcome.facts["unknown"] == TextFact(value="reeding")
+    assert home.asked == []
 
 
 async def test_nothing_is_a_request_that_home_assistant_says_nothing_of() -> None:
