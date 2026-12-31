@@ -5,11 +5,13 @@ import { api, ApiError } from "../api/client";
 import type {
 	ModuleOut,
 	ModuleSettingsOut,
+	PeopleOut,
 	SettingChoiceOut,
 } from "../api/types";
 import { savedSettingsKey } from "../savedSettings";
 import { CONTROL_PATTERNS, guardedAllowed } from "../controlPatterns";
 import {
+	CHOICE_PER_PERSON,
 	type Draft,
 	DraftError,
 	type Field,
@@ -18,6 +20,7 @@ import {
 	MODULE_CHOICE,
 	toDraft,
 } from "../schemaForm";
+import ChoicePerPerson from "./ChoicePerPerson.vue";
 
 /** Settings another page edits, by module and field, with that page's route: the form links to
  * the page, so that each setting is edited in one place. */
@@ -63,6 +66,8 @@ const error = ref("");
 const busy = ref(false);
 /** What the running module offers for its settings, by field. */
 const offered = ref<Record<string, SettingChoiceOut[]>>({});
+/** Those who have something of their own in a setting; null when they could not be read. */
+const people = ref<PeopleOut["people"][number]["person"][] | null>(null);
 /** What saving did; empty until settings are saved. */
 const saved = ref("");
 
@@ -106,7 +111,12 @@ function choices(field: Field): { title: string; value: string }[] {
 /** Ask the module what its settings may be; one that is off, or cannot say, offers nothing. */
 async function offer(): Promise<void> {
 	for (const field of fields.value) {
-		if (field.format !== MODULE_CHOICE) continue;
+		const perPerson = field.format === CHOICE_PER_PERSON;
+		if (field.format !== MODULE_CHOICE && !perPerson) continue;
+		if (perPerson && !people.value) {
+			const known = await api<PeopleOut>("GET", "/people").catch(() => null);
+			people.value = known?.people.map((p) => p.person) ?? null;
+		}
 		try {
 			offered.value[field.name] = await api<SettingChoiceOut[]>(
 				"GET",
@@ -252,6 +262,16 @@ onMounted(async () => {
 						:error-messages="problems[field.name]"
 						:data-field="field.name"
 						class="mb-2"
+					/>
+					<ChoicePerPerson
+						v-else-if="field.format === CHOICE_PER_PERSON"
+						v-model="drafts[field.name]!"
+						:label="message(field)"
+						:hint="message(field, 'Hint')"
+						:choices="offered[field.name] ?? []"
+						:people="people"
+						:problem="problems[field.name]"
+						:data-field="field.name"
 					/>
 					<v-select
 						v-else-if="field.kind === 'choice'"

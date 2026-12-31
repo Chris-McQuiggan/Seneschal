@@ -332,7 +332,7 @@
 				"\\b(?:not|never|nor|neither|none|no longer|cannot|can't|\\w+n't)\\b"
 			]
 		],
-		"misread": "^who(?:'s| is) (?!(?:not |still |also )*(?:home|away|out|here|there|in|at|on|upstairs|downstairs|outside)\\b)",
+		"misread": "^who(?:'s| is) (?!(?:not |still |also )*(?:home|away|out|here|there|in|at|on|upstairs|downstairs|outside)\\b)|^(?:add|put) (?:it|that|them|this|those|these|some|one) (?:to|on|onto) .*\\b(?:list|to-?dos?|tasks|jobs|chores)$",
 		"moves": "\\b(?:un)?lock(?:s|ed|ing)?\\b|\\b(?:open|close|shut)(?:s|d|ed|ing)?\\b(?!.*\\b(?:blind|curtain|shade|drape)s?\\b)",
 		"order": "\\b(?:turn|put|set|make|change|adjust|bring|activate|deactivate|start|open|close|shut|raise|lift|lower|lock|unlock|dim|brighten|pause|resume|stop|skip|mute|unmute|increase|decrease|reduce|cancel)[.,;:]* (?:(?:(?:on|off|up|down) )?(?:the|my|our|your|his|her|their|an?|all|every|each|any|both|this|that|these|those|it|them)\\b|(?:\\S+ )?(?:doors?|gates?|garage|windows?|locks?)\\b)",
 		"leave": "\\b(?:can|could|may|might|shall|should) (?:i|we)\\b",

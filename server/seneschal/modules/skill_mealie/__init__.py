@@ -1,8 +1,8 @@
 """`core.skill.mealie`: meals and recipes from Mealie (design 9.3, docs/modules/skill-mealie.md).
 
 Everything goes through Home Assistant's Mealie integration. "Add milk to the shopping list" is not
-here: Home Assistant's own command does it. Nothing said or found is logged, and the recipes last
-spoken of are kept in memory only.
+here: `core.skill.lists` does it, for any list. Nothing said or found is logged, and the recipes
+last spoken of are kept in memory only.
 """
 
 from __future__ import annotations
@@ -39,6 +39,7 @@ from seneschal.api import (
     TextFact,
     ToolSpec,
 )
+from seneschal.api.names import ways, words
 from seneschal.modules.skill_mealie.kitchen import (
     COURSES,
     NOT_THERE,
@@ -50,8 +51,6 @@ from seneschal.modules.skill_mealie.kitchen import (
     ShoppingList,
     plain,
     text,
-    ways,
-    words,
 )
 from seneschal.modules.skill_mealie.when import ANSWERS, When
 
@@ -96,6 +95,8 @@ AS_SAID = "-"
 #: would write "the ingredients for school" on the list.
 ANSWERING = frozenset({"core.recipes.find", "core.recipes.ingredients"})
 YES = TextFact(value="yes")
+#: After a reply about a list, "what do we need?" is about that, whatever recipe came before it.
+LISTS = "core.lists."
 
 type Said = Mapping[str, object]
 
@@ -702,6 +703,9 @@ class MealieSkill(Module[MealieSettings]):
         return Outcome(key="core.recipes.found", facts=_some(found))
 
     async def _ingredients(self, arguments: Said, context: RequestContext) -> Outcome:
+        it = (text(arguments, "recipe") or "").casefold() in THIS
+        if it and text(arguments, "maybe") and (context.after or "").startswith(LISTS):
+            return Outcome(key=DECLINED)
         entry = await self._entry()
         recipes = tuple(dict.fromkeys(await self._meant(entry, arguments, context)))
         if len(recipes) > NAMED:  # a week's: too many to read out
@@ -806,9 +810,14 @@ def _nothing(when: When) -> Outcome:
     return Outcome(key=key, facts=when.facts())
 
 
+def _ways(recipes: Sequence[Recipe], asked: str = "") -> dict[str, str]:
+    """How each of several recipes may be chosen."""
+    return ways(((r.name, r.id) for r in recipes), asked)
+
+
 def _pick(recipes: Sequence[Recipe], asked: str = "") -> Recipe:
     """The only one, or one of several of the same name. Raises `_Reply` to ask which."""
-    choices = ways(recipes, asked)
+    choices = _ways(recipes, asked)
     if len(set(choices.values())) <= 1:
         return recipes[0]
     ask = Ask(argument="chosen", choices=choices)
@@ -837,7 +846,7 @@ def _similar(name: str, near: Sequence[Recipe]) -> Outcome:
         facts={"recipe": TextFact(value=name), **_some(near)},
         ask=Ask(
             argument="chosen",
-            choices=ways(near, name),
+            choices=_ways(near, name),
             yes=near[0].id if len(near) == 1 else None,
         ),
     )
@@ -850,7 +859,7 @@ def _perhaps(name: str, near: Sequence[Recipe]) -> Outcome:
 
 def _no_recipe(name: str, near: Sequence[Recipe]) -> Outcome:
     """Asks whether to plan a meal that has no recipe; one of the few like it can be the answer."""
-    ask = Ask(argument="chosen", choices=ways(near, name), yes=AS_SAID)
+    ask = Ask(argument="chosen", choices=_ways(near, name), yes=AS_SAID)
     return Outcome(key="core.meals.no_recipe", facts=_not_found(name, near).facts, ask=ask)
 
 

@@ -42,7 +42,6 @@ from seneschal.api import (
     HomeAssistantUnavailable,
     IntentMatch,
     IntentRecognizer,
-    LastResortRecognizer,
     LinePreview,
     NoSettings,
     Outcome,
@@ -920,6 +919,9 @@ class Core:
         text = text if meaning is None else meaning
         text = several.without_end(text) or text
 
+        def tools_for(text: str) -> tuple[IntentMatch, ...]:
+            return self.conversation.matches(context.model_copy(update={"text": text}))
+
         async def instead(text: str) -> TriedSentence:
             """What it would do as another text."""
             tried = await self.try_sentence(text, locale)
@@ -930,7 +932,7 @@ class Core:
             ending = "always"
         if ending == "always":
             return TriedSentence(person, meaning, (), (), silent=False, ends=ending)
-        matches = module.recognize(text, context) if isinstance(module, IntentRecognizer) else ()
+        matches = tools_for(text)
         if ending is not None:
             # A tool for emergencies takes such a word only while it has something to stop.
             tools = self.modules.tools()
@@ -942,14 +944,13 @@ class Core:
         if each := await self._each([text], context):
             return TriedSentence(person, meaning, (), (), False, ending, requests=each)
         plain = None if matches else self.conversation.plainly(text)
-        if plain and isinstance(module, IntentRecognizer) and module.recognize(plain, context):
+        if plain and tools_for(plain):
             return await instead(plain)
         shorter = self._to_a_character(text, without_name)
         home: tuple[Asked, ...] | None = ()
         if not matches and text.strip():
             asked = context.model_copy(update={"text": text})
-            taken = isinstance(module, IntentRecognizer) and module.recognize(shorter, context)
-            if shorter != text and not taken:
+            if shorter != text and not tools_for(shorter):
                 asked = asked.model_copy(update={"nameless": shorter})
             home = await self._at_home([asked])
         last = None if matches else self._last_resort(text, context)
@@ -1008,11 +1009,9 @@ class Core:
 
     def _last_resort(self, text: str, context: RequestContext) -> str | None:
         """The tool tried once Home Assistant has not understood a request."""
-        module = self.modules.instance(INTENT_MODULE)
-        if not isinstance(module, LastResortRecognizer):
-            return None
         for name in ["", *(c.name for c in self.known.values())]:
-            if found := module.recognize_last(without_name(text, name), context):
+            asked = context.model_copy(update={"text": without_name(text, name)})
+            if found := self.conversation.matches(asked, last=True):
                 return found[0].tool_id
         return None
 
@@ -1048,19 +1047,17 @@ class Core:
         ways = [fill(means, {})]
         if names:
             ways.append(fill(means, dict.fromkeys(names, "10")))
-        module = self.modules.instance(INTENT_MODULE)
         context = RequestContext(
             character_id="panel", language=language, text="", timezone=self.conversation.timezone
         )
         if each := await self._each(ways, context):
             return TriedSentence(None, None, (), (), False, ending, requests=each)
-        if isinstance(module, IntentRecognizer):
-            for way in ways:
-                if matches := module.recognize(way, context):
-                    again = self._asks_again(means, matches)
-                    return TriedSentence(
-                        None, None, matches, (), silent=False, ends=ending, again=again
-                    )
+        for way in ways:
+            if matches := self.conversation.matches(context.model_copy(update={"text": way})):
+                again = self._asks_again(means, matches)
+                return TriedSentence(
+                    None, None, matches, (), silent=False, ends=ending, again=again
+                )
         if self._asks_again(means):
             return TriedSentence(None, None, (), (), silent=False, again=True)
         last = self._last_resort(ways[0], context)

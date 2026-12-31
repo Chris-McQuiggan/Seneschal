@@ -43,8 +43,9 @@ Approved
   leaves things as they are, that a time of day needs an automation, or that it cannot leave any out.
 - A thing that is not in the home is named: "I can't place disco ball". What was asked for beside it is done,
   and the character says both.
-- "Add milk to the shopping list" works with Home Assistant's own shopping list, or else with a to-do list
-  whose name says that it is for shopping or groceries. With neither, the character names the lists there are.
+- "Add milk to the shopping list" is for [`core.skill.lists`](skill-lists.md). With that off, it works with Home
+  Assistant's own shopping list, or else with a to-do list whose name says that it is for shopping or groceries. With
+  neither, the character names the lists there are.
 - The administrator edits what direct tools may control in the module's settings on the
   **Modules** page, with a warning while the list allows a domain denied by default.
 

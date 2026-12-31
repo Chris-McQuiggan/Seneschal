@@ -403,8 +403,7 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   without one, finding recipes by name or by what is in them, reading out what a recipe or a planned
   meal needs, and putting that, or a whole week's, on the shopping list, in the character's words. It
   knows "it" for what was last spoken of, and asks about names that are only similar. It is off until
-  switched on; its list is chosen on the **Modules** page. "Add milk to the shopping list" stays with
-  Home Assistant, which needs a list of that name. Tried by text with Mealie 3.33.0; not with a large
+  switched on; its list is chosen on the **Modules** page. Tried by text with Mealie 3.33.0; not with a large
   cookbook or speech.
 
 - The weather (v2), `core.skill.weather`: what it is like and what it will be, today, on a day, in a part of
@@ -414,6 +413,14 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   forecasts of the home's weather entities, also for the other places that the home has one for. Tried by text
   with the forecasts of six weather services and the development version of Home Assistant 2027.1; not with
   speech.
+
+- The home's lists (v2), `core.skill.lists`: putting things on the shopping list, a to-do list or any other, several at
+  once and for a day; what is on a list, whether something is, and what there is to do today; ticking things off,
+  taking them off and clearing a list, which is asked about first. What people buy goes on the shopping list and what
+  is to be done on the to-do list where nobody says which. "Undo that", "no, oat milk" and "no, the packing list" put
+  right what was just done. A person can have a to-do list of their own, for "my list". It is on from the start, and
+  works with every list that Home Assistant has. Tried by text with Home Assistant's own shopping list, a local list
+  and Mealie's, through the development version of Home Assistant 2027.1; not with speech.
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a

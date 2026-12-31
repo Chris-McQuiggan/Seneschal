@@ -11,8 +11,8 @@ planned today, this week or next, planning a meal, finding a recipe by its name 
 reading out what a recipe or a planned meal needs, and putting that on the shopping list. Every reply
 is in the character's own words.
 
-["Add milk to the shopping list"](#the-shopping-list) stays with Home Assistant, whose own command
-works with Mealie's lists and needs nothing from this module.
+["Add milk to the shopping list"](#the-shopping-list) is for [`core.skill.lists`](skill-lists.md), which works with
+Mealie's lists as with any other, and needs nothing from this module.
 
 ## Status
 
@@ -84,7 +84,8 @@ large cookbook, with Mealie on PostgreSQL, or with speech.
 - "It", "that", "them" and the ingredients of nothing in particular are the recipes last spoken of on
   that satellite, or in that conversation of a text client, for ten minutes: "what's for dinner?",
   "add the ingredients to the shopping list". Of several that were found the character asks which. With
-  nothing spoken of, "it" is left to others, and "what are the ingredients?" is asked back.
+  nothing spoken of, "it" is left to others, and "what are the ingredients?" is asked back. "What do we need?" is
+  about the shopping list when a list was spoken of since.
 - "What's in …?" may be about anything, so it is only answered when a recipe has such a name, and
   never for the name of a room or a floor.
 - The reply names the recipe that was used, so that a mishearing is obvious.
@@ -141,11 +142,17 @@ its actions, as the non-administrator user. It supports Mealie 3.7.0 and later.
 
 ### The shopping list
 
-"Add milk to the shopping list" is Home Assistant's own command. It finds a to-do list by its name or an
-alias, so Mealie's list needs to be called "Shopping list", or to have that as an alias, in Home
-Assistant, where it must be exposed to Assist. Without a list of that name Home Assistant looks for
-its own Shopping List integration, and fails when that is not set up. This module's own requests use the
-list of its setting, whatever it is called.
+"Add milk to the shopping list" is answered by [`core.skill.lists`](skill-lists.md), which finds Mealie's list by its
+name or by the choice in its settings. This module's own requests use the list of its own setting, whatever it is
+called. A home with several lists for shopping should choose the same one in both.
+
+"Add it to the shopping list" is about the recipe that was last spoken of, unless something for a list was named within
+the last minute.
+
+With `core.skill.lists` off, Home Assistant's own command answers. It finds a to-do list by its name or an alias, so
+Mealie's list needs to be called "Shopping list", or to have that as an alias, in Home Assistant, where it must be
+exposed to Assist. Without a list of that name Home Assistant looks for its own Shopping List integration, and fails
+when that is not set up.
 
 ### Why not Mealie's own API
 
@@ -179,8 +186,7 @@ be about something else. The character says that there is no such recipe when no
 
 ## Definition of done
 
-- [x] Each sentence above reaches its tool, and "add milk to the shopping list" still goes to Home
-      Assistant.
+- [x] Each sentence above reaches its tool, and "add milk to the shopping list" none of them.
 - [x] Each tool calls its action with the right entry, dates and recipe, against a fake Home Assistant.
 - [x] No plan, no match, similar names, several matches, several lists and a slow list each have their own
       reply.

@@ -11,6 +11,8 @@ export type FieldKind =
 
 /** The format of a setting whose choices the running module gives. */
 export const MODULE_CHOICE = "module-choice";
+/** The same for each person: a map from their ID to one of the choices. */
+export const CHOICE_PER_PERSON = "module-choice-per-person";
 
 export interface Field {
 	name: string;

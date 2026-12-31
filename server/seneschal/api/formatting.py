@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from decimal import Decimal, InvalidOperation
+from typing import Literal
 
 from whenever import Date, Instant, TimeZoneNotFoundError, ZonedDateTime
 
@@ -180,13 +181,21 @@ def relative(day: Date, today: Date) -> str:
 _THERE_FOR = {"side": "as a side", "snack": "as a snack", "drink": "to drink"}
 
 
-def agenda(items: Sequence[AgendaItem], today: Date, spec: str | None = None) -> str:
+def agenda(
+    items: Sequence[AgendaItem], timezone: str, now: Instant | None = None, spec: str | None = None
+) -> str:
     """ "Leftovers for lunch and Chicken pie for dinner"; with more than one day, each after its
-    day: "today, Pancakes; and on Friday, Tomato soup". With `day` the only one is said too, and
-    a later day by its name alone, for a line that says which week it is about."""
-    days: dict[Date, dict[str | None, list[str]]] = {}
+    day: "today, Pancakes; and on Friday, Tomato soup". What should have been done by now comes
+    after "overdue", and what has no day after "with no day set", unless nothing has one. With
+    `relative` the only day is said too, and with `day` also a later one by its name alone, for a
+    line that says which week it is about."""
+    today = _zoned(0, timezone, now)[1].date()
+    days: dict[Date | Literal["late"] | None, dict[str | None, list[str]]] = {}
     for item in items:
-        days.setdefault(item.date(), {}).setdefault(item.slot, []).append(item.name)
+        name, day = item.name, item.date()
+        if item.at_ms is not None and not (item.late and day != today):
+            name = f"{name} at {instant(item.at_ms, timezone, now, 'time')}"
+        days.setdefault("late" if item.late else day, {}).setdefault(item.slot, []).append(name)
     said: list[str] = []
     for day, slots in days.items():
         each = [
@@ -195,13 +204,22 @@ def agenda(items: Sequence[AgendaItem], today: Date, spec: str | None = None) ->
         ]
         clear = any(len(names) > 1 for names in slots.values())
         words = f"{', '.join(each[:-1])}, and {each[-1]}" if clear and each[1:] else join(each)
-        if len(days) > 1 or spec == "day":
-            when = relative(day, today)
-            if when not in _NEAR.values():
-                when = f"on {day.day_of_week().name.title() if spec == 'day' else when}"
-            words = f"{when}, {words}"
+        if day == "late":
+            words = f"overdue, {words}"
+        elif len(days) > 1 or (day is not None and spec is not None):
+            words = f"{_on_day(day, today, spec)}, {words}"
         said.append(words)
     return f"{'; '.join(said[:-1])}; and {said[-1]}" if said[1:] else "".join(said)
+
+
+def _on_day(day: Date | None, today: Date, spec: str | None) -> str:
+    """When something in an agenda is: "today", "on Friday"."""
+    if day is None:
+        return "with no day set"
+    when = relative(day, today)
+    if when in _NEAR.values():
+        return when
+    return f"on {day.day_of_week().name.title() if spec == 'day' else when}"
 
 
 def _timer(item: TimerItem, items: Sequence[TimerItem]) -> str:
@@ -312,7 +330,7 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
         case ListFact(items=items):
             return join(list(items), "or" if spec == "or" else "and")
         case AgendaFact(items=items):
-            return agenda(items, _zoned(0, timezone, now)[1].date(), spec)
+            return agenda(items, timezone, now, spec)
         case TimersFact(items=items):
             return timers(items, spec)
         case WeatherFact():

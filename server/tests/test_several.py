@@ -9,6 +9,7 @@ import pytest
 from seneschal.api import Outcome, RequestContext
 from seneschal.core.conversation import Line, Reply
 from tests.fakes.assist import DEVICES, answered, recognised
+from tests.fakes.lists import ListsHa
 from tests.test_admin_api import Api
 from tests.test_asking import NO_ORDERS
 from tests.test_timers import house
@@ -31,14 +32,29 @@ class Home:
         self.given: list[str] = []
         #: What it cannot do, by what the request begins with.
         self.fails: dict[str, dict[str, Any]] = {}
-        api.ha.handlers |= {
+        #: Its lists, which a skill here reads and changes itself.
+        self.lists = ListsHa()
+        self.lists.list("todo.jobs", "Jobs", "Ring the plumber")
+        self.lists.list("todo.shop", "Weekly shop", "Free-range eggs")
+        api.ha.handlers |= self.lists.handlers | {
             DEBUG: lambda m: {"results": [recognised(str(s)) for s in m["sentences"]]},  # pyright: ignore
             "conversation/process": self._process,
-            "get_states": lambda _m: [
-                {"entity_id": entity, "state": "on", "attributes": {"friendly_name": name}}
-                for entity, (name, _) in DEVICES.items()
-            ],
+            "get_states": self._states,
+            "call_service": self._act,
         }
+
+    def _states(self, _message: dict[str, Any]) -> list[dict[str, Any]]:
+        states = {
+            entity: {"entity_id": entity, "state": "on", "attributes": {"friendly_name": name}}
+            for entity, (name, _) in DEVICES.items()
+        }
+        lists = {str(state["entity_id"]): state for state in self.lists.states()}
+        return [*{**states, **lists}.values()]
+
+    def _act(self, message: dict[str, Any]) -> object:
+        if message["domain"] == "todo":
+            return self.lists.handlers["call_service"](message)
+        return None
 
     def _process(self, message: dict[str, Any]) -> dict[str, Any]:
         text = str(message["text"])
@@ -164,6 +180,19 @@ APART = {
     "play jazz in the kitchen and in the hall": "play jazz in the kitchen | play jazz in the hall",
     "play jazz in the kitchen and rock in the hall": (
         "play jazz in the kitchen | play rock in the hall"
+    ),
+    # What stands before the second place, or list, is for that one.
+    "play jazz in the kitchen and rhythm and blues in the hall": (
+        "play jazz in the kitchen | play rhythm and blues in the hall"
+    ),
+    "add milk and eggs to the shopping list and candles, matches and string to the jobs list": (
+        "add milk and eggs to the shopping list | add candles, matches and string to the jobs list"
+    ),
+    "start a timer for an hour and a half, timer ten minutes": (
+        "start a timer for an hour and a half | timer ten minutes"
+    ),
+    "add milk to the shopping list and bread and play some jazz": (
+        "add milk to the shopping list and bread | play some jazz"
     ),
     "cancel the eggs timer and the rice timer": "cancel the eggs timer | cancel the rice timer",
     "how long is left on the eggs timer and the rice timer": (
@@ -511,8 +540,7 @@ async def test_what_cannot_be_done_keeps_nothing_else_from_it(home: Home) -> Non
     coin, rest = await home.comes(said)
     assert (coin.rpartition(".")[0], rest) == ("random.coin", "ha.partly_done")
     # The same is said once.
-    home.fails["add"] = home.fails["turn off"]
-    assert await home.comes("add milk to the shopping list and play some jazz") == [
+    assert await home.comes("turn off the lights and play some jazz") == [
         "music.no_player",
         "ha.partly_done",
     ]

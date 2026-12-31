@@ -102,22 +102,26 @@ class ListFact(_Fact):
 
 
 class AgendaItem(BaseModel):
-    """Something on a day of an `AgendaFact`."""
+    """Something of an `AgendaFact`, on a day or on none."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    #: The day, as an ISO date.
-    iso: str = Field(pattern=_DATE)
+    #: The day, as an ISO date; None for something without one, such as most tasks.
+    iso: str | None = Field(default=None, pattern=_DATE)
     name: str
     #: What it is there for, such as "lunch"; None when that goes without saying.
     slot: str | None = None
+    #: The time that it is at on that day, in milliseconds since the epoch; None for the whole day.
+    at_ms: int | None = None
+    #: Whether it should have been done by now.
+    late: bool = False
 
-    def date(self) -> Date:
-        return Date.parse_iso(self.iso)
+    def date(self) -> Date | None:
+        return None if self.iso is None else Date.parse_iso(self.iso)
 
 
 class AgendaFact(_Fact):
-    """What there is on one or more days, in order, such as a week's meals."""
+    """What there is on one or more days, in order, such as a week's meals or a list of tasks."""
 
     type: Literal["agenda"] = "agenda"
     items: tuple[AgendaItem, ...]

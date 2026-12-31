@@ -3001,5 +3001,372 @@
 				"The forecast's gone missing! I'll go and look for it!"
 			]
 		}
+	],
+	"core.lists.added": [
+		{
+			"say": [
+				"{things}, on the {list}!",
+				"I put {things} on the {list}!"
+			]
+		},
+		{
+			"when": "facts.list == 'shopping list'",
+			"say": "[nod] {things}! Can I go to the shop?"
+		}
+	],
+	"core.lists.added.day": [
+		{
+			"say": [
+				"{things}, on the {list} for {day:relative}!",
+				"I put {things} on the {list} for {day:relative}!"
+			]
+		}
+	],
+	"core.lists.added.some": [
+		{
+			"say": "I put {things} on! The {list} already had {already}!"
+		}
+	],
+	"core.lists.added.partly": [
+		{
+			"say": "I put {things} on, but the {list} wouldn't take {failed}!"
+		}
+	],
+	"core.lists.added.instead": [
+		{
+			"say": [
+				"Oops, {things}, not {instead}!",
+				"I swapped {instead} for {things}!"
+			]
+		}
+	],
+	"core.lists.added.moved": [
+		{
+			"say": [
+				"Oops, the {list}! There: {things}!",
+				"I moved {things} to the {list}!"
+			]
+		}
+	],
+	"core.lists.no_dates": [
+		{
+			"say": "I put {things} on! The {list} doesn't do days, though!"
+		}
+	],
+	"core.lists.already": [
+		{
+			"say": [
+				"The {list} has that already: {things}!",
+				"Ha, got that already: {things}!"
+			]
+		}
+	],
+	"core.lists.on_it": [
+		{
+			"when": "facts.count > 1",
+			"say": "The {list} has {count}: {things:relative}!"
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "Just one thing on the {list}: {things:relative}!"
+		}
+	],
+	"core.lists.on_it.more": [
+		{
+			"say": "The {list} has {count}: {things:relative}, and {more} more! Shall I keep going?"
+		}
+	],
+	"core.lists.on_it.rest": [
+		{
+			"when": "facts.more != none",
+			"say": "Then {things:relative}, and {more} more! Shall I keep going?"
+		},
+		{
+			"when": "facts.more == none",
+			"say": "Then {things:relative}! Phew, that's all!"
+		}
+	],
+	"core.lists.on_it.day": [
+		{
+			"say": "The {list} has {count} for {day:relative}: {things}!"
+		}
+	],
+	"core.lists.on_it.late": [
+		{
+			"say": "Uh-oh, overdue on the {list}: {things}!"
+		}
+	],
+	"core.lists.empty": [
+		{
+			"say": [
+				"The {list} is empty!",
+				"Nothing on the {list} at all!"
+			]
+		},
+		{
+			"when": "facts.list == 'to-do list'",
+			"say": "The {list} is empty! Playtime!"
+		}
+	],
+	"core.lists.empty.day": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "Nothing on the {list} for {day:relative}!"
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "Nothing for {day:relative}! The {list} has {others} things in all, though!"
+		}
+	],
+	"core.lists.empty.days": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "Nothing on the {list} for {days}!"
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "Nothing for {days}! The {list} has {others} things in all, though!"
+		}
+	],
+	"core.lists.empty.late": [
+		{
+			"say": [
+				"Nothing on the {list} is overdue!",
+				"Nothing's overdue on the {list}! Hooray!"
+			]
+		}
+	],
+	"core.lists.empty.done": [
+		{
+			"say": "Nothing on the {list} is ticked off!"
+		}
+	],
+	"core.lists.count": [
+		{
+			"say": "The {list} has {count}!"
+		}
+	],
+	"core.lists.count.day": [
+		{
+			"say": "The {list} has {count} for {day:relative}!"
+		}
+	],
+	"core.lists.count.days": [
+		{
+			"say": "The {list} has {count} for {days}!"
+		}
+	],
+	"core.lists.amount": [
+		{
+			"say": "The {list} says {things}!"
+		}
+	],
+	"core.lists.yes": [
+		{
+			"say": [
+				"Yes! The {list} says {things}!",
+				"Yep, it's there: {things}!"
+			]
+		}
+	],
+	"core.lists.yes.amount": [
+		{
+			"say": [
+				"Yes, {amount}!",
+				"Yep, {amount}!"
+			]
+		}
+	],
+	"core.lists.yes.some": [
+		{
+			"say": "The {list} has {things}, but not {missing:or}!"
+		}
+	],
+	"core.lists.no": [
+		{
+			"say": [
+				"The {list} doesn't have {missing:or}!",
+				"I looked, but the {list} doesn't have {missing:or}!"
+			]
+		}
+	],
+	"core.lists.no.done": [
+		{
+			"say": "No, you've ticked off {things} already!"
+		}
+	],
+	"core.lists.no.near": [
+		{
+			"say": "No, the {list} only has {things}!"
+		}
+	],
+	"core.lists.done": [
+		{
+			"say": [
+				"{things}, done! Tick!",
+				"I ticked off {things}!"
+			]
+		},
+		{
+			"when": "facts.left == 0",
+			"say": "{things}, done! That's the whole {list}! Hooray!"
+		}
+	],
+	"core.lists.done.some": [
+		{
+			"say": "I ticked off {things}! I can't find {missing:or} on the {list}, though!"
+		}
+	],
+	"core.lists.done.instead": [
+		{
+			"say": "Oops! I ticked off {things} instead, and put {instead} back!"
+		}
+	],
+	"core.lists.done.all": [
+		{
+			"say": "Everything on the {list} is ticked off! Tick, tick, tick!"
+		}
+	],
+	"core.lists.done.already": [
+		{
+			"say": "You've ticked off {things} already!"
+		}
+	],
+	"core.lists.removed": [
+		{
+			"say": [
+				"{things}, off the {list}!",
+				"I rubbed {things} off the {list}!"
+			]
+		}
+	],
+	"core.lists.removed.some": [
+		{
+			"say": "I rubbed {things} off the {list}! I can't find {missing:or}, though!"
+		}
+	],
+	"core.lists.removed.instead": [
+		{
+			"say": "Oops! I rubbed out {things} instead, and put {instead} back!"
+		}
+	],
+	"core.lists.cleared": [
+		{
+			"say": [
+				"The {list} is empty now!",
+				"All gone! The {list} is empty!"
+			]
+		}
+	],
+	"core.lists.cleared.done": [
+		{
+			"say": "I cleared {count} off the {list}!"
+		}
+	],
+	"core.lists.clear_all": [
+		{
+			"say": [
+				"The {list} has {count}! Shall I clear it?",
+				"That's {count}! Shall I really clear the {list}?"
+			]
+		}
+	],
+	"core.lists.back": [
+		{
+			"when": "facts.things != none",
+			"say": [
+				"{things}, back on the {list}!",
+				"I put {things} back on the {list}!"
+			]
+		},
+		{
+			"when": "facts.things == none",
+			"say": "I put {count} back on the {list}!"
+		}
+	],
+	"core.lists.nothing_back": [
+		{
+			"say": "There's nothing to take back!"
+		}
+	],
+	"core.lists.which_thing": [
+		{
+			"say": "Ooh, which one: {things:or}?"
+		}
+	],
+	"core.lists.which_thing.one": [
+		{
+			"say": "Do you mean {things}?"
+		}
+	],
+	"core.lists.which_list": [
+		{
+			"say": "Ooh, which list: {lists:or}?"
+		}
+	],
+	"core.lists.what": [
+		{
+			"say": [
+				"What shall I put on the {list}?",
+				"[nod] Pencil's ready! What goes on the {list}?"
+			]
+		}
+	],
+	"core.lists.add_it": [
+		{
+			"say": "Shall I put {things} on the {list}?"
+		}
+	],
+	"core.lists.not_on_it": [
+		{
+			"say": "I can't find {things:or} on the {list}!"
+		}
+	],
+	"core.lists.no_list": [
+		{
+			"when": "facts.lists != none",
+			"say": "There's no {list}! I know these: {lists}!"
+		},
+		{
+			"when": "facts.lists == none",
+			"say": "There's no {list}! I looked everywhere!"
+		}
+	],
+	"core.lists.no_list.new": [
+		{
+			"say": "I can't make a new list! You can make one in Home Assistant!"
+		}
+	],
+	"core.lists.lists": [
+		{
+			"say": "I know {count}: {lists}!"
+		}
+	],
+	"core.lists.private": [
+		{
+			"say": "That list is somebody's own! I'm not allowed to peek!"
+		}
+	],
+	"core.lists.fixed": [
+		{
+			"say": [
+				"I can't do that with the {list}!",
+				"The {list} won't let me do that!"
+			]
+		}
+	],
+	"core.lists.failed": [
+		{
+			"when": "facts.list != none and facts.things != none",
+			"say": "The {list} wouldn't take {things}!"
+		},
+		{
+			"when": "facts.list != none and facts.things == none",
+			"say": "Uh-oh, the {list} isn't answering!"
+		},
+		{
+			"when": "facts.list == none",
+			"say": "Uh-oh, that list isn't answering!"
+		}
 	]
 }

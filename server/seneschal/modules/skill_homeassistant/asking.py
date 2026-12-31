@@ -16,7 +16,7 @@ only one thing to do, which comes first. The words of each language are in `aski
 - `order`: something to do, so that a second one is noticed.
 - `delay`, `unfinished`, `about_whom` and `takes_back`: what a part of a request says of the others.
 - `misread`: what it has a sentence for that means something else: "who is the king" asks nothing
-  about who is where.
+  about who is where, and nothing called "it" goes on a list.
 """
 
 from __future__ import annotations

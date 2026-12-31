@@ -78,24 +78,41 @@ function fromWallClock(text: string, timeZone: string): number | null {
 	return ms;
 }
 
-/** What an agenda holds as its field shows it: "2026-01-02 lunch: Leftovers", with ";" between
- * one and the next. */
-const AGENDA_ITEM = /^(\d{4}-\d{2}-\d{2})(?: +([^:]*[^:\s]))? *: *(.+)$/;
+/** What an agenda holds as its field shows it: "2026-01-02 15:00 overdue: ring the plumber",
+ * "2026-01-03 lunch: Leftovers" or "no day: paint the fence", with ";" between one and the next. */
+const AGENDA_ITEM =
+	/^(?:(\d{4}-\d{2}-\d{2})(?: +(\d{2}:\d{2}))?|no day)( +overdue)?(?: +([^:]*[^:\s]))? *: *(.+)$/;
+const NEXT_IN_AGENDA = /;\s*(?=\d{4}-\d{2}-\d{2}|no day\b)/;
 
-/** An agenda from its field's text, or null when a part of it has no day or no name. */
-function toAgenda(text: string): Extract<Fact, { type?: "agenda" }> | null {
+type Agenda = Extract<Fact, { type?: "agenda" }>;
+
+/** An agenda from its field's text, or null when a part of it has a day but no name. Where nothing
+ * says a day, it is names alone: "milk; eggs". */
+function toAgenda(text: string, timeZone: string): Agenda | null {
+	if (!/^(?:\d{4}-\d{2}-\d{2}|no day)\b/.test(text)) {
+		const names = text.split(";").map((part) => part.trim());
+		return names.every(Boolean)
+			? { type: "agenda", items: names.map((name) => agendaItem(name)) }
+			: null;
+	}
 	const items = text
-		.split(/;\s*(?=\d{4}-\d{2}-\d{2})/)
+		.split(NEXT_IN_AGENDA)
 		.map((part) => AGENDA_ITEM.exec(part.trim()));
 	if (items.some((m) => m === null)) return null;
 	return {
 		type: "agenda",
 		items: (items as RegExpExecArray[]).map((m) => ({
-			iso: m[1] as string,
-			name: m[3] as string,
-			slot: m[2] ?? null,
+			...agendaItem(m[5] as string),
+			iso: m[1] ?? null,
+			slot: m[4] ?? null,
+			at_ms: m[2] ? fromWallClock(`${m[1]}T${m[2]}`, timeZone) : null,
+			late: m[3] !== undefined,
 		})),
 	};
+}
+
+function agendaItem(name: string): Agenda["items"][number] {
+	return { iso: null, name, slot: null, at_ms: null, late: false };
 }
 
 /** Timers as their field shows them: "pasta 10:00 4:00 paused in Kitchen", the length each was
@@ -138,11 +155,14 @@ function toTimers(text: string): Extract<Fact, { type?: "timers" }> | null {
 /** One of what a list, an agenda, timers or the weather hold, as their field shows it. */
 function itemText(
 	item: Extract<Fact, { items: unknown[] }>["items"][number],
+	timeZone: string,
 ): string {
 	if (typeof item === "string") return item;
 	if (!("length_ms" in item)) {
 		if (!("name" in item)) return weatherText(item);
-		return `${[item.iso, item.slot].filter(Boolean).join(" ")}: ${item.name}`;
+		const at = item.at_ms == null ? null : localTime(item.at_ms, timeZone);
+		const when = [item.iso ?? "no day", at?.slice(11), item.late && "overdue"];
+		return `${[...when, item.slot].filter(Boolean).join(" ")}: ${item.name}`;
 	}
 	const { name, length_ms, left_ms, paused, room } = item;
 	const parts = [name, clock(length_ms), clock(left_ms)];
@@ -151,21 +171,35 @@ function itemText(
 	return parts.filter(Boolean).join(" ");
 }
 
+/** An instant as "YYYY-MM-DDTHH:mm" in `timeZone`. */
+function localTime(ms: number, timeZone: string): string {
+	return new Date(wallClock(ms, timeZone)).toISOString().slice(0, 16);
+}
+
+/** Whether an agenda is names alone, without a day or anything else that its field would show. */
+function isOnlyNames(items: Agenda["items"]): boolean {
+	return items.every(
+		({ iso, slot, name }) =>
+			!iso && !slot && !/;|^(?:\d{4}-\d{2}-\d{2}|no day)\b/.test(name),
+	);
+}
+
 /** A fact as the text its field shows; an instant as the wall-clock time in `timeZone`, the
  * household's, in which the lines say it. */
 export function editText(fact: Fact, timeZone = "UTC"): string {
 	if ("items" in fact) {
-		const said = fact.items
-			.map(itemText)
-			.join(factType(fact) === "list" ? ", " : "; ");
+		const type = factType(fact);
+		const items = fact.items as Agenda["items"];
+		const said =
+			type === "agenda" && isOnlyNames(items)
+				? items.map(({ name }) => name).join("; ")
+				: fact.items
+						.map((item) => itemText(item, timeZone))
+						.join(type === "list" ? ", " : "; ");
 		return "place" in fact && fact.place ? `${said} in ${fact.place}` : said;
 	}
 	if ("area_id" in fact) return fact.name;
-	if ("epoch_ms" in fact) {
-		return new Date(wallClock(fact.epoch_ms, timeZone))
-			.toISOString()
-			.slice(0, 16);
-	}
+	if ("epoch_ms" in fact) return localTime(fact.epoch_ms, timeZone);
 	if ("iso" in fact) return fact.iso;
 	if ("ms" in fact) return String(fact.ms / 1000);
 	return String(fact.value);
@@ -208,7 +242,7 @@ export function fromText(
 			return value ? { type, area_id: area, name: value } : null;
 		}
 		case "agenda":
-			return toAgenda(value);
+			return toAgenda(value, timeZone);
 		case "timers":
 			return toTimers(value);
 		case "weather":

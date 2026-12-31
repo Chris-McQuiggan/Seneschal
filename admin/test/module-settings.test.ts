@@ -380,6 +380,98 @@ describe("a module's settings on the Modules page", () => {
 		},
 	);
 
+	const LISTS = "/modules/core.skill.lists/settings";
+	const person = (id: string, name: string) => ({ person: { id, name } });
+
+	/** The settings of the lists, where people have some of their own. */
+	async function openLists(of_people: Record<string, string>, people: unknown) {
+		const stored = {
+			value: { of_people },
+			json_schema: {
+				properties: {
+					of_people: { type: "object", format: "module-choice-per-person" },
+				},
+			},
+			module: module("core.skill.lists"),
+		};
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /modules": { status: 200, body: [module("core.skill.lists")] },
+			[`GET ${LISTS}`]: { status: 200, body: stored },
+			[`GET ${LISTS}/of_people/choices`]: {
+				status: 200,
+				body: [
+					{ value: "todo.sam", name: "Sam's jobs" },
+					{ value: "todo.alex", name: "Alex's jobs" },
+				],
+			},
+			[`PUT ${LISTS}`]: { status: 200, body: stored },
+			...(people ? { "GET /people": { status: 200, body: { people } } } : {}),
+		});
+		const { wrapper } = await mountAt("/modules", ModulesView);
+		await wrapper.find('[data-test="toggle-settings"]').trigger("click");
+		await flushPromises();
+		const save = async () => {
+			await wrapper.find('[data-test="settings-form"] form').trigger("submit");
+			await flushPromises();
+			return calls.findLast((c) => c.method === "PUT")?.body;
+		};
+		const selects = () => wrapper.findAllComponents(VSelect);
+		return { wrapper, selects, save };
+	}
+
+	it("offers the choices for each person", async () => {
+		const { selects, save } = await openLists({ p1: "todo.sam" }, [
+			person("p1", "Sam"),
+			person("p2", "Alex"),
+		]);
+		expect(
+			selects().map((s) => [s.props("label"), s.props("modelValue")]),
+		).toEqual([
+			["Sam", "todo.sam"],
+			["Alex", ""],
+		]);
+		expect(selects()[1]?.props("items")).toEqual([
+			{ title: "None", value: "" },
+			{ title: "Sam's jobs", value: "todo.sam" },
+			{ title: "Alex's jobs", value: "todo.alex" },
+		]);
+		selects()[1]?.vm.$emit("update:modelValue", "todo.alex");
+		await flushPromises();
+		selects()[0]?.vm.$emit("update:modelValue", "");
+		expect(await save()).toEqual({
+			value: { of_people: { p2: "todo.alex" } },
+		});
+	});
+
+	it("keeps what belongs to somebody who was removed, until it is cleared", async () => {
+		const { selects, save } = await openLists({ gone: "todo.old" }, [
+			person("p1", "Sam"),
+		]);
+		const last = selects()[1];
+		expect(last?.props("label")).toBe("Someone who was removed");
+		expect(last?.props("items")).toContainEqual({
+			title: "todo.old",
+			value: "todo.old",
+		});
+		expect(await save()).toEqual({
+			value: { of_people: { gone: "todo.old" } },
+		});
+		last?.vm.$emit("update:modelValue", "");
+		expect(await save()).toEqual({ value: { of_people: {} } });
+	});
+
+	it("says where people are added, and when they cannot be read", async () => {
+		const nobody = await openLists({}, []);
+		expect(nobody.wrapper.text()).toContain("Add people on the People page");
+		const unread = await openLists({ p1: "todo.sam" }, null);
+		expect(unread.wrapper.text()).toContain("People cannot be read just now.");
+		expect(unread.selects()).toEqual([]);
+		expect(await unread.save()).toEqual({
+			value: { of_people: { p1: "todo.sam" } },
+		});
+	});
+
 	it("warns while the patterns allow what is denied by default", async () => {
 		const { wrapper } = await openSettings({
 			"GET /modules/core.stt.wyoming/settings": {

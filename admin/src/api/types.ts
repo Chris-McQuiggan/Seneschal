@@ -12,7 +12,7 @@ export interface AccountOut {
 	two_step: boolean;
 }
 /**
- * What there is on one or more days, in order, such as a week's meals.
+ * What there is on one or more days, in order, such as a week's meals or a list of tasks.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "AgendaFact".
@@ -22,13 +22,15 @@ export interface AgendaFact {
 	type?: "agenda";
 }
 /**
- * Something on a day of an `AgendaFact`.
+ * Something of an `AgendaFact`, on a day or on none.
  *
  * This interface was referenced by `AdminApi`'s JSON-Schema
  * via the `definition` "AgendaItem".
  */
 export interface AgendaItem {
-	iso: string;
+	at_ms?: number | null;
+	iso?: string | null;
+	late?: boolean;
 	name: string;
 	slot?: string | null;
 }

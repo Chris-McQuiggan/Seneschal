@@ -296,6 +296,43 @@ def test_sentences_that_are_tried_last_are_kept_apart() -> None:
     assert not r.recognize_last("utter a word", CTX)
 
 
+def test_what_a_sentence_says_itself_comes_before_what_only_fits() -> None:
+    """Any words are "{words}". Whatever a sentence says itself is more likely meant, but for one
+    that is marked to come first, though it only fits a request as it was said."""
+    lists = {
+        "words": {"wildcard": True},
+        "n": {"range": {"from": 0, "to": 1000}},
+        "unit": {"values": ["grams", "ounces"]},
+    }
+    says = [
+        {"sentences": ["{words}"]},
+        {"sentences": ["no {words}", "sorry {words}"], "metadata": {"first": True}},
+    ]
+    converts = [{"sentences": ["[so] {n} {unit} [is what]"]}]
+    more = {
+        "intents": {"test.say": {"data": says}, "test.convert": {"data": converts}},
+        "lists": lists,
+    }
+    r, problems = recognizer({"more": {"en": json.dumps(more)}})
+    assert problems == ()
+    heard = {
+        "eggs": [("test.say", {"words": "eggs"})],
+        "5 grams is what": [
+            ("test.convert", {"n": 5, "unit": "grams"}),
+            ("test.say", {"words": "5 grams is what"}),
+        ],
+        "no eggs": [("test.say", {"words": "eggs"})],
+        # Without its politeness it is "eggs", which another sentence of the same tool has.
+        "sorry, eggs": [("test.say", {"words": "eggs"})],
+        "sorry, 5 grams": [
+            ("test.say", {"words": "5 grams"}),
+            ("test.convert", {"n": 5, "unit": "grams"}),
+        ],
+    }
+    for text, matches in heard.items():
+        assert [(m.tool_id, m.arguments) for m in r.recognize(text, CTX)] == matches, text
+
+
 def test_disabled_or_missing_tools_are_not_matched() -> None:
     r, _ = recognizer(disabled_tools=("core.clock.time",))
     assert not r.recognize("what time is it", CTX)

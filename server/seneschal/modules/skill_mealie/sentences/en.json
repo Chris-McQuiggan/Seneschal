@@ -93,11 +93,15 @@
 				},
 				{
 					"slots": {
-						"recipe": "it"
+						"recipe": "it",
+						"maybe": "yes"
 					},
 					"sentences": [
 						"what do (i|we) need [to (buy|get)]"
-					]
+					],
+					"metadata": {
+						"first": true
+					}
 				},
 				{
 					"slots": {

@@ -3003,5 +3003,372 @@
 				"The forecast feed's gone quiet. I'll keep an eye on it."
 			]
 		}
+	],
+	"core.lists.added": [
+		{
+			"say": [
+				"{things}, on the {list}.",
+				"{things}, appended to the {list}.",
+				"[nod] {things}. Logged."
+			]
+		}
+	],
+	"core.lists.added.day": [
+		{
+			"say": [
+				"{things}, on the {list} for {day:relative}.",
+				"Logged on the {list} for {day:relative}: {things}."
+			]
+		}
+	],
+	"core.lists.added.some": [
+		{
+			"say": "I've added {things}. The {list} already had {already}."
+		}
+	],
+	"core.lists.added.partly": [
+		{
+			"say": "I've added {things}. The {list} rejected {failed}."
+		}
+	],
+	"core.lists.added.instead": [
+		{
+			"say": [
+				"Corrected: {things}, not {instead}.",
+				"I've replaced {instead} with {things}."
+			]
+		}
+	],
+	"core.lists.added.moved": [
+		{
+			"say": [
+				"Corrected: {things}, on the {list}.",
+				"I've transferred {things} to the {list}."
+			]
+		}
+	],
+	"core.lists.no_dates": [
+		{
+			"say": "I've added {things}. The {list} has no field for days."
+		}
+	],
+	"core.lists.already": [
+		{
+			"say": [
+				"The {list} has that already: {things}.",
+				"No change. The {list} already has {things}."
+			]
+		}
+	],
+	"core.lists.on_it": [
+		{
+			"when": "facts.count > 1",
+			"say": "The {list} has {count}: {things:relative}."
+		},
+		{
+			"when": "facts.count == 1",
+			"say": "One entry on the {list}: {things:relative}."
+		}
+	],
+	"core.lists.on_it.more": [
+		{
+			"say": "The {list} has {count}: {things:relative}, and {more} more. Should I continue?"
+		}
+	],
+	"core.lists.on_it.rest": [
+		{
+			"when": "facts.more != none",
+			"say": "Next: {things:relative}, and {more} more. Should I continue?"
+		},
+		{
+			"when": "facts.more == none",
+			"say": "Next: {things:relative}. End of the list."
+		}
+	],
+	"core.lists.on_it.day": [
+		{
+			"say": "The {list} has {count} for {day:relative}: {things}."
+		}
+	],
+	"core.lists.on_it.late": [
+		{
+			"say": [
+				"Overdue on the {list}: {things}.",
+				"Past its deadline: {things}."
+			]
+		}
+	],
+	"core.lists.empty": [
+		{
+			"say": [
+				"The {list} is empty.",
+				"Nothing on the {list}."
+			]
+		},
+		{
+			"when": "facts.list == 'to-do list'",
+			"say": "The {list} is empty. I've checked it twice, for science."
+		}
+	],
+	"core.lists.empty.day": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "Nothing on the {list} for {day:relative}."
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "Nothing for {day:relative}. {others} entries on the {list} in total."
+		}
+	],
+	"core.lists.empty.days": [
+		{
+			"when": "facts.others == none or facts.others < 2",
+			"say": "Nothing on the {list} for {days}."
+		},
+		{
+			"when": "facts.others > 1",
+			"say": "Nothing for {days}. {others} entries on the {list} in total."
+		}
+	],
+	"core.lists.empty.late": [
+		{
+			"say": "Nothing on the {list} is overdue."
+		}
+	],
+	"core.lists.empty.done": [
+		{
+			"say": "Nothing on the {list} is ticked off."
+		}
+	],
+	"core.lists.count": [
+		{
+			"say": "The {list} has {count}."
+		}
+	],
+	"core.lists.count.day": [
+		{
+			"say": "The {list} has {count} for {day:relative}."
+		}
+	],
+	"core.lists.count.days": [
+		{
+			"say": "The {list} has {count} for {days}."
+		}
+	],
+	"core.lists.amount": [
+		{
+			"say": "The {list} says {things}."
+		}
+	],
+	"core.lists.yes": [
+		{
+			"say": [
+				"Yes, the {list} says {things}.",
+				"Confirmed: {things}."
+			]
+		}
+	],
+	"core.lists.yes.amount": [
+		{
+			"say": [
+				"Yes, {amount}.",
+				"Yes. Quantity: {amount}."
+			]
+		}
+	],
+	"core.lists.yes.some": [
+		{
+			"say": "The {list} has {things}, but not {missing:or}."
+		}
+	],
+	"core.lists.no": [
+		{
+			"say": [
+				"The {list} doesn't have {missing:or}.",
+				"No entry on the {list} for {missing:or}."
+			]
+		}
+	],
+	"core.lists.no.done": [
+		{
+			"say": "No, you've already ticked off {things}."
+		}
+	],
+	"core.lists.no.near": [
+		{
+			"say": "No. The nearest on the {list}: {things}."
+		}
+	],
+	"core.lists.done": [
+		{
+			"say": [
+				"{things}, done. Closing the ticket.",
+				"I've ticked off {things}."
+			]
+		},
+		{
+			"when": "facts.left == 0",
+			"say": "{things}, done. The {list} has nothing left."
+		}
+	],
+	"core.lists.done.some": [
+		{
+			"say": "I've ticked off {things}. No match on the {list} for {missing:or}."
+		}
+	],
+	"core.lists.done.instead": [
+		{
+			"say": "Corrected: I've ticked off {things}, not {instead}."
+		}
+	],
+	"core.lists.done.all": [
+		{
+			"say": [
+				"Everything on the {list} is ticked off.",
+				"All done: {count} on the {list}, ticked off."
+			]
+		}
+	],
+	"core.lists.done.already": [
+		{
+			"say": "You've already ticked off {things}."
+		}
+	],
+	"core.lists.removed": [
+		{
+			"say": [
+				"{things}, off the {list}.",
+				"{things}, deleted from the {list}."
+			]
+		}
+	],
+	"core.lists.removed.some": [
+		{
+			"say": "{things}, deleted from the {list}. No match for {missing:or}."
+		}
+	],
+	"core.lists.removed.instead": [
+		{
+			"say": "Corrected: {things}, off the {list}, and {instead} back on."
+		}
+	],
+	"core.lists.cleared": [
+		{
+			"say": [
+				"The {list} is empty now.",
+				"{count}, deleted. The {list} is empty."
+			]
+		}
+	],
+	"core.lists.cleared.done": [
+		{
+			"say": "{count}, cleared from the {list}."
+		}
+	],
+	"core.lists.clear_all": [
+		{
+			"say": [
+				"The {list} has {count}. Should I clear it?",
+				"That will delete {count}. Should I clear the {list}?"
+			]
+		}
+	],
+	"core.lists.back": [
+		{
+			"when": "facts.things != none",
+			"say": [
+				"{things}, back on the {list}.",
+				"Reverted: {things}, back on the {list}."
+			]
+		},
+		{
+			"when": "facts.things == none",
+			"say": "Reverted: {count}, back on the {list}."
+		}
+	],
+	"core.lists.nothing_back": [
+		{
+			"say": "There's nothing to revert."
+		}
+	],
+	"core.lists.which_thing": [
+		{
+			"say": "More than one match: {things:or}. Which one?"
+		}
+	],
+	"core.lists.which_thing.one": [
+		{
+			"say": "The nearest match: {things}. Is that the one?"
+		}
+	],
+	"core.lists.which_list": [
+		{
+			"say": "More than one list matches: {lists:or}. Which one?"
+		}
+	],
+	"core.lists.what": [
+		{
+			"say": "What should I put on the {list}?"
+		}
+	],
+	"core.lists.add_it": [
+		{
+			"say": "Should I put {things} on the {list}?"
+		}
+	],
+	"core.lists.not_on_it": [
+		{
+			"say": [
+				"No match on the {list} for {things:or}.",
+				"I can't find {things:or} on the {list}."
+			]
+		}
+	],
+	"core.lists.no_list": [
+		{
+			"when": "facts.lists != none",
+			"say": "There's no {list}. I have these: {lists}."
+		},
+		{
+			"when": "facts.lists == none",
+			"say": "There's no {list} that I can see."
+		}
+	],
+	"core.lists.no_list.new": [
+		{
+			"say": "I can't create a list. Home Assistant can."
+		}
+	],
+	"core.lists.lists": [
+		{
+			"say": "I have access to {count}: {lists}."
+		}
+	],
+	"core.lists.private": [
+		{
+			"say": "That list belongs to somebody else, so I can't share it."
+		}
+	],
+	"core.lists.fixed": [
+		{
+			"say": [
+				"I can't do that with the {list}.",
+				"The {list} doesn't support that from here."
+			]
+		}
+	],
+	"core.lists.failed": [
+		{
+			"when": "facts.list != none and facts.things != none",
+			"say": "The {list} didn't accept {things}."
+		},
+		{
+			"when": "facts.list != none and facts.things == none",
+			"say": "The {list} isn't responding."
+		},
+		{
+			"when": "facts.list == none",
+			"say": "That list isn't responding."
+		}
 	]
 }

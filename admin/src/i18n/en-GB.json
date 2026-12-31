@@ -32,7 +32,8 @@
 		"password": "Password",
 		"loading": "Loading…",
 		"retry": "Try again",
-		"close": "Close"
+		"close": "Close",
+		"noPeople": "Add people on the {people} page first."
 	},
 	"firstAccount": {
 		"title": "Create the first administrator",
@@ -136,7 +137,7 @@
 		"tools": "Tools",
 		"runtimeTools": "and tools added at run time",
 		"network": "May contact",
-		"none": "Nothing",
+		"none": "None",
 		"homeAssistant": "Home Assistant",
 		"secrets": "Secrets",
 		"resources": "Resources",
@@ -205,6 +206,8 @@
 			"script": "scripts"
 		},
 		"default": "Default",
+		"personGone": "Someone who was removed",
+		"peopleUnread": "People cannot be read just now. What was chosen for them stays.",
 		"emptyIsDefault": "Leave empty for the default.",
 		"linesHint": "One per line, in order.",
 		"jsonHint": "As JSON.",
@@ -273,6 +276,18 @@
 						"weatherHint": "Default is the one that your characters' world uses, else the first with a forecast for both hours and days.",
 						"outside": "Thermometer outside",
 						"outsideHint": "A temperature sensor of your own, for how warm it is now. Default is what the weather service says."
+					},
+					"lists": {
+						"shopping_list": "Shopping list",
+						"shopping_listHint": "Default is the list called “Shopping list”, else one whose name says shopping or groceries.",
+						"to_do_list": "To-do list",
+						"to_do_listHint": "Default is the list called “To-do”, else one whose name says to-do, tasks or jobs.",
+						"of_people": "People's own to-do lists",
+						"of_peopleHint": "What “my list” is for each person. It is read to whoever says that they are that person; the People page can require their voice for it. Anyone can add to it.",
+						"one_thing": "Things with an “and” in their name",
+						"one_thingHint": "One per line, such as “salt and pepper” or “mac and cheese”; common ones are known. Others are two things.",
+						"read_at_once": "Things read out at once",
+						"read_at_onceHint": "With more than that on a list, the character asks whether to go on."
 					}
 				},
 				"surface": {
@@ -1244,7 +1259,6 @@
 		"default": "In rooms without a speaker, use",
 		"people": "Whose music",
 		"peopleIntro": "With their Music Assistant user name, people hear their own playlists and favourites, and carry on in their own place in a book. Voice recognition can mistake one person for another, so someone may now and then get another person's.",
-		"noPeople": "Add people on the {people} page first.",
 		"user": "{name}'s user name in Music Assistant"
 	}
 }

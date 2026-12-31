@@ -36,7 +36,7 @@
 		},
 		"AgendaFact": {
 			"additionalProperties": false,
-			"description": "What there is on one or more days, in order, such as a week's meals.",
+			"description": "What there is on one or more days, in order, such as a week's meals or a list of tasks.",
 			"properties": {
 				"items": {
 					"items": {
@@ -60,12 +60,37 @@
 		},
 		"AgendaItem": {
 			"additionalProperties": false,
-			"description": "Something on a day of an `AgendaFact`.",
+			"description": "Something of an `AgendaFact`, on a day or on none.",
 			"properties": {
+				"at_ms": {
+					"anyOf": [
+						{
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "At Ms"
+				},
 				"iso": {
-					"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-					"title": "Iso",
-					"type": "string"
+					"anyOf": [
+						{
+							"pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Iso"
+				},
+				"late": {
+					"default": false,
+					"title": "Late",
+					"type": "boolean"
 				},
 				"name": {
 					"title": "Name",
@@ -85,7 +110,6 @@
 				}
 			},
 			"required": [
-				"iso",
 				"name"
 			],
 			"title": "AgendaItem",

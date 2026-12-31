@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final, Literal, cast
@@ -10,9 +9,9 @@ from typing import Final, Literal, cast
 from whenever import Date, Instant, ZonedDateTime
 
 from seneschal.api import PartOfDay
+from seneschal.api.days import named, numbered
 from seneschal.modules.skill_weather.forecast import moment
 
-WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 #: The hours of each part of a day; 24 and more are of the next day.
 PARTS: Final[dict[PartOfDay, tuple[int, int]]] = {
     "morning": (6, 12),
@@ -31,8 +30,6 @@ TODAYS: Final[dict[str, PartOfDay]] = {
 LATE = 20
 #: The names of days that no forecast goes to, such as next month, and how many days those are.
 FAR, FAR_DAYS = "far", 60
-#: A day that has the same name every year, as "12-25": the names are the language's.
-_FEAST = re.compile(r"(\d\d)-(\d\d)")
 #: The name of the day after the one that was spoken of last.
 FOLLOWING = "following"
 
@@ -80,8 +77,8 @@ class Clock:
     def said(self, arguments: Mapping[str, object]) -> When | None:
         """The times that a sentence's `day`, `part`, `hour`, `ahead` and the like name: None when
         it names none."""
-        day, named = _text(arguments, "day"), _text(arguments, "part")
-        part = TODAYS.get(named or "") or cast("PartOfDay | None", named)
+        day, called = _text(arguments, "day"), _text(arguments, "part")
+        part = TODAYS.get(called or "") or cast("PartOfDay | None", called)
         if (ahead := _whole(arguments, "ahead")) is not None:
             return When((self._moment(self.at.add(minutes=ahead)),))
         if (within := _whole(arguments, "within")) is not None:
@@ -91,13 +88,14 @@ class Clock:
             minute, half = _whole(arguments, "minute") or 0, _text(arguments, "half")
             return When((self._hour(day, part, hour, minute, half),))
         if (date := _whole(arguments, "date")) is not None:
-            return When((self.day(self._dated(date, _whole(arguments, "month"))),))
+            on = numbered(date, _whole(arguments, "month"), self.today)
+            return When((self.day(on or self.date(FAR)),))
         if day == "now":
             return When((Period(self.at, self.at, self.today, now=True),))
         if day == "today" and part is None:
             return When((self.night(),) if self.now.hour >= LATE else (self.rest(),))
         if part is not None:
-            if day is None and named == "morning" and self.now.hour >= PARTS["morning"][0]:
+            if day is None and called == "morning" and self.now.hour >= PARTS["morning"][0]:
                 day = "tomorrow"  # today's is "this morning"
             return When((self._part(day, part),))
         return None if day is None else self._days(day)
@@ -164,38 +162,9 @@ class Clock:
 
     def date(self, name: str) -> Date:
         """The day of a name: "monday" is the next one, and "next-monday" the one of next week."""
-        today = self.today.day_of_week().value  # Monday is 1
-        if name == "tomorrow":
-            return self.today.add(days=1)
-        if name == "day-after":
-            return self.today.add(days=2)
-        if name in WEEKDAYS:
-            return self.today.add(days=(WEEKDAYS.index(name) - today) % 7 + 1)
-        if name.removeprefix("next-") in WEEKDAYS:
-            named = WEEKDAYS.index(name.removeprefix("next-"))
-            return self.today.add(days=8 - today + named)
         if name == FAR:
             return self.today.add(days=FAR_DAYS)
-        if feast := _FEAST.fullmatch(name):
-            return self._dated(int(feast[2]), int(feast[1]))
-        try:
-            return Date.parse_iso(name)
-        except ValueError:
-            return self.today
-
-    def _dated(self, day: int, month: int | None) -> Date:
-        """The next "5th", or "5th of March"."""
-        first = self.today.replace(day=1)
-        for n in range(48):  # the 29th of February may be years away
-            of = first.add(months=n)
-            if month in {None, of.month}:
-                try:
-                    date = of.replace(day=day)
-                except ValueError:  # that month has no such day
-                    continue
-                if date >= self.today:
-                    return date
-        return self.today.add(days=FAR_DAYS)
+        return named(name, self.today) or self.today
 
     def _days(self, name: str) -> When:
         today = self.today.day_of_week().value
