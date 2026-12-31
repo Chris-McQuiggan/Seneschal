@@ -40,6 +40,7 @@ def row(
         ("Sam: feed the cat", Kind.REMINDER, "feed the cat", "Sam", None),
         ("sam: check the alarm", Kind.REMINDER, "check the alarm", "Sam", None),
         ("Isabeau: turn off the lights", Kind.LATER, "turn off the lights", None, "isabeau"),
+        ("Reminder: check the alarm", Kind.REMINDER, "check the alarm", None, None),
         # A colon after anything else is part of what is said.
         ("Note: ring the bank", Kind.REMINDER, "Note: ring the bank", None, None),
         ("Sam:", Kind.REMINDER, "Sam:", None, None),
@@ -95,6 +96,10 @@ def test_a_whole_day_has_no_time() -> None:
         Entry(Kind.REMINDER, AT, "Take the bins out"),
         Entry(Kind.REMINDER, AT, "feed the cat", person="Sam"),
         Entry(Kind.LATER, AT, "turn off the lights", character="isabeau", rooms=("snug",)),
+        # What would mean something else without a word before it.
+        Entry(Kind.REMINDER, AT, "check the alarm"),
+        Entry(Kind.REMINDER, AT, "Sam: feed the cat"),
+        Entry(Kind.REMINDER, AT, "Bins", rooms=("kitchen",), unknown=("Moon",)),
     ],
 )
 def test_what_is_written_reads_the_same(entry: Entry) -> None:
@@ -110,3 +115,4 @@ def test_one_that_was_moved_is_another() -> None:
     entry = Entry(Kind.ALARM, AT, uid="a", recurrence="20270706T073000")
     assert entry.key == replace(entry, text="School").key
     assert entry.key != replace(entry, at=AT.add(minutes=30)).key
+    assert entry.id == replace(entry, text="School").id != replace(entry, uid="b").id

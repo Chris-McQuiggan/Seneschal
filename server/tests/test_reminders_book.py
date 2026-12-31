@@ -127,7 +127,8 @@ async def test_what_is_sent_to_change_it() -> None:
     await book.change(daily, later)
     await book.change(daily, later, every=True)
     event = {"summary": "Alarm", "dtstart": "2027-01-07T07:00:00", "dtend": "2027-01-07T07:01:00"}
-    moved = {**event, "dtstart": "2027-01-07T07:30:00", "dtend": "2027-01-07T07:31:00"}
+    times = {"dtstart": "2027-01-07T07:30:00", "dtend": "2027-01-07T07:31:00"}
+    moved = {**event, **times, "location": ""}  # no place, or the old one would stay
     one = {"uid": "d", "recurrence_id": "20270107T070000"}
     onwards = {**one, "recurrence_range": "THISANDFUTURE"}
     sent = [

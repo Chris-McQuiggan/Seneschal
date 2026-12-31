@@ -65,8 +65,10 @@ class Calendar(FakeHa):
             case "calendar/event/delete":
                 self._remove(payload)
             case "calendar/event/update":
-                self._remove(payload)
-                self._add(payload["event"])
+                kept = self._remove(payload)  # as Home Assistant does with what is left out
+                if "recurrence_range" not in payload:
+                    kept.pop("rrule", None)
+                self._add({**kept, **payload["event"]})
             case _:
                 raise AssertionError(type_)
         return None
@@ -87,7 +89,8 @@ class Calendar(FakeHa):
             }
             self.rows.append({**row, "rrule": rule, "recurrence_id": str(n)} if rule else row)
 
-    def _remove(self, which: Mapping[str, str]) -> None:
+    def _remove(self, which: Mapping[str, str]) -> dict[str, Any]:
+        row = next(row for row in self.rows if row["uid"] == which["uid"])
         one = which.get("recurrence_id")
         onwards = "recurrence_range" in which
         before = len(self.rows)
@@ -103,6 +106,7 @@ class Calendar(FakeHa):
             )
         ]
         assert len(self.rows) < before
+        return {name: row[name] for name in ("rrule", "location") if row.get(name)}
 
     async def follow(
         self, handler: Callable[[dict[str, object]], None], type_: str, **payload: object

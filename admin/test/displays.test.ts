@@ -359,6 +359,8 @@ describe("the Display clients page", () => {
 			speaking_offset_ms: 250,
 			tell_who: true,
 			captions: true,
+			reminders: true,
+			change_reminders: true,
 		});
 		expect(wrapper.text()).toContain("Saved.");
 		wrapper.unmount();
@@ -391,6 +393,42 @@ describe("the Display clients page", () => {
 		await flushPromises();
 		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
 			captions: false,
+		});
+		wrapper.unmount();
+	});
+
+	it("keeps reminders off a display that can show them, or from being changed there", async () => {
+		const both = [1, 2].map((id) =>
+			entry({
+				pairing: { ...PAIRING, id },
+				instance: `d${id}`,
+				connected: true,
+				capabilities: id === 1 ? ["display", "reminders"] : ["display"],
+			}),
+		);
+		const calls = fakeCore({
+			...SIGNED_IN,
+			"GET /displays": { status: 200, body: displays(both) },
+			"PUT /displays/1/voice": { status: 204 },
+		});
+		const { wrapper } = await mountAt("/displays", DisplaysView);
+		const card = wrapper.find('[data-voice="1"]');
+		const input = (name: string) =>
+			card.find<HTMLInputElement>(`[data-test="${name}"] input`);
+		expect(input("reminders").element.checked).toBe(true);
+		expect(input("change-reminders").element.checked).toBe(true);
+		expect(
+			wrapper.find('[data-voice="2"] [data-test="reminders"]').exists(),
+		).toBe(false);
+		await input("change-reminders").setValue(false);
+		await input("reminders").setValue(false);
+		expect(input("change-reminders").element.disabled).toBe(true);
+		const save = card.findAll("button").find((b) => b.text() === "Save");
+		await save?.trigger("click");
+		await flushPromises();
+		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+			reminders: false,
+			change_reminders: false,
 		});
 		wrapper.unmount();
 	});

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from whenever import Time, ZonedDateTime
 
-from seneschal.modules.skill_reminders.when import PARTS, Missing, Reading, When
+from seneschal.modules.skill_reminders.when import PARTS, Missing, Reading, When, days_of, rule_for
 
 ZONE = "Europe/London"
 #: A Wednesday.
@@ -112,3 +112,27 @@ def test_a_part_of_the_day_at_another_time() -> None:
     when = Reading(NOON, parts=parts).when({"part": "evening"})
     assert isinstance(when, When)
     assert when.at.time() == Time(18, 30)
+
+
+@pytest.mark.parametrize(
+    ("rule", "days"),
+    [
+        ("FREQ=DAILY", "mo tu we th fr sa su"),
+        ("FREQ=WEEKLY;BYDAY=SA,MO", "mo sa"),
+        ("FREQ=WEEKLY;INTERVAL=1;WKST=MO;BYDAY=TU", "tu"),
+        ("FREQ=WEEKLY", "we"),
+        # Not by days of the week alone.
+        ("FREQ=WEEKLY;INTERVAL=2;BYDAY=TU", ""),
+        ("FREQ=DAILY;COUNT=5", ""),
+        ("FREQ=WEEKLY;BYDAY=TU;UNTIL=20270601T000000", ""),
+        ("FREQ=MONTHLY;BYDAY=1MO", ""),
+        ("FREQ=WEEKLY;BYDAY=1MO", ""),
+        ("FREQ=MONTHLY", ""),
+        ("", ""),
+    ],
+)
+def test_the_days_of_a_rule(rule: str, days: str) -> None:
+    found = days_of(rule, NOON)
+    assert " ".join(day[:2] for day in found) == days
+    if found:
+        assert days_of(rule_for(found), NOON) == found

@@ -13,7 +13,7 @@ phone. A display shows a reminder when it is due, and what is coming.
 
 ## Status
 
-Approved. Stage 1 is built. It has not been heard on a real satellite.
+Approved. Stages 1 and 2 are built. Neither has been tried with a real satellite or a real display.
 
 ## Stages
 
@@ -38,7 +38,7 @@ Each stage is complete by itself.
 | Outcomes          | For each of the three: set, which there are, none, cancelled, changed, which one is meant (asks), only the next or all (asks), at what time (asks); `core.reminders.due` and `core.reminders.late` for what is said at its time; `core.reminders.only_times`, `only_days` and `unclear` for what cannot be; `core.later.not_understood`, `core.later.not_done`; `core.reminders.failed`                                                                     |
 | Network           | None of its own (Home Assistant through the core)                                                                                                                                                                                                                                                                                                                                                                                                           |
 | Home Assistant    | Commands `calendar/event/subscribe`, `create`, `update` and `delete`, on the chosen calendar only; `subscribe_entities` for whether that is there; `timer_list.create_timer`, `cancel_timer` and `assist_satellite.announce`, which are used already                                                                                                                                                                                                        |
-| Display clients   | In stage 2, over the Surface API: what is due, what is coming, and what is answered or changed there                                                                                                                                                                                                                                                                                                                                                        |
+| Display clients   | Over the Surface API: what is due, what is coming, and what is answered or changed there                                                                                                                                                                                                                                                                                                                                                                    |
 | Secrets           | None                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | Locales           | `en` at first                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | Runtime libraries | None beyond the core's                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -74,7 +74,7 @@ Each stage is complete by itself.
 
 ### On a display
 
-Stage 2. Each display shows these in its own way.
+Each display shows these in its own way.
 
 | When                                                    | What happens                                                                                        |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -147,7 +147,8 @@ Optional:
 - `say_again`: after how long a reminder is said a second time, or never. 2 minutes by default.
 
 For each display, on the **Display clients** page: whether it shows reminders and what is coming, and whether they
-can be changed there. Both are on by default, since anyone in the room can do the same by voice.
+can be changed there. Both are on by default, since anyone in the room can do the same by voice. A display that may
+only show them cannot answer a reminder for the others either.
 
 ## Integration
 
@@ -166,14 +167,16 @@ can be changed there. Both are on by default, since anyone in the room can do th
   rings as a [timer in several rooms](skill-timers.md#ringing-in-several-rooms).
 - **Saying.** A reminder is an announcement with the satellite's chime, as a message is. A satellite that is
   listening or answering is waited for, for up to 15 seconds.
-- **Showing** (stage 2). A client says in its hello that it can show them, and is sent:
+- **Showing.** A client says in its hello that it can show them, and is sent:
   - each reminder that is due where it is, whether it is said there too, and whether it is a quiet time; and then
     that it was answered, or that nobody did;
   - what is coming, again after each change.
 
   The client sends what was answered, added, changed or cancelled on it. The core checks that as it does a spoken
-  request, and says why when it cannot be done. The messages will be in
-  [the Surface SDK's guide](../../protocol/surface/README.md).
+  request, and says why when it cannot be done. The messages are in
+  [the Surface SDK's guide](../../protocol/surface/README.md#alarms-and-reminders). Which reminders were due and which
+  were answered is remembered for a day, in memory: after a restart a display keeps what it shows until somebody
+  answers it.
 - **Doing** (stage 3). The words are matched when they are asked for, as the **Phrases** page tries a request, and
   run at their time as a request of that room, with what the character may do then.
 - The control patterns of `core.skill.homeassistant` (ADR-012) apply: a calendar that they deny cannot be chosen.
@@ -222,12 +225,12 @@ Stage 1:
 
 Stage 2:
 
-- [ ] A reminder is on the displays of its room as it is said, and gone from all of them once it is answered, by voice
+- [x] A reminder is on the displays of its room as it is said, and gone from all of them once it is answered, by voice
       or by touch.
-- [ ] One that nobody answered stays, and one that was missed shows with its time.
-- [ ] What is coming is the same on every display, by voice and in the calendar, after each kind of change.
-- [ ] A display that may only show them can change nothing, and one that may not is sent nothing.
-- [ ] A display that connects again is up to date, and shows nothing twice.
+- [x] One that nobody answered stays, and one that was missed shows with its time.
+- [x] What is coming is the same on every display, by voice and in the calendar, after each kind of change.
+- [x] A display that may only show them can change nothing, and one that may not is sent nothing.
+- [x] A display that connects again is up to date, and shows nothing twice.
 - [ ] Tried with a real display.
 
 Stage 3:

@@ -932,6 +932,8 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
         "speaking_offset_ms": 0,
         "tell_who": False,
         "captions": True,
+        "reminders": True,
+        "change_reminders": True,
     }
 
     pairing = entry["pairing"]["id"]
@@ -940,6 +942,8 @@ async def test_the_panel_lists_commands_and_sets_voice(house: Api, kitchen: Scre
         "speaking_offset_ms": 250,
         "tell_who": True,
         "captions": False,
+        "reminders": True,
+        "change_reminders": True,
     }
     status, _ = await house.call("PUT", f"/api/admin/displays/{pairing}/voice", voice)
     assert status == 204

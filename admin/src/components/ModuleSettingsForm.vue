@@ -55,6 +55,10 @@ const ELSEWHERE: Record<
 		speaking_offset_ms: "displays",
 		captions_off: "displays",
 	},
+	"core.skill.reminders": {
+		not_shown_on: "displays",
+		not_changed_on: "displays",
+	},
 };
 
 const props = defineProps<{ moduleId: string }>();

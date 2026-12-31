@@ -4,6 +4,7 @@ lights" is a request that Isabeau carries out. The place is the room, or several
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum
@@ -18,6 +19,9 @@ from seneschal.api.names import same, words
 ALARM: Final = "alarm"
 #: How long an event is written to last: Home Assistant takes none without a length.
 LASTS_MINUTES: Final = 1
+#: What a reminder's title begins with when it would otherwise mean something else, as "check the
+#: alarm" would.
+REMINDER: Final = "reminder"
 
 type Row = Mapping[str, object]
 
@@ -66,6 +70,11 @@ class Entry:
         """What tells it from every other one. One that was moved is another."""
         return self.uid, self.recurrence, self.at.to_instant().timestamp()
 
+    @property
+    def id(self) -> str:
+        """The same for displays, which need not know the calendar's own IDs."""
+        return hashlib.sha256(repr(self.key).encode()).hexdigest()[:24]
+
 
 def read(row: Row, zone: str, home: Household) -> Entry | None:
     """What an event is, as Home Assistant lists it; None for one that cannot be read."""
@@ -97,22 +106,49 @@ def write(entry: Entry, home: Household) -> dict[str, object]:
         title = f"{entry.text} {ALARM}" if entry.text else ALARM
     else:
         title = f"{name}: {entry.text}" if name else entry.text
+        if entry.kind is Kind.REMINDER and _title(title, home)[:3] != (
+            entry.kind,
+            entry.text,
+            entry.person,
+        ):
+            title = f"{REMINDER}: {entry.text}"
     names = {area.id: area.name for area in home.areas}
     event: dict[str, object] = {
         "summary": title[:1].upper() + title[1:],
         "dtstart": entry.at.to_plain().format_iso(),
         "dtend": entry.at.add(minutes=LASTS_MINUTES).to_plain().format_iso(),
     }
-    if entry.rooms:
-        event["location"] = ", ".join(names.get(room, room) for room in entry.rooms)
+    if places := [*(names.get(room, room) for room in entry.rooms), *entry.unknown]:
+        event["location"] = ", ".join(places)
     if entry.rule:
         event["rrule"] = entry.rule
     return event
 
 
+def firsts(entries: Sequence[Entry]) -> list[Entry]:
+    """The next one of each that repeats, and every other."""
+    seen: set[str] = set()
+    found: list[Entry] = []
+    for entry in entries:
+        if entry.rule is not None and entry.uid is not None:
+            if entry.uid in seen:
+                continue
+            seen.add(entry.uid)
+        found.append(entry)
+    return found
+
+
+def called(name: str, said: str) -> bool:
+    """Whether that is the name of somebody."""
+    have, asked = words(name), words(said)
+    return len(have) == len(asked) and all(map(same, asked, have))
+
+
 def _title(title: str, home: Household) -> tuple[Kind, str, str | None, str | None]:
     before, colon, after = title.partition(":")
     if colon and (text := after.strip()):
+        if before.strip().casefold() == REMINDER:
+            return Kind.REMINDER, text, None, None
         if person := next((p for p in home.people if _named(p, before)), None):
             return Kind.REMINDER, text, person, None
         for character, name in home.characters.items():

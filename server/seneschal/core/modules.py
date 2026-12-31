@@ -32,6 +32,7 @@ from seneschal.api import (
     HomeAssistant,
     KnownPerson,
     Manifest,
+    Message,
     Module,
     Outcome,
     OutcomeSpec,
@@ -117,6 +118,14 @@ class NoDisplays:
 
     def clients(self) -> list[DisplayClient]:
         return []
+
+    def answer[M: Message](
+        self,
+        method: str,
+        model: type[M],
+        handler: Callable[[DisplayClient, M], Awaitable[Message]],
+    ) -> Callable[[], None]:
+        return lambda: None
 
 
 async def _nobody(_text: str, _context: RequestContext) -> Outcome:

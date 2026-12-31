@@ -29,10 +29,10 @@ to use, and it refuses a client that speaks none of its own, saying which those 
 gains compatibility rules and a conformance kit built from the reference client
 ([ADR-019](../../docs/adr/ADR-019-api-versioning.md)).
 
-| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0.2     | One pairing code. `hello` lists versions, and no longer says where the client is or what people call it: the administrator says both, and `welcome` and `display.place` tell it where. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is, as does an HTTPS address for a settings page. Seneschal has the words for what any display may do, and its replies need no declaring. A client with `captions` is sent what was heard and said, and one in a room shows the satellites there. A client that can stop its satellite listening (`ends_listening`) is told how long to listen for more. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
-| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Version | Changes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.2     | One pairing code. `hello` lists versions, and no longer says where the client is or what people call it: the administrator says both, and `welcome` and `display.place` tell it where. Instance names may have capitals, digits first and hyphens. A product's own outcome keys begin with its `namespace`. A refusal and an unavailable command may name an outcome, and a fact may be a list. A client may pass a request on (`passes`, `passed`) and ask which of several things was meant (`ask`). A command may need to know who asked (`person`), and `people.list` says who there is, as does an HTTPS address for a settings page. Seneschal has the words for what any display may do, and its replies need no declaring. A client with `captions` is sent what was heard and said, and one in a room shows the satellites there. A client that can stop its satellite listening (`ends_listening`) is told how long to listen for more. One that shows `reminders` is sent those that are due and what is coming, and can change them. What is on the screen to choose from is the list `item`, and an offer may have names and a duration |
+| 0.1     | The first version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Connecting
 
@@ -48,7 +48,7 @@ gains compatibility rules and a conformance kit built from the reference client
    HTTP 401 before the WebSocket opens.
 4. Text frames carry JSON-RPC 2.0. The client's first message is the `hello` request: the
    versions it speaks, its instance name, and its capabilities (`display`, `avatar`, `captions`,
-   `media`, `ends_listening`).
+   `media`, `ends_listening`, `reminders`). The core leaves out a capability that it does not know.
 5. The core answers with `welcome`: the version to use, its own version, and the client's
    `place`; or with an error, and closes: `-32001` when the client speaks none of the core's
    versions, which the error's `data` lists as `protocols`; `-32002` when the pairing or the
@@ -592,3 +592,103 @@ client is told how long to wait:
   has stopped listening by itself.
 
 The administrator chooses for each satellite on the **Devices** page: automatic, as here, always or never.
+
+## Alarms and reminders
+
+A client that can show alarms and reminders declares `reminders`
+([the module's document](../../docs/modules/skill-reminders.md#on-a-display)). It is sent two messages when it
+connects, and each again whenever that changes. Each is the whole picture, so a client that was away has
+nothing to catch up on:
+
+| Message            | What                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| `reminders.coming` | Every alarm and reminder that is set, the soonest first                             |
+| `reminders.due`    | The reminders whose time has come where the client is, and which ones were answered |
+
+### What is coming
+
+```json
+{
+  "state": "ok",
+  "changeable": true,
+  "zone": "Europe/London",
+  "rooms": [{"id": "kitchen", "name": "Kitchen", "alarms": true}],
+  "reminders": [
+    {
+      "id": "5f0c…", "kind": "alarm", "text": "School", "at": "2027-01-07T07:00:00+00:00", "person": null,
+      "rooms": [{"id": "kitchen", "name": "Kitchen"}], "repeats": true, "days": ["monday", "thursday"]
+    }
+  ]
+}
+```
+
+| `state`       | Means                                                        | Show                                         |
+| ------------- | ------------------------------------------------------------ | -------------------------------------------- |
+| `ok`          | This is what is set now                                      | It                                           |
+| `away`        | Home Assistant or its calendar cannot be read just now       | What was there before, marked as out of date |
+| `not_set_up`  | The administrator has not chosen a calendar                  | Nothing of this                              |
+| `not_allowed` | The administrator keeps alarms and reminders off this client | Nothing of this, and forget what was there   |
+
+- What repeats is there once, with its next time. `days` is empty where it repeats in another way than on days
+  of the week, such as each month.
+- No `rooms` means the whole home. An alarm's `text` is its name, which it may not have.
+- An alarm rings as a timer of the satellite, so there is no message for it here.
+
+### What is due
+
+```json
+{
+  "reminders": [
+    {
+      "id": "91ab…", "text": "Take the bins out", "at": "2027-01-07T18:00:00+00:00", "person": "Sam",
+      "rooms": [], "aloud": true, "quiet": false, "missed": false
+    }
+  ],
+  "answered": ["77d0…"]
+}
+```
+
+- **Show each one that is new**, with whom it is for and its `at`, which may be hours ago when Seneschal was not
+  running. An `id` stays the same over a restart of either side, so remember which ones were shown.
+- **Make a sound** for one that is new when it is neither `aloud`, which is said by a satellite there, nor `quiet`.
+  `aloud` may become false a moment later, when no satellite could say it: make the sound then. Once is enough.
+- **When it is `quiet`**, light nothing up either.
+- **When it is `missed`**, nobody answered for ten minutes. Move it to wherever people find what they missed.
+- **Take away what is in `answered`**, wherever it is by now. Somebody answered it here, on another display or by
+  voice.
+- **Keep what is in neither.** Seneschal remembers both for a day, and not over a restart.
+
+### Changing them
+
+Each of these is a request, which the core checks as it does what somebody says:
+
+| Request            | Parameters                                                                   | Does                                               |
+| ------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------- |
+| `reminders.answer` | `id`; `later`, `minutes`                                                     | Somebody saw to it; or with `later`, it is put off |
+| `reminders.add`    | `kind`, `text`, `at`, `days`, `rooms`, `person`                              | Sets one                                           |
+| `reminders.change` | `id`, `every`, and what it is to be: `text`, `at`, `days`, `rooms`, `person` | Changes one that is coming                         |
+| `reminders.cancel` | `id`, `every`                                                                | Takes one that is coming away                      |
+
+- `at` is a time at home without an offset, such as `2027-01-07T07:00`, in the `zone` of `reminders.coming`. With
+  `days` it is on the first of those from then on.
+- `every` is for one that repeats: whether every one from this on is meant, or only this one. Ask the person.
+- A change is whole: what it leaves out is empty. Only `days` may be null, which keeps them. Send null for
+  one that repeats in another way than on days of the week.
+- `rooms` are IDs from the `rooms` of `reminders.coming`, and an alarm can ring only where `alarms` is true.
+- `person` is a name. A client that is [told who asked](#who-asked) gets the names from `people.list`.
+- Without `minutes`, `later` is as long as the administrator chose.
+
+The answer is `{"done": true, "reason": null}`, or says why it was not done:
+
+| `reason`    | Means                                                                      |
+| ----------- | -------------------------------------------------------------------------- |
+| `gone`      | There is no such one any more                                              |
+| `past`      | That time is over                                                          |
+| `no_text`   | A reminder needs something to say                                          |
+| `no_room`   | There is no such room, or nothing there that could ring, or say or show it |
+| `no_person` | Seneschal knows nobody of that name                                        |
+| `away`      | The calendar cannot be reached, or did not take it                         |
+
+What was changed then comes with the next `reminders.coming`, often a second later: show a change as pending
+until then. While `changeable` is false the administrator lets the client only show them, and each request gets
+the error `-32004`, `reminders.answer` too. Such a client can still put a notice away for itself.

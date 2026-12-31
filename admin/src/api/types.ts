@@ -909,10 +909,12 @@ export interface DisplayOut {
  */
 export interface DisplayVoice {
 	captions?: boolean;
+	change_reminders?: boolean;
 	/**
 	 * @maxItems 64
 	 */
 	disabled_commands?: string[];
+	reminders?: boolean;
 	speaking_offset_ms?: number;
 	tell_who?: boolean;
 }

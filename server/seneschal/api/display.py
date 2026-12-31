@@ -6,13 +6,14 @@ declarations and asks it to act through these protocols, never through the conne
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from typing import Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict
 from seneschal_surface import (
     ACTIONS,
     ITEMS,
+    MAX_COMING,
     REPLIES,
     AssistantHeard,
     AssistantReply,
@@ -21,15 +22,26 @@ from seneschal_surface import (
     Capability,
     CharacterInfo,
     ClientList,
+    ComingReminder,
     Command,
     CommandOutcome,
     CommandResult,
+    Day,
+    DueReminder,
     FactValue,
     ListValue,
     Message,
     Named,
     NoCharacter,
     Offer,
+    ReminderAdd,
+    ReminderAnswer,
+    ReminderCancel,
+    ReminderChange,
+    ReminderResult,
+    ReminderRoom,
+    RemindersComing,
+    RemindersDue,
     Said,
     Value,
 )
@@ -39,6 +51,10 @@ from seneschal.api.manifest import OutcomeSpec, ToolSpec
 
 class DisplayUnavailable(Exception):
     """The display client is not connected, or did not answer."""
+
+
+class DisplayRefused(Exception):
+    """What a display client asks for is not allowed it; the text says why."""
 
 
 class DisplayClient(Protocol):
@@ -116,6 +132,16 @@ class DisplayClients(Protocol):
 
     def clients(self) -> Sequence[DisplayClient]: ...
 
+    def answer[M: Message](
+        self,
+        method: str,
+        model: type[M],
+        handler: Callable[[DisplayClient, M], Awaitable[Message]],
+    ) -> Callable[[], None]:
+        """Answer one of the Surface API's requests from clients, until the function returned is
+        called. The handler raises DisplayRefused for a client that may not ask."""
+        ...
+
 
 class SlotList(BaseModel):
     """A list a request's words are matched against at run time: spoken form to value, in
@@ -158,6 +184,7 @@ class SlotLists(Protocol):
 __all__ = [
     "ACTIONS",
     "ITEMS",
+    "MAX_COMING",
     "REPLIES",
     "AssistantHeard",
     "AssistantReply",
@@ -166,18 +193,30 @@ __all__ = [
     "Capability",
     "CharacterInfo",
     "ClientList",
+    "ComingReminder",
     "Command",
     "CommandOutcome",
     "CommandResult",
+    "Day",
     "DisplayClient",
     "DisplayClients",
+    "DisplayRefused",
     "DisplayUnavailable",
+    "DueReminder",
     "FactValue",
     "ListValue",
     "Message",
     "Named",
     "NoCharacter",
     "Offer",
+    "ReminderAdd",
+    "ReminderAnswer",
+    "ReminderCancel",
+    "ReminderChange",
+    "ReminderResult",
+    "ReminderRoom",
+    "RemindersComing",
+    "RemindersDue",
     "RuntimeTools",
     "Said",
     "SlotList",

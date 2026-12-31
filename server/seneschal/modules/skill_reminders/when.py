@@ -117,9 +117,7 @@ class Reading:
             if WEEKDAYS[day.day_of_week().value - 1] in days
             and (at := self._at(day, hour % 24, minute)) > self.now
         )
-        if days == WEEKDAYS:
-            return When(first, "FREQ=DAILY")
-        return When(first, "FREQ=WEEKLY;BYDAY=" + ",".join(day[:2].upper() for day in days))
+        return When(first, rule_for(days))
 
     def _times(self, said: Mapping[str, object], day: Date | None) -> list[tuple[int, int]]:
         """The hours and minutes that a time may be; more than one where the clock shows it twice.
@@ -153,6 +151,29 @@ class Reading:
         on = day.add(days=hour // 24).at(Time(hour % 24, minute))
         zone = self.now.tz_id or "UTC"
         return on.assume_tz(zone)  # pyright: ignore[reportUnknownMemberType]
+
+
+def rule_for(days: tuple[str, ...]) -> str:
+    """The calendar's rule for what is on some days of every week."""
+    if days == WEEKDAYS:
+        return "FREQ=DAILY"
+    return "FREQ=WEEKLY;BYDAY=" + ",".join(day[:2].upper() for day in days)
+
+
+def days_of(rule: str, at: ZonedDateTime) -> tuple[str, ...]:
+    """The days of the week that a rule means for what is first at a time; none for a rule that
+    means anything else, such as every other week, or until some day."""
+    split = (part.partition("=") for part in rule.upper().split(";") if part)
+    parts = {name: value for name, _, value in split}
+    freq, on = parts.pop("FREQ", ""), parts.pop("BYDAY", "")
+    parts.pop("WKST", None)
+    if parts.pop("INTERVAL", "1") != "1" or parts or freq not in {"DAILY", "WEEKLY"}:
+        return ()
+    if not on:
+        return WEEKDAYS if freq == "DAILY" else (WEEKDAYS[at.day_of_week().value - 1],)
+    named_ = set(on.split(","))
+    days = tuple(day for day in WEEKDAYS if day[:2].upper() in named_)
+    return days if len(days) == len(named_) else ()
 
 
 def repeated(names: Iterable[str]) -> tuple[str, ...]:

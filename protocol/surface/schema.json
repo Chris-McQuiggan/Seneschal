@@ -212,6 +212,81 @@
 			"title": "ClientList",
 			"type": "object"
 		},
+		"ComingReminder": {
+			"description": "An alarm or a reminder that is set. Of one that repeats, its next time.",
+			"properties": {
+				"at": {
+					"title": "At",
+					"type": "string"
+				},
+				"days": {
+					"default": [],
+					"items": {
+						"enum": [
+							"monday",
+							"tuesday",
+							"wednesday",
+							"thursday",
+							"friday",
+							"saturday",
+							"sunday"
+						],
+						"type": "string"
+					},
+					"title": "Days",
+					"type": "array"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"kind": {
+					"enum": [
+						"alarm",
+						"reminder"
+					],
+					"title": "Kind",
+					"type": "string"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Person"
+				},
+				"repeats": {
+					"default": false,
+					"title": "Repeats",
+					"type": "boolean"
+				},
+				"rooms": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Named"
+					},
+					"title": "Rooms",
+					"type": "array"
+				},
+				"text": {
+					"default": "",
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"kind",
+				"at"
+			],
+			"title": "ComingReminder",
+			"type": "object"
+		},
 		"Command": {
 			"description": "A voice command the client offers (design 12), which Seneschal makes a tool. It is one of\n`ACTIONS`, by its ID alone: its words, its arguments and all else of it are then Seneschal's.\nOr it is the client's own, with sentences in hassil's template syntax to match it by: a\n`{name}` in one is one of the client's lists, filled by `lists.update`: see [ClientList].",
 			"properties": {
@@ -450,6 +525,65 @@
 			"title": "ContextUpdate",
 			"type": "object"
 		},
+		"DueReminder": {
+			"description": "A reminder whose time has come, and that nobody has answered.",
+			"properties": {
+				"aloud": {
+					"default": false,
+					"title": "Aloud",
+					"type": "boolean"
+				},
+				"at": {
+					"title": "At",
+					"type": "string"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"missed": {
+					"default": false,
+					"title": "Missed",
+					"type": "boolean"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Person"
+				},
+				"quiet": {
+					"default": false,
+					"title": "Quiet",
+					"type": "boolean"
+				},
+				"rooms": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/Named"
+					},
+					"title": "Rooms",
+					"type": "array"
+				},
+				"text": {
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"text",
+				"at"
+			],
+			"title": "DueReminder",
+			"type": "object"
+		},
 		"Envelope": {
 			"description": "One JSON-RPC 2.0 message: a request (method and id), a notification (method, no id), or\na response (id with result or error).",
 			"properties": {
@@ -561,11 +695,12 @@
 							"avatar",
 							"captions",
 							"media",
-							"ends_listening"
+							"ends_listening",
+							"reminders"
 						],
 						"type": "string"
 					},
-					"maxItems": 5,
+					"maxItems": 16,
 					"title": "Capabilities",
 					"type": "array"
 				},
@@ -610,6 +745,10 @@
 			],
 			"title": "Hello",
 			"type": "object"
+		},
+		"HomeTime": {
+			"pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d$",
+			"type": "string"
 		},
 		"Invoke": {
 			"description": "`command.invoke`, from the core: run a command with these arguments.",
@@ -860,6 +999,333 @@
 				}
 			},
 			"title": "Place",
+			"type": "object"
+		},
+		"ReminderAdd": {
+			"description": "`reminders.add`, from a client: set one.",
+			"properties": {
+				"at": {
+					"$ref": "#/$defs/HomeTime"
+				},
+				"days": {
+					"default": [],
+					"items": {
+						"enum": [
+							"monday",
+							"tuesday",
+							"wednesday",
+							"thursday",
+							"friday",
+							"saturday",
+							"sunday"
+						],
+						"type": "string"
+					},
+					"maxItems": 7,
+					"title": "Days",
+					"type": "array"
+				},
+				"kind": {
+					"enum": [
+						"alarm",
+						"reminder"
+					],
+					"title": "Kind",
+					"type": "string"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"maxLength": 100,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Person"
+				},
+				"rooms": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 100,
+					"title": "Rooms",
+					"type": "array"
+				},
+				"text": {
+					"default": "",
+					"maxLength": 200,
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"kind",
+				"at"
+			],
+			"title": "ReminderAdd",
+			"type": "object"
+		},
+		"ReminderAnswer": {
+			"description": "`reminders.answer`, from a client: somebody saw to a reminder that is due, or puts it off.",
+			"properties": {
+				"id": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Id",
+					"type": "string"
+				},
+				"later": {
+					"default": false,
+					"title": "Later",
+					"type": "boolean"
+				},
+				"minutes": {
+					"anyOf": [
+						{
+							"maximum": 1440,
+							"minimum": 1,
+							"type": "integer"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Minutes"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"title": "ReminderAnswer",
+			"type": "object"
+		},
+		"ReminderCancel": {
+			"description": "`reminders.cancel`, from a client: take one that is coming away.",
+			"properties": {
+				"every": {
+					"default": false,
+					"title": "Every",
+					"type": "boolean"
+				},
+				"id": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Id",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id"
+			],
+			"title": "ReminderCancel",
+			"type": "object"
+		},
+		"ReminderChange": {
+			"description": "`reminders.change`, from a client: what one that is coming is to be instead, whole.",
+			"properties": {
+				"at": {
+					"$ref": "#/$defs/HomeTime"
+				},
+				"days": {
+					"anyOf": [
+						{
+							"items": {
+								"enum": [
+									"monday",
+									"tuesday",
+									"wednesday",
+									"thursday",
+									"friday",
+									"saturday",
+									"sunday"
+								],
+								"type": "string"
+							},
+							"maxItems": 7,
+							"type": "array"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Days"
+				},
+				"every": {
+					"default": false,
+					"title": "Every",
+					"type": "boolean"
+				},
+				"id": {
+					"maxLength": 64,
+					"minLength": 1,
+					"title": "Id",
+					"type": "string"
+				},
+				"person": {
+					"anyOf": [
+						{
+							"maxLength": 100,
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Person"
+				},
+				"rooms": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"maxItems": 100,
+					"title": "Rooms",
+					"type": "array"
+				},
+				"text": {
+					"default": "",
+					"maxLength": 200,
+					"title": "Text",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"at"
+			],
+			"title": "ReminderChange",
+			"type": "object"
+		},
+		"ReminderResult": {
+			"description": "The core's answer to a request about alarms and reminders: whether it was done, and why not.\nWhat is due and coming follows as it then is. A client that may not ask gets the error\n`NOT_ALLOWED`.",
+			"properties": {
+				"done": {
+					"default": true,
+					"title": "Done",
+					"type": "boolean"
+				},
+				"reason": {
+					"anyOf": [
+						{
+							"enum": [
+								"gone",
+								"past",
+								"no_text",
+								"no_room",
+								"no_person",
+								"away"
+							],
+							"type": "string"
+						},
+						{
+							"type": "null"
+						}
+					],
+					"default": null,
+					"title": "Reason"
+				}
+			},
+			"title": "ReminderResult",
+			"type": "object"
+		},
+		"ReminderRoom": {
+			"description": "A room that something can be set for.",
+			"properties": {
+				"alarms": {
+					"default": false,
+					"title": "Alarms",
+					"type": "boolean"
+				},
+				"id": {
+					"title": "Id",
+					"type": "string"
+				},
+				"name": {
+					"title": "Name",
+					"type": "string"
+				}
+			},
+			"required": [
+				"id",
+				"name"
+			],
+			"title": "ReminderRoom",
+			"type": "object"
+		},
+		"RemindersComing": {
+			"description": "`reminders.coming`, from the core to a client that can show `reminders`: every alarm and\nreminder that is set at home, the soonest first, at most `MAX_COMING`. Sent when it connects\nand again after each change.",
+			"properties": {
+				"changeable": {
+					"default": false,
+					"title": "Changeable",
+					"type": "boolean"
+				},
+				"reminders": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/ComingReminder"
+					},
+					"title": "Reminders",
+					"type": "array"
+				},
+				"rooms": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/ReminderRoom"
+					},
+					"title": "Rooms",
+					"type": "array"
+				},
+				"state": {
+					"enum": [
+						"ok",
+						"away",
+						"not_set_up",
+						"not_allowed"
+					],
+					"title": "State",
+					"type": "string"
+				},
+				"zone": {
+					"default": "UTC",
+					"title": "Zone",
+					"type": "string"
+				}
+			},
+			"required": [
+				"state"
+			],
+			"title": "RemindersComing",
+			"type": "object"
+		},
+		"RemindersDue": {
+			"description": "`reminders.due`, from the core to a client that can show `reminders`: those that are due\nwhere it is, the oldest first, and the IDs of those that somebody answered or put off, here,\nelsewhere or by voice. Sent when it connects and again after each change. The client shows what\nit has not shown, and takes away what was answered. One that it shows and that is in neither\nstays, as after a restart of the core.",
+			"properties": {
+				"answered": {
+					"default": [],
+					"items": {
+						"type": "string"
+					},
+					"title": "Answered",
+					"type": "array"
+				},
+				"reminders": {
+					"default": [],
+					"items": {
+						"$ref": "#/$defs/DueReminder"
+					},
+					"title": "Reminders",
+					"type": "array"
+				}
+			},
+			"title": "RemindersDue",
 			"type": "object"
 		},
 		"RpcError": {
