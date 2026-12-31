@@ -110,6 +110,7 @@ GIVEN = {
     "who's home": ["who is home"],
     "kill the lights": ["turn off the lights"],
     "speak up": ["turn up the volume"],
+    "is it any warmer in the study": ["what's the temperature in the study"],
     "speak a bit louder please": ["turn up the volume"],
     "talk more quietly": ["turn down the volume"],
     "turn yourself down a bit": ["turn down the volume"],

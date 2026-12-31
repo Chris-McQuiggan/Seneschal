@@ -122,6 +122,10 @@
 				"turn down the volume"
 			],
 			[
+				"^is it (?:(?:any|much|a (?:bit|little)) )?(warm|cold|cool)er (.+)$",
+				"is it \\1 \\2"
+			],
+			[
 				"^(?:kill|cut) (.+)$",
 				"turn off \\1"
 			],

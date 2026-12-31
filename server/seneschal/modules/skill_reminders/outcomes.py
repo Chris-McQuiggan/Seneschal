@@ -204,6 +204,11 @@ OUTCOMES: Final = (
         description="It was to be when something happens; there are only times",
     ),
     OutcomeSpec(
+        key="core.reminders.unknown_person",
+        description="Nobody in the household is called what was said",
+        facts={"person": _text("The name that was said", "the plumber")},
+    ),
+    OutcomeSpec(
         key="core.reminders.only_days",
         description="It was to repeat in another way than on days of the week",
     ),
@@ -310,7 +315,16 @@ TOOLS: Final = (
             "unclear": "string?",
         },
         outcomes=(
-            *_keys("reminders", "set", *_ASKS, "what", "only_times", "only_days", "unclear"),
+            *_keys(
+                "reminders",
+                "set",
+                *_ASKS,
+                "what",
+                "only_times",
+                "only_days",
+                "unclear",
+                "unknown_person",
+            ),
             "core.ask.room",
             "core.room.unknown",
             *_GONE,

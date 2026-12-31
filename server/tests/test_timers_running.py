@@ -102,6 +102,11 @@ async def test_a_timer_may_be_stopped_by_its_name_alone(home: Home) -> None:
     assert home.running == []
 
 
+async def test_quiet_is_never_not_understood(home: Home) -> None:
+    for words in home.each(("be quiet", "shut up", "stop talking")):
+        assert short(await home.say(words)) == "ask.cancelled"
+
+
 async def test_only_a_timer_is_the_ten_minute_one(home: Home) -> None:
     await home.goes(("set a ten minute timer", "timer_started"))
     await home.goes(("turn on the study light", "turned_on"))

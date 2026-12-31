@@ -3031,6 +3031,14 @@
 			"say": "I can only remind you by the clock, not when something happens."
 		}
 	],
+	"core.reminders.unknown_person": [
+		{
+			"say": [
+				"I know nobody here called {person}, so I can't remind them.",
+				"Nobody called {person} is in my household book, I'm afraid."
+			]
+		}
+	],
 	"core.reminders.only_days": [
 		{
 			"say": "I can repeat it on days of the week, but no other way, I'm afraid."

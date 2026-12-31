@@ -3021,6 +3021,14 @@
 			"say": "I go by the clock, friend. I can't remind you when something happens."
 		}
 	],
+	"core.reminders.unknown_person": [
+		{
+			"say": [
+				"I know nobody called {person} here, friend, so I can't remind them.",
+				"Nobody called {person} grows in my patch, that I know of."
+			]
+		}
+	],
 	"core.reminders.only_days": [
 		{
 			"say": "Days of the week I can do. Nothing fancier, friend."

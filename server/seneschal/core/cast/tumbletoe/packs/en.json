@@ -3009,6 +3009,14 @@
 			"say": "I can only remind you at a time! I can't tell when things happen!"
 		}
 	],
+	"core.reminders.unknown_person": [
+		{
+			"say": [
+				"I don't know anyone called {person}! I can't remind them!",
+				"Who's {person}? Nobody told me!"
+			]
+		}
+	],
 	"core.reminders.only_days": [
 		{
 			"say": "I can do days of the week! Not the tricky ones!"
