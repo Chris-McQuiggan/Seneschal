@@ -164,6 +164,8 @@ class Deciding:
         names = await self._names(bare)
         like = places(self._host) if how.of_a_place(bare) else names
         left = how.unplaced(bare, names, like=() if how.moves(bare) else like)
+        if not left and how.passed_over(bare):
+            return doubtful("question")
         if not left:
             return Request(bare, _LOOSELY, loosely=True)
         name = how.name(bare, left)
