@@ -320,8 +320,8 @@ def fact(value: Fact, timezone: str, now: Instant | None = None, spec: str | Non
             return with_unit(number(v), unit, False)
         case DurationFact(ms=ms):
             return duration(ms)
-        case InstantFact(epoch_ms=ms):
-            return instant(ms, timezone, now, spec)
+        case InstantFact(epoch_ms=ms, zone=zone):
+            return instant(ms, zone or timezone, now, spec)
         case DateFact():
             if spec == "day":
                 return value.date().day_of_week().name.title()

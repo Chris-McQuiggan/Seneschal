@@ -13,6 +13,7 @@ import pytest
 from whenever import Date, Instant, Weekday
 
 from seneschal.api import RequestContext, WorldState
+from seneschal.api.days import easter
 from seneschal.core.holidays import read_events
 from seneschal.core.world import (
     BridgesFile,
@@ -23,7 +24,6 @@ from seneschal.core.world import (
     WorldError,
     WorldSettings,
     WorldStore,
-    easter,
     nth_weekday,
     read_sun,
     read_world,

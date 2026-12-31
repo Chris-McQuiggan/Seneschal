@@ -827,6 +827,111 @@
 			]
 		}
 	],
+	"core.clock.elsewhere": [
+		{
+			"when": "facts.day != none",
+			"say": "It's {now:time} {day:relative} in {place}! They're in a different day! How do they do that?"
+		},
+		{
+			"when": "facts.day == none",
+			"say": [
+				"It's {now:time} in {place}!",
+				"{now:time} in {place}! I could run there. Probably."
+			]
+		}
+	],
+	"core.clock.which_city": [
+		{
+			"say": "{place} has lots of times! Which city?"
+		}
+	],
+	"core.clock.ahead": [
+		{
+			"say": "{place} is {difference} ahead! They've already done it!"
+		}
+	],
+	"core.clock.behind": [
+		{
+			"say": "{place} is {difference} behind! I'd get there early!"
+		}
+	],
+	"core.clock.same_time": [
+		{
+			"say": "{place} has the same time as us!"
+		}
+	],
+	"core.clock.days_until": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{days} until {what}! I'm counting!",
+				"Only {days} until {what}!"
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "It's {days} until {date}!"
+		}
+	],
+	"core.clock.weeks_until": [
+		{
+			"when": "facts.what != none and facts.days != none",
+			"say": "{weeks} and {days} until {what}!"
+		},
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{weeks} until {what}! Exactly!"
+		},
+		{
+			"when": "facts.what == none and facts.days != none",
+			"say": "{weeks} and {days} until {date}!"
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "{weeks} until {date}! Exactly!"
+		}
+	],
+	"core.clock.time_until": [
+		{
+			"say": [
+				"{left} until {at:time}!",
+				"It's {left} until {at:time}! I could do ten errands!"
+			]
+		}
+	],
+	"core.clock.is_today": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{what} is today! It's today!"
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That's today!"
+		}
+	],
+	"core.clock.date_of": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{what} is {date}!",
+				"{date}! That's {what}!"
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That's {date}!"
+		}
+	],
+	"core.clock.year": [
+		{
+			"say": "It's {year}!"
+		}
+	],
+	"core.clock.week": [
+		{
+			"say": "It's week {week}!"
+		}
+	],
 	"core.maths.result": [
 		{
 			"when": "facts.spoken != none",

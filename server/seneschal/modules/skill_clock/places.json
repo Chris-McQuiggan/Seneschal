@@ -1,0 +1,636 @@
+{
+	"zones": {
+		"Europe/London": [
+			"the UK",
+			"the United Kingdom",
+			"Britain",
+			"Great Britain",
+			"England",
+			"Scotland",
+			"Wales",
+			"Northern Ireland",
+			"Edinburgh",
+			"Glasgow",
+			"Cardiff",
+			"Manchester",
+			"Birmingham",
+			"Liverpool",
+			"Leeds",
+			"Bristol"
+		],
+		"Europe/Dublin": [
+			"Ireland",
+			"the Republic of Ireland",
+			"Cork",
+			"Galway"
+		],
+		"Europe/Paris": [
+			"France",
+			"Lyon",
+			"Marseille",
+			"Nice",
+			"Toulouse",
+			"Bordeaux"
+		],
+		"Europe/Berlin": [
+			"Germany",
+			"Munich",
+			"Hamburg",
+			"Frankfurt",
+			"Cologne",
+			"Stuttgart",
+			"Dusseldorf"
+		],
+		"Europe/Madrid": [
+			"Spain",
+			"Barcelona",
+			"Seville",
+			"Valencia",
+			"Malaga",
+			"Majorca",
+			"Mallorca",
+			"Ibiza"
+		],
+		"Atlantic/Canary": [
+			"the Canary Islands",
+			"the Canaries",
+			"Tenerife",
+			"Lanzarote",
+			"Fuerteventura",
+			"Gran Canaria"
+		],
+		"Europe/Lisbon": [
+			"Portugal",
+			"Porto",
+			"the Algarve",
+			"Faro"
+		],
+		"Atlantic/Azores": [
+			"the Azores"
+		],
+		"Europe/Rome": [
+			"Italy",
+			"Milan",
+			"Venice",
+			"Florence",
+			"Naples",
+			"Turin",
+			"Sicily"
+		],
+		"Europe/Amsterdam": [
+			"the Netherlands",
+			"Holland",
+			"Rotterdam",
+			"The Hague"
+		],
+		"Europe/Brussels": [
+			"Belgium",
+			"Bruges",
+			"Antwerp"
+		],
+		"Europe/Zurich": [
+			"Switzerland",
+			"Geneva",
+			"Basel",
+			"Bern"
+		],
+		"Europe/Vienna": [
+			"Austria",
+			"Salzburg"
+		],
+		"Europe/Copenhagen": [
+			"Denmark"
+		],
+		"Europe/Stockholm": [
+			"Sweden",
+			"Gothenburg"
+		],
+		"Europe/Oslo": [
+			"Norway",
+			"Bergen"
+		],
+		"Europe/Helsinki": [
+			"Finland",
+			"Lapland"
+		],
+		"Atlantic/Reykjavik": [
+			"Iceland"
+		],
+		"Europe/Warsaw": [
+			"Poland",
+			"Krakow",
+			"Gdansk"
+		],
+		"Europe/Prague": [
+			"Czechia",
+			"the Czech Republic"
+		],
+		"Europe/Bratislava": [
+			"Slovakia"
+		],
+		"Europe/Budapest": [
+			"Hungary"
+		],
+		"Europe/Bucharest": [
+			"Romania"
+		],
+		"Europe/Sofia": [
+			"Bulgaria"
+		],
+		"Europe/Athens": [
+			"Greece",
+			"Crete",
+			"Corfu",
+			"Rhodes"
+		],
+		"Europe/Istanbul": [
+			"Turkey",
+			"Ankara",
+			"Antalya"
+		],
+		"Asia/Nicosia": [
+			"Cyprus",
+			"Paphos"
+		],
+		"Europe/Zagreb": [
+			"Croatia",
+			"Dubrovnik",
+			"Split"
+		],
+		"Europe/Belgrade": [
+			"Serbia"
+		],
+		"Europe/Ljubljana": [
+			"Slovenia"
+		],
+		"Europe/Sarajevo": [
+			"Bosnia"
+		],
+		"Europe/Tirane": [
+			"Albania"
+		],
+		"Europe/Skopje": [
+			"North Macedonia"
+		],
+		"Europe/Podgorica": [
+			"Montenegro"
+		],
+		"Europe/Kyiv": [
+			"Ukraine",
+			"Kiev",
+			"Lviv"
+		],
+		"Europe/Minsk": [
+			"Belarus"
+		],
+		"Europe/Chisinau": [
+			"Moldova"
+		],
+		"Europe/Vilnius": [
+			"Lithuania"
+		],
+		"Europe/Riga": [
+			"Latvia"
+		],
+		"Europe/Tallinn": [
+			"Estonia"
+		],
+		"Europe/Vatican": [
+			"Vatican City"
+		],
+		"Europe/Moscow": [
+			"Saint Petersburg"
+		],
+		"Asia/Tokyo": [
+			"Japan",
+			"Osaka",
+			"Kyoto"
+		],
+		"Asia/Seoul": [
+			"South Korea",
+			"Korea",
+			"Busan"
+		],
+		"Asia/Pyongyang": [
+			"North Korea"
+		],
+		"Asia/Shanghai": [
+			"China",
+			"Beijing",
+			"Shenzhen",
+			"Guangzhou"
+		],
+		"Asia/Taipei": [
+			"Taiwan"
+		],
+		"Asia/Kolkata": [
+			"India",
+			"Delhi",
+			"New Delhi",
+			"Mumbai",
+			"Bangalore",
+			"Bengaluru",
+			"Chennai",
+			"Hyderabad",
+			"Calcutta",
+			"Goa"
+		],
+		"Asia/Karachi": [
+			"Pakistan",
+			"Lahore",
+			"Islamabad"
+		],
+		"Asia/Dhaka": [
+			"Bangladesh"
+		],
+		"Asia/Colombo": [
+			"Sri Lanka"
+		],
+		"Asia/Kathmandu": [
+			"Nepal"
+		],
+		"Asia/Thimphu": [
+			"Bhutan"
+		],
+		"Asia/Kabul": [
+			"Afghanistan"
+		],
+		"Asia/Tehran": [
+			"Iran"
+		],
+		"Asia/Baghdad": [
+			"Iraq"
+		],
+		"Asia/Riyadh": [
+			"Saudi Arabia",
+			"Mecca",
+			"Jeddah"
+		],
+		"Asia/Dubai": [
+			"the UAE",
+			"the United Arab Emirates",
+			"the Emirates",
+			"Abu Dhabi"
+		],
+		"Asia/Qatar": [
+			"Doha"
+		],
+		"Asia/Muscat": [
+			"Oman"
+		],
+		"Asia/Aden": [
+			"Yemen"
+		],
+		"Asia/Amman": [
+			"Jordan"
+		],
+		"Asia/Beirut": [
+			"Lebanon"
+		],
+		"Asia/Damascus": [
+			"Syria"
+		],
+		"Asia/Jerusalem": [
+			"Israel"
+		],
+		"Asia/Gaza": [
+			"Palestine"
+		],
+		"Asia/Tbilisi": [
+			"Tiflis"
+		],
+		"Asia/Yerevan": [
+			"Armenia"
+		],
+		"Asia/Baku": [
+			"Azerbaijan"
+		],
+		"Asia/Almaty": [
+			"Kazakhstan"
+		],
+		"Asia/Tashkent": [
+			"Uzbekistan"
+		],
+		"Asia/Bishkek": [
+			"Kyrgyzstan"
+		],
+		"Asia/Dushanbe": [
+			"Tajikistan"
+		],
+		"Asia/Ashgabat": [
+			"Turkmenistan"
+		],
+		"Asia/Ulaanbaatar": [
+			"Mongolia",
+			"Ulan Bator"
+		],
+		"Asia/Bangkok": [
+			"Thailand",
+			"Phuket",
+			"Chiang Mai"
+		],
+		"Asia/Ho_Chi_Minh": [
+			"Vietnam",
+			"Hanoi",
+			"Saigon",
+			"Ho Chi Minh City"
+		],
+		"Asia/Phnom_Penh": [
+			"Cambodia"
+		],
+		"Asia/Vientiane": [
+			"Laos"
+		],
+		"Asia/Yangon": [
+			"Myanmar",
+			"Burma",
+			"Rangoon"
+		],
+		"Asia/Kuala_Lumpur": [
+			"Malaysia"
+		],
+		"Asia/Manila": [
+			"the Philippines"
+		],
+		"Asia/Makassar": [
+			"Bali"
+		],
+		"Asia/Macau": [
+			"Macao"
+		],
+		"Pacific/Auckland": [
+			"New Zealand",
+			"Wellington",
+			"Christchurch",
+			"Queenstown"
+		],
+		"Australia/Brisbane": [
+			"Queensland",
+			"Cairns",
+			"the Gold Coast"
+		],
+		"Australia/Sydney": [
+			"New South Wales"
+		],
+		"Australia/Melbourne": [
+			"Victoria"
+		],
+		"Australia/Hobart": [
+			"Tasmania"
+		],
+		"Australia/Perth": [
+			"Western Australia"
+		],
+		"Australia/Adelaide": [
+			"South Australia"
+		],
+		"Africa/Cairo": [
+			"Egypt",
+			"Alexandria"
+		],
+		"Africa/Johannesburg": [
+			"South Africa",
+			"Cape Town",
+			"Durban",
+			"Pretoria"
+		],
+		"Africa/Nairobi": [
+			"Kenya",
+			"Mombasa"
+		],
+		"Africa/Lagos": [
+			"Nigeria",
+			"Abuja"
+		],
+		"Africa/Accra": [
+			"Ghana"
+		],
+		"Africa/Casablanca": [
+			"Morocco",
+			"Marrakesh",
+			"Marrakech",
+			"Rabat"
+		],
+		"Africa/Tunis": [
+			"Tunisia"
+		],
+		"Africa/Algiers": [
+			"Algeria"
+		],
+		"Africa/Tripoli": [
+			"Libya"
+		],
+		"Africa/Addis_Ababa": [
+			"Ethiopia"
+		],
+		"Africa/Dar_es_Salaam": [
+			"Tanzania",
+			"Zanzibar"
+		],
+		"Africa/Kampala": [
+			"Uganda"
+		],
+		"Africa/Kigali": [
+			"Rwanda"
+		],
+		"Africa/Lusaka": [
+			"Zambia"
+		],
+		"Africa/Harare": [
+			"Zimbabwe"
+		],
+		"Africa/Windhoek": [
+			"Namibia"
+		],
+		"Africa/Gaborone": [
+			"Botswana"
+		],
+		"Africa/Maputo": [
+			"Mozambique"
+		],
+		"Africa/Luanda": [
+			"Angola"
+		],
+		"Africa/Dakar": [
+			"Senegal"
+		],
+		"Africa/Banjul": [
+			"the Gambia",
+			"Gambia"
+		],
+		"Africa/Khartoum": [
+			"Sudan"
+		],
+		"Africa/Mogadishu": [
+			"Somalia"
+		],
+		"Africa/Douala": [
+			"Cameroon"
+		],
+		"Indian/Antananarivo": [
+			"Madagascar"
+		],
+		"Indian/Mahe": [
+			"the Seychelles",
+			"Seychelles"
+		],
+		"Indian/Maldives": [
+			"the Maldives"
+		],
+		"America/New_York": [
+			"Washington",
+			"Washington DC",
+			"Boston",
+			"Miami",
+			"Philadelphia",
+			"Atlanta",
+			"Orlando",
+			"Florida",
+			"New York City",
+			"Pittsburgh",
+			"Baltimore"
+		],
+		"America/Chicago": [
+			"Dallas",
+			"Houston",
+			"Austin",
+			"Texas",
+			"New Orleans",
+			"Nashville",
+			"Minneapolis",
+			"Saint Louis"
+		],
+		"America/Denver": [
+			"Colorado",
+			"Salt Lake City"
+		],
+		"America/Phoenix": [
+			"Arizona"
+		],
+		"America/Los_Angeles": [
+			"LA",
+			"San Francisco",
+			"San Diego",
+			"Seattle",
+			"Las Vegas",
+			"Portland",
+			"California",
+			"Silicon Valley",
+			"Hollywood",
+			"Sacramento"
+		],
+		"America/Anchorage": [
+			"Alaska"
+		],
+		"Pacific/Honolulu": [
+			"Hawaii"
+		],
+		"America/Toronto": [
+			"Ottawa",
+			"Ontario",
+			"Niagara Falls",
+			"Quebec"
+		],
+		"America/Edmonton": [
+			"Calgary",
+			"Alberta"
+		],
+		"America/Vancouver": [
+			"British Columbia"
+		],
+		"America/Halifax": [
+			"Nova Scotia"
+		],
+		"America/St_Johns": [
+			"Newfoundland"
+		],
+		"America/Mexico_City": [
+			"Guadalajara"
+		],
+		"America/Havana": [
+			"Cuba"
+		],
+		"America/Santo_Domingo": [
+			"the Dominican Republic",
+			"Punta Cana"
+		],
+		"America/Port-au-Prince": [
+			"Haiti"
+		],
+		"America/Nassau": [
+			"the Bahamas"
+		],
+		"America/Port_of_Spain": [
+			"Trinidad"
+		],
+		"America/Bogota": [
+			"Colombia",
+			"Medellin"
+		],
+		"America/Lima": [
+			"Peru"
+		],
+		"America/Santiago": [
+			"Chile"
+		],
+		"America/La_Paz": [
+			"Bolivia"
+		],
+		"America/Caracas": [
+			"Venezuela"
+		],
+		"America/Guayaquil": [
+			"Ecuador",
+			"Quito"
+		],
+		"America/Asuncion": [
+			"Paraguay"
+		],
+		"America/Montevideo": [
+			"Uruguay"
+		],
+		"America/Argentina/Buenos_Aires": [
+			"Argentina"
+		],
+		"America/Sao_Paulo": [
+			"Rio de Janeiro",
+			"Rio",
+			"Brasilia"
+		],
+		"Atlantic/Stanley": [
+			"the Falkland Islands",
+			"the Falklands",
+			"Port Stanley"
+		],
+		"America/Managua": [
+			"Nicaragua"
+		],
+		"America/Tegucigalpa": [
+			"Honduras"
+		],
+		"America/Nuuk": [
+			"Greenland"
+		],
+		"Pacific/Port_Moresby": [
+			"Papua New Guinea"
+		],
+		"Pacific/Tahiti": [
+			"French Polynesia",
+			"Bora Bora"
+		]
+	},
+	"several": [
+		"America",
+		"the USA",
+		"the US",
+		"the United States",
+		"the United States of America",
+		"the States",
+		"Canada",
+		"Australia",
+		"Russia",
+		"Brazil",
+		"Mexico",
+		"Indonesia"
+	]
+}

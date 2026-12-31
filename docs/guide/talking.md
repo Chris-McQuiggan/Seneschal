@@ -28,7 +28,8 @@ understands, and says what a sentence of yours would do.
 
 ## Time, timers, alarms and reminders
 
-- "What time is it?", "what's the date?"
+- "What time is it?", "what's the date?", "what's the time in Tokyo?"
+- "How many days until Christmas?", "how long until six o'clock?", "when is Easter?"
 - "Set a pasta timer for ten minutes", "how long is left on the pasta timer?", "add two minutes to
   the pasta timer", "cancel all timers"
 - "Wake me at seven every weekday", "move my alarm to half past seven", "no alarm tomorrow"

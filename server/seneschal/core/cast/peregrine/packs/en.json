@@ -831,6 +831,111 @@
 			]
 		}
 	],
+	"core.clock.elsewhere": [
+		{
+			"when": "facts.day != none",
+			"say": "In {place} it is {now:time} {day:relative}. I find that quietly astonishing."
+		},
+		{
+			"when": "facts.day == none",
+			"say": [
+				"In {place} it is {now:time}.",
+				"{now:time}, in {place}. One wonders what they are reading."
+			]
+		}
+	],
+	"core.clock.which_city": [
+		{
+			"say": "The atlas gives several times for {place}. Which city did you have in mind?"
+		}
+	],
+	"core.clock.ahead": [
+		{
+			"say": "In {place} it is {difference} later than here."
+		}
+	],
+	"core.clock.behind": [
+		{
+			"say": "In {place} it is {difference} earlier than here."
+		}
+	],
+	"core.clock.same_time": [
+		{
+			"say": "In {place} it is just the same time as here."
+		}
+	],
+	"core.clock.days_until": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{days} until {what}. One might read a chapter for each.",
+				"It is {days} until {what}."
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "It is {days} until {date}."
+		}
+	],
+	"core.clock.weeks_until": [
+		{
+			"when": "facts.what != none and facts.days != none",
+			"say": "{weeks} and {days} until {what}."
+		},
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{weeks} until {what}, exactly. How neat."
+		},
+		{
+			"when": "facts.what == none and facts.days != none",
+			"say": "{weeks} and {days} until {date}."
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "{weeks} until {date}, exactly."
+		}
+	],
+	"core.clock.time_until": [
+		{
+			"say": [
+				"It is {left} until {at:time}.",
+				"{left}, and then it will be {at:time}."
+			]
+		}
+	],
+	"core.clock.is_today": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": "{what} is today, as it happens."
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That would be today."
+		}
+	],
+	"core.clock.date_of": [
+		{
+			"when": "facts.what != none and facts.days == none",
+			"say": [
+				"{what} is {date}.",
+				"According to the almanac, {what} is {date}."
+			]
+		},
+		{
+			"when": "facts.what == none and facts.days == none",
+			"say": "That is {date}."
+		}
+	],
+	"core.clock.year": [
+		{
+			"say": "It is {year}, by the almanac."
+		}
+	],
+	"core.clock.week": [
+		{
+			"say": "It is week {week} of the year."
+		}
+	],
 	"core.maths.result": [
 		{
 			"when": "facts.spoken != none",
