@@ -3021,6 +3021,14 @@
 			"say": "I can remind you at a time, but not when something happens."
 		}
 	],
+	"core.reminders.unknown_person": [
+		{
+			"say": [
+				"I don't know anyone here called {person}, so I can't remind them.",
+				"{person} isn't among the people I know."
+			]
+		}
+	],
 	"core.reminders.only_days": [
 		{
 			"say": "I can repeat by days of the week. Other intervals aren't supported."

@@ -72,6 +72,7 @@ from seneschal.core.ending import (
     asks_again,
     called,
     ends,
+    hushes,
     only_called,
     refuses,
     undoes,
@@ -1216,6 +1217,9 @@ class Conversation:
         if tried is None or tried[1].yields:
             ways = (request.context.text,) if tried is None else await self._ways(calls, request)
             other = await self._delegate_or_last(request, ways, calls)
+            quiet = hushes(request.context.text, request.character.name)
+            if tried is None and other.key == NO_MATCH and quiet:
+                return Outcome(key="core.ask.cancelled", ends=True)
             if tried is None or not _among(other.key, _NOT_UNDERSTOOD):
                 return other
         tool, outcome = tried

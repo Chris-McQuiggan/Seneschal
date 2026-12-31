@@ -32,7 +32,11 @@ _ALWAYS = _TAKES_BACK | {
     "doesn t matter",
     "don t worry",
     "don t worry about it",
+    "stop talking",
+    "stop listening",
 }
+#: These are for what sounds, on a display too; where nothing does, they are for the character.
+_QUIET = frozenset({"be quiet", "quiet", "shut up", "hush", "shush"})
 #: These say after a request that there is no other, and end a conversation while listening.
 _THAT_IS_ALL = frozenset(
     {
@@ -45,7 +49,6 @@ _THAT_IS_ALL = frozenset(
         "nothing else",
         "i m done",
         "we re done",
-        "stop listening",
     }
 )
 #: These end one only while the character is listening for more. Otherwise "stop" may be for the
@@ -55,7 +58,6 @@ _WHILE_LISTENING = frozenset(
         "stop",
         "stop it",
         "stop that",
-        "stop talking",
         "cancel",
         "cancel it",
         "cancel that",
@@ -73,9 +75,7 @@ _WHILE_LISTENING = frozenset(
         "quit",
         "exit",
         "done",
-        "be quiet",
-        "quiet",
-        "shut up",
+        *_QUIET,
         "go away",
     }
 )
@@ -186,6 +186,11 @@ def undoes(text: str, name: str) -> bool:
     """Whether the text may be for what was just done, which may also end a conversation:
     "cancel that" is, and "stop talking" is not; `name` is the character's, as for `ends`."""
     return not _FOR_WHAT_WAS_DONE.isdisjoint(_ways(text, name))
+
+
+def hushes(text: str, name: str) -> bool:
+    """Whether the text asks for quiet, and nothing else; `name` is the character's."""
+    return not _QUIET.isdisjoint(_ways(text, name))
 
 
 def agrees(text: str, name: str) -> bool:

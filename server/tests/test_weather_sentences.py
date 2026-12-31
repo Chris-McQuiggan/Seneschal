@@ -787,6 +787,15 @@ UNDERSTOOD: list[tuple[str, Arguments, tuple[str, ...]]] = [
             "is it going to get colder",
         ),
     ),
+    (
+        "measure",
+        {"what": "temperature", "day": "tomorrow"},
+        (
+            "is it colder tomorrow",
+            "will tomorrow be warmer",
+            "is it going to be warmer tomorrow than today",
+        ),
+    ),
     ("measure", {"what": "high", "day": "tomorrow"}, ("what's the high for tomorrow",)),
     (
         "measure",

@@ -361,7 +361,8 @@
 				{
 					"sentences": [
 						"(when is|when's|what time is|what time's) (my|the|our) {rem_what:what} reminder",
-						"when are you (reminding|going to remind) (me|us) (to|about|of) {rem_what:what}"
+						"when are you (reminding|going to remind) (me|us) (to|about|of) {rem_what:what}",
+						"(did (i|we) set|have (i|we) [got]|have (i|we) set|do (i|we) have|is there) (a|any) reminder (for|about|to) {rem_what:what}"
 					]
 				},
 				{

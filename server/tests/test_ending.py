@@ -14,6 +14,8 @@ from seneschal.core.ending import agrees, ends, is_all, refuses, takes_back, und
         "Isabeau, forget it please",
         "It doesn\u2019t matter now",
         "Actually, I've changed my mind",
+        "stop talking",
+        "Isabeau, stop listening",
     ],
 )
 def test_ends_at_any_time(text: str) -> None:

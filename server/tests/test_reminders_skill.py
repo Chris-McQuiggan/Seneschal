@@ -238,7 +238,8 @@ async def test_what_time() -> None:
 async def test_whom_and_when_it_is_not_for() -> None:
     house = House()
     assert (
-        await house.key("reminders.add", what="eat", who="the plumber", hour=6) == "router.declined"
+        await house.key("reminders.add", what="eat", who="the plumber", hour=6)
+        == "reminders.unknown_person"
     )
     assert await house.key("reminders.add", what="eat", event="yes") == "reminders.only_times"
     assert await house.key("reminders.add", what="eat", hour=9, half="am", day="today") == (

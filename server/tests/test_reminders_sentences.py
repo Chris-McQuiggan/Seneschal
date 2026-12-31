@@ -254,6 +254,7 @@ SAID: list[tuple[str, Arguments, tuple[str, ...]]] = [
     ),
     ("alarms.list", {"name": "school"}, ("when's the school alarm",)),
     ("reminders.list", {"what": "bin"}, ("when's the bin reminder",)),
+    ("reminders.list", {"what": "the dog"}, ("did I set a reminder for the dog",)),
     ("reminders.list", {"what": "the cat"}, ("when are you reminding me about the cat",)),
     ("alarms.list", TOMORROW, ("what alarms are set for tomorrow", "is there an alarm tomorrow")),
     ("alarms.cancel", {}, ("cancel my alarm", "turn off my alarm", "delete the alarm")),

@@ -374,8 +374,10 @@ class RemindersSkill(Module[RemindersSettings]):
             if person is not None:
                 known = await self.host.people()
                 named = next((p.name for p in known if called(p.name, person)), None)
-                if named is None:  # "remind the plumber" is no request to remind anybody here
-                    return Outcome(key=DECLINED)
+                if named is None:  # "remind the plumber": nobody here is called that
+                    about: dict[str, Fact] = {"person": TextFact(value=person)}
+                    key = "core.reminders.unknown_person"
+                    return Outcome(key=key, facts=about, severity="warning", yields=True)
                 person = named
             text = to_hearer(_what(said, when), own=person is None and not everywhere)
             if not text:

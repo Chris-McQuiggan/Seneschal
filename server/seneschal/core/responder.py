@@ -132,6 +132,7 @@ PLAIN_LINES: dict[str, str] = {
     "core.reminders.late": "A late reminder for {person}, from {when}: {what}.",
     "core.reminders.done": "Good.",
     "core.reminders.again": "I'll say it again {when}: {what}.",
+    "core.reminders.unknown_person": "I don't know anyone called {person}.",
     "core.reminders.only_times": "I can only remind you at a time, not when something happens.",
     "core.reminders.only_days": "I can repeat it on days of the week, but not like that.",
     "core.reminders.unclear": "I know alarms and reminders, but I didn't catch what and when.",

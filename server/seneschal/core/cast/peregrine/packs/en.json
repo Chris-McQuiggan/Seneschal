@@ -3018,6 +3018,14 @@
 			"say": "I travel by the clock. I can't remind you when something happens."
 		}
 	],
+	"core.reminders.unknown_person": [
+		{
+			"say": [
+				"I have met nobody here called {person}, so I can't remind them.",
+				"Nobody called {person} is in my journal, I'm afraid."
+			]
+		}
+	],
 	"core.reminders.only_days": [
 		{
 			"say": "I can repeat it on days of the week, but by no other almanac."

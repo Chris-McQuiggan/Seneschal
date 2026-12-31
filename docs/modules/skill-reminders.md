@@ -125,6 +125,8 @@ Each display shows these in its own way.
   asks "am or pm?". It does not ask for an alarm from five to eleven, nor for twelve, which is noon.
 - **A part of the day** is a time too, for a reminder or a request: the morning is at 8, lunchtime at 12, the afternoon at 15, the
   evening at 19, tonight at 20.
+- **Somebody it does not know.** "Remind the plumber at six" is answered with that nobody here is called so. The names
+  are those on the **People** page.
 - **The reply names the day and the time**, and the room if it is another one. "No, half past", "make that two hours" and "cancel that" put it
   right, for a minute.
 - **The clocks change:** an alarm at seven is at seven before and after it.
