@@ -65,7 +65,17 @@ ASKED = (
 #: After these, a time alone answers, or puts right what was added.
 ADDING = ("core.calendar.which_day", "core.calendar.what_time", "core.calendar.added")
 WHEN = ("day", "date", "month", "part")
-TIMES = ("hour", "minute", "half", "to_hour", "to_minute", "to_half", "length", "all_day")
+TIMES = (
+    "hour",
+    "minute",
+    "half",
+    "to_hour",
+    "to_minute",
+    "to_half",
+    "length",
+    "all_day",
+    "onwards",
+)
 
 type Said = Mapping[str, object]
 
@@ -188,16 +198,14 @@ class CalendarSkill(Module[CalendarSettings]):
 
     def not_for(self, tool_id: str, arguments: Said, context: RequestContext) -> Outcome | None:
         """Without a calendar it is asked for nothing. "And on Friday?" is for it only just after it
-        said what is on, and "at four" only while something is being added."""
+        said what is on or was asked to add something."""
         after = context.after or ""
         fits = bool(self.settings.calendars)
         if tool_id == "core.calendar.undo":
             fits = fits and after.startswith("core.calendar.added") and bool(self._deed(context))
         elif tool_id == "core.calendar.other":
-            timed = any(name in arguments for name in TIMES)
             fits = fits and self._last(context) is not None
-            again = after.startswith(ASKED) and not timed
-            fits = fits and (again or after.startswith(ADDING))
+            fits = fits and after.startswith((*ASKED, *ADDING))
         return None if fits else Outcome(key=DECLINED)
 
     async def run(self, tool_id: str, arguments: Said, context: RequestContext) -> Outcome:
@@ -503,6 +511,8 @@ class CalendarSkill(Module[CalendarSettings]):
         for names in (WHEN, TIMES, ("whose", "who")):
             if any(name in new for name in names) and not _adds_to(names, new):
                 old = {name: value for name, value in old.items() if name not in names}
+        if "hour" in new and "hour" in last.said and str(old.get("part")).endswith("morning"):
+            del old["part"]  # "at nine in the morning?", "and at five?"
         together = {**old, **new}
         if not adding or not (context.after or "").startswith("core.calendar.added"):
             return await self._answer(last.tool, together, context)

@@ -31,6 +31,8 @@ _TIMES: Final = {
     "length": "integer?",
     "all_day": "string?",
 }
+#: When a question is about; `onwards` is for "after six".
+_THEN: Final = {**_WHEN, **_TIMES, "onwards": "string?"}
 
 
 def _text(description: str, example: str, *, optional: bool = False) -> FactSpec:
@@ -194,8 +196,9 @@ _ADDED: Final = (
 TOOLS: Final = (
     ToolSpec(
         id="core.calendar.agenda",
-        description="Say what is on the calendar on a day, in a part of it or on several days",
-        arguments={**_WHEN, **_WHOSE, "after": "string?"},
+        description="Say what is on the calendar on a day, in a part of it, at a time "
+        "or on several days",
+        arguments={**_THEN, **_WHOSE, "after": "string?"},
         outcomes=(*_AGENDA, *_ASKS_WHO, *_GONE),
         read_only=True,
     ),
@@ -230,8 +233,8 @@ TOOLS: Final = (
     ),
     ToolSpec(
         id="core.calendar.free",
-        description="Say whether a day, or a part of it, is free",
-        arguments={**_WHEN, **_WHOSE},
+        description="Say whether a day, a part of it or a time is free",
+        arguments={**_THEN, **_WHOSE},
         outcomes=(*_FREE, *_ASKS_WHO, *_GONE),
         read_only=True,
     ),
@@ -251,7 +254,7 @@ TOOLS: Final = (
         id="core.calendar.other",
         description="Do what was last asked for with another day, another time or somebody else's "
         "calendar, or with the one that was asked for",
-        arguments={**_WHEN, **_TIMES, **_WHOSE, "again": "string?"},
+        arguments={**_THEN, **_WHOSE, "again": "string?"},
         outcomes=(*_AGENDA, *_FREE, *_ADDED, *_ASKS_WHO, *_GONE),
     ),
 )
