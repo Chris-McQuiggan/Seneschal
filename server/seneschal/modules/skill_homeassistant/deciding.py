@@ -138,6 +138,8 @@ class Deciding:
             if found is None or not found.command:
                 return Request(way, found)
             later = found.command
+            if how.asks(how.bare(later)):  # "what's the time in half an hour": told then, to nobody
+                return doubtful("question")
             inner = how.ways(later)
             one = await self._covered(inner, await self._recognise(inner) or ())
             if one is None and len(how.parts(later)) > 1:

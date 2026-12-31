@@ -83,6 +83,12 @@ SAID: list[tuple[str, Arguments, tuple[str, ...]]] = [
     ),
     ("alarms.cancel", {"one": "yes", **TOMORROW}, ("cancel tomorrow's one",)),
     (
+        "reminders.cancel",
+        TOMORROW,
+        ("skip tomorrow's reminder", "no reminder tomorrow", "skip the reminder tomorrow"),
+    ),
+    ("reminders.cancel", {"next": "yes", "scope": "next"}, ("skip my next reminder",)),
+    (
         "alarms.change",
         {"hour": 6, "minute": 30, "to_hour": 7, "one": "yes"},
         ("move the half six one to seven", "change the six thirty one to seven"),
