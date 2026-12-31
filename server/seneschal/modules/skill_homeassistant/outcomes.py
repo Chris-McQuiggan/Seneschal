@@ -167,6 +167,10 @@ def outcome_from_response(
     return _failed(as_text(data.get("code")) or "unknown", facts, found, how, said)
 
 
+#: The intents that are for speakers and screens, and do not say so.
+_OF_SPEAKERS = ("HassSetVolume", "HassMedia")
+
+
 def _failed(
     code: str, facts: dict[str, Fact], found: Understood | None, how: Asking | None, said: str
 ) -> Outcome:
@@ -212,8 +216,12 @@ def _no_target(facts: Mapping[str, Fact], found: Understood, how: Asking | None)
             more["unknown"] = about["name"]
         elif not found.targets:
             key = "core.ha.error.not_exposed"
+    elif found.intent.startswith("HassSetVolume") and len(found.targets) > 1:  # and none plays
+        key = "core.ha.error.which_one"
     elif not found.targets:
         kind = fact_text(found.facts, "device_class") or fact_text(found.facts, "domain")
+        if not kind and found.intent.startswith(_OF_SPEAKERS):
+            kind = "media_player"
         if how and (called := how.kinds.get(kind) or how.kinds.get(kind.removesuffix("s"))):
             more["kind"] = TextFact(value=called)
     return Outcome(key=key, facts={**facts, **about, **more}, severity="error")

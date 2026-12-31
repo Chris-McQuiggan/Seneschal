@@ -350,8 +350,18 @@
 						"<rem_cancel> <rem_the> <rem_clock> reminder [<rem_on>]",
 						"<rem_cancel> {rem_days:day} [<rem_clock>] reminder",
 						"<rem_cancel> <rem_the> reminder (i|we) [just] set",
-						"<rem_cancel> <rem_the> {rem_next:next} reminder"
+						"<rem_cancel> <rem_the> {rem_next:next} reminder",
+						"(no|skip) {rem_days:day} [<rem_clock>] reminder",
+						"(no|skip [the|my]) reminder <rem_which_day>"
 					]
+				},
+				{
+					"sentences": [
+						"skip <rem_the> [{rem_next:next}] reminder"
+					],
+					"slots": {
+						"scope": "next"
+					}
 				},
 				{
 					"sentences": [

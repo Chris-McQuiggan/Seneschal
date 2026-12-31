@@ -114,6 +114,14 @@
 				"who is"
 			],
 			[
+				"^(?:(?:speak|talk) up|(?:speak|talk) (?:(?:a (?:bit|little)|slightly|much|even) )?(?:louder|more loudly)|turn (?:yourself up|up yourself))(?: (?:a (?:bit|little)|for me))?$",
+				"turn up the volume"
+			],
+			[
+				"^(?:(?:speak|talk) (?:(?:a (?:bit|little)|slightly|much|even) )?(?:quieter|softer|more (?:quietly|softly))|turn (?:yourself down|down yourself))(?: (?:a (?:bit|little)|for me))?$",
+				"turn down the volume"
+			],
+			[
 				"^(?:kill|cut) (.+)$",
 				"turn off \\1"
 			],

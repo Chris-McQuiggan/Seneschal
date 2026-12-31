@@ -701,6 +701,12 @@ def test_why_home_assistant_could_not_do_it() -> None:
     key, facts = failed(none, "Not there", "HassTurnOn", {"name": "lamp", "area": "attic"})
     assert key == "error.no_valid_targets"
     assert (facts["unknown"], facts["room"]) == ("lamp", "attic")
+    # Without a speaker, or with several of which none is playing.
+    key, facts = failed(none, "Not understood", "HassSetVolumeRelative", {"volume_step": "up"})
+    assert (key, facts["kind"]) == ("error.no_valid_targets", "speakers")
+    two = ("media_player.a", "media_player.b")
+    key, facts = failed(none, "?", "HassSetVolumeRelative", {"volume_step": "up"}, *two)
+    assert key == "error.which_one"
     song = {"search_query": "clair de lune"}
     key, facts = failed("failed_to_handle", "An error", "HassMediaSearchAndPlay", song)
     assert (key, facts["search"]) == ("error.nothing_found", "clair de lune")

@@ -106,6 +106,7 @@ Optional:
     not sent. Neither is a number of nothing, "set it to nine", which would be taken for the volume,
     nor a question about the humidity, a battery or the like of something: without a sensor of that name, the
     answer would be whether the kitchen's speaker plays.
+  - A question is not left for later: "what's the time in half an hour" would be answered then, to nobody.
   - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
     `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
     it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for
@@ -150,7 +151,7 @@ Optional:
   `unknown`; when there is nothing of a kind in a room, it has the `kind` and the `room` or `floor`. A device
   that is not exposed to Assist is `core.ha.error.not_exposed`, one of several by that name
   `core.ha.error.several`, a request that several would do when none was named ("play some jazz", with a speaker
-  in every room) `core.ha.error.which_one`, and music that is not found `core.ha.error.nothing_found`. A request for later is
+  in every room, or "speak louder" when none of the room's plays) `core.ha.error.which_one`, and music that is not found `core.ha.error.nothing_found`. A request for later is
   `core.ha.done.later`, with the `duration` and the `command`. Home Assistant has no way to take such a
   request back, so "cancel that" or "undo that" after it is `core.ha.error.on_its_way`: it will still be done.
 - **The shopping list.** Home Assistant's sentences for "the shopping list" are for its Shopping List
