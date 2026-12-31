@@ -79,6 +79,21 @@ async def home(api: Api, monkeypatch: pytest.MonkeyPatch) -> Home:
 # Starting one.
 
 
+async def test_what_home_assistant_does_later_is_not_said_to_be_taken_back(home: Home) -> None:
+    for words in home.each(("cancel that", "undo that", "Don't do that!", "stop it")):
+        await home.goes(("turn off the study light in five minutes", "later"))
+        reply = await home.goes((words, "ha.error.on_its_way"), (words, "ha.error.on_its_way"))
+        assert not reply.continue_conversation
+    # Only that, only right after it, and not what merely ends a conversation.
+    await home.goes(("turn off the study light in five minutes", "later"))
+    home.listens()
+    assert short(await home.say("never mind")) != "ha.error.on_its_way"
+    await home.goes(("set a ten minute timer", "timer_started"), ("cancel that", "timer_cancelled"))
+    await home.goes(("turn off the study light in five minutes", "later"))
+    home.now += 1000
+    assert short(await home.say("cancel that")) != "ha.error.on_its_way"
+
+
 async def test_one_is_started_and_that_is_taken_back(home: Home) -> None:
     await home.goes(("set a ten minute timer", "timer_started"))
     assert home.running == ["timer 10:00 at study"]

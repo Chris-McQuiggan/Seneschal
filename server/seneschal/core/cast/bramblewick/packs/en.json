@@ -736,6 +736,14 @@
 			]
 		}
 	],
+	"core.ha.error.on_its_way": [
+		{
+			"say": [
+				"That one's planted, I'm afraid. I can't dig it up again.",
+				"I can't take that back. It'll still happen."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

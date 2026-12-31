@@ -151,7 +151,8 @@ Optional:
   that is not exposed to Assist is `core.ha.error.not_exposed`, one of several by that name
   `core.ha.error.several`, a request that several would do when none was named ("play some jazz", with a speaker
   in every room) `core.ha.error.which_one`, and music that is not found `core.ha.error.nothing_found`. A request for later is
-  `core.ha.done.later`, with the `duration` and the `command`.
+  `core.ha.done.later`, with the `duration` and the `command`. Home Assistant has no way to take such a
+  request back, so "cancel that" or "undo that" after it is `core.ha.error.on_its_way`: it will still be done.
 - **The shopping list.** Home Assistant's sentences for "the shopping list" are for its Shopping List
   integration, and give an error where that is not set up. The item then goes to the first to-do list by
   name that has a word for it in its name (`shopping` in `asking.json`); without one the outcome is

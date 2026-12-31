@@ -733,6 +733,14 @@
 			]
 		}
 	],
+	"core.ha.error.on_its_way": [
+		{
+			"say": [
+				"That can't be taken back. It will still happen.",
+				"I have no way to cancel that one. It will run."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

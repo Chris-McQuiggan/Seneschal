@@ -368,6 +368,10 @@ DELEGATED: tuple[OutcomeSpec, ...] = (
         facts={"ha_speech": _speech("Sorry, more than one device matched your request")},
     ),
     OutcomeSpec(
+        key="core.ha.error.on_its_way",
+        description="What Home Assistant was asked to do after a while cannot be taken back",
+    ),
+    OutcomeSpec(
         key="core.ha.error.nothing_found",
         description="No music or other media by that name",
         facts={

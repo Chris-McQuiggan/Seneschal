@@ -111,6 +111,9 @@ NOTHING_THERE = "core.ha.error.no_valid_targets"
 ANSWERS = "core.ha.query_answer"
 #: Some of what was asked was done, and some not.
 PARTLY_DONE = "core.ha.partly_done"
+#: What Home Assistant is to do after a while, and that it cannot be told not to.
+LEFT_FOR_LATER = "core.ha.done.later"
+ON_ITS_WAY = "core.ha.error.on_its_way"
 #: Outcomes of Home Assistant's that leave a request to the sentences that are tried last.
 _NOT_HANDLED = {NO_MATCH, NOTHING_THERE, "core.ha.unavailable", NOT_PERMITTED}
 #: Those after which a tool that passed the request on says why: Home Assistant did not
@@ -648,6 +651,12 @@ class Conversation:
         request = replace(request, context=request.context.model_copy(update={"text": meant}))
         refused = ask is not None and ask.yes is not None and any(refuses(w, name) for w in ways)
         cancelled = Outcome(key=ask.cancelled if ask else "core.ask.cancelled", ends=True)
+        later = pending is None and request.context.after in {LEFT_FOR_LATER, ON_ITS_WAY}
+        if later and any(undoes(words, name) for words in ways):
+            # Home Assistant has no way to take it back, so "very well" would not be true.
+            done = await self._silence(request) or await self._undone(request)
+            on_its_way = Outcome(key=ON_ITS_WAY, severity="warning")
+            return self._reply(done or on_its_way, request.context)
         if refused or any(ends(words, name, listening=listening) for words in ways):
             # Something may be sounding meanwhile: "stop" is for the timer that rings first.
             done = await self._silence(request)
