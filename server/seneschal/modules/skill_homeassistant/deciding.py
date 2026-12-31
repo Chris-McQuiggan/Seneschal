@@ -158,6 +158,8 @@ class Deciding:
         if (doubt := how.doubt(text)) is not None:
             fits = doubt.rest is None or await self._covers(doubt.rest)
             return doubtful(doubt.kind if fits else "", how.asks(bare))
+        if how.only_a_number(bare):  # which the looser matcher takes for the volume
+            return doubtful("", how.asks(bare))
         left = how.unplaced(bare, await self._names(bare), like=not how.moves(bare))
         if not left:
             return Request(bare, _LOOSELY, loosely=True)

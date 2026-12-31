@@ -96,6 +96,7 @@ class Asking:
 
         self._language = language
         self._known = frozenset(w for some in data["known"].values() for w in some.split())
+        self._small = frozenset(data["known"]["small"].split())
         #: What says that a request is about the home.
         self._home = frozenset(
             w for name in ("doing", "things") for w in data["known"][name].split()
@@ -104,6 +105,7 @@ class Asking:
         self._starts = self._doing | frozenset(data["starts"].split())
         self._things = frozenset(data["things"].split())
         self._numbers = frozenset(data["known"]["numbers"].split())
+        self._ways_to = frozenset(data["ways_to"].split())
         self._nameless = frozenset(data["nameless"].split())
         self._about = frozenset(data["about"].split())
         #: Home Assistant's intents for its own Shopping List integration, and how to ask the
@@ -303,6 +305,7 @@ class Asking:
             and not self.misread(text)
             and self.doubt(text) is None
             and not self.unplaced(text, places)
+            and not self.only_a_number(text)
         )
 
     def doubt(self, text: str) -> Doubt | None:
@@ -354,6 +357,14 @@ class Asking:
         left = [w for w in words(self.bare(text)) if not (w in self._known or w.isdecimal())]
         near = [n for n in names if len(n) >= _ALIKE_LETTERS] if like else []
         return tuple(w for w in left if w not in names and not any(_alike(w, n) for n in near))
+
+    def only_a_number(self, text: str) -> bool:
+        """Whether a request has a number, but nothing that says of what: "set it to nine". "Turn it
+        down to three" does, by the way that it is to go."""
+        spoken = words(self.bare(text))
+        rest = [w for w in spoken if not (w in self._numbers or w.isdecimal())]
+        known = (self._small | self._doing) - self._ways_to
+        return len(rest) < len(spoken) and known.issuperset(rest)
 
     # What to say of it.
 

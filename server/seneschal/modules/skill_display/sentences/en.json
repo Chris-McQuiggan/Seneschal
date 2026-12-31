@@ -594,7 +594,9 @@
 			"data": [
 				{
 					"sentences": [
-						"[<display_where>] (set|turn|put|change) (that|it|this|<display_sound>) [up|down] (to|at) <display_level> [<display_where>]",
+						"[<display_where>] (set|turn|put|change) <display_sound> [up|down] (to|at) <display_level> [<display_where>]",
+						"[<display_where>] (set|turn|put|change) (that|it|this) (up|down) (to|at) <display_level> [<display_where>]",
+						"[<display_where>] (set|turn|put|change) (that|it|this) (to|at) ({display_percent:percent}[ ](%|percent|per cent)|[the] {display_loudness:percent}) [<display_where>]",
 						"[<display_where>] (turn|put) (up|down) <display_sound> to <display_level> [<display_where>]",
 						"[<display_where>] [the] volume [level] [to|at] <display_level> [<display_where>]",
 						"[<display_where>] {display_loudness:percent} volume [<display_where>]"

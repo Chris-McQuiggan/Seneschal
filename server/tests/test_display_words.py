@@ -449,6 +449,8 @@ SAID: dict[str, dict[str, dict[str, Value]]] = {
         "set volume to 30%": {"percent": 30},
         "volume 45": {"percent": 45},
         "turn it down to twenty percent": {"percent": 20},
+        "turn it up to eight": {"percent": 80},
+        "set it to 30 percent": {"percent": 30},
         "turn the volume up to eight": {"percent": 80},
         "full volume": {"percent": 100},
         "set the volume to half": {"percent": 50},
@@ -545,6 +547,8 @@ def test_what_people_say(said: str, action: str, arguments: dict[str, Value]) ->
         "play the next episode of the archers",
         # Nothing in particular.
         "turn the sound",
+        "set it to nine",
+        "change it to 8",
         "yes",
         "no",
         "show me",
