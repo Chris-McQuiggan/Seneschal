@@ -135,8 +135,10 @@ class WeatherSkill(Module[WeatherSettings]):
         except Reply:
             return CHECK_AGAIN_S
         except (HomeAssistantError, HomeAssistantUnavailable) as err:
+            if not self.host.home_assistant.connected:  # which the core has said already
+                return AWAY_S
             self.host.logger.info("the weather cannot be read: %s", err)
-            return CHECK_AGAIN_S if self.host.home_assistant.connected else AWAY_S
+            return CHECK_AGAIN_S
         return CHECK_AGAIN_S if self._problem else CHECK_S
 
     def health(self) -> Health:
