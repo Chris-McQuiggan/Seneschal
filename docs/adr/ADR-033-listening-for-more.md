@@ -2,9 +2,9 @@
 
 ## Status
 
-Proposed
+Accepted
 
-Date: 2026-12-28
+Date: 2026-12-28; accepted 2026-12-31
 
 ## Context
 
