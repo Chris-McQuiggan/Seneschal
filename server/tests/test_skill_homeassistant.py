@@ -450,6 +450,23 @@ async def test_a_partial_failure_keeps_home_assistant_s_words() -> None:
     assert out.facts["failed"].items == ("Porch",)
 
 
+@pytest.mark.parametrize(
+    ("speech", "success", "key"),
+    [
+        ("", [], "core.ha.done.never_mind"),
+        ("", [{"type": "entity", "name": "Lamp", "id": "light.lamp"}], "core.ha.done"),
+        ("Turned it off", [], "core.ha.done.other"),
+    ],
+)
+async def test_silence_about_nothing_is_a_change_of_mind(
+    speech: str, success: list[dict[str, str]], key: str
+) -> None:
+    """The looser matcher does not say what it took "cancel that" for."""
+    done = response("action_done", speech, success=success, failed=[])
+    out = await delegate(SplitHa(done, {"results": [None]}))
+    assert (out.key, out.ends) == (key, key.endswith("never_mind"))
+
+
 async def test_a_refused_recognition_is_logged_once(caplog: pytest.LogCaptureFixture) -> None:
     host = FakeHost()
     host.ha = SplitHa(SAID, HomeAssistantError("unauthorized", "no"))
