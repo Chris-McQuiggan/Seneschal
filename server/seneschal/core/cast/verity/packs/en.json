@@ -725,6 +725,14 @@
 			"say": "More than one match for {name}. Tell me the room as well."
 		}
 	],
+	"core.ha.error.which_one": [
+		{
+			"say": [
+				"Several devices match. Name one, or the room.",
+				"More than one would do. Tell me which, or which room."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

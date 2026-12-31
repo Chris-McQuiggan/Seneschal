@@ -706,6 +706,13 @@ def test_why_home_assistant_could_not_do_it() -> None:
     assert (key, facts["search"]) == ("error.nothing_found", "clair de lune")
 
 
+@pytest.mark.parametrize("intent", ["HassMediaSearchAndPlay", ""])
+def test_several_that_would_do_when_none_was_named(intent: str) -> None:
+    speech = "Sorry, more than one device matched your request"
+    key, facts = failed("no_valid_targets", speech, intent, {})
+    assert (key, facts["ha_speech"]) == ("error.which_one", speech)
+
+
 def test_a_reply_that_says_nothing_is_not_repeated() -> None:
     oops = "An unexpected error occurred."
     key, facts = failed("failed_to_handle", oops, "HassVacuumStart", {})

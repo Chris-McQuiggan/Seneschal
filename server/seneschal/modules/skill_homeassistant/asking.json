@@ -369,6 +369,9 @@
 		},
 		"says_nothing": [
 			"An unexpected error occurred"
+		],
+		"says_which": [
+			"Sorry, more than one device matched your request"
 		]
 	}
 }
