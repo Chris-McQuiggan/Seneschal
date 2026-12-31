@@ -1916,6 +1916,11 @@
 					"title": "Captions",
 					"type": "boolean"
 				},
+				"change_reminders": {
+					"default": true,
+					"title": "Change Reminders",
+					"type": "boolean"
+				},
 				"disabled_commands": {
 					"items": {
 						"type": "string"
@@ -1923,6 +1928,11 @@
 					"maxItems": 64,
 					"title": "Disabled Commands",
 					"type": "array"
+				},
+				"reminders": {
+					"default": true,
+					"title": "Reminders",
+					"type": "boolean"
 				},
 				"speaking_offset_ms": {
 					"default": 0,

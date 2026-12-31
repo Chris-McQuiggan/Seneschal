@@ -66,6 +66,9 @@ class Book:
         self.entries: tuple[Entry, ...] | None = None
         #: Set when there is something new.
         self.changed = asyncio.Event()
+        #: Counts what is new, and whom to tell of it besides.
+        self.revision = 0
+        self.on_change: Callable[[], None] = lambda: None
         #: Set when the calendar is there again after it was gone, and so follows nobody any more.
         self._back = asyncio.Event()
 
@@ -73,6 +76,11 @@ class Book:
     def here(self) -> bool:
         """Whether what is known is what the calendar has now."""
         return self.entries is not None and self._host.home_assistant.connected
+
+    def _stir(self) -> None:
+        self.revision += 1
+        self.changed.set()
+        self.on_change()
 
     # Following it.
 
@@ -89,7 +97,7 @@ class Book:
             except FAILED as err:
                 self._host.logger.info("the reminders cannot be read: %s", type(err).__name__)
                 self.entries = None
-                self.changed.set()
+                self._stir()
             try:
                 async with asyncio.timeout(wait):
                     await self._back.wait()
@@ -110,7 +118,7 @@ class Book:
             if state in _GONE:
                 gone = True
                 self.entries = None
-                self.changed.set()
+                self._stir()
             elif gone and state is not None:
                 self._back.set()
 
@@ -133,7 +141,7 @@ class Book:
                 self.entries = None
             else:
                 self.entries = self._read(cast("list[object]", rows), home)
-            self.changed.set()
+            self._stir()
             if not first.done():
                 first.set_result(None)
 
@@ -208,7 +216,8 @@ class Book:
 
     async def change(self, entry: Entry, new: Entry, *, every: bool = False) -> None:
         """Put another in its place. A single time of one that repeats has no rule of its own."""
-        event = write(new, await self._household())
+        # Home Assistant keeps what is left out, so that no place is an empty one.
+        event = {"location": "", **write(new, await self._household())}
         if entry.recurrence and not every:
             event.pop("rrule", None)
         await self._command("update", **self._which(entry, every=every), event=event)

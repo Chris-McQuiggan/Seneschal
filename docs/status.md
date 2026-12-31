@@ -430,13 +430,16 @@ Roadmap steps 1 and 2, in progress on `dev`, tested with fakes only unless noted
   administrator chooses calendars on the Modules page. Tried by text with a local calendar and two that cannot be
   written to, through the development version of Home Assistant 2027.1; not with speech, nor with Google or CalDAV.
 
-- Alarms and reminders by voice (v2), `core.skill.reminders`, stage 1: setting one, once or on days of the week, for this
+- Alarms and reminders (v2), `core.skill.reminders`, stages 1 and 2: setting one, once or on days of the week, for this
   room, another, a person or everyone; which there are; cancelling and moving one, or only its next time; "no, half
   past" and "cancel that"; and after a reminder "done", or saying it again later. They are events in one Home Assistant
   calendar, which the one-time sign-in can make, so they can be changed there too. An alarm becomes a timer of the
   room's satellite a minute before, and "snooze" has it ring again. Tried by text, and at their real times, with
   simulated satellites and a local calendar on the development version of Home Assistant 2027.1; not with speech or a
-  real satellite. Showing them on displays and requests for later are not built.
+  real satellite. A display that can show them is sent each reminder that is due in its room, until somebody answers it
+  there, on another display or by voice, and everything that is coming, which can be added to, changed and cancelled
+  there. The **Display clients** page switches either off. Tried with that same Home Assistant and stand-ins for
+  displays; no real display shows them. Requests for later are not built.
 
 - Display clients (roadmap step 5, first part): the Surface API at 0.2 in
   [`protocol/surface/`](../protocol/surface/README.md), with its JSON Schemas, models and a

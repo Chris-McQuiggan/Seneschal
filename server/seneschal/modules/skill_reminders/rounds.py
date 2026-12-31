@@ -35,6 +35,8 @@ LATE_S = 90.0
 STEP_S = 300.0
 #: How long somebody can answer a reminder after it was said.
 ANSWER_S = 600.0
+#: How long a reminder that nobody answered is kept for the displays, and that one was answered.
+KEEP_S = 24 * 60 * 60.0
 
 type Key = tuple[str | None, str | None, int]
 
@@ -68,6 +70,10 @@ class Said:
     where: tuple[str, ...] = ()
     #: When it is to be said once more; None for never.
     again: Instant | None = None
+    #: The rooms, or satellites without one, where it is said, unless none there could; and the
+    #: rooms where it was a quiet time that it keeps to.
+    aloud: set[str] = field(default_factory=set[str])
+    quiet: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -80,6 +86,10 @@ class Rounds:
     #: Up to when everything has been done. Kept over a restart.
     done: Instant | None = None
     said: dict[Key, Said] = field(default_factory=dict[Key, Said])
+    #: When each of the last day was answered, by the entry's ID.
+    answered: dict[str, Instant] = field(default_factory=dict[str, Instant])
+    #: Whom to tell when something is due, or was answered.
+    on_change: Callable[[], None] = lambda: None
     #: The alarm that could not ring last, for the Health page.
     problem: str = ""
     _started: dict[Key, dict[str, Started]] = field(default_factory=dict[Key, dict[str, Started]])
@@ -119,11 +129,8 @@ class Rounds:
         if due:  # noted first: what is said twice is worse than what stops with Seneschal
             await self._note(now)
         for entry in due:
-            if (
-                entry.kind is Kind.REMINDER
-                and _until(now, entry.at.to_instant()) <= REMINDER_LATE_S
-            ):
-                self._say(entry, now)
+            if entry.kind is Kind.REMINDER:
+                self._due(entry, now)
         for said in list(self.said.values()):
             if said.again is not None and said.again <= now:
                 said.again = None
@@ -149,8 +156,9 @@ class Rounds:
         self.said = {
             key: said
             for key, said in self.said.items()
-            if said.again is not None or _until(now, said.at) < ANSWER_S
+            if said.again is not None or _until(now, said.at) < KEEP_S
         }
+        self.answered = {i: at for i, at in self.answered.items() if _until(now, at) < KEEP_S}
         for key in list(self._started):
             if Instant.from_timestamp(key[2]) < now or (
                 key not in there and await self._end(self._started[key])
@@ -273,10 +281,19 @@ class Rounds:
 
     # Reminders.
 
-    def _say(self, entry: Entry, now: Instant) -> None:
-        again = now.add(seconds=self.say_again_s) if self.say_again_s else None
-        said = self.said[entry.key] = Said(entry, now, again=again)
-        self._have_said(said)
+    def _due(self, entry: Entry, now: Instant) -> None:
+        """Say a reminder, unless it is hours late. The displays show it in any case."""
+        said = self.said[entry.key] = Said(entry, now)
+        if not entry.rooms:
+            places = self.host.places
+            said.quiet = frozenset(
+                area.id for area in places.areas() if places.quiet_until(area.id, now) is not None
+            )
+        if _until(now, entry.at.to_instant()) <= REMINDER_LATE_S:
+            said.again = now.add(seconds=self.say_again_s) if self.say_again_s else None
+            said.aloud = set(self._rooms(entry))
+            self._have_said(said)
+        self.on_change()
 
     def _have_said(self, said: Said, *, repeated: bool = False) -> None:
         entry = said.entry
@@ -289,11 +306,11 @@ class Rounds:
             when = _ms(entry.at.to_instant())
             said_at = formatting.instant(when, self.book.zone, self.now(), "time")
             facts["when"] = TextFact(value=said_at)
-        for satellites in self._rooms(entry).values():
-            self._spawn(self._announce(said, satellites, Outcome(key=key, facts=facts)))
+        for room, satellites in self._rooms(entry).items():
+            self._spawn(self._announce(said, room, satellites, Outcome(key=key, facts=facts)))
 
     async def _announce(
-        self, said: Said, satellites: Sequence[SatellitePlace], outcome: Outcome
+        self, said: Said, room: str, satellites: Sequence[SatellitePlace], outcome: Outcome
     ) -> None:
         for satellite in satellites:
             answer = await self.host.announcements.say(satellite.entity_id, outcome)
@@ -301,6 +318,9 @@ class Rounds:
                 said.where = (*said.where, satellite.device_id)
                 said.at = self.now()
                 return
+        if room in said.aloud and not any(s.device_id in said.where for s in satellites):
+            said.aloud.discard(room)  # a display makes itself heard instead
+            self.on_change()
 
     def said_at(self, device_id: str | None) -> Said | None:
         """The reminder that was last said there and that nobody answered, if any."""
@@ -316,8 +336,20 @@ class Rounds:
         """Somebody answers that reminder."""
         last = self.said_at(device_id)
         if last is not None:
-            del self.said[last.entry.key]
+            self.settle_one(last.entry.id)
         return last
+
+    def settle_one(self, id_: str) -> Entry | None:
+        """Somebody answers the reminder with an ID, which may be from before a restart."""
+        said = next((s for s in self.said.values() if s.entry.id == id_), None)
+        if said is not None:
+            del self.said[said.entry.key]
+        self.answered[id_] = self.now()
+        self.on_change()
+        return said.entry if said is not None else None
+
+    def nobody_answered(self, said: Said) -> bool:
+        return _until(self.now(), said.at) >= ANSWER_S
 
     def _spawn(self, work: Coroutine[object, object, None]) -> None:
         task = asyncio.create_task(work)

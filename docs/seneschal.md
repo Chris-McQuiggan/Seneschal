@@ -1267,7 +1267,7 @@ client says what it can do.
   share a name. The panel gives one pairing code to paste into the client,
   which holds the core's address, a token and the certificate's fingerprint. The client connects
   out over WSS, completes the hello handshake (section 3.7), and declares its instance and its
-  capabilities (`display`, `avatar`, `captions`, `media`, `ends_listening`). The core tells it where it
+  capabilities (`display`, `avatar`, `captions`, `media`, `ends_listening`, `reminders`). The core tells it where it
   is, and again when that changes: a client needs no Home Assistant IDs, and its place is set in one
   project only.
 - **Commands.** The client declares what voice may do on it. For what any display may do, Seneschal
@@ -1430,6 +1430,7 @@ forever):
 | Messages and questions between rooms (`core.skill.calls`)                   | Memory              | 5 minutes, where each was said, to say it again                                   |
 | From which room the last message in each came (`core.skill.calls`)          | Memory              | Half an hour, to send an answer there                                             |
 | Where and when help was asked for (`core.skill.calls`)                      | Memory              | An hour, for "false alarm"                                                        |
+| Reminders that were due, and which were answered (`core.skill.reminders`)   | Memory              | A day, for the displays                                                           |
 | Speech cache (vx: reply audio and timings)                                  | Memory              | 10 minutes, within a size limit                                                   |
 | Request traces (transcripts redacted)                                       | Database            | 7 days, at most 1,000 requests                                                    |
 | Debug capture (request audio, full transcripts)                             | Database, encrypted | Off; 24 hours when on, at most a week, never forever; not in snapshots or backups |
@@ -1525,7 +1526,7 @@ Pi 4 itself works, but much more slowly, and has no target.
 - **v2.** The Home Assistant app; importing and training wake words, with sample recording, and
   delivering them through Home Assistant; app skills (Music Assistant and Mealie (built), Paperless-ngx,
   Jellyfin, SparkyFitness); coins, dice and random choices (built); the weather and its forecast (built); the
-  home's lists (built); calendars (built); alarms and reminders by voice (built), on displays, and requests for later; telling the administrator that a
+  home's lists (built); calendars (built); alarms and reminders, by voice and on displays (built), and requests for later; telling the administrator that a
   reply was wrong (built); messages, questions and an alert between rooms; ringing timers in several rooms
   (built); the `llm` kind with an LLM responder
   and tool calling, with the world's lore, person notes and guardrails; TOTP and passkeys for administrators;

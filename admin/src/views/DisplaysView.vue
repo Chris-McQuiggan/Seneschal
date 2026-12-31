@@ -163,6 +163,8 @@ async function saveVoice(display: DisplayOut): Promise<void> {
 			speaking_offset_ms: Number(edit.speaking_offset_ms) || 0,
 			tell_who: edit.tell_who ?? false,
 			captions: edit.captions ?? true,
+			reminders: edit.reminders ?? true,
+			change_reminders: edit.change_reminders ?? true,
 		};
 		await api<null>("PUT", `/displays/${display.pairing.id}/voice`, body);
 		savedFor.value = display.pairing.id;
@@ -246,6 +248,8 @@ function voiceOf(display: DisplayOut): DisplayVoice {
 		speaking_offset_ms: display.voice.speaking_offset_ms ?? 0,
 		tell_who: display.voice.tell_who ?? false,
 		captions: display.voice.captions ?? true,
+		reminders: display.voice.reminders ?? true,
+		change_reminders: display.voice.change_reminders ?? true,
 	};
 }
 
@@ -258,10 +262,14 @@ function edited(display: DisplayOut): boolean {
 		speaking_offset_ms: delay,
 		tell_who: told,
 		captions,
+		reminders,
+		change_reminders: change,
 	} = voiceOf(display);
 	return (
 		(edit.tell_who ?? false) !== told ||
 		(edit.captions ?? true) !== captions ||
+		(edit.reminders ?? true) !== reminders ||
+		(edit.change_reminders ?? true) !== change ||
 		(Number(edit.speaking_offset_ms) || 0) !== delay ||
 		[...(edit.disabled_commands ?? [])].sort().join("\n") !==
 			[...(off ?? [])].sort().join("\n")
@@ -514,6 +522,34 @@ onMounted(async () => {
 					class="mt-4"
 					data-test="captions"
 				/>
+				<template
+					v-if="
+						voice[display.pairing.id] &&
+						display.capabilities.includes('reminders')
+					"
+				>
+					<v-switch
+						v-model="voice[display.pairing.id]!.reminders"
+						:label="t('displays.reminders')"
+						:hint="t('displays.remindersHint')"
+						persistent-hint
+						color="primary"
+						density="compact"
+						class="mt-4"
+						data-test="reminders"
+					/>
+					<v-switch
+						v-model="voice[display.pairing.id]!.change_reminders"
+						:disabled="!voice[display.pairing.id]!.reminders"
+						:label="t('displays.changeReminders')"
+						:hint="t('displays.changeRemindersHint')"
+						persistent-hint
+						color="primary"
+						density="compact"
+						class="mt-4"
+						data-test="change-reminders"
+					/>
+				</template>
 				<v-text-field
 					v-if="presence(display) && voice[display.pairing.id]"
 					v-model.number="voice[display.pairing.id]!.speaking_offset_ms"

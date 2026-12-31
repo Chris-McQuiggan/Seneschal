@@ -458,6 +458,10 @@ class DisplayVoice(Model):
     tell_who: bool = False
     #: Whether the display is sent what was heard and said, if it can show it.
     captions: bool = True
+    #: Whether it is sent alarms and reminders, if it can show them, and whether they can be
+    #: answered, added, changed and cancelled there.
+    reminders: bool = True
+    change_reminders: bool = True
 
 
 class WorldDayOut(Model):
@@ -1751,6 +1755,7 @@ class AdminApi:
         core = self.core
         out: list[DisplayOut] = []
         commands_settings, presence = await core.display_voice()
+        kept = await core.display_reminders()
         remembered = await core.display_pairings.remembered()
         for pairing in await core.display_pairings.all():
             connected = core.displays.connected.get(pairing.id)
@@ -1764,6 +1769,8 @@ class AdminApi:
                 speaking_offset_ms=presence.speaking_offset_ms.get(instance, 0),
                 tell_who=instance in commands_settings.tell_who,
                 captions=instance not in presence.captions_off,
+                reminders=instance not in kept.not_shown_on,
+                change_reminders=instance not in kept.not_changed_on,
             )
             out.append(
                 DisplayOut(
@@ -2420,9 +2427,9 @@ class AdminApi:
         return reply(self._backup_status())
 
     async def put_display_voice(self, request: web.Request) -> web.Response:
-        """Which of a display's commands voice may use, its speaking offset, and whether it is told
-        who asked, and what was heard and said. The display must be connected, or remembered, so
-        that its instance name is known."""
+        """Which of a display's commands voice may use, its speaking offset, and what it is told:
+        who asked, what was heard and said, and alarms and reminders. The display must be connected,
+        or remembered, so that its instance name is known."""
         data = await body(request, DisplayVoice)
         pairing_id = int(request.match_info["id"])
         displays = self.core.displays
@@ -2445,6 +2452,8 @@ class AdminApi:
             actor,
             tell_who=data.tell_who,
             captions=data.captions,
+            reminders=data.reminders,
+            change_reminders=data.change_reminders,
         )
         await self.core.audit.record(
             actor,

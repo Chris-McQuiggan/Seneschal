@@ -83,9 +83,10 @@ class NewDisplay(DisplayPlace, DisplayName):
     address: str | None = Field(default=None, pattern=r"^[A-Za-z0-9._:\[\]-]{1,255}$")
 
 
-#: The modules that hold display clients' voice settings, by instance name.
+#: The modules that hold display clients' settings, by instance name.
 DISPLAY_MODULE = "core.skill.display"
 PRESENCE_MODULE = "core.surface.display"
+REMINDERS_MODULE = "core.skill.reminders"
 #: The settings key of `DisplayMemory`.
 DISPLAY_MEMORY = "displays"
 

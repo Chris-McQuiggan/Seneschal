@@ -282,6 +282,12 @@ async function main() {
 				character = null;
 				look();
 			},
+			"reminders.coming": ({ state, reminders }) =>
+				console.log("coming", state, reminders.length),
+			"reminders.due": ({ reminders }) => {
+				for (const { text, aloud, quiet } of reminders)
+					console.log("due", text, aloud || quiet ? "" : "with a sound");
+			},
 			"display.place": ({ area }) => console.log("place", area?.name ?? "none"),
 		},
 	});
@@ -290,7 +296,7 @@ async function main() {
 			instance: "example",
 			// The product's name: the keys of its own replies begin with `example.`.
 			namespace: "example",
-			capabilities: ["display", "avatar", "captions"],
+			capabilities: ["display", "avatar", "captions", "reminders"],
 		},
 		// A real client connects again, waiting a little longer each time.
 		() => process.exit(),

@@ -1018,7 +1018,8 @@
 			"avatar": "Show the character",
 			"captions": "Show what was said",
 			"ends_listening": "Stop its satellite listening",
-			"media": "Play media"
+			"media": "Play media",
+			"reminders": "Show alarms and reminders"
 		},
 		"revoke": "Revoke",
 		"confirmRevoke": "Revoke the pairing \"{name}\"? The client is disconnected and cannot connect again.",
@@ -1042,6 +1043,10 @@
 		"usesPerson": "Uses who asked",
 		"captions": "Show what was heard and said",
 		"captionsHint": "What someone asks where this display is appears on it as text, with the reply. That makes it plain when something was misheard, but others in the room can read it.",
+		"reminders": "Show alarms and reminders",
+		"remindersHint": "A reminder appears on this display when it is due in its room, and stays until somebody answers it. Everything that is set at home can be seen there, by anyone who passes.",
+		"changeReminders": "Change alarms and reminders there",
+		"changeRemindersHint": "Anyone at this display can answer a reminder, and set, change or cancel alarms and reminders, as they can by voice. While this is off it only shows them.",
 		"offset": "Speaking delay (ms)",
 		"offsetHint": "From the satellite starting its reply to this display showing the assistant speaking.",
 		"remembered": "Offline: these are the commands it declared when it was last connected, {when}. Changes apply when it connects again.",

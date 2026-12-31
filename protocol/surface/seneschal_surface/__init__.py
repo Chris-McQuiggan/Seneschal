@@ -16,6 +16,7 @@ import base64
 import json
 import re
 from collections.abc import Iterable, Mapping
+from datetime import datetime
 from importlib import resources
 from typing import Annotated, Any, Literal, cast, get_args
 
@@ -45,9 +46,11 @@ PORTRAITS_PATH = PATH + "/characters/{id}/portraits/{name}"
 PEOPLE_PATH = PATH + "/people"
 
 #: What a client can do (design 12): show things; render the assistant's presence; show what was
-#: heard and said as text; play media it can duck while the assistant listens or speaks; and end
-#: its own satellite's listening when nobody speaks (`AssistantWait`).
-Capability = Literal["display", "avatar", "captions", "media", "ends_listening"]
+#: heard and said as text; play media it can duck while the assistant listens or speaks; end its own
+#: satellite's listening when nobody speaks (`AssistantWait`); and show alarms and reminders
+#: (`RemindersDue`, `RemindersComing`).
+Capability = Literal["display", "avatar", "captions", "media", "ends_listening", "reminders"]
+_CAPABILITIES: tuple[str, ...] = get_args(Capability)
 
 #: What the assistant is doing (`AssistantState`).
 State = Literal["idle", "listening", "thinking", "speaking"]
@@ -170,12 +173,22 @@ class Hello(Versions):
 
     #: The client's own name for this instance. Two connected clients cannot share one.
     instance: str = Field(pattern=INSTANCE)
-    capabilities: tuple[Capability, ...] = Field(default=(), max_length=5)
+    #: The core leaves out those that it does not know, so that a newer client can connect.
+    capabilities: tuple[Capability, ...] = Field(default=(), max_length=16)
     #: The client's software, for the panel: never needed to talk to it.
     software: str = Field(default="", max_length=100)
     #: The product's name, the same for every instance of it: the client's own outcome keys begin
     #: with it, so that they cannot be another product's or Seneschal's.
     namespace: str | None = Field(default=None, pattern=NAMESPACE)
+
+    @field_validator("capabilities", mode="before")
+    @classmethod
+    def _known(cls, v: object) -> object:
+        if not isinstance(v, list | tuple):
+            return v
+        return [
+            c for c in cast("Iterable[object]", v) if not isinstance(c, str) or c in _CAPABILITIES
+        ]
 
     @field_validator("namespace")
     @classmethod
@@ -665,6 +678,163 @@ class AssistantWait(Message):
     seconds: float = Field(gt=0, le=60)
 
 
+#: The days that something repeats on.
+Day = Literal["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+#: A time at home, without a zone: the household's, which `RemindersComing.zone` names.
+HOME_TIME = r"^\d{4}-\d\d-\d\dT\d\d:\d\d$"
+
+
+def _home_time(v: str) -> str:
+    datetime.fromisoformat(v)  # raises ValueError for a day or a time that there is not
+    return v
+
+
+type HomeTime = Annotated[str, Field(pattern=HOME_TIME), AfterValidator(_home_time)]
+#: How much of what is coming a client is sent.
+MAX_COMING = 200
+
+
+class DueReminder(Message):
+    """A reminder whose time has come, and that nobody has answered."""
+
+    #: The same after the client or the core was started again. Of one that repeats, each time has
+    #: its own.
+    id: str
+    text: str
+    #: When it was for, as ISO 8601 with an offset. That may be hours ago, when Seneschal or Home
+    #: Assistant was not running then.
+    at: str
+    #: Whom it is for; None when nobody was named.
+    person: str | None = None
+    #: The rooms it is for; none is the whole home.
+    rooms: tuple[Named, ...] = ()
+    #: Whether a satellite says it where the client is. When none does, the client makes a sound for
+    #: it, once, unless it is `quiet`.
+    aloud: bool = False
+    #: Whether it is a quiet time where the client is: show it, but light nothing up and make no
+    #: sound.
+    quiet: bool = False
+    #: Whether nobody answered it for a while. It is then something to be found later, no longer
+    #: something to answer now.
+    missed: bool = False
+
+
+class RemindersDue(Message):
+    """`reminders.due`, from the core to a client that can show `reminders`: those that are due
+    where it is, the oldest first, and the IDs of those that somebody answered or put off, here,
+    elsewhere or by voice. Sent when it connects and again after each change. The client shows what
+    it has not shown, and takes away what was answered. One that it shows and that is in neither
+    stays, as after a restart of the core."""
+
+    reminders: tuple[DueReminder, ...] = ()
+    answered: tuple[str, ...] = ()
+
+
+class ComingReminder(Message):
+    """An alarm or a reminder that is set. Of one that repeats, its next time."""
+
+    #: What a request about it names. It changes when the time does.
+    id: str
+    kind: Literal["alarm", "reminder"]
+    #: What it says, or what the alarm is called; empty for an alarm without a name.
+    text: str = ""
+    #: When it is next, as ISO 8601 with an offset.
+    at: str
+    person: str | None = None
+    #: The rooms it is for; none is the whole home.
+    rooms: tuple[Named, ...] = ()
+    #: Whether there are more after this one, and on which days, where it is by days of the week.
+    #: Others, such as each month, can be made in Home Assistant only.
+    repeats: bool = False
+    days: tuple[Day, ...] = ()
+
+
+class ReminderRoom(Named):
+    """A room that something can be set for."""
+
+    #: Whether an alarm can ring there: that needs a satellite.
+    alarms: bool = False
+
+
+class RemindersComing(Message):
+    """`reminders.coming`, from the core to a client that can show `reminders`: every alarm and
+    reminder that is set at home, the soonest first, at most `MAX_COMING`. Sent when it connects
+    and again after each change."""
+
+    #: `ok`; `away` while Home Assistant or its calendar cannot be read: the client keeps what it
+    #: had, as out of date, and nothing can be changed; `not_set_up` when no calendar was chosen,
+    #: and `not_allowed` when the administrator keeps them off this client, which then shows
+    #: nothing of this.
+    state: Literal["ok", "away", "not_set_up", "not_allowed"]
+    #: Whether the administrator lets them be answered, added, changed and cancelled there.
+    changeable: bool = False
+    #: The household's time zone, by its IANA name.
+    zone: str = "UTC"
+    reminders: tuple[ComingReminder, ...] = ()
+    #: The rooms that something can be set for.
+    rooms: tuple[ReminderRoom, ...] = ()
+
+
+class ReminderAnswer(Message):
+    """`reminders.answer`, from a client: somebody saw to a reminder that is due, or puts it off."""
+
+    id: str = Field(min_length=1, max_length=64)
+    #: Put it off, for this long; None: as long as the administrator chose.
+    later: bool = False
+    minutes: int | None = Field(default=None, ge=1, le=1440)
+
+
+class ReminderAdd(Message):
+    """`reminders.add`, from a client: set one."""
+
+    kind: Literal["alarm", "reminder"]
+    #: What a reminder says, which it needs; an alarm may have a name.
+    text: str = Field(default="", max_length=200)
+    #: When it is first. With `days` it is on the first of those from then on.
+    at: HomeTime
+    days: tuple[Day, ...] = Field(default=(), max_length=7)
+    #: The rooms' IDs; none is the whole home.
+    rooms: tuple[str, ...] = Field(default=(), max_length=100)
+    #: Whom a reminder is for: the name of somebody Seneschal knows.
+    person: str | None = Field(default=None, max_length=100)
+
+
+class ReminderChange(Message):
+    """`reminders.change`, from a client: what one that is coming is to be instead, whole."""
+
+    id: str = Field(min_length=1, max_length=64)
+    #: Of one that repeats, whether every one from this on changes, or only this one.
+    every: bool = False
+    text: str = Field(default="", max_length=200)
+    at: HomeTime
+    #: None: as they are, which is the only way for one that repeats otherwise than by days of the
+    #: week. A single one of those that repeat has no days.
+    days: tuple[Day, ...] | None = Field(default=None, max_length=7)
+    rooms: tuple[str, ...] = Field(default=(), max_length=100)
+    person: str | None = Field(default=None, max_length=100)
+
+
+class ReminderCancel(Message):
+    """`reminders.cancel`, from a client: take one that is coming away."""
+
+    id: str = Field(min_length=1, max_length=64)
+    #: Of one that repeats, whether every one from this on goes, or only this one.
+    every: bool = False
+
+
+class ReminderResult(Message):
+    """The core's answer to a request about alarms and reminders: whether it was done, and why not.
+    What is due and coming follows as it then is. A client that may not ask gets the error
+    `NOT_ALLOWED`."""
+
+    done: bool = True
+    #: `gone`: there is no such one any more; `past`: that time is over; `no_text`: a reminder
+    #: needs something to say; `no_room`: there is no such room, or nothing in it that could ring or
+    #: say it; `no_person`: Seneschal knows nobody of that name; `away`: the calendar cannot be
+    #: reached or did not take it.
+    reason: Literal["gone", "past", "no_text", "no_room", "no_person", "away"] | None = None
+
+
 class RpcError(Message):
     code: int
     message: str = Field(max_length=1000)
@@ -772,5 +942,12 @@ MESSAGES: tuple[type[Message], ...] = (
     AssistantHeard,
     AssistantReply,
     AssistantWait,
+    RemindersDue,
+    RemindersComing,
+    ReminderAnswer,
+    ReminderAdd,
+    ReminderChange,
+    ReminderCancel,
+    ReminderResult,
     Envelope,
 )

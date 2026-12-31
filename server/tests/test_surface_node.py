@@ -95,6 +95,7 @@ async def test_the_node_example_does_all_a_display_does(
     await node.until("place Kitchen")
     await node.until("ready")
     await node.until("state idle")
+    await node.until("coming not_set_up 0")
     # What any display may do is said in Seneschal's words, and answered in the character's.
     reply = await say(home, "how do I make pancakes", "dev-ka")
     assert reply.outcome_key == "core.recipe.opened"

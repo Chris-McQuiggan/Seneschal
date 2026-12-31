@@ -111,6 +111,7 @@ from seneschal.core.displays import (
     DISPLAY_MEMORY,
     DISPLAY_MODULE,
     PRESENCE_MODULE,
+    REMINDERS_MODULE,
     DisplayMemory,
     DisplayPairing,
     DisplayPairings,
@@ -198,6 +199,7 @@ from seneschal.core.updates import UPDATE_SETTINGS, UpdateCheck, UpdateSettings
 from seneschal.core.vault import KeyUnavailable, Secrets, SecretsLocked, read_wrapping_key
 from seneschal.core.world import WORLD_SETTINGS, Sun, WorldSettings, WorldStore, read_sun
 from seneschal.modules.skill_display import DisplaySettings
+from seneschal.modules.skill_reminders import RemindersSettings
 from seneschal.modules.skill_timers import TimersSettings
 from seneschal.modules.stt_wyoming import WyomingSttSettings
 from seneschal.modules.surface_display import PresenceSettings
@@ -779,6 +781,10 @@ class Core:
             await self.settings.get(settings_key(PRESENCE_MODULE), PresenceSettings),
         )
 
+    async def display_reminders(self) -> RemindersSettings:
+        """Which display clients are not sent alarms and reminders, and which only show them."""
+        return await self.settings.get(settings_key(REMINDERS_MODULE), RemindersSettings)
+
     async def _display_people(self, instance: str | None) -> surface.People:
         """The people Seneschal knows, for a display that may be told who asked, so that its own
         settings can say which of its people each one is."""
@@ -797,6 +803,8 @@ class Core:
         *,
         tell_who: bool = False,
         captions: bool = True,
+        reminders: bool = True,
+        change_reminders: bool = True,
     ) -> None:
         """A client's voice settings; those that are as by default are removed rather than kept.
         Raises KeyError when a module is not installed."""
@@ -821,6 +829,15 @@ class Core:
         shown = presence.model_copy(update={"speaking_offset_ms": offsets, "captions_off": silent})
         if shown != presence:
             await self.modules.configure(PRESENCE_MODULE, shown, actor)
+        kept = await self.display_reminders()
+        without = kept.model_copy(
+            update={
+                "not_shown_on": having(kept.not_shown_on, not reminders),
+                "not_changed_on": having(kept.not_changed_on, not change_reminders),
+            }
+        )
+        if without != kept and REMINDERS_MODULE in self.modules.modules:
+            await self.modules.configure(REMINDERS_MODULE, without, actor)
 
     async def forget_display(self, pairing_id: int, actor: str) -> Remembered | None:
         """Forget a pairing's offline client, and its voice settings unless another pairing's

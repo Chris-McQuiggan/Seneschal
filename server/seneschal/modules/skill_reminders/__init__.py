@@ -34,9 +34,17 @@ from seneschal.api import (
 )
 from seneschal.api.days import WEEKDAYS
 from seneschal.api.formatting import join
-from seneschal.api.names import alike, same, words
+from seneschal.api.names import alike, words
+from seneschal.modules.skill_reminders.boards import Boards
 from seneschal.modules.skill_reminders.book import Book
-from seneschal.modules.skill_reminders.entries import ALARM, Entry, Household, Kind
+from seneschal.modules.skill_reminders.entries import (
+    ALARM,
+    Entry,
+    Household,
+    Kind,
+    called,
+    firsts,
+)
 from seneschal.modules.skill_reminders.outcomes import MANIFEST, WHEN
 from seneschal.modules.skill_reminders.rounds import Rounds, as_row
 from seneschal.modules.skill_reminders.settings import RemindersSettings
@@ -136,6 +144,7 @@ class RemindersSkill(Module[RemindersSettings]):
         self._now = now
         self._book = Book(host, settings.calendar or "", self._household, now)
         self.rounds = Rounds(host, self._book, say_again_s=settings.say_again * 60.0, now=now)
+        self.boards = Boards(host, settings, self._book, self.rounds, self._household, now=now)
         self._deeds: dict[str, Deed] = {}
         self._work: list[asyncio.Task[None]] = []
 
@@ -144,6 +153,7 @@ class RemindersSkill(Module[RemindersSettings]):
         return MANIFEST
 
     async def start(self) -> None:
+        self.boards.start()
         if self.settings.calendar is not None:
             self._work = [
                 asyncio.create_task(self._book.follow()),
@@ -155,6 +165,7 @@ class RemindersSkill(Module[RemindersSettings]):
             task.cancel()
         await asyncio.gather(*self._work, return_exceptions=True)
         self._work = []
+        await self.boards.stop()
 
     async def _household(self) -> Household:
         people = await self.host.people()
@@ -296,7 +307,7 @@ class RemindersSkill(Module[RemindersSettings]):
         if kind is Kind.REMINDER:
             if person is not None:
                 known = await self.host.people()
-                named = next((p.name for p in known if _called(p.name, person)), None)
+                named = next((p.name for p in known if called(p.name, person)), None)
                 if named is None:  # "remind the plumber" is no request to remind anybody here
                     return Outcome(key=DECLINED)
                 person = named
@@ -310,12 +321,11 @@ class RemindersSkill(Module[RemindersSettings]):
             room = context.area_id
             if room is None:
                 return Outcome(key="core.ask.room", continue_conversation=True)
-        having = {satellite.area_id for satellite in self.host.places.satellites()}
-        if (room is not None and room not in having) or not having:
+        rooms = () if room is None else (room,)
+        if not self.boards.reach(kind, rooms):
             if kind is Kind.ALARM:
                 return Outcome(key="core.alarms.no_satellite", severity="warning")
             return Outcome(key="core.room.unknown", severity="warning")
-        rooms = () if room is None else (room,)
         return Entry(kind, when.at, text, person, rooms=rooms, rule=when.rule)
 
     async def _instead(self, said: Said, context: RequestContext) -> Outcome:
@@ -376,7 +386,7 @@ class RemindersSkill(Module[RemindersSettings]):
         if any(name in said for name in WHOLE_DAY):
             day = self._reading(kind, context).day(said)
             coming = [e for e in coming if e.at.date() == day]
-        found = _firsts(coming)
+        found = firsts(coming)
         if kind is Kind.ALARM and context.area_id is not None:
             here = [e for e in found if not e.rooms or context.area_id in e.rooms]
             found = here or found
@@ -401,7 +411,7 @@ class RemindersSkill(Module[RemindersSettings]):
         if any(name in said for name in WHOLE_DAY):
             day = self._reading(kind, context).day(said)
             fits = [e for e in fits if e.at.date() == day]
-        fits = _firsts(fits)
+        fits = firsts(fits)
         if not fits:
             return Outcome(key=f"{key}.not_found", severity="warning")
         if said.get("next"):
@@ -446,7 +456,7 @@ class RemindersSkill(Module[RemindersSettings]):
         return Outcome(key=f"{key}.cancelled", facts=facts)
 
     async def _cancel_all(self, kind: Kind, context: RequestContext, *, sure: bool) -> Outcome:
-        found = _firsts(await self._coming(kind, context))
+        found = firsts(await self._coming(kind, context))
         if not found:
             return Outcome(key=f"{_key(kind)}.none", severity="warning")
         if len(found) == 1:
@@ -585,19 +595,6 @@ def _without(old: Said, new: Said) -> dict[str, object]:
     return {name: value for name, value in old.items() if name not in gone}
 
 
-def _firsts(entries: Sequence[Entry]) -> list[Entry]:
-    """The next one of each that repeats, and every other."""
-    seen: set[str] = set()
-    found: list[Entry] = []
-    for entry in entries:
-        if entry.rule is not None and entry.uid is not None:
-            if entry.uid in seen:
-                continue
-            seen.add(entry.uid)
-        found.append(entry)
-    return found
-
-
 def _fits(entry: Entry, said: Said) -> bool:
     """Whether an entry may be what is called so and is at that time."""
     asked = words(_text(said, "name") or _text(said, "what") or "")
@@ -697,11 +694,6 @@ def _every(rule: str) -> str:
 
 def _id(entry: Entry) -> str:
     return f"{entry.uid}|{entry.recurrence or ''}|{entry.at.to_instant().timestamp()}"
-
-
-def _called(name: str, said: str) -> bool:
-    have, asked = words(name), words(said)
-    return len(have) == len(asked) and all(map(same, asked, have))
 
 
 def _where(context: RequestContext) -> str:

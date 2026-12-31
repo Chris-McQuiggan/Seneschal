@@ -21,7 +21,7 @@ from aiohttp import WSMsgType, web
 from whenever import Instant
 
 from seneschal import __version__
-from seneschal.api import DisplayUnavailable
+from seneschal.api import DisplayClient, DisplayRefused, DisplayUnavailable
 from seneschal.core.displays import DisplayPairing, DisplayPairings
 
 log = logging.getLogger(__name__)
@@ -262,6 +262,29 @@ class Displays:
     def clients(self) -> list[Display]:
         """The connected clients, then those gone for less than GRACE_S (DisplayClients)."""
         return [*self.connected.values(), *self.gone.values()]
+
+    def answer[M: surface.Message](
+        self,
+        method: str,
+        model: type[M],
+        handler: Callable[[DisplayClient, M], Awaitable[surface.Message]],
+    ) -> Callable[[], None]:
+        """Have a module answer a request, until what is returned is called (DisplayClients)."""
+
+        async def answered(display: Display, message: surface.Envelope) -> surface.Message:
+            if not display.allow_update():
+                raise OverLimit(f"more than {surface.UPDATE_RATE:g} requests a second")
+            try:
+                return await handler(display, surface.params(model, message))
+            except DisplayRefused as err:
+                raise NotAllowed(str(err)) from err
+
+        def stop() -> None:
+            if self.handlers.get(method) is answered:
+                del self.handlers[method]
+
+        self.handlers[method] = answered
+        return stop
 
     def _changed(self, change: Change) -> None:
         for callback in self.on_change:

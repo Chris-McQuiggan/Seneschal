@@ -30,7 +30,7 @@ from seneschal.core.characters import Permissions
 from seneschal.core.conversation import Reply
 from seneschal.core.feedback import Exchange
 from seneschal.core.ha_sentences import DEBUG
-from seneschal.core.modules import NoPlaces
+from seneschal.core.modules import NoDisplays, NoPlaces
 from seneschal.modules.intent_templates import IntentTemplatesSettings, TemplateIntents
 from seneschal.modules.skill_display import COMMON, DisplaySettings, DisplaySkill
 from seneschal.modules.skill_homeassistant import WORDS
@@ -110,9 +110,9 @@ class House(FakeHost):
         return self.Rooms()
 
     def show(self, *clients: Client) -> None:
-        class Shown:
-            def clients(self) -> Sequence[Any]:
-                return clients
+        class Shown(NoDisplays):
+            def clients(self) -> list[Any]:
+                return list(clients)
 
         screens: DisplayClients = Shown()
         self.screens = screens
