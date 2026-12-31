@@ -233,6 +233,13 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
     named: dict[str, object] = {"name": "string?"} if kind == "alarms" else {"what": "string?"}
     #: Whether the words may well be for somebody else's tool: "what's planned?", "don't sing".
     loose: dict[str, object] = {"loose": "string?"} if kind == "later" else {}
+    if kind == "alarms":  # "the half six one" may be a reminder
+        named["one"] = "string?"
+
+    def keys(*names: str) -> tuple[str, ...]:
+        both = ("alarms", "reminders") if kind == "alarms" else (kind,)
+        return tuple(key for each in both for key in _keys(each, *names))
+
     return (
         ToolSpec(
             id=f"core.{kind}.list",
@@ -251,13 +258,13 @@ def _tools(kind: str, one: str, many: str) -> tuple[ToolSpec, ...]:
             id=f"core.{kind}.cancel",
             description=f"Cancel the {one} that is meant, or all of them",
             arguments={**named, **_WHICH, "next": "string?", "all": "string?", **loose},
-            outcomes=(*_keys(kind, *_FINDS, *_CANCELLED), *_GONE),
+            outcomes=(*keys(*_FINDS, *_CANCELLED), *_GONE),
         ),
         ToolSpec(
             id=f"core.{kind}.change",
             description=f"Move the {one} that is meant to another time",
             arguments={**named, **_WHICH, **_TO},
-            outcomes=(*_keys(kind, "changed", *_ASKS, *_FINDS), *_GONE),
+            outcomes=(*keys("changed", *_ASKS, *_FINDS), *_GONE),
         ),
     )
 

@@ -288,6 +288,24 @@ async def test_cancelling() -> None:
     assert house.there == []
 
 
+async def test_the_one_at_a_time_may_be_an_alarm_or_a_reminder() -> None:
+    house = House()
+    half_six: dict[str, Any] = {"hour": 6, "minute": 30, "one": "yes"}
+    # Neither, so it is left to the timers.
+    assert await house.do("alarms.cancel", **half_six) == Outcome(key=DECLINED)
+    await house.do("alarms.set", hour=6, minute=30)
+    await house.do("alarms.set", hour=8)
+    await house.do("reminders.add", what="eat", hour=6, minute=30, half="pm")
+    assert await house.key("alarms.change", **half_six, to_hour=7) == "alarms.changed"
+    assert house.there[-1] == "Alarm, Thu 08:00 in Hall"
+    assert await house.key("alarms.cancel", day="tonight", hour=6, one="yes") == DECLINED
+    assert await house.key("alarms.cancel", **half_six) == "reminders.cancelled"
+    assert house.there == ["Alarm, Thu 07:00 in Hall", "Alarm, Thu 08:00 in Hall"]
+    assert await house.key("alarms.cancel", day="tomorrow", one="yes") == "alarms.which"
+    assert await house.answer("the seven one") == "alarms.cancelled"
+    assert await house.key("alarms.cancel", day="friday", one="yes") == DECLINED
+
+
 async def test_cancelling_all() -> None:
     house = House()
     assert await house.key("reminders.cancel", all="yes") == "reminders.none"

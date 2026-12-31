@@ -53,7 +53,7 @@ Each stage is complete by itself.
 | "Set an alarm for seven every weekday", "... at weekends", "... every Monday and Thursday" | It rings on each of those days                                                                               |
 | "Set a school alarm in the kitchen for quarter past eight"                                 | It has that name, and rings in that room                                                                     |
 | "What alarms are there?", "when does my alarm go off?", "how long until my alarm?"         | Those of this room, or of the whole home, the soonest first                                                  |
-| "Cancel my alarm", "cancel the seven o'clock alarm"                                        | It is gone. When several fit, the character asks which; when it repeats, whether only the next one or all    |
+| "Cancel my alarm", "cancel the seven o'clock alarm", "cancel the seven one"                | It is gone. When several fit, the character asks which; when it repeats, whether only the next one or all    |
 | "No alarm tomorrow"                                                                        | Only tomorrow's is left out                                                                                  |
 | "Change it to eight", "cancel it", just after the character said when one is               | It is changed or cancelled, when only one was said. "Undo that" is not for it: nothing was done to it        |
 | "Move my alarm to half past seven"                                                         | It is at that time, once or always as was asked                                                              |

@@ -258,6 +258,12 @@ class RemindersSkill(Module[RemindersSettings]):
                 return await self._list(Kind.ALARM, said, context)
             case "core.reminders.list":
                 return await self._list(Kind.REMINDER, said, context)
+            case "core.alarms.cancel" | "core.alarms.change" if said.get("one"):
+                kind = await self._one_at(said, context)
+                if kind is None:  # it may be a timer's name
+                    return Outcome(key=DECLINED)
+                do = self._cancel if tool_id.endswith("cancel") else self._change
+                return await do(kind, said, context)
             case "core.alarms.cancel":
                 return await self._cancel(Kind.ALARM, said, context)
             case "core.reminders.cancel":
@@ -475,6 +481,14 @@ class RemindersSkill(Module[RemindersSettings]):
         return Outcome(key=f"{_key(kind)}.list", facts=facts)
 
     # Cancelling and changing one.
+
+    async def _one_at(self, said: Said, context: RequestContext) -> Kind | None:
+        """What "the half six one" is: an alarm if there is one then, or else a reminder."""
+        for kind in (Kind.ALARM, Kind.REMINDER):
+            coming = await self._coming(kind, context)
+            if self._on([e for e in coming if _fits(e, said)], kind, said, context):
+                return kind
+        return None
 
     async def _meant(self, kind: Kind, said: Said, context: RequestContext) -> Entry | Outcome:
         """The one that is meant; or the question which, or that there is none."""

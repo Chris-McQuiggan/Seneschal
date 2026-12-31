@@ -740,10 +740,11 @@ def _number(outcome: Outcome, fact: str) -> int | None:
 
 
 def _for_a_timer(arguments: Mapping[str, object], context: RequestContext) -> bool:
-    """Whether "it", or a length alone, can be a timer's: only just after one was spoken of."""
+    """Whether "it", or a length alone, can be a timer's: only just after one was spoken of. Only
+    a timer is "the ten minute one", at any time."""
     after, it = context.after or "", text(arguments, "it")
     if it == "paused":  # "go on"
         return after == PAUSED
     if text(arguments, "way") == "to" and text(arguments, "bare") is not None:
         return after in STARTING
-    return it is None or after.startswith(ABOUT_TIMERS)
+    return it is None or seconds(arguments, "of_") > 0 or after.startswith(ABOUT_TIMERS)

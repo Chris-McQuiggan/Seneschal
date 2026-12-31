@@ -94,6 +94,13 @@ async def test_what_home_assistant_does_later_is_not_said_to_be_taken_back(home:
     assert short(await home.say("cancel that")) != "ha.error.on_its_way"
 
 
+async def test_only_a_timer_is_the_ten_minute_one(home: Home) -> None:
+    await home.goes(("set a ten minute timer", "timer_started"))
+    await home.goes(("turn on the study light", "turned_on"))
+    await home.goes(("cancel the ten minute one", "timer_cancelled"))
+    assert home.running == []
+
+
 async def test_one_is_started_and_that_is_taken_back(home: Home) -> None:
     await home.goes(("set a ten minute timer", "timer_started"))
     assert home.running == ["timer 10:00 at study"]

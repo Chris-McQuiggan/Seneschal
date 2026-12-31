@@ -131,6 +131,19 @@
 					"slots": {
 						"all": "yes"
 					}
+				},
+				{
+					"sentences": [
+						"<rem_cancel> <rem_the> <rem_clock> one [<rem_on>]",
+						"<rem_cancel> {rem_days:day} [<rem_clock>] one",
+						"(turn|switch) <rem_the> <rem_clock> one [<rem_on>] off"
+					],
+					"slots": {
+						"one": "yes"
+					},
+					"metadata": {
+						"first": true
+					}
 				}
 			]
 		},
@@ -157,6 +170,18 @@
 							"name": "rem_no_name",
 							"who": "rem_no_who"
 						}
+					}
+				},
+				{
+					"sentences": [
+						"<rem_move> <rem_the> <rem_clock> one [<rem_on>] [back|forward|on|up] (to|for|until|till) <rem_to_when>",
+						"<rem_move> {rem_days:day} [<rem_clock>] one [back|forward|on|up] (to|for|until|till) <rem_to_when>"
+					],
+					"slots": {
+						"one": "yes"
+					},
+					"metadata": {
+						"first": true
 					}
 				}
 			]
@@ -613,6 +638,10 @@
 				{
 					"in": "today's",
 					"out": "today"
+				},
+				{
+					"in": "tonight's",
+					"out": "tonight"
 				},
 				{
 					"in": "tomorrow's",

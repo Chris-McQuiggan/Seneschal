@@ -255,6 +255,9 @@ STARTED: dict[str, Arguments] = {
     "set a timer for the pasta for five minutes": {"minutes": 5, "name": "pasta"},
     "set a timer called green tea for five minutes": {"minutes": 5, "name": "green tea"},
     "set a timer for the eggs for ten": {"minutes": 10, "name": "eggs"},
+    "I need a timer for the eggs six minutes": {"minutes": 6, "name": "eggs"},
+    "set a timer for pasta twenty five minutes": {"minutes": 25, "name": "pasta"},
+    "set a timer for twenty five minutes": {"minutes": 25},
     "time the eggs for ten minutes": {"minutes": 10, "name": "eggs"},
     "set a 7-up timer for ten minutes": {"minutes": 10, "name": "7-up"},
     # Without the word.
