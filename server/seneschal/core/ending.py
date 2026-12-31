@@ -80,7 +80,20 @@ _WHILE_LISTENING = frozenset(
     }
 )
 #: Of those, the ones that may be for what was just done: "cancel that", after a timer was set.
-_FOR_WHAT_WAS_DONE = frozenset({"cancel", "cancel it", "cancel that", "stop it", "stop that"})
+_FOR_WHAT_WAS_DONE = frozenset(
+    {
+        "cancel",
+        "cancel it",
+        "cancel that",
+        "stop it",
+        "stop that",
+        "undo",
+        "undo it",
+        "undo that",
+        "don t do it",
+        "don t do that",
+    }
+)
 #: What agrees with a question and asks for nothing else: one or more of these. Not "fine" or "all
 #: right", which may be how somebody is.
 _YES = (
@@ -170,7 +183,7 @@ def is_all(text: str) -> bool:
 
 
 def undoes(text: str, name: str) -> bool:
-    """Whether the text, which ends a conversation while listening, may be for what was just done:
+    """Whether the text may be for what was just done, which may also end a conversation:
     "cancel that" is, and "stop talking" is not; `name` is the character's, as for `ends`."""
     return not _FOR_WHAT_WAS_DONE.isdisjoint(_ways(text, name))
 

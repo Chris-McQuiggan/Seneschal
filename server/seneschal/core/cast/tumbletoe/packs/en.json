@@ -730,6 +730,14 @@
 			]
 		}
 	],
+	"core.ha.error.on_its_way": [
+		{
+			"say": [
+				"Uh-oh, I can't stop that one! It'll still happen!",
+				"That one's already rolling! I can't catch it!"
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

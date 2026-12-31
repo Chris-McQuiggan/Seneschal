@@ -46,6 +46,12 @@ def test_the_end_of_a_request() -> None:
         assert (takes_back(text), is_all(text)) == (False, False), text
 
 
+@pytest.mark.parametrize("text", ["undo that", "Undo it, please", "Don't do that!"])
+def test_what_is_only_for_what_was_just_done(text: str) -> None:
+    assert undoes(text, "Isabeau")
+    assert not ends(text, "Isabeau", listening=True)
+
+
 @pytest.mark.parametrize("text", ["stop", "No", "never mind", "stop talking", "that's all", ""])
 def test_what_is_only_for_the_conversation(text: str) -> None:
     assert not undoes(text, "Isabeau")

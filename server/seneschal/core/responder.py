@@ -31,6 +31,7 @@ PLAIN_LINES: dict[str, str] = {
     "that.",
     "core.ha.error.several": "There is more than one {name}. Please name the room as well.",
     "core.ha.error.which_one": "That could be more than one thing. Please name it, or the room.",
+    "core.ha.error.on_its_way": "I can't take that back. It will still happen.",
     "core.ha.error.nothing_found": "Sorry, I couldn't find that.",
     "core.ha.error.no_list": "There's no shopping list here.",
     "core.ha.denied": "Sorry, I'm not allowed to do that.",

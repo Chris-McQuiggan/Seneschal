@@ -737,6 +737,14 @@
 			]
 		}
 	],
+	"core.ha.error.on_its_way": [
+		{
+			"say": [
+				"I can't call that one back, I'm afraid. It will still be done.",
+				"That is out of my hands now. It will happen when its time comes."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",

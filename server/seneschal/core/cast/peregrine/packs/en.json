@@ -733,6 +733,14 @@
 			]
 		}
 	],
+	"core.ha.error.on_its_way": [
+		{
+			"say": [
+				"That letter is already sent. I can't call it back.",
+				"I can't take that back, I'm afraid. It will still happen."
+			]
+		}
+	],
 	"core.ha.error.nothing_found": [
 		{
 			"when": "facts.search != none",
