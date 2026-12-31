@@ -460,6 +460,22 @@ async def test_what_is_a_request_as_it_stands(stands: Standing, text: str) -> No
     assert home.asked == []  # nothing is done
 
 
+@pytest.mark.parametrize("text", ["set it to nine", "change it to 8", "make that twenty please"])
+async def test_a_number_of_nothing_is_not_sent(text: str) -> None:
+    host, home = house()
+    skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())
+    told = RequestContext(character_id="a", language="en", text=text, device_id="d")
+    assert (await skill.run("core.ha.delegate", {}, told)).key == "core.ha.no_match"
+    assert home.asked == []
+
+
+@pytest.mark.parametrize("text", ["turn it down to three", "set the lamp to nine", "turn it off"])
+def test_a_number_that_says_of_what(text: str) -> None:
+    how = asking("en")
+    assert how is not None
+    assert not how.only_a_number(text)
+
+
 async def test_nothing_is_a_request_that_home_assistant_says_nothing_of() -> None:
     host, home = house()
     skill = HomeAssistantSkill(host, HomeAssistantSkillSettings())

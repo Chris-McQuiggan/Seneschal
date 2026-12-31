@@ -102,7 +102,7 @@ Optional:
     the name of something in the home. A word much like one in a name counts, since names are often misheard,
     but not where a door or a lock is concerned. There is also only one thing to do, and it comes first:
     "show me how to open the garage door", "cancel open the door" and "the kids want to open the door" are
-    not sent.
+    not sent. Neither is a number of nothing, "set it to nine", which would be taken for the volume.
   - Anything else is not sent, and the outcome says why: `core.ha.no_match.later`, `.rule`, `.except`, `.amount`,
     `.several`, `.reminder`, `.question` or `.now_only`, `core.ha.left_alone`, `core.ha.error.no_valid_targets` with what
     it does not know as `unknown`, or plain `core.ha.no_match`. The router takes each reason below `core.ha.no_match` for
